@@ -4,7 +4,7 @@
  * `interact_range`; E calls its `on_interact`). Pure; WorldScene draws the prompt.
  */
 
-import { fromPrototype } from './shedRoom';
+import { fromPrototype, type Wall } from './shedRoom';
 
 /** obj_player_2d/Create_0.gml line 5: interact_range = 40 prototype px. */
 export const INTERACT_RANGE = fromPrototype(40);
@@ -18,11 +18,11 @@ export interface Interactable {
   readonly x: number;
   readonly y: number;
   /** Set on a door: it is reached by `INTERACT_RANGE` from its centre, whatever the body (the 3D world's doorway strip takes it). */
-  readonly wall?: string;
+  readonly wall?: Wall;
 }
 
 /**
- * The target nearest the player within `INTERACT_RANGE`, or undefined. `slack`, the 3D world's body
+ * The nearest target in its own range of the player, or undefined: a target farther than its range is skipped, not the answer. `slack`, the 3D world's body
  * half-extent (move.ts `BODY_HALF`), is added to every target's range but a door's: the range is
  * from the body's edge there, since a wall or a piece of furniture stops its box that far short of
  * where the 2D player's point would stand (the mantel's spot is 22.6 px from the nearest stance).
@@ -39,13 +39,13 @@ export function nearestInteractable<T extends Interactable>(
   let bestDist = Infinity;
   for (const target of targets) {
     const dist = Math.hypot(target.x - player.x, target.y - player.y);
-    if (dist < bestDist) {
+    const range = INTERACT_RANGE + (target.wall === undefined ? slack : 0);
+    if (dist < bestDist && dist <= range) {
       best = target;
       bestDist = dist;
     }
   }
-  const range = INTERACT_RANGE + (best?.wall === undefined ? slack : 0);
-  return bestDist <= range ? best : undefined;
+  return best;
 }
 
 /** The text shown over the player: the key and the target's prototype `prompt`, e.g. `E: Make Pot`. */

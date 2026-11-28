@@ -6,8 +6,10 @@ import { createNewGameState } from '../src/sim/state';
 import { CARRIED, createTree } from '../src/sim/tree';
 import { ROOMS } from '../src/world/gardenRoom';
 import type { RoomKey } from '../src/world/shedRoom';
+import { BODY_HALF } from '../src/world3d/move';
 import { wallSheets } from '../src/world3d/wallTiles';
 import {
+  type Arrow,
   bootWorld,
   clickLogical,
   collectErrors,
@@ -1266,6 +1268,53 @@ test.describe('the 3D world', () => {
       await waitForPacked(page, 'low_bookcase');
       await page.waitForTimeout(3000);
       await expect(page).toHaveScreenshot('world3d-study-bookcase.png');
+    },
+  );
+
+  // #539: collision was a point, so the drawn body (70% of a person, 10.86 px each side) stood half
+  // inside the lounge's kitchen counter. The 3D world's movement collides a box of the body's width.
+  test(
+    'keeps the body off the kitchen counter, at its west end and at its front',
+    { tag: '@walk' },
+    async ({ page }) => {
+      const errors = collectErrors(page);
+      await bootWorld(page);
+      await waitForRoom(page, 'shed');
+      await skipTutorial(page, true);
+      await page.waitForFunction(() => window.__bonsai?.tutorialStep === -1);
+      await waitForBuilt(page, ['lounge']);
+      await shedToLounge(page);
+      await waitForRoom(page, 'lounge');
+      await waitForAhead(page);
+
+      // The south run is x 336..432, y 188..208 (loungeRoom.ts KITCHEN_COUNTER); the landing is (240, 190).
+      const [west, front] = [336 - BODY_HALF, 188 - BODY_HALF];
+      /** Holds `arrow` until the player is within a step of `edge`, then 60 frames more against what stops it. */
+      const pressInto = async (arrow: Arrow, axis: 'x' | 'y', edge: number): Promise<void> => {
+        await page.keyboard.down(arrow);
+        await page.waitForFunction(([a, limit]) => (window.__bonsai?.player[a] ?? 0) >= limit, [
+          axis,
+          edge - 1.5,
+        ] as const);
+        const { frames } = await hook(page);
+        await page.waitForFunction((n) => (window.__bonsai?.frames ?? 0) >= n + 60, frames);
+        await page.keyboard.up(arrow);
+      };
+
+      // East along the landing's row into the run's west end: stopped with the body's edge on its face.
+      await pressInto('ArrowRight', 'x', west);
+      let { player } = await hook(page);
+      expect(player.x).toBeLessThanOrEqual(336 - BODY_HALF + 1e-6);
+      expect(player.x).toBeGreaterThan(west - 1.5);
+
+      // Up beside it, along above it, then down onto its north face.
+      await walkToRow(page, 150);
+      await walkToColumn(page, 380);
+      await pressInto('ArrowDown', 'y', front);
+      ({ player } = await hook(page));
+      expect(player.y).toBeLessThanOrEqual(front + 1e-6);
+      expect(player.y).toBeGreaterThan(front - 1.5);
+      expect(errors).toEqual([]);
     },
   );
 
