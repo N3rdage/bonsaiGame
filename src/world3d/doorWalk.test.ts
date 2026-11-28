@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { INWARD, landing, wallDoor } from '../world/doors';
 import { ROOMS } from '../world/gardenRoom';
 import type { Wall } from '../world/shedRoom';
+import { createPlayer, stepPlayer } from '../world/player';
 import { DOOR_REACH, doorWalkedInto, walksIntoDoor } from './doorWalk';
+import { BODY_HALF } from './move';
 
 const WALLS: readonly Wall[] = ['N', 'S', 'E', 'W'];
 const door = (wall: Wall) => ({
@@ -70,6 +72,20 @@ describe('every door in the world', () => {
       expect(doorWalkedInto(player, { x: -dx, y: -dy }, room), `${room.key}/${d.key}`).toEqual(
         d.target,
       );
+    }
+  });
+
+  it('is taken by the body walking in from the landing: the wall stops its box 10.86 px short of the wall, inside the strip', () => {
+    for (const { room, door: d } of doors) {
+      const { x, y } = landing(room, d);
+      const { dx, dy } = INWARD[d.wall];
+      let player = { ...createPlayer(room), x, y };
+      let through;
+      for (let i = 0; i < 200 && through === undefined; i += 1) {
+        player = stepPlayer(player, { x: -dx, y: -dy }, room, BODY_HALF);
+        through = doorWalkedInto(player, { x: -dx, y: -dy }, room);
+      }
+      expect(through, `${room.key}/${d.key}`).toEqual(d.target);
     }
   });
 });

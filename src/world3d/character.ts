@@ -100,8 +100,18 @@ export const BODY_MODEL_HEIGHT = 2.1783;
 /** The scale from the model's units to metres. */
 export const BODY_SCALE = CHARACTER_HEIGHT / BODY_MODEL_HEIGHT;
 
-/** A feel factor, not real scale: the body is drawn at 70% of `CHARACTER_HEIGHT`, since the rooms feel cramped around a full-size figure. The sim, rooms, furniture, plants, collision and speed ignore it. */
+/** A feel factor, not real scale: the body is drawn at 70% of `CHARACTER_HEIGHT`, since the rooms feel cramped around a full-size figure. The sim, rooms, furniture, plants and speed ignore it; collision does not, for it stops the drawn body (`BODY_HALF_WIDTH`), not a point. */
 export const AVATAR_SCALE = 0.7;
+
+/**
+ * How far the drawn body reaches to either side of the point the player stands at, in the model's
+ * units: the widest the skinned Rogue is across, shoulders and arms, over the `Idle_A` clip's
+ * cycle (bodyWidth.test.ts measures it from the files: 0.610). The arms' swing in a walk (0.70) and a run
+ * (0.71) can graze a solid by a few cm; the head, the bag and the feet are inside it.
+ */
+export const BODY_HALF_WIDTH_MODEL = 0.61;
+/** The same, drawn: metres, 0.339 (`BODY_HALF_WIDTH_MODEL` at `BODY_SCALE` and `AVATAR_SCALE`). Movement collides a box this far each side of the player (move.ts `BODY_HALF`). */
+export const BODY_HALF_WIDTH = BODY_HALF_WIDTH_MODEL * BODY_SCALE * AVATAR_SCALE;
 
 /** The seconds a change between clips takes: idle to walk, a carry in or out, a reach in or out. */
 export const FADE_SECONDS = 0.2;

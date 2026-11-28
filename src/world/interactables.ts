@@ -17,10 +17,15 @@ export interface Interactable {
   /** The instance origin, logical px. */
   readonly x: number;
   readonly y: number;
+  /** Set on a door: it is reached by `INTERACT_RANGE` from its centre, whatever the body (the 3D world's doorway strip takes it). */
+  readonly wall?: string;
 }
 
 /**
- * The target nearest the player within `INTERACT_RANGE`, or undefined.
+ * The target nearest the player within `INTERACT_RANGE`, or undefined. `slack`, the 3D world's body
+ * half-extent (move.ts `BODY_HALF`), is added to every target's range but a door's: the range is
+ * from the body's edge there, since a wall or a piece of furniture stops its box that far short of
+ * where the 2D player's point would stand (the mantel's spot is 22.6 px from the nearest stance).
  * Distance is the prototype's own measure, `point_distance` between the two
  * instance origins: here the player's position (its feet) to the target's
  * origin (a prop's centre, a floor tree's pot base).
@@ -28,6 +33,7 @@ export interface Interactable {
 export function nearestInteractable<T extends Interactable>(
   player: { readonly x: number; readonly y: number },
   targets: readonly T[],
+  slack = 0,
 ): T | undefined {
   let best: T | undefined;
   let bestDist = Infinity;
@@ -38,7 +44,8 @@ export function nearestInteractable<T extends Interactable>(
       bestDist = dist;
     }
   }
-  return bestDist <= INTERACT_RANGE ? best : undefined;
+  const range = INTERACT_RANGE + (best?.wall === undefined ? slack : 0);
+  return bestDist <= range ? best : undefined;
 }
 
 /** The text shown over the player: the key and the target's prototype `prompt`, e.g. `E: Make Pot`. */

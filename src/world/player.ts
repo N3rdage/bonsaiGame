@@ -4,7 +4,7 @@
  * (Create_0 for the numbers, Step_0 for the behaviour), in logical px.
  */
 
-import { fromPrototype, hitsWall, type Room } from './shedRoom';
+import { fromPrototype, hitsWall, type Rect, type Room } from './shedRoom';
 
 export type Facing = 'right' | 'left' | 'down' | 'up';
 
@@ -51,8 +51,38 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
-/** One step of Step_0's movement, facing and walk animation. */
-export function stepPlayer(player: PlayerState, input: MoveInput, room: Room): PlayerState {
+/** How far into `r` the box of half-extent `half` about (`x`, `y`) reaches: under 1 when they overlap, 1 or more when clear: the larger of the two axes' distances from the rect's middle, each in units of the rect's half-size plus `half`. */
+function reach(r: Rect, x: number, y: number, half: number): number {
+  return Math.max(
+    Math.abs(x - (r.x + r.w / 2)) / (r.w / 2 + half),
+    Math.abs(y - (r.y + r.h / 2)) / (r.h / 2 + half),
+  );
+}
+
+/**
+ * Whether a step from (`x`, `y`) to (`nx`, `ny`) is refused. A body of `half` 0 is the
+ * prototype's point test. Otherwise the box of half-extent `half` about the player may not overlap a
+ * wall, except that a player already overlapping one (a switch to the 3D world beside a solid, a
+ * stand from a seat) may take any step that does not go deeper into it, so they can walk out.
+ */
+function blocked(room: Room, nx: number, ny: number, x: number, y: number, half: number): boolean {
+  if (half === 0) return hitsWall(room, nx, ny);
+  return room.walls.some(
+    (r) => reach(r, nx, ny, half) < 1 && reach(r, nx, ny, half) < reach(r, x, y, half),
+  );
+}
+
+/**
+ * One step of Step_0's movement, facing and walk animation. `half` is the body's half-extent in px:
+ * 0, the 2D game's, collides the player's single point as the prototype did; the 3D world gives
+ * the drawn body's own (world3d/move.ts `BODY_HALF`), so a wall stops it at its edge, not its middle.
+ */
+export function stepPlayer(
+  player: PlayerState,
+  input: MoveInput,
+  room: Room,
+  half = 0,
+): PlayerState {
   let ix = input.x;
   let iy = input.y;
   // The prototype normalises every non-zero input; keyboard input always has
@@ -67,9 +97,9 @@ export function stepPlayer(player: PlayerState, input: MoveInput, room: Room): P
 
   let { x, y } = player;
   const nx = x + ix * MOVE_SPEED;
-  if (!hitsWall(room, nx, y)) x = nx;
+  if (!blocked(room, nx, y, x, y, half)) x = nx;
   const ny = y + iy * MOVE_SPEED;
-  if (!hitsWall(room, x, ny)) y = ny;
+  if (!blocked(room, x, ny, x, y, half)) y = ny;
   // Step_0's clamp keeps the player in the room "regardless of wall coverage";
   // the room is its wall ring, so nothing puts the player outside the walls.
   const { bounds: b, edgeMargin: m } = room;

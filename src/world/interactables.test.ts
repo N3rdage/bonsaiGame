@@ -51,3 +51,16 @@ describe('interactables', () => {
     ]);
   });
 });
+
+describe('nearestInteractable with a body', () => {
+  const prop = { key: 'p', prompt: 'Use', x: 100, y: 100 };
+  const door = { ...prop, key: 'd', wall: 'N' };
+
+  it('adds the slack to a prop range, not a door range', () => {
+    const player = { x: 100, y: 100 + INTERACT_RANGE + 5 };
+    expect(nearestInteractable(player, [prop])).toBeUndefined();
+    expect(nearestInteractable(player, [prop], 10)).toBe(prop);
+    expect(nearestInteractable(player, [door], 10)).toBeUndefined();
+    expect(nearestInteractable({ x: 100, y: 100 + INTERACT_RANGE }, [door], 10)).toBe(door);
+  });
+});
