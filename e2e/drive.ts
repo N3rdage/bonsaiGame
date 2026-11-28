@@ -1,4 +1,5 @@
 import { test as base, type Page } from '@playwright/test';
+import { BODY_HALF } from '../src/world3d/move';
 
 export { expect } from '@playwright/test';
 
@@ -26,6 +27,11 @@ export function collectErrors(page: Page): string[] {
     if (msg.type() === 'error') errors.push(msg.text());
   });
   return errors;
+}
+
+/** The half-extent of the box the player collides with, px: the drawn body's while the 3D world is on, 0 (a point) in 2D. A wall-limited wait adds it, since the body stops that far short of the wall. */
+export async function bodyHalf(page: Page): Promise<number> {
+  return (await hook(page)).world3d?.on === true ? BODY_HALF : 0;
 }
 
 export async function hook(page: Page): Promise<BonsaiTestHook> {

@@ -344,7 +344,7 @@ test.describe('the 3D world', () => {
 
     // Out of the door's lane, up to the top wall, then along it past the door and back.
     await holdUntilAtMost(page, 'ArrowLeft', 'x', 200);
-    await holdUntilAtMost(page, 'ArrowUp', 'y', 66);
+    await holdUntilAtMost(page, 'ArrowUp', 'y', 66 + BODY_HALF);
     await holdUntilAtLeast(page, 'ArrowRight', 'x', 280);
     await holdUntilAtMost(page, 'ArrowLeft', 'x', 200);
     const after = await hook(page);

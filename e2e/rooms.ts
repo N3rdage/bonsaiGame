@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  bodyHalf,
   holdUntilAtLeast,
   holdUntilAtMost,
   holdUntilNear,
@@ -114,7 +115,7 @@ export async function throughDoor(page: Page, room: string): Promise<Crossing> {
  * does nothing while the door is in reach), and through it.
  */
 export async function shedToLounge(page: Page): Promise<Crossing> {
-  await holdUntilAtMost(page, 'ArrowUp', 'y', 66);
+  await holdUntilAtMost(page, 'ArrowUp', 'y', 66 + (await bodyHalf(page)));
   // From the shed's start the walk up is in line with the door, and the 3D world takes it.
   if ((await hook(page)).room === 'lounge') return throughDoor(page, 'lounge');
   const fromLeft = (await hook(page)).player.x < 240;
@@ -131,7 +132,8 @@ export async function shedToLounge(page: Page): Promise<Crossing> {
  * through it.
  */
 export async function loungeToHallway(page: Page): Promise<Crossing> {
-  await walkTo(page, 96, 'right', 'door_hallway');
+  // The 3D world's body stops under the fireplace at y 100, never reaching row 96.
+  await walkTo(page, (await bodyHalf(page)) > 0 ? 101.25 : 96, 'right', 'door_hallway');
   return throughDoor(page, 'hallway');
 }
 
