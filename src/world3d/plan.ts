@@ -4,7 +4,8 @@
  * boxes and anchor points in metres. Pure data; no rendering, so it is fully
  * unit-testable. Movement and collision stay on the 2D plan: the plan's solid
  * footprints are the room's collision rects (walls and solid furniture), cut
- * only where a door or window opens a wall above the floor.
+ * only where a door or window opens a wall above the floor. The 3D world's player collides
+ * as a box of the drawn body's width (move.ts `BODY_HALF`) against those rects, not as a point.
  *
  * The frame is the room's, in metres: x east, y south (room px / 32 each), z
  * up from the floor, the floor's top at z 0.
@@ -30,6 +31,7 @@ import {
   TABLE_HEIGHT,
   type FurnitureKind,
 } from './furnitureModels';
+import { COUNTER_TOP } from './packModels';
 
 /** An Inked wash: a key of `PALETTE`, each mirroring art/inked/style.mjs's WASHES. */
 export type WashKey = keyof typeof PALETTE;
@@ -140,11 +142,12 @@ const FURNITURE_WASHES: Readonly<Record<string, WashKey>> = {
 };
 
 /**
- * How tall the 3D world draws the two pieces that carry a display spot (the fireplace and the desk, both models), metres: the lounge's
+ * How tall the 3D world draws the three kinds of piece a tree stands on (the fireplace, the desk and the kitchen counter, all models), metres: the lounge's
  * fireplace (2D frame 0.94 m) and the study's desk (0.75 m). Feel numbers (#506, #516): the pot
  * of a displayed tree stands on the top, and the player is drawn at 70%, 1.21 m, so the mantel is
  * at the player's chest (0.8 m) and the desk, a work surface, at the same waist height as the
- * shed's tables (0.65 m). The 2D plan and its shadows keep the sprite's height.
+ * shed's tables (0.65 m). The counter's top is `COUNTER_TOP` (packModels.ts), at the player's waist
+ * to lower chest. The 2D plan and its shadows keep the sprite's height.
  */
 export const MANTEL_HEIGHT = 0.8;
 export const DESK_HEIGHT = 0.65;
@@ -153,6 +156,8 @@ export const DESK_HEIGHT = 0.65;
 const DRAWN_HEIGHTS: Readonly<Record<string, number>> = {
   spr_fireplace: MANTEL_HEIGHT,
   spr_desk: DESK_HEIGHT,
+  spr_counter: COUNTER_TOP,
+  spr_counter_v: COUNTER_TOP,
 };
 
 /** How tall `f` stands in 3D, metres; 0 for a piece that does not `stand`. */

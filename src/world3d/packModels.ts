@@ -93,8 +93,14 @@ function whole(
 /** How thick the runner rug is drawn, metres: plan.ts's `FLAT_THICKNESS`, which a unit test pins it to, so the rug lies where the slab it replaces did. */
 export const RUG_THICKNESS = 0.01;
 
-/** How high a kitchen counter's top stands, metres: the 20 px height of the lounge's counter sheets, which the pack's 1 m high cabinets are scaled to. */
-export const COUNTER_TOP = 0.9375;
+/**
+ * How high a kitchen counter's top stands, metres, which the pack's 1 m high cabinets are scaled
+ * to. A feel number (#539), not the 2D sheets' 20 px, 0.9375 m: the player is drawn at 70%
+ * (character.ts's AVATAR_SCALE), 1.21 m, so the scale rule's worktop sat at their eyes. 70% of
+ * 0.9375 m is 0.656, 0.66 m: the waist-to-lower-chest worktop, a little over the shed tables' 0.65 m.
+ * The 2D sheet, the sim and the collision rects keep the 20 px.
+ */
+export const COUNTER_TOP = 0.66;
 /** How deep a counter run is, metres: 20 px. The corner cell and each cell of the east run are as wide. */
 export const COUNTER_DEPTH = 0.625;
 /** The width of the cabinets in the files, metres, which a cell's footprint is scaled from. */
@@ -207,7 +213,7 @@ function counterRun(faces: Facing, length: number, cells: readonly Cell[]): Pack
  * stretched to the runner's footprint and pressed to `RUG_THICKNESS`, so it lies on the floor
  * and is walked over.
  *
- * The kitchen counter is two runs of Restaurant Bits cells, each 0.625 m deep and 0.9375 m high, every
+ * The kitchen counter is two runs of Restaurant Bits cells, each 0.625 m deep and `COUNTER_TOP` high, every
  * cell a 2 x 1 x 2 m file scaled to its place. The south run (3 x 0.625 m, fronts to the
  * north) is, from the west, a cabinet, the sink, a cabinet, a cabinet with the hob on it and
  * the corner cell: the four cabinets 0.59375 m wide each, the corner 0.625 m square, set at

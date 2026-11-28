@@ -22,7 +22,7 @@ import {
   type FurnitureKind,
 } from './furnitureModels';
 import { OBJECTS } from './look';
-import { isPackKind } from './packModels';
+import { COUNTER_TOP, isPackKind } from './packModels';
 import { MANTEL_HEIGHT, heightMetres, metres, roomPlan3d } from './plan';
 import { meshSpecs } from './meshes';
 import { treeStands } from './trees';
@@ -61,12 +61,12 @@ describe('furniturePieces', () => {
     });
   });
 
-  it("stands the lounge's furniture over its 2D footprints, each as tall as its sprite stands", () => {
+  it("stands the lounge's furniture over its 2D footprints, each as tall as its sprite stands, the counter and mantel at their feel heights", () => {
     const [fireplace, sideTable, sofa, table, chair, bookcase, lamp, plant, counter, counterV] =
       furniturePieces(LOUNGE_ROOM);
     expect(furniturePieces(LOUNGE_ROOM)).toHaveLength(10);
-    expect(counter).toMatchObject({ kind: 'counter', w: 3, d: 0.625, h: heightMetres(20) });
-    expect(counterV).toMatchObject({ kind: 'counter_v', w: 0.625, d: 1.875, h: heightMetres(20) });
+    expect(counter).toMatchObject({ kind: 'counter', w: 3, d: 0.625, h: COUNTER_TOP });
+    expect(counterV).toMatchObject({ kind: 'counter_v', w: 0.625, d: 1.875, h: COUNTER_TOP });
     expect(sofa).toMatchObject({
       kind: 'sofa',
       x: metres(112 + 14),
