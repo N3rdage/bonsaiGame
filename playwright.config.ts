@@ -17,28 +17,40 @@ function s22Ultra(width: number, height: number) {
   };
 }
 
-// E2E_PORT moves the preview server off 4173 when that port is held; CI uses the default.
+// E2E_PORT moves the preview server off 4173 when that port is held.
 const port = Number(process.env.E2E_PORT ?? 4173);
 if (!Number.isInteger(port) || port <= 0) {
   throw new Error(`E2E_PORT must be a positive integer, got "${process.env.E2E_PORT ?? ''}"`);
 }
+
+// E2E_BASE_URL points a run at a site that is already being served: the release workflow
+// sets it to the staging deployment, so its playthrough goes through the real host. With it
+// set, no preview server is started here, E2E_PORT is not used, and every test is recorded
+// on video, so a release can be watched afterwards.
+const external = process.env.E2E_BASE_URL;
+const served = external !== undefined && external !== '';
+const baseURL = served ? external : `http://localhost:${String(port)}`;
 
 // Epic #8's acceptance loop, in its own project (see `projects`).
 const PARITY = /parity\.spec\.ts$/;
 // The rotate prompt's tests, the only ones a phone held in portrait can run.
 const ORIENTATION = /orientation\.spec\.ts$/;
 
-// Runs against the production build so what is tested is what gets deployed.
-// `npm run build` must have run first (CI does; locally `npm run build && npm run test:e2e`).
+// Runs against the production build so what is tested is what gets deployed: locally the
+// build in `dist/` behind a preview server (`npm run build && npm run test:e2e`), in the
+// release workflow the same build as staging serves it.
 export default defineConfig<RouteOptions>({
   testDir: './e2e',
   fullyParallel: true,
   // Time limits here are hang guards, not performance budgets: the tests assert
   // state and pixels, and a tighter limit only makes them flakier. Each is set
   // several times above the slowest honest CI run (walks are frame-paced, so a
-  // starved runner stretches a long test), and no spec sets its own. A walk that
-  // cannot arrive does not wait for this limit: walkTo (e2e/drive.ts) fails
-  // fast, by its own stall detection, with where the player stopped.
+  // starved runner stretches a long test), and no test sets its own. Two waits
+  // inside tests do: the sleep test's 100 s poll for the night's toast to clear
+  // (e2e/world3d.spec.ts), and throughDoor's 500 ms look for a walk that already
+  // took the door (WALK_THROUGH_MS, e2e/rooms.ts). A walk that cannot arrive
+  // does not wait for this limit: walkTo (e2e/drive.ts) fails fast, by its own
+  // stall detection, with where the player stopped.
   timeout: 600_000,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -63,17 +75,22 @@ export default defineConfig<RouteOptions>({
     },
   },
   use: {
-    baseURL: `http://localhost:${String(port)}`,
+    baseURL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    video: served ? 'on' : 'off',
   },
-  webServer: {
-    // Vite takes the last --port, so this overrides the script's 4173 and keeps --strictPort.
-    command: `npm run preview -- --port ${String(port)}`,
-    url: `http://localhost:${String(port)}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 30_000,
-  },
+  ...(served
+    ? {}
+    : {
+        webServer: {
+          // Vite takes the last --port, so this overrides the script's 4173 and keeps --strictPort.
+          command: `npm run preview -- --port ${String(port)}`,
+          url: `http://localhost:${String(port)}`,
+          reuseExistingServer: !process.env.CI,
+          timeout: 30_000,
+        },
+      }),
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: PARITY },
     // Pixel 7 and the S22 in portrait are phones held upright: the rotate prompt covers the game, so only its tests run.

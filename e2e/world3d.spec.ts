@@ -91,7 +91,7 @@ const ROOM_PACK: Partial<Record<RoomKey, readonly string[]>> = {
 
 /** Waits for the renderer to be up and drawing `room`, its floor tiles and every one of its own wall sheets laid, the player's body loaded and the room's pack furniture in place. */
 async function waitForRoom(page: Page, room: RoomKey): Promise<void> {
-  // One wait for the lot: each poll costs a frame, and the long walks run close to their timeouts.
+  // One wait for the lot: each poll costs a frame, and a walk test waits for many rooms.
   await page.waitForFunction(
     ([r, sheets, packs]) => {
       const w = window.__bonsai?.world3d;
