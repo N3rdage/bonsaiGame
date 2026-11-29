@@ -5,6 +5,10 @@
  */
 
 import { MOVE_SPEED, type MoveInput } from '../world/player';
+import type { Room } from '../world/shedRoom';
+
+/** How far, room px, `standingSpot` looks for a spot the body fits. */
+const STAND_SEARCH = 24;
 
 /** A press that travels more than this many game px (480 wide) at any moment is a drag, not a tap. */
 export const TAP_MAX_MOVE_PX = 4;
@@ -109,4 +113,38 @@ export function routeInput(
   if (dist < 1e-6) return { input: { x: 0, y: 0 }, arrived: true };
   const scale = Math.min(1, dist / MOVE_SPEED) / dist;
   return { input: { x: dx * scale, y: dy * scale }, arrived: false };
+}
+
+/** Whether the box of half-extent `half` about (`x`, `y`) overlaps a wall of `room` or crosses its edge margin. */
+function crowded(room: Room, x: number, y: number, half: number): boolean {
+  const { bounds: b, edgeMargin: m } = room;
+  if (x < b.x + m || x > b.x + b.w - m || y < b.y + m || y > b.y + b.h - m) return true;
+  return room.walls.some(
+    (r) => x + half > r.x && x - half < r.x + r.w && y + half > r.y && y - half < r.y + r.h,
+  );
+}
+
+/**
+ * Where a tap on the floor at `goal` ends: `goal` itself when the body of half-extent `half` fits
+ * there, else the nearest spot (a 1 px grid, at most `STAND_SEARCH` px out) where it does, so a tap
+ * beside a wall or a solid piece walks to its edge and does not stop short and give up. `goal`
+ * itself when nowhere nearby is clear.
+ */
+export function standingSpot(
+  room: Room,
+  goal: { readonly x: number; readonly y: number },
+  half: number,
+): { x: number; y: number } {
+  if (!crowded(room, goal.x, goal.y, half)) return { x: goal.x, y: goal.y };
+  let best = { x: goal.x, y: goal.y };
+  let bestDist = Infinity;
+  for (let dy = -STAND_SEARCH; dy <= STAND_SEARCH; dy += 1) {
+    for (let dx = -STAND_SEARCH; dx <= STAND_SEARCH; dx += 1) {
+      const dist = Math.hypot(dx, dy);
+      if (dist >= bestDist || crowded(room, goal.x + dx, goal.y + dy, half)) continue;
+      best = { x: goal.x + dx, y: goal.y + dy };
+      bestDist = dist;
+    }
+  }
+  return best;
 }

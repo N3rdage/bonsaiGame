@@ -213,7 +213,8 @@ import { CameraGesture, WHEEL_ZOOM_PER_UNIT, cameraRig, pressRoute } from '../wo
 import { DOOR_RULES, doorWalkedInto } from '../world3d/doorWalk';
 import { BODY_HALF, cameraRelative } from '../world3d/move';
 import { seatOf, seatTargets } from '../world3d/seats';
-import { TapTracker, routeInput } from '../world3d/tap';
+import { TapTracker, routeInput, standingSpot } from '../world3d/tap';
+import { bodyRoom } from '../world3d/solids';
 import { spotMats, treeStands } from '../world3d/trees';
 import { World3d, setSurround } from '../world3d/world3d';
 import { MusicPlayer, SoundPlayer } from './audio';
@@ -901,7 +902,7 @@ export class WorldScene extends Phaser.Scene {
     const room = this.room.key;
     if (!hit) return;
     if ('floor' in hit) {
-      this.goal = { room, ...hit.floor };
+      this.goal = { room, ...standingSpot(this.bodyRoom(), hit.floor, this.bodyHalf()) };
       return;
     }
     const prop = this.targets.find((t) => t.key === hit.hotspot);
@@ -938,6 +939,11 @@ export class WorldScene extends Phaser.Scene {
   /** The body's half-extent in px: 0 for the 2D game's point, the drawn body's in the 3D world (stepPlayer's `half`, and how far past `INTERACT_RANGE` a prop is still in reach). */
   private bodyHalf(): number {
     return this.world3d.active ? BODY_HALF : 0;
+  }
+
+  /** The room the body collides with: the 2D game's walls, and in the 3D world the model props' footprints too (solids.ts). */
+  private bodyRoom(): Room {
+    return this.world3d.active ? bodyRoom(this.room) : this.room;
   }
 
   /** Whether Q and E turn the 3D world's camera: the room has the keys and nothing (a panel, a ghost being placed) has a use for them. */
@@ -2124,7 +2130,7 @@ export class WorldScene extends Phaser.Scene {
         const prev = this.player.walkAnim;
         const before = this.player;
         const walk = this.walkStep();
-        this.player = stepPlayer(this.player, walk ?? input, this.room, this.bodyHalf());
+        this.player = stepPlayer(this.player, walk ?? input, this.bodyRoom(), this.bodyHalf());
         // A walk that went nowhere (a wall in the way) is given up.
         if (walk && this.player.x === before.x && this.player.y === before.y) this.goal = undefined;
         if (footstepDue(prev, this.player.walkAnim)) this.sfx.play('footstep');

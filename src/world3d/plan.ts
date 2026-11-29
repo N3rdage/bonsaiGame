@@ -516,7 +516,8 @@ export function roofOf(name: string, eaves: Box, strip: boolean): Roof {
  * The box of a prop that stands as a model (the shed's workbench, planting
  * table and the front garden's bicycle): over the prop's footprint, as tall as its 2D frame rises
  * above it (the frame's logical px less the footprint's depth, the top face), or as its
- * `PROP_MODELS` entry says. Not solid: the 2D collision of a prop is its interact box.
+ * `PROP_MODELS` entry says. Not a wall of the room: the 2D game walks through a prop, and the 3D
+ * world's body is stopped by this footprint through solids.ts `bodyRoom`.
  */
 export function propBox(prop: Prop): Box | undefined {
   const stands = PROP_MODELS[prop.key];
