@@ -308,13 +308,32 @@ export async function shedToGarden(page: Page): Promise<Crossing> {
 /** As SHED_DOOR_ROW for the greenhouse door (336, 408): 16 px below it, the glass box's south face at y 416. */
 const GREENHOUSE_DOOR_ROW = 424;
 
+/** The glass box's south face in the garden. */
+const GREENHOUSE_SOUTH = 416;
+
+/** Where the 3D body starts its walk along the greenhouse's south face: 30 px west of the door, under the face. */
+const GREENHOUSE_APPROACH_X = 306;
+
 /**
  * From the shed door's landing, or anywhere in the lawn beside the
  * greenhouse rather than above it: to the greenhouse door landing's row
  * y 434 if above it, then up to GREENHOUSE_DOOR_ROW, along under the glass
- * box to its door, and in.
+ * box to its door, and in. In the 3D world, whose body the glass box's west
+ * face stops on GREENHOUSE_DOOR_ROW (the body's half-extent reaches over the
+ * south face at y 416): along the landing's row y 434 to GREENHOUSE_APPROACH_X,
+ * west of the door and under the face, up into the face, then east along it
+ * until the door is in reach. Moving along the face never takes the door, so
+ * Interact lands the player on the greenhouse's landing (240, 174); walking up
+ * into the doorway would carry the body on past the landing.
  */
 export async function gardenToGreenhouse(page: Page): Promise<Crossing> {
+  const half = await bodyHalf(page);
+  if (half > 0) {
+    if (Math.abs((await hook(page)).player.y - 434) > 2) await walkToRow(page, 434);
+    await walkToColumn(page, GREENHOUSE_APPROACH_X);
+    await walkTo(page, GREENHOUSE_SOUTH + half + 2, 'right', 'door_greenhouse');
+    return throughDoor(page, 'greenhouse');
+  }
   if ((await hook(page)).player.y < GREENHOUSE_DOOR_ROW) await walkToRow(page, 434);
   const { x } = (await hook(page)).player;
   await walkTo(page, GREENHOUSE_DOOR_ROW, x < 336 ? 'right' : 'left', 'door_greenhouse');
