@@ -1315,6 +1315,38 @@ test.describe('the 3D world', () => {
     },
   );
 
+  // #617: the shed's workbench is solid to the body in 3D, and its Interact is still in reach from the front.
+  test(
+    'stops the body at the workbench front and keeps it in reach',
+    {
+      tag: '@walk',
+    },
+    async ({ page }) => {
+      const errors = collectErrors(page);
+      await bootWorld(page);
+      await waitForRoom(page, 'shed');
+      await skipTutorial(page, true);
+      await page.waitForFunction(() => window.__bonsai?.tutorialStep === -1);
+
+      // The workbench footprint is x 105..145, y 80..100 (shedRoom.ts); walk up to it from its middle.
+      const front = 100 + BODY_HALF;
+      await walkToColumn(page, 125);
+      await page.keyboard.down('ArrowUp');
+      await page.waitForFunction(
+        (limit) => (window.__bonsai?.player.y ?? Infinity) <= limit,
+        front + 1.5,
+      );
+      const { frames } = await hook(page);
+      await page.waitForFunction((n) => (window.__bonsai?.frames ?? 0) >= n + 60, frames);
+      await page.keyboard.up('ArrowUp');
+      const { player, near } = await hook(page);
+      expect(player.y).toBeGreaterThanOrEqual(front - 1e-6);
+      expect(player.y).toBeLessThan(front + 1.5);
+      expect(near).toBe('workbench');
+      expect(errors).toEqual([]);
+    },
+  );
+
   test('draws the shop bicycle beside the player', { tag: '@walk' }, async ({ page }) => {
     test.skip(test.info().project.name !== 's22-landscape', 'one screenshot project');
     await bootWorld(page);
