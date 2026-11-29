@@ -320,14 +320,16 @@ const HALLWAY_TOP_ROW = 146;
 
 /**
  * From the hallway's lounge-door landing (210, 176): a walkTo leg up to
- * HALLWAY_TOP_ROW (the top wall stops it at y 144.75 at the latest), then east
- * until the front door is in reach, which is x 222..228, west of the door's
+ * HALLWAY_TOP_ROW, plus the body's half-extent in the 3D world (the top wall
+ * stops the point at y 144.75 at the latest, the body at y 156), then east
+ * until the front door is in reach, which is x 222..228 for the point and from
+ * x 229 for the body (its reach grows by DOOR_SLACK), west of the door's
  * walk-through strip; moving along the wall never takes the door, so the
  * player is still, no key held, and Interact carries it to the front garden's
  * landing (336, 190).
  */
 export async function hallwayToFrontByInteract(page: Page): Promise<Crossing> {
-  await walkTo(page, HALLWAY_TOP_ROW, 'right', 'door_front');
+  await walkTo(page, HALLWAY_TOP_ROW + (await bodyHalf(page)), 'right', 'door_front');
   return throughDoor(page, 'frontGarden');
 }
 

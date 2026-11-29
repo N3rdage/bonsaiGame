@@ -5,7 +5,7 @@ import { GARDEN_ROOM, GREENHOUSE, HOUSE, ROOMS, SHED } from './gardenRoom';
 import { GREENHOUSE_ROOM } from './greenhouseRoom';
 import { HALLWAY_ROOM } from './hallwayRoom';
 import { HALLWAY_BLOCK, LOUNGE_ROOM } from './loungeRoom';
-import { INTERACT_RANGE } from './interactables';
+import { DOOR_SLACK, INTERACT_RANGE, nearestInteractable } from './interactables';
 import type { Facing } from './player';
 import { SHED_ROOM, hitsWall, type Rect, type Room, type Wall } from './shedRoom';
 import { STUDY_ROOM } from './studyRoom';
@@ -32,6 +32,15 @@ function inward(door: WallDoor, at: { x: number; y: number }): boolean {
 }
 
 describe('doors', () => {
+  it("sets the player down out of the door's reach, for a point and for the 3D body", () => {
+    expect(DOOR_SLACK).toBeLessThan(LANDING_MARGIN);
+    for (const { room, door } of doors) {
+      const at = landing(room, door);
+      expect(nearestInteractable(at, [door]), `${room.key}.${door.key}`).toBeUndefined();
+      expect(nearestInteractable(at, [door], 50), `${room.key}.${door.key}`).toBeUndefined();
+    }
+  });
+
   it('gives every door a wall and a target door in the target room that leads back', () => {
     expect(doors).toHaveLength(16);
     for (const { room, door } of doors) {

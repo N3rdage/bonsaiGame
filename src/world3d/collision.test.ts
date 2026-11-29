@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { INTERACT_RANGE } from '../world/interactables';
+import { DOOR_SLACK, INTERACT_RANGE, nearestInteractable } from '../world/interactables';
 import { seatTargets } from './seats';
 import { LOUNGE_ROOM } from '../world/loungeRoom';
 import { ROOMS } from '../world/gardenRoom';
@@ -258,12 +258,35 @@ describe('what the body can still reach', () => {
       const near = (cells: number[][], p: { x: number; y: number }, range: number): boolean =>
         cells.some(([x = 0, y = 0]) => Math.hypot(x - p.x, y - p.y) <= range);
       for (const prop of [...room.props, ...seatTargets(room.key, true)]) {
-        // The range is from the body's edge, a door's from its centre (nearestInteractable).
-        const slack = prop.wall === undefined ? BODY_HALF : 0;
+        // A prop's range is from the body's edge, a door's grows by DOOR_SLACK (nearestInteractable).
+        const slack = prop.wall === undefined ? BODY_HALF : DOOR_SLACK;
         if (near(point, prop, INTERACT_RANGE)) {
           expect(near(body, prop, INTERACT_RANGE + slack), `${room.key}/${prop.key}`).toBe(true);
         }
       }
     },
   );
+});
+
+describe('a door under the wall that stops the body', () => {
+  it.each([
+    { room: 'hallway', key: 'door_front' },
+    { room: 'shed', key: 'door_lounge' },
+  ] as const)('is in reach of the $room body across a span of x, not at one point', (at) => {
+    const room = bodyRoom(ROOMS[at.room]);
+    const door = ROOMS[at.room].props.find((p) => p.key === at.key);
+    if (door === undefined) throw new Error(at.key);
+    const inReach: number[] = [];
+    for (let x = door.x - 40; x <= door.x + 40; x += 1) {
+      let player: PlayerState = { ...createPlayer(room), x, y: door.y + 60 };
+      for (let i = 0; i < 120; i += 1) {
+        player = stepPlayer(player, { x: 0, y: -1 }, room, BODY_HALF);
+      }
+      if (nearestInteractable(player, ROOMS[at.room].props, BODY_HALF)?.key === at.key) {
+        inReach.push(x);
+      }
+    }
+    expect(inReach.length).toBeGreaterThanOrEqual(12);
+    expect(inReach).toContain(door.x);
+  });
 });
