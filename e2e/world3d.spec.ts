@@ -18,6 +18,7 @@ import {
   expect,
   holdUntilAtLeast,
   holdUntilAtMost,
+  holdUntilNear,
   hook,
   interact,
   openSettingsFromMenu,
@@ -923,10 +924,10 @@ test.describe('the 3D world', () => {
     await waitForAhead(page);
     expect((await hook(page)).prompt).toBe('');
 
-    // Along the sofa's front, up its east face: the seat is in reach and nothing nearer.
-    await walkToRow(page, 150);
-    await walkToColumn(page, 141);
-    await walkToRow(page, 128);
+    // Along the row under the sofa's south end until the seat is in reach (from the sofa's
+    // edge; the gap to the coffee table is narrower than the body), and nothing nearer.
+    await walkToRow(page, 172);
+    await holdUntilNear(page, 'ArrowLeft', 'seat_sofa');
     const beside = (await hook(page)).player;
     expect(await hook(page)).toMatchObject({ near: 'seat_sofa', prompt: 'E: Sit' });
     await interact(page);
@@ -947,10 +948,10 @@ test.describe('the 3D world', () => {
     await page.waitForFunction((y) => (window.__bonsai?.player.y ?? 0) > y + 4, beside.y);
     await page.keyboard.up('ArrowDown');
 
-    // Below the armchair's front: along the row under the table and up its west face.
-    await walkToRow(page, 150);
-    await walkToColumn(page, 270);
-    await walkToRow(page, 124);
+    // Along the row under the table, up the column west of the armchair until its seat is in reach.
+    await walkToRow(page, 172);
+    await walkToColumn(page, 250);
+    await holdUntilNear(page, 'ArrowUp', 'seat_armchair');
     expect(await hook(page)).toMatchObject({ near: 'seat_armchair', prompt: 'E: Sit' });
     const armchair = (await hook(page)).player;
     await interact(page);

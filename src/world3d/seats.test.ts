@@ -5,6 +5,7 @@ import { ARMCHAIR, LOUNGE_ROOM, SOFA } from '../world/loungeRoom';
 import { hitsWall } from '../world/shedRoom';
 import { BODY_SCALE } from './character';
 import { readClips, readGlb } from './glb';
+import { BODY_HALF } from './move';
 import { metres } from './plan';
 import {
   SEATS,
@@ -76,26 +77,40 @@ describe('the seat targets', () => {
     expect(seatOf('door_hallway')).toBeUndefined();
   });
 
-  it("are in reach from the lane west of the sofa, its east face and the armchair's west face", () => {
+  /** Where the body stands to sit: under the sofa's south end, over its north end, and against the armchair's west face. The lane behind the sofa and its gap to the coffee table are both narrower than the body. */
+  const STANCES = [
+    [126, 170, 'seat_sofa'],
+    [126, 87, 'seat_sofa'],
+    [265, 124, 'seat_armchair'],
+  ] as const;
+
+  it('are in reach of the body from either end of the sofa and beside the armchair', () => {
     const targets = seatTargets('lounge', true);
     const at = (x: number, y: number): string | undefined =>
-      nearestInteractable({ x, y }, targets)?.key;
-    expect(at(106, 128)).toBe('seat_sofa');
-    expect(at(141, 128)).toBe('seat_sofa');
-    expect(at(275, 124)).toBe('seat_armchair');
+      nearestInteractable({ x, y }, targets, BODY_HALF)?.key;
+    for (const [x, y, key] of STANCES) expect(at(x, y)).toBe(key);
     expect(at(240, 190)).toBeUndefined();
+    // Past the coffee table, in front of the sofa, is out of reach.
+    expect(at(178, 128)).toBeUndefined();
   });
 
-  it('are stood next to off the solid furniture, within reach', () => {
-    for (const [x, y] of [
-      [106, 128],
-      [141, 128],
-      [275, 124],
-    ] as const) {
-      expect(hitsWall(LOUNGE_ROOM, x, y)).toBe(false);
+  it('are reached from the furniture edge, so a stance there is clear of every solid for the body', () => {
+    for (const [x, y] of STANCES) {
+      for (const sx of [-1, 1]) {
+        for (const sy of [-1, 1]) {
+          expect(
+            hitsWall(LOUNGE_ROOM, x + sx * BODY_HALF, y + sy * BODY_HALF),
+            `${String(x)},${String(y)}`,
+          ).toBe(false);
+        }
+      }
     }
     const [sofa] = seatTargets('lounge', true);
-    expect(Math.hypot((sofa?.x ?? 0) - 141, (sofa?.y ?? 0) - 128)).toBeLessThan(INTERACT_RANGE);
+    expect(sofa?.edge).toBe(SOFA);
+    // From its centre, the sofa's ends are past the reach the edge gives.
+    expect(Math.hypot((sofa?.x ?? 0) - 126, (sofa?.y ?? 0) - 170)).toBeGreaterThan(
+      INTERACT_RANGE + BODY_HALF,
+    );
   });
 });
 

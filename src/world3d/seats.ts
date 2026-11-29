@@ -60,7 +60,12 @@ export const SEATS: readonly Seat[] = [
 /** The prompt the Interact button shows at a seat. */
 export const SIT_PROMPT = 'Sit';
 
-/** A seat as an interactable at its furniture's centre, the way props are, so the usual nearest-target rule picks it. */
+/**
+ * A seat as an interactable at its furniture's centre, the way props are, so the usual
+ * nearest-target rule picks it, reached from the furniture's edge (`edge`): the body is
+ * stopped there, and cannot stand in the sofa's narrow gap to the coffee table, so it sits
+ * from the sofa's ends or the lane behind it.
+ */
 function seatProp({ key, on }: Seat): Prop {
   return {
     key: `seat_${key}`,
@@ -70,6 +75,7 @@ function seatProp({ key, on }: Seat): Prop {
     y: on.y + on.h / 2,
     w: on.w,
     h: on.h,
+    edge: on,
   };
 }
 
