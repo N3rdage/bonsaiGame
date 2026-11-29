@@ -36,9 +36,9 @@ function distanceTo(
 }
 
 /**
- * The nearest target in its own range of the player, or undefined: a target farther than its range is skipped, not the answer. `slack`, the 3D world's body
- * half-extent (move.ts `BODY_HALF`), is added to every target's range but a door's: the range is
- * from the body's edge there, since a wall or a piece of furniture stops its box that far short of
+ * The nearest target in range of the player, or undefined: a target farther than the range is
+ * skipped, not the answer. `slack`, the 3D world's body half-extent (move.ts `BODY_HALF`), is added
+ * to every target's range, a door's too: the range is from the body's edge there, since a wall or a piece of furniture stops its box that far short of
  * where the 2D player's point would stand (the mantel's spot is 22.6 px from the nearest stance).
  * Distance is the prototype's own measure, `point_distance` between the two
  * instance origins: here the player's position (its feet) to the target's
@@ -53,7 +53,7 @@ export function nearestInteractable<T extends Interactable>(
   let bestDist = Infinity;
   for (const target of targets) {
     const dist = distanceTo(player, target);
-    const range = INTERACT_RANGE + (target.wall === undefined ? slack : 0);
+    const range = INTERACT_RANGE + slack;
     if (dist < bestDist && dist <= range) {
       best = target;
       bestDist = dist;

@@ -319,30 +319,17 @@ export async function hallwayToFront(page: Page): Promise<Crossing> {
 const HALLWAY_TOP_ROW = 146;
 
 /**
- * From the hallway's lounge-door landing (210, 176). In the 3D world: to the front door's
- * column and up into its doorway. Otherwise a walkTo leg up to
- * HALLWAY_TOP_ROW (the top wall stops it at y 144.75 at the latest), then east
- * until the front door is in reach, which is x 222..228, west of the door's
+ * From the hallway's lounge-door landing (210, 176): a walkTo leg up to
+ * HALLWAY_TOP_ROW, plus the body's half-extent in the 3D world (the top wall
+ * stops the point at y 144.75 at the latest, the body at y 156), then east
+ * until the front door is in reach, which is x 222..228 for the point (the
+ * body reaches it a body's width sooner), west of the door's
  * walk-through strip; moving along the wall never takes the door, so the
  * player is still, no key held, and Interact carries it to the front garden's
  * landing (336, 190).
  */
 export async function hallwayToFrontByInteract(page: Page): Promise<Crossing> {
-  if ((await bodyHalf(page)) > 0) {
-    // The 3D world's body stops at y 156 under the top wall, never reaching row 146, and there
-    // the door is in reach only at its own column: to the column and up into the doorway, which
-    // takes it. The key is still down for a few frames in the front garden.
-    await walkToColumn(page, 240);
-    const from = await hook(page);
-    await page.keyboard.down('ArrowUp');
-    try {
-      await page.waitForFunction(() => window.__bonsai?.room === 'frontGarden');
-    } finally {
-      await page.keyboard.up('ArrowUp');
-    }
-    return { from, to: await hook(page) };
-  }
-  await walkTo(page, HALLWAY_TOP_ROW, 'right', 'door_front');
+  await walkTo(page, HALLWAY_TOP_ROW + (await bodyHalf(page)), 'right', 'door_front');
   return throughDoor(page, 'frontGarden');
 }
 
