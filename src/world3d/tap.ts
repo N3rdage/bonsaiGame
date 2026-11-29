@@ -115,8 +115,8 @@ export function routeInput(
   return { input: { x: dx * scale, y: dy * scale }, arrived: false };
 }
 
-/** Whether the box of half-extent `half` about (`x`, `y`) overlaps a wall of `room` or crosses its edge margin. */
-function crowded(room: Room, x: number, y: number, half: number): boolean {
+/** Whether the box of half-extent `half` about (`x`, `y`) overlaps a wall of `room` or crosses its edge margin: where `stepPlayer` would not let the body stand. */
+export function crowded(room: Room, x: number, y: number, half: number): boolean {
   const { bounds: b, edgeMargin: m } = room;
   if (x < b.x + m || x > b.x + b.w - m || y < b.y + m || y > b.y + b.h - m) return true;
   return room.walls.some(
@@ -128,7 +128,10 @@ function crowded(room: Room, x: number, y: number, half: number): boolean {
  * Where a tap on the floor at `goal` ends: `goal` itself when the body of half-extent `half` fits
  * there, else the nearest spot (a 1 px grid, at most `STAND_SEARCH` px out) where it does, so a tap
  * beside a wall or a solid piece walks to its edge and does not stop short and give up. `goal`
- * itself when nowhere nearby is clear.
+ * itself when nowhere nearby is clear. The nearest clear spot can be beyond a solid thinner than
+ * the search (the bicycle, 6 px deep) when the tap lands on it; the walk then ends against the
+ * solid's near side, where the body stops moving, as a walk to any blocked goal does. This is left
+ * so: the search does not know where the player is, so it cannot prefer their side.
  */
 export function standingSpot(
   room: Room,
