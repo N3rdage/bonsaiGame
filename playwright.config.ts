@@ -36,9 +36,12 @@ export default defineConfig<RouteOptions>({
   // Time limits here are hang guards, not performance budgets: the tests assert
   // state and pixels, and a tighter limit only makes them flakier. Each is set
   // several times above the slowest honest CI run (walks are frame-paced, so a
-  // starved runner stretches a long test), and no spec sets its own. A walk that
-  // cannot arrive does not wait for this limit: walkTo (e2e/drive.ts) fails
-  // fast, by its own stall detection, with where the player stopped.
+  // starved runner stretches a long test), and no test sets its own. Two waits
+  // inside tests do: the sleep test's 100 s poll for the night's toast to clear
+  // (e2e/world3d.spec.ts), and throughDoor's 500 ms look for a walk that already
+  // took the door (WALK_THROUGH_MS, e2e/rooms.ts). A walk that cannot arrive
+  // does not wait for this limit: walkTo (e2e/drive.ts) fails fast, by its own
+  // stall detection, with where the player stopped.
   timeout: 600_000,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
