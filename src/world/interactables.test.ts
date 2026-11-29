@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FRONT_GARDEN_ROOM, SHOP_VEHICLE_KEY } from './frontGardenRoom';
-import { INTERACT_RANGE, nearestInteractable, promptFor } from './interactables';
+import { DOOR_SLACK, INTERACT_RANGE, nearestInteractable, promptFor } from './interactables';
 import { LOUNGE_ROOM } from './loungeRoom';
 import { SHED_ROOM, type Prop } from './shedRoom';
 
@@ -56,15 +56,15 @@ describe('nearestInteractable with a body', () => {
   const prop = { key: 'p', prompt: 'Use', x: 100, y: 100 };
   const door = { ...prop, key: 'd', wall: 'N' as const };
 
-  it('adds the slack to a prop range and to a door range', () => {
+  it('adds the slack to a prop range, and to a door range up to DOOR_SLACK', () => {
     const player = { x: 100, y: 100 + INTERACT_RANGE + 5 };
     expect(nearestInteractable(player, [prop])).toBeUndefined();
     expect(nearestInteractable(player, [prop], 10)).toBe(prop);
-    expect(nearestInteractable(player, [door])).toBeUndefined();
-    expect(nearestInteractable(player, [door], 10)).toBe(door);
-    expect(
-      nearestInteractable({ x: 100, y: 100 + INTERACT_RANGE + 11 }, [door], 10),
-    ).toBeUndefined();
+    expect(nearestInteractable(player, [door], 10)).toBeUndefined();
+    const atDoorSlack = { x: 100, y: 100 + INTERACT_RANGE + DOOR_SLACK };
+    expect(nearestInteractable(atDoorSlack, [door])).toBeUndefined();
+    expect(nearestInteractable(atDoorSlack, [door], 10)).toBe(door);
+    expect(nearestInteractable(atDoorSlack, [door], 1)).toBeUndefined();
   });
 
   it('picks the nearer of a door and a prop, both in the body-extended range', () => {

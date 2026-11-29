@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { INTERACT_RANGE, nearestInteractable } from '../world/interactables';
+import { DOOR_SLACK, INTERACT_RANGE, nearestInteractable } from '../world/interactables';
 import { seatTargets } from './seats';
 import { LOUNGE_ROOM } from '../world/loungeRoom';
 import { ROOMS } from '../world/gardenRoom';
@@ -258,11 +258,10 @@ describe('what the body can still reach', () => {
       const near = (cells: number[][], p: { x: number; y: number }, range: number): boolean =>
         cells.some(([x = 0, y = 0]) => Math.hypot(x - p.x, y - p.y) <= range);
       for (const prop of [...room.props, ...seatTargets(room.key, true)]) {
-        // The range is from the body's edge, a door's too (nearestInteractable).
+        // A prop's range is from the body's edge, a door's grows by DOOR_SLACK (nearestInteractable).
+        const slack = prop.wall === undefined ? BODY_HALF : DOOR_SLACK;
         if (near(point, prop, INTERACT_RANGE)) {
-          expect(near(body, prop, INTERACT_RANGE + BODY_HALF), `${room.key}/${prop.key}`).toBe(
-            true,
-          );
+          expect(near(body, prop, INTERACT_RANGE + slack), `${room.key}/${prop.key}`).toBe(true);
         }
       }
     },
