@@ -211,7 +211,7 @@ import {
 import { fullscreenState, onFullscreenChange, toggleSetting } from './settings';
 import { CameraGesture, WHEEL_ZOOM_PER_UNIT, cameraRig, pressRoute } from '../world3d/camera';
 import { DOOR_RULES, doorWalkedInto } from '../world3d/doorWalk';
-import { cameraRelative } from '../world3d/move';
+import { BODY_HALF, cameraRelative } from '../world3d/move';
 import { seatOf, seatTargets } from '../world3d/seats';
 import { TapTracker, routeInput } from '../world3d/tap';
 import { spotMats, treeStands } from '../world3d/trees';
@@ -922,7 +922,7 @@ export class WorldScene extends Phaser.Scene {
       return undefined;
     }
     if (goal.key !== undefined) {
-      const near = nearestInteractable(this.player, this.targets);
+      const near = nearestInteractable(this.player, this.targets, this.bodyHalf());
       if (near?.key === goal.key) {
         this.goal = undefined;
         this.near = near;
@@ -933,6 +933,11 @@ export class WorldScene extends Phaser.Scene {
     const route = routeInput(this.player, goal);
     if (route.arrived) this.goal = undefined;
     return route.input;
+  }
+
+  /** The body's half-extent in px: 0 for the 2D game's point, the drawn body's in the 3D world (stepPlayer's `half`, and how far past `INTERACT_RANGE` a prop is still in reach). */
+  private bodyHalf(): number {
+    return this.world3d.active ? BODY_HALF : 0;
   }
 
   /** Whether Q and E turn the 3D world's camera: the room has the keys and nothing (a panel, a ghost being placed) has a use for them. */
@@ -2119,7 +2124,7 @@ export class WorldScene extends Phaser.Scene {
         const prev = this.player.walkAnim;
         const before = this.player;
         const walk = this.walkStep();
-        this.player = stepPlayer(this.player, walk ?? input, this.room);
+        this.player = stepPlayer(this.player, walk ?? input, this.room, this.bodyHalf());
         // A walk that went nowhere (a wall in the way) is given up.
         if (walk && this.player.x === before.x && this.player.y === before.y) this.goal = undefined;
         if (footstepDue(prev, this.player.walkAnim)) this.sfx.play('footstep');
@@ -2251,10 +2256,14 @@ export class WorldScene extends Phaser.Scene {
     // Placing suppresses the props and trees: E puts the ghost's kind down instead.
     this.near = this.placing
       ? undefined
-      : nearestInteractable(this.player, [
-          ...this.targets,
-          ...seatTargets(this.room.key, this.world3d.active && this.world3d.bodyLoaded),
-        ]);
+      : nearestInteractable(
+          this.player,
+          [
+            ...this.targets,
+            ...seatTargets(this.room.key, this.world3d.active && this.world3d.bodyLoaded),
+          ],
+          this.bodyHalf(),
+        );
     this.drawGhost();
     // Just above the head, the sprite's top edge.
     this.promptText.setText(this.prompt()).setPosition(x, y + PLAYER_FEET - PLAYER_H - 2);

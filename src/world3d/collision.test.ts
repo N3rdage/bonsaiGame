@@ -1,0 +1,197 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { INTERACT_RANGE } from '../world/interactables';
+import { seatTargets } from './seats';
+import { LOUNGE_ROOM } from '../world/loungeRoom';
+import { ROOMS } from '../world/gardenRoom';
+import { createPlayer, stepPlayer, type PlayerState } from '../world/player';
+import { hitsWall, type Rect, type Room } from '../world/shedRoom';
+import { furniturePieces, type FurniturePiece } from './furniture';
+import { FURNITURE_MODELS } from './furnitureModels';
+import { readGlb, type Glb } from './glb';
+import { BODY_HALF } from './move';
+import { PACK_MODELS, isPackKind, packGeometry, type PackModel } from './packModels';
+import { metres, pixels } from './plan';
+
+/**
+ * How far a drawn model may stand outside its collision rect, metres. The body is kept a box
+ * `BODY_HALF` from the rect, so a mesh poking out of it by more than this is walked into.
+ */
+const OVERHANG = 0.02;
+
+const FOLDERS = {
+  furniture: new URL('./furniture/', import.meta.url),
+  restaurant: new URL('./restaurant/', import.meta.url),
+} as const;
+
+/** Every file of a pack model, by name. */
+function glbsOf(model: PackModel): Record<string, Glb> {
+  return Object.fromEntries(
+    model.parts.map((part) => {
+      const bytes = readFileSync(new URL(part.file, FOLDERS[model.atlas]));
+      return [
+        part.file,
+        readGlb(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)),
+      ];
+    }),
+  );
+}
+
+interface Footprint {
+  readonly x0: number;
+  readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
+}
+
+/** The plan footprint, metres, a piece's drawn model covers, set where the renderer sets it. */
+function drawnFootprint(piece: FurniturePiece): Footprint {
+  if (isPackKind(piece.kind)) {
+    const { positions } = packGeometry(PACK_MODELS[piece.kind], glbsOf(PACK_MODELS[piece.kind]));
+    let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let i = 0; i < positions.length; i += 3) {
+      const [x, y] = [piece.x + (positions[i] ?? 0), piece.y - (positions[i + 2] ?? 0)];
+      [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+    }
+    return { x0, x1, y0, y1 };
+  }
+  const { size, parts } = FURNITURE_MODELS[piece.kind];
+  const [sx, sy] = [piece.w / size.w, piece.d / size.d];
+  return {
+    x0: piece.x + Math.min(...parts.map((p) => p.x0)) * sx,
+    x1: piece.x + Math.max(...parts.map((p) => p.x1)) * sx,
+    y0: piece.y + Math.min(...parts.map((p) => p.y0)) * sy,
+    y1: piece.y + Math.max(...parts.map((p) => p.y1)) * sy,
+  };
+}
+
+/** A piece's collision rect: the room's wall rect its middle stands in, or undefined for a piece the player walks over. */
+function rectOf(room: Room, piece: FurniturePiece): Rect | undefined {
+  const [px, py] = [pixels(piece.x), pixels(piece.y)];
+  return room.walls.find(
+    (r) => px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h && r.w < 400 && r.h < 400,
+  );
+}
+
+const SOLIDS = Object.values(ROOMS).flatMap((room) =>
+  furniturePieces(room).flatMap((piece) => {
+    const rect = rectOf(room, piece);
+    return rect === undefined ? [] : [{ room, piece, rect, name: `${room.key} ${piece.kind}` }];
+  }),
+);
+
+describe('the drawn solid furniture and its collision rects', () => {
+  it('finds the lounge solids this is about', () => {
+    const kinds = SOLIDS.filter((s) => s.room === LOUNGE_ROOM).map((s) => s.piece.kind);
+    for (const kind of ['sofa', 'armchair', 'coffee_table', 'counter', 'counter_v']) {
+      expect(kinds).toContain(kind);
+    }
+  });
+
+  it.each(SOLIDS)('draws the $name within its rect, give or take $OVERHANG', ({ piece, rect }) => {
+    const drawn = drawnFootprint(piece);
+    expect(drawn.x0).toBeGreaterThanOrEqual(metres(rect.x) - OVERHANG);
+    expect(drawn.x1).toBeLessThanOrEqual(metres(rect.x + rect.w) + OVERHANG);
+    expect(drawn.y0).toBeGreaterThanOrEqual(metres(rect.y) - OVERHANG);
+    expect(drawn.y1).toBeLessThanOrEqual(metres(rect.y + rect.h) + OVERHANG);
+  });
+
+  /**
+   * Walks a player into `rect` from the open floor off one of its sides (the middle, then along
+   * it, `gap` px away) and returns where the body ends; undefined when no start is clear.
+   */
+  function walkInto(room: Room, rect: Rect, side: 'N' | 'S' | 'E' | 'W'): PlayerState | undefined {
+    const dir = {
+      N: { x: 0, y: 1 },
+      S: { x: 0, y: -1 },
+      W: { x: 1, y: 0 },
+      E: { x: -1, y: 0 },
+    }[side];
+    const box = (p: { x: number; y: number }): boolean =>
+      [-1, 1].some((sx) =>
+        [-1, 1].some((sy) => hitsWall(room, p.x + sx * BODY_HALF, p.y + sy * BODY_HALF)),
+      );
+    for (const gap of [24, 16, BODY_HALF + 2]) {
+      for (const along of [0.5, 0.25, 0.75, 0.1, 0.9]) {
+        const start = {
+          N: { x: rect.x + rect.w * along, y: rect.y - gap },
+          S: { x: rect.x + rect.w * along, y: rect.y + rect.h + gap },
+          W: { x: rect.x - gap, y: rect.y + rect.h * along },
+          E: { x: rect.x + rect.w + gap, y: rect.y + rect.h * along },
+        }[side];
+        if (box(start)) continue;
+        let player: PlayerState = { ...createPlayer(room), ...start };
+        for (let i = 0; i < 120; i += 1) player = stepPlayer(player, dir, room, BODY_HALF);
+        return player;
+      }
+    }
+    return undefined;
+  }
+
+  it.each(SOLIDS)(
+    'keeps the body out of the drawn $name from every open side',
+    ({ room, piece, rect }) => {
+      const drawn = drawnFootprint(piece);
+      let walked = 0;
+      for (const side of ['N', 'S', 'E', 'W'] as const) {
+        const end = walkInto(room, rect, side);
+        if (end === undefined) continue;
+        walked += 1;
+        const [bx, by] = [metres(end.x), metres(end.y)];
+        const b = metres(BODY_HALF);
+        const [ox, oy] = [
+          Math.min(bx + b, drawn.x1) - Math.max(bx - b, drawn.x0),
+          Math.min(by + b, drawn.y1) - Math.max(by - b, drawn.y0),
+        ];
+        expect(Math.min(ox, oy), `${side} side`).toBeLessThanOrEqual(OVERHANG);
+      }
+      expect(walked).toBeGreaterThan(0);
+    },
+  );
+});
+
+/** The cells (2 px apart) of `room` a body of `half` reaches from the player's start, as a set of keys. */
+function reachable(room: Room, half: number): Set<string> {
+  const STEP = 2;
+  const free = (x: number, y: number): boolean =>
+    half === 0
+      ? !hitsWall(room, x, y)
+      : ![-1, 1].some((sx) => [-1, 1].some((sy) => hitsWall(room, x + sx * half, y + sy * half)));
+  const { x: sx, y: sy } = room.playerStart;
+  const seen = new Set<string>([`${String(sx)},${String(sy)}`]);
+  const queue: [number, number][] = [[sx, sy]];
+  while (queue.length > 0) {
+    const [x, y] = queue.pop() ?? [0, 0];
+    for (const [dx, dy] of [
+      [STEP, 0],
+      [-STEP, 0],
+      [0, STEP],
+      [0, -STEP],
+    ] as const) {
+      const key = `${String(x + dx)},${String(y + dy)}`;
+      if (seen.has(key) || !free(x + dx, y + dy)) continue;
+      seen.add(key);
+      queue.push([x + dx, y + dy]);
+    }
+  }
+  return seen;
+}
+
+describe('what the body can still reach', () => {
+  it.each(Object.values(ROOMS).map((room) => ({ room, name: room.key })))(
+    'uses every prop of the $name from somewhere the body stands that a point could',
+    ({ room }) => {
+      const point = [...reachable(room, 0)].map((k) => k.split(',').map(Number));
+      const body = [...reachable(room, BODY_HALF)].map((k) => k.split(',').map(Number));
+      const near = (cells: number[][], p: { x: number; y: number }, range: number): boolean =>
+        cells.some(([x = 0, y = 0]) => Math.hypot(x - p.x, y - p.y) <= range);
+      for (const prop of [...room.props, ...seatTargets(room.key, true)]) {
+        // The range is from the body's edge, a door's from its centre (nearestInteractable).
+        const slack = prop.wall === undefined ? BODY_HALF : 0;
+        if (near(point, prop, INTERACT_RANGE)) {
+          expect(near(body, prop, INTERACT_RANGE + slack), `${room.key}/${prop.key}`).toBe(true);
+        }
+      }
+    },
+  );
+});

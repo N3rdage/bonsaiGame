@@ -23,6 +23,8 @@ import {
   type PackModel,
   type PackPart,
 } from './packModels';
+import { AVATAR_SCALE } from './character';
+import { PLAYER_HEIGHT } from './meshes';
 import { SEAT_HEIGHT } from './seats';
 import { FLAT_THICKNESS, heightMetres, roomPlan3d } from './plan';
 import { treeStands } from './trees';
@@ -251,8 +253,10 @@ describe('the kitchen counter runs', () => {
     expect(HOMES.counter_v.sheet).toBe('spr_counter_v');
   });
 
-  it('stand as high as the 2D sheets: 20 px, 0.9375 m, and 0.625 m deep', () => {
-    expect(COUNTER_TOP).toBe(heightMetres(20));
+  it('stand at the feel height of #539, 0.66 m, 70% of the 2D sheets 20 px (0.9375 m), and 0.625 m deep', () => {
+    expect(COUNTER_TOP).toBe(0.66);
+    expect(COUNTER_TOP).toBeCloseTo(heightMetres(20) * AVATAR_SCALE, 1);
+    expect(COUNTER_TOP).toBeLessThan(PLAYER_HEIGHT * AVATAR_SCALE * 0.6);
     expect(COUNTER_DEPTH).toBe(0.625);
     for (const kind of RUN_KINDS) {
       expect(pieceOf(kind).h).toBe(COUNTER_TOP);
