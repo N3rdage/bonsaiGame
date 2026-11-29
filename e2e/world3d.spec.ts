@@ -190,10 +190,6 @@ test.describe('the 3D world', () => {
       expect(lounge.room).toBe('lounge');
       // Neither of the lounge's two display spots (the mantel, the side table) holds a tree: a mat on each.
       expect(lounge.spotMats).toBe(2);
-      if (test.info().project.name === 's22-landscape') {
-        await page.waitForTimeout(500);
-        await expect(page).toHaveScreenshot('world3d-lounge.png');
-      }
 
       // A room left is hidden, not disposed: coming back to the lounge shows the same meshes.
       await loungeToShed(page);

@@ -112,12 +112,23 @@ export async function throughDoor(page: Page, room: string): Promise<Crossing> {
 /**
  * From the shed floor: up into the top wall, then along it to the lounge door
  * and back (the return pass covers a release that carried past the door; it
- * does nothing while the door is in reach), and through it.
+ * does nothing while the door is in reach), and through it. In the 3D world,
+ * whose body the wall stops 20.86 px below the door (240, 56), just out of its
+ * 20 px reach: to the door's column and up into its doorway, which takes it.
  */
 export async function shedToLounge(page: Page): Promise<Crossing> {
-  await holdUntilAtMost(page, 'ArrowUp', 'y', 66 + (await bodyHalf(page)));
-  // From the shed's start the walk up is in line with the door, and the 3D world takes it.
-  if ((await hook(page)).room === 'lounge') return throughDoor(page, 'lounge');
+  if ((await bodyHalf(page)) > 0) {
+    if (Math.abs((await hook(page)).player.x - 240) > 2) await walkToColumn(page, 240);
+    const from = await hook(page);
+    await page.keyboard.down('ArrowUp');
+    try {
+      await page.waitForFunction(() => window.__bonsai?.room === 'lounge');
+    } finally {
+      await page.keyboard.up('ArrowUp');
+    }
+    return { from, to: await hook(page) };
+  }
+  await holdUntilAtMost(page, 'ArrowUp', 'y', 66);
   const fromLeft = (await hook(page)).player.x < 240;
   await holdUntilNear(page, fromLeft ? 'ArrowRight' : 'ArrowLeft', 'door_lounge');
   await holdUntilNear(page, fromLeft ? 'ArrowLeft' : 'ArrowRight', 'door_lounge');
