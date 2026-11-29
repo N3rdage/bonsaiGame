@@ -17,7 +17,7 @@ export interface Interactable {
   /** The instance origin, logical px. */
   readonly x: number;
   readonly y: number;
-  /** Set on a door: it is reached by `INTERACT_RANGE` from its centre, whatever the body (the 3D world's doorway strip takes it). */
+  /** Set on a door: it is reached from its centre, by `INTERACT_RANGE` and at most `DOOR_SLACK` more for a body (the 3D world's doorway strip takes it too). */
   readonly wall?: Wall;
   /** Set on a seat: the range is from the nearest point of this footprint (0 inside it), not from the origin. */
   readonly edge?: Rect;
@@ -36,10 +36,20 @@ function distanceTo(
 }
 
 /**
- * The nearest target in its own range of the player, or undefined: a target farther than its range is skipped, not the answer. `slack`, the 3D world's body
- * half-extent (move.ts `BODY_HALF`), is added to every target's range but a door's: the range is
- * from the body's edge there, since a wall or a piece of furniture stops its box that far short of
- * where the 2D player's point would stand (the mantel's spot is 22.6 px from the nearest stance).
+ * The most a door's range grows for the 3D body, logical px. The wall stops the body a
+ * half-extent short of a door (20 to 21 px from its centre), so with no slack a door is in reach
+ * from one spot at most; with this much it is in reach across a span of the wall. It stays under
+ * doors.ts `LANDING_MARGIN` (6), so a landing is still out of its door's reach and arriving never
+ * prompts to go straight back.
+ */
+export const DOOR_SLACK = 3;
+
+/**
+ * The nearest target in range of the player, or undefined: a target farther than the range is
+ * skipped, not the answer. `slack`, the 3D world's body half-extent (move.ts `BODY_HALF`), is added
+ * to a prop's range: the range is from the body's edge there, since a wall or a piece of furniture
+ * stops its box that far short of where the 2D player's point would stand (the mantel's spot is
+ * 22.6 px from the nearest stance). A door's range grows by `slack` up to `DOOR_SLACK`.
  * Distance is the prototype's own measure, `point_distance` between the two
  * instance origins: here the player's position (its feet) to the target's
  * origin (a prop's centre, a floor tree's pot base), or to a seat's `edge`.
@@ -53,7 +63,8 @@ export function nearestInteractable<T extends Interactable>(
   let bestDist = Infinity;
   for (const target of targets) {
     const dist = distanceTo(player, target);
-    const range = INTERACT_RANGE + (target.wall === undefined ? slack : 0);
+    const range =
+      INTERACT_RANGE + (target.wall === undefined ? slack : Math.min(slack, DOOR_SLACK));
     if (dist < bestDist && dist <= range) {
       best = target;
       bestDist = dist;

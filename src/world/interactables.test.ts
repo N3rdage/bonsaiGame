@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FRONT_GARDEN_ROOM, SHOP_VEHICLE_KEY } from './frontGardenRoom';
-import { INTERACT_RANGE, nearestInteractable, promptFor } from './interactables';
+import { DOOR_SLACK, INTERACT_RANGE, nearestInteractable, promptFor } from './interactables';
 import { LOUNGE_ROOM } from './loungeRoom';
 import { SHED_ROOM, type Prop } from './shedRoom';
 
@@ -56,20 +56,23 @@ describe('nearestInteractable with a body', () => {
   const prop = { key: 'p', prompt: 'Use', x: 100, y: 100 };
   const door = { ...prop, key: 'd', wall: 'N' as const };
 
-  it('adds the slack to a prop range, not a door range', () => {
+  it('adds the slack to a prop range, and to a door range up to DOOR_SLACK', () => {
     const player = { x: 100, y: 100 + INTERACT_RANGE + 5 };
     expect(nearestInteractable(player, [prop])).toBeUndefined();
     expect(nearestInteractable(player, [prop], 10)).toBe(prop);
     expect(nearestInteractable(player, [door], 10)).toBeUndefined();
-    expect(nearestInteractable({ x: 100, y: 100 + INTERACT_RANGE }, [door], 10)).toBe(door);
+    const atDoorSlack = { x: 100, y: 100 + INTERACT_RANGE + DOOR_SLACK };
+    expect(nearestInteractable(atDoorSlack, [door])).toBeUndefined();
+    expect(nearestInteractable(atDoorSlack, [door], 10)).toBe(door);
+    expect(nearestInteractable(atDoorSlack, [door], 1)).toBeUndefined();
   });
 
-  it('skips a nearer door out of its range for a prop in the body-extended range', () => {
-    // The door is 24 px off (past 20), the prop 28 px off (inside 20 + 10), the door nearer.
+  it('picks the nearer of a door and a prop, both in the body-extended range', () => {
     const player = { x: 100, y: 124 };
-    const nearDoor = { ...door, y: 100 };
-    const farProp = { ...prop, key: 'far', y: 96 };
-    expect(nearestInteractable(player, [nearDoor, farProp], 10)).toBe(farProp);
-    expect(nearestInteractable(player, [nearDoor, farProp])).toBeUndefined();
+    const nearDoor = { ...door, y: 108 };
+    const farProp = { ...prop, key: 'far', y: 100 };
+    expect(nearestInteractable(player, [nearDoor, farProp], 10)).toBe(nearDoor);
+    expect(nearestInteractable(player, [farProp, { ...nearDoor, y: 104 }], 10)?.key).toBe('d');
+    expect(nearestInteractable(player, [{ ...nearDoor, y: 99 }, farProp], 10)).toBe(farProp);
   });
 });
