@@ -1,0 +1,256 @@
+# What reaches the live site. After a merge to main:
+#   build -> staging -> the browser suite against staging -> production
+# The build goes to the Static Web App's `staging` environment first. The whole browser suite,
+# the long @walk tests included, then runs against that staging site, so what is tested is the
+# build that is about to go live, through the real host. Only when every part of the suite
+# passes is the same build deployed to production. When it fails, production keeps the build it
+# has, staging keeps the failing one for anyone to look at, and this run is red: an orchestrator
+# session reads the latest result of this workflow when it starts and fixes a failure first.
+#
+# Nothing here blocks a pull request. The time the suite takes on the runners' software GL is
+# spent after the merge, not before it and not in anyone's working session.
+#
+# Jobs and secrets (security audit 2026-11-14): `build` and `ui` run npm, which executes
+# third-party package code, and hold no secret. `staging` and `production` hold the deploy token
+# and never run npm: each downloads the built files and hands the token to the one deploy step.
+# Skips the deploys cleanly when AZURE_STATIC_WEB_APPS_API_TOKEN is not set.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    # Text-only pushes cannot change the built game.
+    paths-ignore:
+      - 'blog/**'
+      - 'docs/**'
+      - 'archive/**'
+      - '.claude-memory/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time: staging must not be replaced while the suite is reading it. A run
+# already going finishes; of the runs waiting behind it GitHub keeps only the newest, which
+# carries every merge before it.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build (no secrets)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Hand the built site to the later jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: site
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  staging:
+    name: Deploy to staging
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      deployed: ${{ steps.token.outputs.present }}
+      url: ${{ steps.deploy.outputs.static_web_app_url }}
+    steps:
+      - name: Fetch the built site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: site
+          path: dist
+
+      - name: Is a deploy token configured?
+        id: token
+        env:
+          SWA_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+        run: |
+          if [ -n "$SWA_TOKEN" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Deploy
+        id: deploy
+        if: steps.token.outputs.present == 'true'
+        uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1 branch head; the v1 tag does not declare skip_api_build
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: upload
+          app_location: dist
+          output_location: ''
+          skip_app_build: true
+          skip_api_build: true
+          deployment_environment: staging
+
+      - name: Wait until staging serves this build
+        if: steps.token.outputs.present == 'true'
+        env:
+          STAGING_URL: ${{ steps.deploy.outputs.static_web_app_url }}
+        run: |
+          # The suite must not run against the build staging held before. Every build's
+          # index.html names its own hashed files, so staging is serving this build when its
+          # front page is byte for byte the one just uploaded.
+          if [ -z "$STAGING_URL" ]; then
+            echo "::error::The deploy step reported no staging address."
+            exit 1
+          fi
+          for attempt in $(seq 1 30); do
+            if curl -fsS --compressed --max-time 20 "$STAGING_URL/?release=$GITHUB_RUN_ID-$attempt" -o served.html \
+              && cmp -s served.html dist/index.html; then
+              echo "Staging is serving this build (attempt $attempt)."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::After five minutes staging is still not serving this build's front page. Nothing was tested and production is unchanged."
+          exit 1
+
+      - name: Deploy skipped
+        if: steps.token.outputs.present != 'true'
+        run: echo "AZURE_STATIC_WEB_APPS_API_TOKEN not set; build verified, nothing deployed."
+
+  ui:
+    name: Browser tests on staging (${{ matrix.name }})
+    needs: staging
+    if: needs.staging.outputs.deployed == 'true'
+    runs-on: ubuntu-latest
+    # A hang guard for the job, set well above the slowest honest run. The tests' own limits
+    # are in playwright.config.ts.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: chromium 1 of 2
+            args: --project=chromium --shard=1/2 --grep-invert @walk
+          - name: chromium 2 of 2
+            args: --project=chromium --shard=2/2 --grep-invert @walk
+          - name: s22-landscape 1 of 3
+            args: --project=s22-landscape --shard=1/3 --grep-invert @walk
+          - name: s22-landscape 2 of 3
+            args: --project=s22-landscape --shard=2/3 --grep-invert @walk
+          - name: s22-landscape 3 of 3
+            args: --project=s22-landscape --shard=3/3 --grep-invert @walk
+          # The two portrait projects run only the rotate prompt's tests.
+          - name: portrait
+            args: --project=mobile --project=s22-portrait --grep-invert @walk
+          # The whole loop in one long test. --no-deps: the config makes it wait for the other
+          # four projects so it never shares a machine with them; here it has its own.
+          - name: parity
+            args: --project=s22-landscape-parity --no-deps
+          # The tests tagged @walk: long walks paced by real frames.
+          # --pass-with-no-tests: a project with no @walk test is a pass, not an error.
+          - name: walks, chromium
+            args: --project=chromium --grep @walk --pass-with-no-tests
+          # One worker: this is the only project that takes the 3D walk screenshots, and on the
+          # runner's software GL two workers starve each other until a capture overruns its
+          # limit. Alone, a frame takes about half as long and the captures fit.
+          - name: walks, s22-landscape
+            args: --project=s22-landscape --workers=1 --grep @walk --pass-with-no-tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # A few tests read the built files themselves; they get the same build staging serves.
+      - name: Fetch the built site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: site
+          path: dist
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        env:
+          E2E_BASE_URL: ${{ needs.staging.outputs.url }}
+          E2E_ARGS: ${{ matrix.args }}
+        # Unquoted on purpose: the value is this file's own matrix entry, several arguments.
+        run: |
+          # Without the address the suite would quietly test a local preview and pass.
+          if [ -z "$E2E_BASE_URL" ]; then
+            echo "::error::No staging address reached this job, so there is nothing to test."
+            exit 1
+          fi
+          npm run test:e2e -- $E2E_ARGS
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: playwright-report-${{ strategy.job-index }}
+          path: playwright-report/
+          retention-days: 7
+
+  production:
+    name: Deploy to production
+    # Only the build the whole suite passed on, and only from main.
+    needs: [staging, ui]
+    if: github.ref == 'refs/heads/main' && needs.staging.outputs.deployed == 'true' && needs.ui.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch the built site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: site
+          path: dist
+
+      - name: Deploy
+        uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1 branch head; the v1 tag does not declare skip_api_build
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: upload
+          app_location: dist
+          output_location: ''
+          skip_app_build: true
+          skip_api_build: true
+
+  held:
+    name: Production keeps its build
+    # Says so in one place when the suite did not pass, so the red run explains itself.
+    needs: [staging, ui]
+    if: always() && needs.staging.outputs.deployed == 'true' && needs.ui.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Explain
+        env:
+          STAGING_URL: ${{ needs.staging.outputs.url }}
+          UI: ${{ needs.ui.result }}
+        run: |
+          echo "::error::The browser suite on staging ended as '$UI'. Production was not changed."
+          {
+            echo "## Production keeps its build"
+            echo ""
+            echo "The browser suite on staging ended as \`$UI\`, so this build was not deployed to production."
+            echo "Staging still serves it: $STAGING_URL"
+            echo "The failed jobs above name the tests; each has a Playwright report attached."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1

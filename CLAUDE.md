@@ -25,21 +25,21 @@ A controlling agent builds this game on a schedule, with Drew reviewing PRs and 
 
 ## Build / run / test
 
-Node 22 (`.nvmrc`). All gates run locally and in CI (`.github/workflows/ci.yml`); a PR is not reviewable until they are green.
+Node 22 (`.nvmrc`). The gates of `npm run check` run locally and in CI (`.github/workflows/ci.yml`); a PR is not reviewable until they are green. The browser suite is not one of them: it runs after a merge, against staging (`.github/workflows/release.yml`).
 
 ```
 npm ci
 npm run dev            # Vite dev server
 npm run check          # lint + format:check + typecheck + unit tests + build
-npm run build && npm run test:e2e   # Playwright against the production build
+npm run build && npm run test:e2e -- <one spec or test>   # Playwright against the production build
 ```
 
 - `npm run lint` is ESLint with typescript-eslint's strict type-checked configs. Fix the code, not the rule, unless the rule is wrong for the whole project, in which case change it in its own PR with the reasoning.
 - `npm run test` is Vitest. Unit tests sit beside the code as `*.test.ts`. The simulation under `src/sim/` is pure TypeScript with no Phaser import, so it is fully unit-testable; keep it that way.
-- `npm run test:e2e` is Playwright. Browser tests read game state through `window.__bonsai`, a small read-only test hook published by scenes (typed in `src/vite-env.d.ts`). Extend it additively when a test needs to see something; never scrape pixels.
+- `npm run test:e2e` is Playwright. Browser tests read game state through `window.__bonsai`, a small read-only test hook published by scenes (typed in `src/vite-env.d.ts`). Extend it additively when a test needs to see something; never scrape pixels. Locally, run the one spec or test you are working on, never the whole suite: on a machine without a graphics card the 3D tests are slow enough that the full suite takes longer than a working session should give it. `E2E_BASE_URL` points the suite at a site that is already served, with no local preview server.
 - `npm run test:e2e:alt` when 4173 is held by a stale preview server: the same suite through `playwright.alt.config.ts`, which imports the main config and moves only the port to 4174 (the orchestrator sandbox refuses an `E2E_PORT=4174` prefix; humans may still use it on `npm run test:e2e`). Default 4173; CI uses the default.
 - The build must stay installable: the PWA manifest and service worker are configured in `vite.config.ts`. The e2e suite checks both.
-- Deploys: `.github/workflows/deploy-swa.yml` pushes `main` to Azure Static Web Apps and gives every PR a preview URL. It skips cleanly without the deploy token. It builds in one job with no secrets and deploys in a second that never runs npm, so package code cannot read the deploy token.
+- Releases: after a merge, `.github/workflows/release.yml` builds `main`, deploys it to the Static Web App's `staging` environment, runs the whole browser suite against staging (the long `@walk` tests included), and deploys the same build to production only if the suite passes. A red Release run means production is still on the build before it; fixing it comes before new work. `.github/workflows/deploy-swa.yml` gives every PR a preview URL. Both skip cleanly without the deploy token, and in both the jobs that run npm hold no secret while the jobs that hold the deploy token never run npm, so package code cannot read it.
 
 ## Layout
 
