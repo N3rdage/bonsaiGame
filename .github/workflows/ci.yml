@@ -14,8 +14,8 @@ concurrency:
 
 # The checks a pull request must pass: `changes` looks at which files the change touches,
 # `static` lints, typechecks, runs the unit tests and builds, and `checks` is the single
-# required check. No browser test runs here. The browser suite runs after a merge, against the
-# staging deployment, in release.yml, and a build goes live only when it passes there.
+# required check. No browser test runs here. After a merge, release.yml plays the game on the
+# staging deployment, and a build goes live only when that passes.
 #
 # What runs for what (the rules are in the `changes` job, and anything they do not name runs):
 #   - text and repository housekeeping only (the blog, docs, Markdown, the archive, files under
@@ -105,7 +105,7 @@ jobs:
 
   checks:
     # The required check: its name must not change without changing the ruleset. The name says
-    # e2e, but no browser test runs here; the browser suite is release.yml's.
+    # e2e, but no browser test runs here; the playthrough on staging is release.yml's.
     name: Lint, typecheck, test, build, e2e
     needs: [changes, static]
     if: always()

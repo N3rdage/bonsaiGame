@@ -23,9 +23,10 @@ if (!Number.isInteger(port) || port <= 0) {
   throw new Error(`E2E_PORT must be a positive integer, got "${process.env.E2E_PORT ?? ''}"`);
 }
 
-// E2E_BASE_URL points the suite at a site that is already being served: the release workflow
-// sets it to the staging deployment for its smoke set, so those tests go through the real
-// host. With it set, no preview server is started here and E2E_PORT is not used.
+// E2E_BASE_URL points a run at a site that is already being served: the release workflow
+// sets it to the staging deployment, so its playthrough goes through the real host. With it
+// set, no preview server is started here, E2E_PORT is not used, and every test is recorded
+// on video, so a release can be watched afterwards.
 const external = process.env.E2E_BASE_URL;
 const served = external !== undefined && external !== '';
 const baseURL = served ? external : `http://localhost:${String(port)}`;
@@ -35,9 +36,9 @@ const PARITY = /parity\.spec\.ts$/;
 // The rotate prompt's tests, the only ones a phone held in portrait can run.
 const ORIENTATION = /orientation\.spec\.ts$/;
 
-// Runs against the production build so what is tested is what gets deployed: the build in
-// `dist/` behind a preview server (`npm run build && npm run test:e2e`), locally and in the
-// release workflow alike.
+// Runs against the production build so what is tested is what gets deployed: locally the
+// build in `dist/` behind a preview server (`npm run build && npm run test:e2e`), in the
+// release workflow the same build as staging serves it.
 export default defineConfig<RouteOptions>({
   testDir: './e2e',
   fullyParallel: true,
@@ -74,6 +75,7 @@ export default defineConfig<RouteOptions>({
     baseURL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    video: served ? 'on' : 'off',
   },
   ...(served
     ? {}

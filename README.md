@@ -33,7 +33,7 @@ npm run check       # lint, format, typecheck, unit tests, build
 npm run test:e2e    # browser tests against the production build (run npm run build first)
 ```
 
-Every pull request runs `npm run check` in CI and deploys a preview to Azure Static Web Apps. After a merge the build goes to a staging copy of the site, the browser tests run on that build, and it reaches the live site only if they pass.
+Every pull request runs `npm run check` in CI and deploys a preview to Azure Static Web Apps. After a merge the build goes to a staging copy of the site, a browser plays the game through there, and the build reaches the live site only if that passes.
 
 The title screen's corner shows which build you are playing, for example `v2026.11.10.142 (6d2152e)`: the UTC date of the commit it was built from, the CI run number (`0` for a local build) and the short commit SHA; tap it to open that commit on GitHub.
 
