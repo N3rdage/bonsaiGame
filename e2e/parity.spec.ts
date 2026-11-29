@@ -227,7 +227,13 @@ test.describe('the playthrough', () => {
 
     // Leaves: in the lounge at the mantel, Granny's displayed there.
     await test.step("display Granny's juniper on the lounge's mantel", async () => {
-      await walkToRow(page, 100);
+      // East of the armchair (x 276..300) and the lamp, down below both, west to
+      // the mantel column x 240 and up it: the band of rows between the chair and
+      // the fireplace is narrower than one frame's step, so no walk runs along it.
+      // The landing varies by a few px; the walk east stops at most 6.25 px past
+      // x 316, so the body (BODY_HALF 11.75) stays clear of the hallway door at x 336.
+      if ((await hook(page)).player.x < 316) await walkToColumn(page, 316);
+      await walkToRow(page, 172);
       await walkToColumn(page, 240);
       await toLoungePedestal(page, 1);
       await placeTree(page);
