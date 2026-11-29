@@ -109,6 +109,22 @@ export async function throughDoor(page: Page, room: string): Promise<Crossing> {
   return { from, to: await hook(page) };
 }
 
+/** In the 3D world: holds `arrow` into the doorway ahead, which takes the body through, until the world shows `room`. */
+async function intoDoorway(
+  page: Page,
+  arrow: 'ArrowUp' | 'ArrowDown',
+  room: string,
+): Promise<Crossing> {
+  const from = await hook(page);
+  await page.keyboard.down(arrow);
+  try {
+    await page.waitForFunction((r) => window.__bonsai?.room === r, room);
+  } finally {
+    await page.keyboard.up(arrow);
+  }
+  return { from, to: await hook(page) };
+}
+
 /**
  * From the shed floor: up into the top wall, then along it to the lounge door
  * and back (the return pass covers a release that carried past the door; it
@@ -119,14 +135,7 @@ export async function throughDoor(page: Page, room: string): Promise<Crossing> {
 export async function shedToLounge(page: Page): Promise<Crossing> {
   if ((await bodyHalf(page)) > 0) {
     if (Math.abs((await hook(page)).player.x - 240) > 2) await walkToColumn(page, 240);
-    const from = await hook(page);
-    await page.keyboard.down('ArrowUp');
-    try {
-      await page.waitForFunction(() => window.__bonsai?.room === 'lounge');
-    } finally {
-      await page.keyboard.up('ArrowUp');
-    }
-    return { from, to: await hook(page) };
+    return intoDoorway(page, 'ArrowUp', 'lounge');
   }
   await holdUntilAtMost(page, 'ArrowUp', 'y', 66);
   const fromLeft = (await hook(page)).player.x < 240;
@@ -176,8 +185,11 @@ export async function studyToHallway(page: Page): Promise<Crossing> {
  * From a hallway landing, the study door's (270, 176) or the front door's
  * (240, 162): west into its left wall at x 192.5 (the front door never in
  * reach on the way), its lounge door (184, 176) in reach, and into the lounge.
+ * In the 3D world, whose body the wall stops 11 px further east, out of the
+ * door's reach from the front door's row: to the door's row y 176 first.
  */
 export async function hallwayToLounge(page: Page): Promise<Crossing> {
+  if ((await bodyHalf(page)) > 0) await walkToRow(page, 176);
   await holdUntilNear(page, 'ArrowLeft', 'door_lounge');
   return throughDoor(page, 'lounge');
 }
@@ -193,6 +205,10 @@ export async function loungeToShed(page: Page): Promise<Crossing> {
   if ((await bodyHalf(page)) > 0) {
     // The 3D world's body stops over the bottom wall at y 197.14, never reaching row 200, and
     // barely inside the door's reach: down the door's column into its doorway, which takes it.
+    // From the hallway's landing the body stands over the armchair (x 276..300, y 112..136),
+    // so it first steps east to the landing's column x 318, clear of the chair and the block.
+    const { x, y } = (await hook(page)).player;
+    if (y < 112 && x > 264) await walkToColumn(page, 318);
     await walkToRow(page, 180);
     await walkToColumn(page, 240);
     await page.keyboard.down('ArrowDown');
@@ -274,8 +290,17 @@ export async function gardenToShed(page: Page): Promise<Crossing> {
   return throughDoor(page, 'shed');
 }
 
-/** From the shed's start: down to the row y 200, in reach of the garden door in the bottom wall, and through it. */
+/**
+ * From the shed's start: down to the row y 200, in reach of the garden door in
+ * the bottom wall, and through it. In the 3D world, whose body the wall stops
+ * short of that row away from the doorway: from anywhere on the shed floor, to
+ * the door's column x 240 and down into its doorway, which takes it.
+ */
 export async function shedToGarden(page: Page): Promise<Crossing> {
+  if ((await bodyHalf(page)) > 0) {
+    if (Math.abs((await hook(page)).player.x - 240) > 2) await walkToColumn(page, 240);
+    return intoDoorway(page, 'ArrowDown', 'garden');
+  }
   await walkTo(page, 200, 'left', 'door');
   return throughDoor(page, 'garden');
 }
@@ -398,15 +423,28 @@ export async function openShop(page: Page): Promise<void> {
 }
 
 /**
- * From the bicycle's side in the front garden, back to the shed's start:
- * right along the lawn to the front door's x 336 (at most 6.25 px past it),
- * down into the house's front face and in, across the hallway to the lounge
- * door and through the lounge to the shed door, landing at (240, 82).
+ * From the bicycle's side in the front garden into the lounge: right along the
+ * lawn to the front door's x 336 (at most 6.25 px past it), down into the
+ * house's front face and in, and across the hallway to the lounge door,
+ * landing at the lounge's hallway landing (318, 96).
  */
+export async function bicycleToLounge(page: Page): Promise<Crossing> {
+  if ((await bodyHalf(page)) > 0) {
+    // In the 3D world the bicycle's prompt can win over the door's beside its
+    // doorway, so the door may never be the one in reach: to its column and
+    // down into the doorway, which takes it.
+    await walkToColumn(page, 336);
+    await intoDoorway(page, 'ArrowDown', 'hallway');
+  } else {
+    await holdUntilAtLeast(page, 'ArrowRight', 'x', 336);
+    await holdUntilNear(page, 'ArrowDown', 'door_house');
+    await throughDoor(page, 'hallway');
+  }
+  return hallwayToLounge(page);
+}
+
+/** From the bicycle's side in the front garden back to the shed's start, through the lounge (bicycleToLounge), landing at (240, 82). */
 export async function bicycleToShed(page: Page): Promise<Crossing> {
-  await holdUntilAtLeast(page, 'ArrowRight', 'x', 336);
-  await holdUntilNear(page, 'ArrowDown', 'door_house');
-  await throughDoor(page, 'hallway');
-  await hallwayToLounge(page);
+  await bicycleToLounge(page);
   return loungeToShed(page);
 }

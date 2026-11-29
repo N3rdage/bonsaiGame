@@ -1,144 +1,273 @@
+import type { Page } from '@playwright/test';
 import {
-  bootWorld,
   closePanel,
   closeViewer,
   collectErrors,
   continueGame,
   expect,
+  holdUntilNear,
   hook,
   inspectorAction,
   interact,
   openInspector,
+  openSettingsFromTitle,
   pickUpTree,
   placeTree,
   pressHotspot,
   saveGame,
   setMode,
+  startNewGame,
   tapControl,
   test,
+  toTitle,
   walkTo,
+  walkToColumn,
+  walkToRow,
 } from './drive';
-import {
-  bicycleToShed,
-  gardenToShed,
-  openShop,
-  shedToLounge,
-  throughDoor,
-  toLoungePedestal,
-} from './rooms';
+import { bicycleToLounge, gardenToShed, openShop, shedToGarden, toLoungePedestal } from './rooms';
 
-// Epic #8's acceptance: the whole loop in one flow on the phone profile, walking
-// on the arrow keys and taking every action by tap. It runs in the
-// `s22-landscape-parity` project only (playwright.config.ts), after the four
-// per-step projects; they cover the same actions one step at a time.
-// Shed: floor spot 0 (170, 160), workbench (125, 90), planting table
-// (165, 90), door (240, 216) in the bottom wall to the garden
-// at (80, 274); garden: juniper (80, 472) straight down from there, door
-// (80, 248) in the shed's south face back to (240, 190); the lounge's mantel
-// through the shed's top door (rooms.ts).
+// The playthrough: one browser and one game, played by touch on the phone in
+// landscape (`s22-landscape-parity`, playwright.config.ts) as a demonstration
+// someone could watch. After every merge the release runs it against staging
+// (.github/workflows/release.yml), and production takes the build only if it
+// passes. Each stretch is a named step, so the report and the video read as a
+// list of what was shown and the first failure names itself; each step asserts
+// through `window.__bonsai`, right after doing it, that the thing took effect.
+// It compares no screenshots: it looks for function, not pixels.
+//
+// Splicing in a new feature: put its step where it fits the flow of play, or
+// at the end, starting from the state the run has reached. Every step's
+// comment ends with the state it leaves behind (`Leaves:`), so a new step can
+// start from there without replaying anything. No step may start a fresh game
+// or a fresh browser; a check that needs one belongs in its area's spec.
+//
+// Places (rooms.ts has the full plan): shed floor spot 0 (170, 160), workbench
+// (125, 90), planting table (165, 90), garden door (240, 216) in the bottom
+// wall, landing in the garden at (80, 274); the garden's juniper (80, 472)
+// straight down from there; the lounge's mantel (240, 77) on the fireplace
+// (x 224..256, y 64..88), reached from the hallway door's landing along the row
+// y 100, where the 3D body passes between the fireplace and the armchair below
+// it (y 112), and up into the fireplace.
 
-test.describe('parity', () => {
-  test('plays the loop from a new game through save, reload and Continue', async ({ page }) => {
+/**
+ * Waits for `predicate` in the page, failing with what was expected and where
+ * the game is. The limit is the config's hang guard for `expect` (60 s), so a
+ * wait that cannot succeed reports itself instead of running out the test's.
+ */
+async function until(page: Page, expected: string, predicate: () => boolean): Promise<void> {
+  try {
+    await page.waitForFunction(predicate, undefined, { timeout: 60_000 });
+  } catch {
+    const h = await hook(page);
+    throw new Error(
+      `Expected ${expected}; the game shows room '${h.room}', panel '${h.panel}', toast '${h.toast}'.`,
+    );
+  }
+}
+
+/**
+ * From anywhere on the shed floor below the tables, to the front of the one at
+ * column `x` (workbench 125, planting table 165): to the row y 122, clear of
+ * both, along to its column and up until it is in reach. The 3D body cannot
+ * slide along their faces as the 2D point can, since both tables are solid.
+ */
+async function toShedTable(page: Page, x: number, key: string): Promise<void> {
+  await walkToRow(page, 122);
+  await walkToColumn(page, x);
+  await holdUntilNear(page, 'ArrowUp', key);
+}
+
+test.describe('the playthrough', () => {
+  test('plays a new game in the 3D world through save, reload and Continue', async ({ page }) => {
     const errors = collectErrors(page);
-    await bootWorld(page);
 
-    // Water Granny's juniper and skip a week (4 fertiliser) in its inspector.
-    await walkTo(page, 160, 'left', 'tree:0');
-    await openInspector(page);
-    await inspectorAction(page, 'water');
-    await page.waitForFunction(() => window.__bonsai?.inspected?.waterLevel === 100);
-    const young = (await hook(page)).inspected;
-    await inspectorAction(page, 'skip');
-    await page.waitForFunction(() => window.__bonsai?.inventory.fertilizer === 46);
-    let h = await hook(page);
-    expect(h.inspected?.ageDays).toBe((young?.ageDays ?? NaN) + 7);
-    expect(h.tutorialStep).toBe(2);
+    // Leaves: a new game in slot 1, standing in the shed in the 3D world,
+    // Granny's juniper on the floor, $100, the tutorial at its first step.
+    await test.step('turn on the 3D world in Settings and start a new game', async () => {
+      await toTitle(page);
+      await openSettingsFromTitle(page);
+      await tapControl(page, 'panel-world3d');
+      await until(
+        page,
+        'the 3D world switched on in Settings',
+        () => window.__bonsai?.settings.world3d === true,
+      );
+      await closePanel(page);
+      await until(page, 'the Settings panel closed', () => window.__bonsai?.panel === '');
+      await startNewGame(page);
+      await until(
+        page,
+        'a new game drawing the shed in 3D',
+        () =>
+          window.__bonsai?.ready === true &&
+          window.__bonsai.scene === 'world' &&
+          window.__bonsai.world3d?.on === true &&
+          window.__bonsai.world3d.room === 'shed',
+      );
+      const h = await hook(page);
+      expect(h.money, 'a new game starts with $100').toBe(100);
+      expect(h.activeSlot, 'a new game plays in slot 1').toBe(1);
+    });
 
-    // View it in 3D and wire branch 1.
-    await inspectorAction(page, 'view');
-    await page.waitForFunction(
-      () => window.__bonsai?.viewer?.open === true && window.__bonsai.viewer.renders >= 1,
-    );
-    await setMode(page, 'wire');
-    await page.waitForFunction(
-      () => window.__bonsai?.viewer?.mode === 'wire' && window.__bonsai.viewer.hotspots.length > 0,
-    );
-    await pressHotspot(page, 'branch', 1);
-    await page.waitForFunction(() => window.__bonsai?.viewer?.bends[1]?.wired === true);
-    expect((await hook(page)).viewer?.wireStock).toBe(9);
-    await closeViewer(page);
-    await page.waitForFunction(() => window.__bonsai?.viewer?.open === false);
-    h = await hook(page);
-    expect([h.inventory.wire, h.tutorialStep]).toEqual([9, 3]);
+    // Leaves: Granny's inspector open, the tree watered and a week older,
+    // 46 fertiliser, the tutorial at step 2.
+    await test.step("water Granny's juniper and skip a week in its inspector", async () => {
+      await walkTo(page, 160, 'left', 'tree:0');
+      await openInspector(page);
+      await inspectorAction(page, 'water');
+      await until(
+        page,
+        'the tree watered to 100',
+        () => window.__bonsai?.inspected?.waterLevel === 100,
+      );
+      const young = (await hook(page)).inspected;
+      await inspectorAction(page, 'skip');
+      await until(
+        page,
+        'a week of fertiliser used (46 left)',
+        () => window.__bonsai?.inventory.fertilizer === 46,
+      );
+      const h = await hook(page);
+      expect(h.inspected?.ageDays, 'skipping a week ages the tree seven days').toBe(
+        (young?.ageDays ?? NaN) + 7,
+      );
+      expect(h.tutorialStep, 'the tutorial moves on to wiring').toBe(2);
+    });
 
-    // Carry it while the shed's work is done; it goes on the lounge's mantel last.
-    await pickUpTree(page);
-    expect((await hook(page)).carrying).toBe("Granny's");
+    // Leaves: the viewer closed, branch 1 wired, 9 wire, the tutorial at step 3.
+    await test.step('view the tree in 3D and wire a branch', async () => {
+      await inspectorAction(page, 'view');
+      await until(
+        page,
+        'the tree viewer open and drawn',
+        () => window.__bonsai?.viewer?.open === true && window.__bonsai.viewer.renders >= 1,
+      );
+      await setMode(page, 'wire');
+      await until(
+        page,
+        'the viewer in wire mode with branches to tap',
+        () =>
+          window.__bonsai?.viewer?.mode === 'wire' && window.__bonsai.viewer.hotspots.length > 0,
+      );
+      await pressHotspot(page, 'branch', 1);
+      await until(page, 'branch 1 wired', () => window.__bonsai?.viewer?.bends[1]?.wired === true);
+      expect((await hook(page)).viewer?.wireStock, 'wiring uses one coil').toBe(9);
+      await closeViewer(page);
+      await until(page, 'the viewer closed', () => window.__bonsai?.viewer?.open === false);
+      const h = await hook(page);
+      expect([h.inventory.wire, h.tutorialStep], 'wire left and the tutorial step').toEqual([9, 3]);
+    });
 
-    // Take a cutting from the garden's juniper.
-    await walkTo(page, 200, 'right', 'door');
-    await throughDoor(page, 'garden');
-    await walkTo(page, 469, 'right', 'source_juniper');
-    await interact(page);
-    await page.waitForFunction(() => window.__bonsai?.inventory.cutting_juniper === 1);
-    await gardenToShed(page);
+    // Leaves: the player in the shed carrying Granny's.
+    await test.step("pick up Granny's juniper to carry it", async () => {
+      await pickUpTree(page);
+      expect((await hook(page)).carrying, "the player carries Granny's").toBe("Granny's");
+    });
 
-    // Make a pot at the workbench, then plant the cutting at the planting table.
-    await walkTo(page, 90, 'left', 'workbench');
-    await interact(page);
-    await page.waitForFunction(() => window.__bonsai?.inventory.pot === 3);
-    await walkTo(page, 90, 'right', 'planting_table');
-    await interact(page);
-    await page.waitForFunction(() => window.__bonsai?.panel === 'plant');
-    await tapControl(page, 'panel-select-juniper');
-    await page.waitForFunction(
-      () => window.__bonsai?.controls.some((c) => c.id === 'panel-plant') === true,
-    );
-    await tapControl(page, 'panel-plant');
-    await page.waitForFunction(() => window.__bonsai?.panel === '');
-    h = await hook(page);
-    expect(h.treeLocations).toEqual([
-      { id: 0, name: "Granny's", location: 'inventory' },
-      { id: 1, name: 'New Juniper', location: 'shed' },
-    ]);
-    expect([h.inventory.clay, h.inventory.pot, h.inventory.cutting_juniper]).toEqual([4, 2, 0]);
-    expect(h.tutorialStep).toBe(-1);
+    // Leaves: back in the shed at the garden door's landing, one juniper cutting.
+    await test.step("take a cutting from the garden's juniper", async () => {
+      await shedToGarden(page);
+      await walkTo(page, 469, 'right', 'source_juniper');
+      await interact(page);
+      await until(
+        page,
+        'one juniper cutting in the inventory',
+        () => window.__bonsai?.inventory.cutting_juniper === 1,
+      );
+      await gardenToShed(page);
+    });
 
-    // Buy fertiliser at the shop: out the front door to the bicycle, and back to the shed.
-    await openShop(page);
-    expect((await hook(page)).money).toBe(100);
-    await tapControl(page, 'panel-buy-fertilizer');
-    await page.waitForFunction(() => window.__bonsai?.money === 90);
-    await closePanel(page);
-    await page.waitForFunction(() => window.__bonsai?.panel === '');
-    await bicycleToShed(page);
+    // Leaves: in the shed at the planting table, a New Juniper on the shed's
+    // floor, 4 clay, 2 pots, no cutting, the tutorial finished.
+    await test.step('make a pot at the workbench and plant the cutting', async () => {
+      await toShedTable(page, 125, 'workbench');
+      await interact(page);
+      await until(
+        page,
+        'a third pot made at the workbench',
+        () => window.__bonsai?.inventory.pot === 3,
+      );
+      await toShedTable(page, 165, 'planting_table');
+      await interact(page);
+      await until(
+        page,
+        "the planting table's Plant panel open",
+        () => window.__bonsai?.panel === 'plant',
+      );
+      await tapControl(page, 'panel-select-juniper');
+      await until(
+        page,
+        'the Plant button offered',
+        () => window.__bonsai?.controls.some((c) => c.id === 'panel-plant') === true,
+      );
+      await tapControl(page, 'panel-plant');
+      await until(page, 'the Plant panel closed', () => window.__bonsai?.panel === '');
+      const h = await hook(page);
+      expect(h.treeLocations, "Granny's carried, the new juniper in the shed").toEqual([
+        { id: 0, name: "Granny's", location: 'inventory' },
+        { id: 1, name: 'New Juniper', location: 'shed' },
+      ]);
+      expect(
+        [h.inventory.clay, h.inventory.pot, h.inventory.cutting_juniper],
+        'clay, pots and cuttings after the pot and the planting',
+      ).toEqual([4, 2, 0]);
+      expect(h.tutorialStep, 'the tutorial is finished').toBe(-1);
+    });
 
-    // Display Granny's juniper on the lounge's mantel.
-    await shedToLounge(page);
-    await toLoungePedestal(page, 1);
-    await placeTree(page);
-    const saved = await hook(page);
-    expect(saved.treeLocations).toEqual([
-      { id: 0, name: "Granny's", location: 'displayed:lounge_mantel' },
-      { id: 1, name: 'New Juniper', location: 'shed' },
-    ]);
-    expect(saved.inventory.fertilizer).toBe(47);
+    // Leaves: in the lounge at the hallway door's landing (318, 96), $90, 47 fertiliser.
+    await test.step('buy fertiliser at the shop on the bicycle, and come in by the front door', async () => {
+      await openShop(page);
+      expect((await hook(page)).money, 'money before buying').toBe(100);
+      await tapControl(page, 'panel-buy-fertilizer');
+      await until(page, 'fertiliser bought for $10', () => window.__bonsai?.money === 90);
+      await closePanel(page);
+      await until(page, 'the shop closed', () => window.__bonsai?.panel === '');
+      await bicycleToLounge(page);
+    });
 
-    // Save, reload the page and Continue: the same game comes back.
-    await saveGame(page);
-    await page.waitForFunction(() => window.__bonsai?.toast === 'Saved to slot 1');
-    await page.reload();
-    await page.waitForFunction(() => window.__bonsai?.scene === 'title');
-    await continueGame(page);
-    await page.waitForFunction(
-      () => window.__bonsai?.ready === true && window.__bonsai.scene === 'world',
-    );
-    const loaded = await hook(page);
-    expect(loaded.treeLocations).toEqual(saved.treeLocations);
-    expect(loaded.inventory).toEqual(saved.inventory);
-    expect(loaded.money).toBe(saved.money);
-    expect(loaded.day).toBe(saved.day);
-    expect(loaded.activeSlot).toBe(1);
-    expect(errors).toEqual([]);
+    // Leaves: in the lounge at the mantel, Granny's displayed there.
+    await test.step("display Granny's juniper on the lounge's mantel", async () => {
+      await walkToRow(page, 100);
+      await walkToColumn(page, 240);
+      await toLoungePedestal(page, 1);
+      await placeTree(page);
+      const h = await hook(page);
+      expect(h.treeLocations, "Granny's on the mantel, the new juniper in the shed").toEqual([
+        { id: 0, name: "Granny's", location: 'displayed:lounge_mantel' },
+        { id: 1, name: 'New Juniper', location: 'shed' },
+      ]);
+      expect(h.inventory.fertilizer, 'fertiliser after the purchase').toBe(47);
+    });
+
+    // Leaves: the same game continued in slot 1 after a reload, in the lounge
+    // in the 3D world, with everything above.
+    await test.step('save, reload the page and Continue: the same game comes back', async () => {
+      await saveGame(page);
+      await until(
+        page,
+        "the 'Saved to slot 1' toast",
+        () => window.__bonsai?.toast === 'Saved to slot 1',
+      );
+      const saved = await hook(page);
+      await page.reload();
+      await until(page, 'the title after the reload', () => window.__bonsai?.scene === 'title');
+      await continueGame(page);
+      await until(
+        page,
+        'the saved game continued in the 3D world',
+        () =>
+          window.__bonsai?.ready === true &&
+          window.__bonsai.scene === 'world' &&
+          window.__bonsai.world3d?.on === true,
+      );
+      const loaded = await hook(page);
+      expect(loaded.treeLocations, 'trees after Continue').toEqual(saved.treeLocations);
+      expect(loaded.inventory, 'inventory after Continue').toEqual(saved.inventory);
+      expect(loaded.money, 'money after Continue').toBe(saved.money);
+      expect(loaded.day, 'day after Continue').toBe(saved.day);
+      expect(loaded.activeSlot, 'slot after Continue').toBe(1);
+    });
+
+    expect(errors, 'no page or console errors during the playthrough').toEqual([]);
   });
 });

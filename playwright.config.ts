@@ -31,7 +31,7 @@ const external = process.env.E2E_BASE_URL;
 const served = external !== undefined && external !== '';
 const baseURL = served ? external : `http://localhost:${String(port)}`;
 
-// Epic #8's acceptance loop, in its own project (see `projects`).
+// The playthrough, in its own project (see `projects`).
 const PARITY = /parity\.spec\.ts$/;
 // The rotate prompt's tests, the only ones a phone held in portrait can run.
 const ORIENTATION = /orientation\.spec\.ts$/;
@@ -102,9 +102,9 @@ export default defineConfig<RouteOptions>({
       testMatch: ORIENTATION,
     },
     { name: 's22-landscape', use: { ...s22Ultra(824, 384), tapRoute: true }, testIgnore: PARITY },
-    // The whole loop in one long test, by touch in landscape, after the four
-    // projects above have finished: run beside them its 3D viewer render on
-    // CI's software GL starves the other worker's walks past their timeouts.
+    // The playthrough, one game in one long test, by touch in landscape, after
+    // the four projects above have finished: run beside them its 3D render on
+    // software GL starves the other worker's walks past their timeouts.
     {
       name: 's22-landscape-parity',
       use: { ...s22Ultra(824, 384), tapRoute: true },
