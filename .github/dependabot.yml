@@ -17,6 +17,15 @@ updates:
       dev-tooling:
         dependency-type: development
         update-types: [minor, patch]
+        # Not these: Playwright brings a new browser build, which moves the screenshot baselines
+        # and must match the version in the orchestrator's image, and Vite and its PWA plugin
+        # produce the bundle that ships. No browser test runs before a merge, so their updates
+        # are not merged unattended; outside the group they wait for a person.
+        exclude-patterns:
+          - '@playwright/test'
+          - 'playwright'
+          - 'vite'
+          - 'vite-plugin-pwa'
       runtime-minor:
         dependency-type: production
         update-types: [minor, patch]
