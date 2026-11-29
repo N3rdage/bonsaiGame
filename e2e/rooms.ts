@@ -174,9 +174,23 @@ export async function hallwayToLounge(page: Page): Promise<Crossing> {
 /**
  * From the lounge's hallway landing (318, 96): a walkTo leg down to the row
  * y 200 (stopped by the bottom wall at y 207.5 at the latest), then west
- * along it until the shed door (240, 216) is in reach, and into the shed.
+ * along it until the shed door (240, 216) is in reach, and into the shed. In the
+ * 3D world: down to the row y 180, along it to the door's column and down into
+ * the doorway.
  */
 export async function loungeToShed(page: Page): Promise<Crossing> {
+  if ((await bodyHalf(page)) > 0) {
+    // The 3D world's body stops over the bottom wall at y 197.14, never reaching row 200, and
+    // barely inside the door's reach: down the door's column into its doorway, which takes it.
+    await walkToRow(page, 180);
+    await walkToColumn(page, 240);
+    await page.keyboard.down('ArrowDown');
+    try {
+      return await throughDoor(page, 'shed');
+    } finally {
+      await page.keyboard.up('ArrowDown');
+    }
+  }
   await walkTo(page, 200, 'left', 'door');
   return throughDoor(page, 'shed');
 }
