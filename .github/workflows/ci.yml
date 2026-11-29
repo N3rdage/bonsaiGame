@@ -104,8 +104,8 @@ jobs:
         run: npm run build
 
   checks:
-    # The required check: its name must not change without changing the ruleset. The name still
-    # says e2e; the browser suite it once included runs in release.yml after the merge.
+    # The required check: its name must not change without changing the ruleset. The name says
+    # e2e, but no browser test runs here; the browser suite is release.yml's.
     name: Lint, typecheck, test, build, e2e
     needs: [changes, static]
     if: always()

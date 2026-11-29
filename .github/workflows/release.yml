@@ -1,14 +1,23 @@
 # What reaches the live site. After a merge to main:
-#   build -> staging -> the browser suite against staging -> production
+#   build -> staging -> the browser suite and a smoke set on staging -> production
 # The build goes to the Static Web App's `staging` environment first. The whole browser suite,
-# the long @walk tests included, then runs against that staging site, so what is tested is the
-# build that is about to go live, through the real host. Only when every part of the suite
-# passes is the same build deployed to production. When it fails, production keeps the build it
-# has, staging keeps the failing one for anyone to look at, and this run is red: an orchestrator
-# session reads the latest result of this workflow when it starts and fixes a failure first.
+# the long @walk tests included, then runs on that build, served on each runner as it always
+# was, and a small smoke set runs against the staging site itself, through the real host with
+# its real headers. Only when every part passes is the same build deployed to production. When
+# something fails, production keeps the build it has, staging keeps the failing one for anyone
+# to look at, and this run is red: an orchestrator session reads the latest result of this
+# workflow when it starts and fixes a failure first.
+#
+# Why the suite is not pointed at staging as a whole: every test opens a fresh browser that
+# downloads the game and precaches the build, so a few hundred tests per release would pull
+# gigabytes through the host on every merge. The smoke set covers what only the host can show.
 #
 # Nothing here blocks a pull request. The time the suite takes on the runners' software GL is
 # spent after the merge, not before it and not in anyone's working session.
+#
+# Re-running an old run: the checks before the smoke set and before production refuse a run
+# whose build staging no longer serves, or whose commit is no longer main's head, so a stale
+# run cannot put an old build back on the live site. Re-run the newest run, or start a new one.
 #
 # Jobs and secrets (security audit 2026-11-14): `build` and `ui` run npm, which executes
 # third-party package code, and hold no secret. `staging` and `production` hold the deploy token
@@ -113,8 +122,8 @@ jobs:
             echo "::error::The deploy step reported no staging address."
             exit 1
           fi
-          for attempt in $(seq 1 30); do
-            if curl -fsS --compressed --max-time 20 "$STAGING_URL/?release=$GITHUB_RUN_ID-$attempt" -o served.html \
+          for attempt in $(seq 1 20); do
+            if curl -fsS --compressed --max-time 5 "$STAGING_URL/?release=$GITHUB_RUN_ID-$attempt" -o served.html \
               && cmp -s served.html dist/index.html; then
               echo "Staging is serving this build (attempt $attempt)."
               exit 0
@@ -129,7 +138,7 @@ jobs:
         run: echo "AZURE_STATIC_WEB_APPS_API_TOKEN not set; build verified, nothing deployed."
 
   ui:
-    name: Browser tests on staging (${{ matrix.name }})
+    name: Browser tests (${{ matrix.name }})
     needs: staging
     if: needs.staging.outputs.deployed == 'true'
     runs-on: ubuntu-latest
@@ -166,6 +175,11 @@ jobs:
           # limit. Alone, a frame takes about half as long and the captures fit.
           - name: walks, s22-landscape
             args: --project=s22-landscape --workers=1 --grep @walk --pass-with-no-tests
+          # The only job that talks to the staging site: boot and install, the page's security
+          # headers as the host really sends them, and the title with its build version.
+          - name: smoke on staging
+            on_staging: true
+            args: --project=chromium --grep-invert @walk e2e/smoke.spec.ts e2e/csp.spec.ts e2e/title.spec.ts
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -177,7 +191,8 @@ jobs:
       - name: Install
         run: npm ci
 
-      # A few tests read the built files themselves; they get the same build staging serves.
+      # The build this release is about: the suite serves it on the runner, and a few tests
+      # read the built files themselves.
       - name: Fetch the built site
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -187,18 +202,29 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
-      - name: Browser tests
+      - name: Staging still serves this build
+        if: matrix.on_staging
         env:
-          E2E_BASE_URL: ${{ needs.staging.outputs.url }}
-          E2E_ARGS: ${{ matrix.args }}
-        # Unquoted on purpose: the value is this file's own matrix entry, several arguments.
+          STAGING_URL: ${{ needs.staging.outputs.url }}
         run: |
-          # Without the address the suite would quietly test a local preview and pass.
-          if [ -z "$E2E_BASE_URL" ]; then
+          # A re-run of an old run would otherwise test whatever staging holds now.
+          if [ -z "$STAGING_URL" ]; then
             echo "::error::No staging address reached this job, so there is nothing to test."
             exit 1
           fi
-          npm run test:e2e -- $E2E_ARGS
+          if ! curl -fsS --compressed --max-time 20 "$STAGING_URL/?release=$GITHUB_RUN_ID-smoke" -o served.html \
+            || ! cmp -s served.html dist/index.html; then
+            echo "::error::Staging is not serving this run's build. A newer release has replaced it, or staging is unreachable; start a new release instead of re-running this one."
+            exit 1
+          fi
+
+      - name: Browser tests
+        env:
+          # Set only for the smoke job; without it the suite serves dist/ on the runner.
+          E2E_BASE_URL: ${{ matrix.on_staging && needs.staging.outputs.url || '' }}
+          E2E_ARGS: ${{ matrix.args }}
+        # Unquoted on purpose: the value is this file's own matrix entry, several arguments.
+        run: npm run test:e2e -- $E2E_ARGS
 
       - name: Upload Playwright report
         if: failure()
@@ -222,6 +248,23 @@ jobs:
           name: site
           path: dist
 
+      - name: This run is still the one to release
+        env:
+          STAGING_URL: ${{ needs.staging.outputs.url }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          # Guards a re-run of an old run: it must not put an older build over a newer one.
+          head=$(git ls-remote "$REPO_URL" refs/heads/main | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::main has moved on from this run's commit, so this build is not deployed. The release for the newer commit decides what goes live."
+            exit 1
+          fi
+          if ! curl -fsS --compressed --max-time 20 "$STAGING_URL/?release=$GITHUB_RUN_ID-production" -o served.html \
+            || ! cmp -s served.html dist/index.html; then
+            echo "::error::Staging is not serving this run's build, so what was tested is not what this job holds. Nothing was deployed; start a new release."
+            exit 1
+          fi
+
       - name: Deploy
         uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1 branch head; the v1 tag does not declare skip_api_build
         with:
@@ -243,13 +286,23 @@ jobs:
       - name: Explain
         env:
           STAGING_URL: ${{ needs.staging.outputs.url }}
+          STAGING: ${{ needs.staging.result }}
           UI: ${{ needs.ui.result }}
         run: |
-          echo "::error::The browser suite on staging ended as '$UI'. Production was not changed."
+          if [ "$STAGING" != "success" ]; then
+            echo "::error::The staging step ended as '$STAGING', so no browser test ran. Production was not changed."
+            {
+              echo "## Production keeps its build"
+              echo ""
+              echo "The staging step ended as \`$STAGING\`: the build was not confirmed on staging, no browser test ran, and nothing was deployed to production. The staging job's log says why."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "::error::The browser tests ended as '$UI'. Production was not changed."
           {
             echo "## Production keeps its build"
             echo ""
-            echo "The browser suite on staging ended as \`$UI\`, so this build was not deployed to production."
+            echo "The browser tests ended as \`$UI\`, so this build was not deployed to production."
             echo "Staging still serves it: $STAGING_URL"
             echo "The failed jobs above name the tests; each has a Playwright report attached."
           } >> "$GITHUB_STEP_SUMMARY"
