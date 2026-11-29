@@ -214,7 +214,7 @@ import { DOOR_RULES, doorWalkedInto } from '../world3d/doorWalk';
 import { BODY_HALF, cameraRelative } from '../world3d/move';
 import { seatOf, seatTargets } from '../world3d/seats';
 import { TapTracker, routeInput, standingSpot } from '../world3d/tap';
-import { bodyRoom } from '../world3d/solids';
+import { bodyRoom, bodyTargets } from '../world3d/solids';
 import { spotMats, treeStands } from '../world3d/trees';
 import { World3d, setSurround } from '../world3d/world3d';
 import { MusicPlayer, SoundPlayer } from './audio';
@@ -923,7 +923,7 @@ export class WorldScene extends Phaser.Scene {
       return undefined;
     }
     if (goal.key !== undefined) {
-      const near = nearestInteractable(this.player, this.targets, this.bodyHalf());
+      const near = nearestInteractable(this.player, this.reachable(this.targets), this.bodyHalf());
       if (near?.key === goal.key) {
         this.goal = undefined;
         this.near = near;
@@ -944,6 +944,11 @@ export class WorldScene extends Phaser.Scene {
   /** The room the body collides with: the 2D game's walls, and in the 3D world the model props' footprints too (solids.ts). */
   private bodyRoom(): Room {
     return this.world3d.active ? bodyRoom(this.room) : this.room;
+  }
+
+  /** `targets` as the player reaches them: as they are in the 2D game, and in the 3D world with each model prop reached from its footprint (solids.ts `bodyTargets`). */
+  private reachable(targets: readonly (Prop | TreeTarget)[]): readonly (Prop | TreeTarget)[] {
+    return this.world3d.active ? bodyTargets(this.room, targets) : targets;
   }
 
   /** Whether Q and E turn the 3D world's camera: the room has the keys and nothing (a panel, a ghost being placed) has a use for them. */
@@ -2264,10 +2269,10 @@ export class WorldScene extends Phaser.Scene {
       ? undefined
       : nearestInteractable(
           this.player,
-          [
+          this.reachable([
             ...this.targets,
             ...seatTargets(this.room.key, this.world3d.active && this.world3d.bodyLoaded),
-          ],
+          ]),
           this.bodyHalf(),
         );
     this.drawGhost();

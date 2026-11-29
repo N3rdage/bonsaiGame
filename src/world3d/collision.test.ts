@@ -1,17 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DOOR_SLACK, INTERACT_RANGE, nearestInteractable } from '../world/interactables';
+import { INTERACT_RANGE, nearestInteractable } from '../world/interactables';
 import { seatTargets } from './seats';
 import { LOUNGE_ROOM } from '../world/loungeRoom';
 import { ROOMS } from '../world/gardenRoom';
-import { createPlayer, stepPlayer, type PlayerState } from '../world/player';
-import { hitsWall, type Rect, type Room } from '../world/shedRoom';
+import { createPlayer, MOVE_SPEED, stepPlayer, type PlayerState } from '../world/player';
+import { hitsWall, type Prop, type Rect, type Room } from '../world/shedRoom';
 import { furniturePieces, type FurniturePiece } from './furniture';
 import { FURNITURE_MODELS } from './furnitureModels';
 import { readGlb, type Glb } from './glb';
 import { BODY_HALF } from './move';
-import { bodyRoom } from './solids';
-import { routeInput, standingSpot } from './tap';
+import { bodyRoom, bodyTargets } from './solids';
+import { crowded, routeInput, standingSpot } from './tap';
 import { PACK_MODELS, isPackKind, packGeometry, type PackModel } from './packModels';
 import { metres, pixels } from './plan';
 
@@ -222,13 +222,15 @@ describe('a tap beside a solid', () => {
   });
 });
 
-/** The cells (2 px apart) of `room` a body of `half` reaches from the player's start, as a set of keys. */
+/**
+ * The cells (2 px apart) of `room` a body of `half` reaches from the player's start, as a set of
+ * keys. A body is tested as a whole box against the walls (tap.ts `crowded`), so a wall thinner
+ * than it (the bicycle) is not stepped through between its corners.
+ */
 function reachable(room: Room, half: number): Set<string> {
   const STEP = 2;
   const free = (x: number, y: number): boolean =>
-    half === 0
-      ? !hitsWall(room, x, y)
-      : ![-1, 1].some((sx) => [-1, 1].some((sy) => hitsWall(room, x + sx * half, y + sy * half)));
+    half === 0 ? !hitsWall(room, x, y) : !crowded(room, x, y, half);
   const { x: sx, y: sy } = room.playerStart;
   const seen = new Set<string>([`${String(sx)},${String(sy)}`]);
   const queue: [number, number][] = [[sx, sy]];
@@ -255,15 +257,15 @@ describe('what the body can still reach', () => {
     ({ room }) => {
       const point = [...reachable(room, 0)].map((k) => k.split(',').map(Number));
       const body = [...reachable(bodyRoom(room), BODY_HALF)].map((k) => k.split(',').map(Number));
-      const near = (cells: number[][], p: { x: number; y: number }, range: number): boolean =>
-        cells.some(([x = 0, y = 0]) => Math.hypot(x - p.x, y - p.y) <= range);
-      for (const prop of [...room.props, ...seatTargets(room.key, true)]) {
-        // A prop's range is from the body's edge, a door's grows by DOOR_SLACK (nearestInteractable).
-        const slack = prop.wall === undefined ? BODY_HALF : DOOR_SLACK;
-        if (near(point, prop, INTERACT_RANGE)) {
-          expect(near(body, prop, INTERACT_RANGE + slack), `${room.key}/${prop.key}`).toBe(true);
+      const near = (cells: number[][], target: Prop, half: number): boolean =>
+        cells.some(([x = 0, y = 0]) => nearestInteractable({ x, y }, [target], half) !== undefined);
+      const props = [...room.props, ...seatTargets(room.key, true)];
+      const asBody = bodyTargets(room, props);
+      props.forEach((prop, i) => {
+        if (near(point, prop, 0)) {
+          expect(near(body, asBody[i] ?? prop, BODY_HALF), `${room.key}/${prop.key}`).toBe(true);
         }
-      }
+      });
     },
   );
 });
@@ -288,5 +290,85 @@ describe('a door under the wall that stops the body', () => {
     }
     expect(inReach.length).toBeGreaterThanOrEqual(12);
     expect(inReach).toContain(door.x);
+  });
+});
+
+/** Every model prop's solid, with the room it stands in and its prop reached from the footprint. */
+const MODEL_SOLIDS = Object.values(ROOMS).flatMap((room) =>
+  bodyTargets(room, room.props).flatMap((prop) =>
+    prop.edge === undefined
+      ? []
+      : [{ room, prop, rect: prop.edge, name: `${room.key}/${prop.key}` }],
+  ),
+);
+
+describe('a model prop the body walks up to', () => {
+  it('finds the three model props', () => {
+    expect(MODEL_SOLIDS.map((s) => s.name)).toEqual([
+      'shed/workbench',
+      'shed/planting_table',
+      'frontGarden/shop_bicycle',
+    ]);
+  });
+
+  it.each(MODEL_SOLIDS)(
+    'is in reach wherever the body stops against the $name',
+    ({ room, rect }) => {
+      const solid = bodyRoom(room);
+      const props = bodyTargets(room, room.props);
+      // Every start whose straight walk in brings the body's box against the rect, 1 px apart.
+      const span = (from: number, to: number): number[] => {
+        const first = Math.ceil(from - BODY_HALF + 0.5);
+        return Array.from(
+          { length: Math.floor(to + BODY_HALF - 0.5) - first + 1 },
+          (_, k) => first + k,
+        );
+      };
+      const starts = [
+        ...span(rect.x, rect.x + rect.w).flatMap((x) => [
+          { x, y: rect.y - 24, dir: { x: 0, y: 1 } },
+          { x, y: rect.y + rect.h + 24, dir: { x: 0, y: -1 } },
+        ]),
+        ...span(rect.y, rect.y + rect.h).flatMap((y) => [
+          { x: rect.x - 24, y, dir: { x: 1, y: 0 } },
+          { x: rect.x + rect.w + 24, y, dir: { x: -1, y: 0 } },
+        ]),
+      ].filter((s) => !crowded(solid, s.x, s.y, BODY_HALF));
+      // The body stops within a step of a rect it walks into.
+      const against = (p: PlayerState, r: Rect): boolean =>
+        Math.max(
+          Math.max(r.x - BODY_HALF - p.x, p.x - BODY_HALF - (r.x + r.w)),
+          Math.max(r.y - BODY_HALF - p.y, p.y - BODY_HALF - (r.y + r.h)),
+        ) <= MOVE_SPEED;
+      let touched = 0;
+      for (const start of starts) {
+        let player: PlayerState = { ...createPlayer(solid), x: start.x, y: start.y };
+        for (let i = 0; i < 60; i += 1) player = stepPlayer(player, start.dir, solid, BODY_HALF);
+        // A walk stopped short by another wall never reached this prop.
+        if (!against(player, rect)) continue;
+        touched += 1;
+        // Against two props at once (the gap between the shed's tables), either may be the one in reach.
+        const touching = props.flatMap((p) =>
+          p.edge !== undefined && against(player, p.edge) ? [p.key] : [],
+        );
+        const at = `from ${String(start.x)},${String(start.y)}`;
+        expect(touching, at).toContain(nearestInteractable(player, props, BODY_HALF)?.key);
+      }
+      expect(touched).toBeGreaterThan(0);
+    },
+  );
+
+  it('reaches the bicycle from a stop at its end further than a range from its middle', () => {
+    const bike = MODEL_SOLIDS.find((s) => s.prop.key === 'shop_bicycle');
+    if (bike === undefined) throw new Error('no bicycle');
+    const { room, prop, rect } = bike;
+    const solid = bodyRoom(room);
+    let player: PlayerState = { ...createPlayer(solid), x: rect.x - 24, y: rect.y - 8 };
+    for (let i = 0; i < 60; i += 1) player = stepPlayer(player, { x: 1, y: 0 }, solid, BODY_HALF);
+    expect(player.x).toBeGreaterThan(rect.x - BODY_HALF - MOVE_SPEED);
+    expect(Math.hypot(player.x - prop.x, player.y - prop.y)).toBeGreaterThan(
+      INTERACT_RANGE + BODY_HALF,
+    );
+    expect(nearestInteractable(player, [prop], BODY_HALF)?.key).toBe(prop.key);
   });
 });

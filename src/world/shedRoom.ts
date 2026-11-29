@@ -70,7 +70,7 @@ export interface Prop {
   readonly speciesKey?: SpeciesKey;
   /** Placed furniture's display spots only (placement.ts `placedProps`): the id of the item the spot is on. */
   readonly placedId?: number;
-  /** The 3D world's seats only (seats.ts): the furniture whose edge the reach is measured from (interactables.ts `Interactable.edge`). */
+  /** The 3D world only, on its seats (seats.ts) and its solid model props (solids.ts `bodyTargets`): the footprint the reach is measured from (interactables.ts `Interactable.edge`). */
   readonly edge?: Rect;
 }
 
