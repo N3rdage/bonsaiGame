@@ -10,6 +10,8 @@ import { furniturePieces, type FurniturePiece } from './furniture';
 import { FURNITURE_MODELS } from './furnitureModels';
 import { readGlb, type Glb } from './glb';
 import { BODY_HALF } from './move';
+import { bodyRoom } from './solids';
+import { routeInput, standingSpot } from './tap';
 import { PACK_MODELS, isPackKind, packGeometry, type PackModel } from './packModels';
 import { metres, pixels } from './plan';
 
@@ -148,6 +150,76 @@ describe('the drawn solid furniture and its collision rects', () => {
       expect(walked).toBeGreaterThan(0);
     },
   );
+
+  const MODEL_PROPS = Object.values(ROOMS).flatMap((room) =>
+    bodyRoom(room)
+      .walls.slice(room.walls.length)
+      .map((rect) => ({ room, rect, name: `${room.key} at ${String(rect.x)}` })),
+  );
+
+  it('makes the workbench, the planting table and the bicycle solid, and no other prop', () => {
+    expect(MODEL_PROPS.map((s) => s.room.key)).toEqual(['shed', 'shed', 'frontGarden']);
+  });
+
+  it.each(MODEL_PROPS)('keeps the body out of the model prop in $name', ({ room, rect }) => {
+    const solid = bodyRoom(room);
+    let walked = 0;
+    for (const side of ['N', 'S', 'E', 'W'] as const) {
+      const end = walkInto(solid, rect, side);
+      if (end === undefined) continue;
+      walked += 1;
+      const ox = Math.min(end.x + BODY_HALF, rect.x + rect.w) - Math.max(end.x - BODY_HALF, rect.x);
+      const oy = Math.min(end.y + BODY_HALF, rect.y + rect.h) - Math.max(end.y - BODY_HALF, rect.y);
+      expect(Math.min(ox, oy), `${side} side`).toBeLessThanOrEqual(0.001);
+    }
+    expect(walked).toBeGreaterThan(0);
+  });
+
+  it.each(Object.values(ROOMS).map((room) => ({ room, name: room.key })))(
+    'leaves the start of the $name clear of every model prop',
+    ({ room }) => {
+      const { x, y } = room.playerStart;
+      const crowded = bodyRoom(room)
+        .walls.slice(room.walls.length)
+        .some(
+          (r) =>
+            x + BODY_HALF > r.x &&
+            x - BODY_HALF < r.x + r.w &&
+            y + BODY_HALF > r.y &&
+            y - BODY_HALF < r.y + r.h,
+        );
+      expect(crowded).toBe(false);
+    },
+  );
+});
+
+describe('a tap beside a solid', () => {
+  const shed = bodyRoom(ROOMS.shed);
+  const bench = shed.walls[shed.walls.length - 2] ?? { x: 0, y: 0, w: 0, h: 0 };
+  const under = { x: bench.x + bench.w / 2, y: bench.y + bench.h + 2 };
+
+  it('keeps a goal where the body fits', () => {
+    const goal = { x: 240, y: 135 };
+    expect(standingSpot(shed, goal, BODY_HALF)).toEqual(goal);
+  });
+
+  it('moves a goal against the workbench to where the body stands at its front edge', () => {
+    const spot = standingSpot(shed, under, BODY_HALF);
+    expect(spot.y).toBeGreaterThanOrEqual(bench.y + bench.h + BODY_HALF);
+    expect(spot.y).toBeLessThan(bench.y + bench.h + BODY_HALF + 1);
+    expect(Math.abs(spot.x - under.x)).toBeLessThan(1);
+  });
+
+  it('is reached by walking the route to it', () => {
+    const goal = standingSpot(shed, under, BODY_HALF);
+    let player: PlayerState = { ...createPlayer(shed), x: 240, y: 200 };
+    for (let i = 0; i < 200; i += 1) {
+      const route = routeInput(player, goal);
+      if (route.arrived) break;
+      player = stepPlayer(player, route.input, shed, BODY_HALF);
+    }
+    expect(Math.hypot(player.x - goal.x, player.y - goal.y)).toBeLessThan(0.5);
+  });
 });
 
 /** The cells (2 px apart) of `room` a body of `half` reaches from the player's start, as a set of keys. */
@@ -182,7 +254,7 @@ describe('what the body can still reach', () => {
     'uses every prop of the $name from somewhere the body stands that a point could',
     ({ room }) => {
       const point = [...reachable(room, 0)].map((k) => k.split(',').map(Number));
-      const body = [...reachable(room, BODY_HALF)].map((k) => k.split(',').map(Number));
+      const body = [...reachable(bodyRoom(room), BODY_HALF)].map((k) => k.split(',').map(Number));
       const near = (cells: number[][], p: { x: number; y: number }, range: number): boolean =>
         cells.some(([x = 0, y = 0]) => Math.hypot(x - p.x, y - p.y) <= range);
       for (const prop of [...room.props, ...seatTargets(room.key, true)]) {
