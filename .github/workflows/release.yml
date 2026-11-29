@@ -3,7 +3,7 @@
 # The build goes to the Static Web App's `staging` environment. One browser then plays the game
 # there as a person would, from a new game through its actions, a save, a reload and Continue
 # (e2e/parity.spec.ts), and a few short checks confirm what only the real host can show: that
-# the game boots and installs, and that it runs under the security headers the host sends. Only
+# the game boots and installs there, and that the host sends the security headers. Only
 # when all of that passes is the same build deployed to production. When something fails,
 # production keeps the build it has, staging keeps the failing one for anyone to look at, and
 # this run is red, with a video of the playthrough attached: an orchestrator session reads the
@@ -12,9 +12,11 @@
 # This is the only place browser tests run by themselves. The other specs under e2e/ are run
 # one at a time by whoever is working on what they cover.
 #
-# Re-running an old run: the checks before the playthrough and before production refuse a run
-# whose build staging no longer serves, or whose commit is no longer main's head, so a stale
-# run cannot put an old build back on the live site. Re-run the newest run, or start a new one.
+# Order: one release runs at a time, so first runs reach production in the order of their
+# merges and need no further check. A re-run is different: it could put an old build back. So
+# a re-run of any job refuses to touch staging or production unless its commit is still main's
+# head, and the playthrough and production both check that staging still serves this run's
+# build. To release when main has moved on, start a new run instead ("Run workflow").
 #
 # Jobs and secrets (security audit 2026-11-14): `build` and `playthrough` run npm, which executes
 # third-party package code, and hold no secret. `staging` and `production` hold the deploy token
@@ -94,6 +96,19 @@ jobs:
         run: |
           if [ -n "$SWA_TOKEN" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
 
+      - name: A re-run must still be main's head
+        if: steps.token.outputs.present == 'true' && github.run_attempt != '1'
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          # A first run needs no check: releases run one at a time, in merge order. A re-run of
+          # an old run would put its old build back on staging.
+          head=$(git ls-remote "$REPO_URL" refs/heads/main | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::This is a re-run and main has moved on from its commit, so nothing is deployed. Start a new release (Run workflow) instead."
+            exit 1
+          fi
+
       - name: Deploy
         id: deploy
         if: steps.token.outputs.present == 'true'
@@ -119,16 +134,39 @@ jobs:
             echo "::error::The deploy step reported no staging address."
             exit 1
           fi
-          for attempt in $(seq 1 20); do
+          # Up to five minutes for the host to switch over.
+          attempt=0
+          while [ "$SECONDS" -lt 300 ]; do
+            attempt=$((attempt + 1))
             if curl -fsS --compressed --max-time 5 "$STAGING_URL/?release=$GITHUB_RUN_ID-$attempt" -o served.html \
               && cmp -s served.html dist/index.html; then
-              echo "Staging is serving this build (attempt $attempt)."
+              echo "Staging is serving this build (attempt $attempt, ${SECONDS}s)."
               exit 0
             fi
             sleep 10
           done
           echo "::error::After five minutes staging is still not serving this build's front page. Nothing was tested and production is unchanged."
           exit 1
+
+      - name: The host sends the security headers
+        if: steps.token.outputs.present == 'true'
+        env:
+          STAGING_URL: ${{ steps.deploy.outputs.static_web_app_url }}
+        run: |
+          # The browser tests cannot see response headers going missing: the page carries its
+          # own copy of the content policy. So read them here, as the host really sends them.
+          # Every header the site's configuration sets must be on the front page's response.
+          curl -fsS --max-time 20 -o /dev/null -D headers.txt "$STAGING_URL/"
+          missing=0
+          for name in $(jq -r '.globalHeaders | keys[]' dist/staticwebapp.config.json); do
+            if grep -qi "^$name:" headers.txt; then
+              echo "sent: $name"
+            else
+              echo "::error::Staging did not send the $name header that staticwebapp.config.json sets."
+              missing=1
+            fi
+          done
+          exit "$missing"
 
       - name: Deploy skipped
         if: steps.token.outputs.present != 'true'
@@ -179,11 +217,12 @@ jobs:
       - name: Play the game on staging
         env:
           E2E_BASE_URL: ${{ needs.staging.outputs.url }}
-        # The playthrough is its own project; the boot, install and header checks run on desktop
-        # Chrome. --no-deps: the playthrough's project otherwise waits for the whole suite.
+        # The playthrough is its own project; the boot, install and content-policy checks run on
+        # desktop Chrome. --no-deps: the playthrough's project otherwise waits for the whole
+        # suite. One worker: two software-GL renders on one runner starve each other.
         run: >-
           npm run test:e2e --
-          --project=s22-landscape-parity --project=chromium --no-deps
+          --project=s22-landscape-parity --project=chromium --no-deps --workers=1
           e2e/parity.spec.ts e2e/smoke.spec.ts e2e/csp.spec.ts
 
       # Kept for every run, pass or fail: the report holds the video of the playthrough.
@@ -217,11 +256,15 @@ jobs:
           STAGING_URL: ${{ needs.staging.outputs.url }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
-          # Guards a re-run of an old run: it must not put an older build over a newer one.
-          head=$(git ls-remote "$REPO_URL" refs/heads/main | cut -f1)
-          if [ "$head" != "$GITHUB_SHA" ]; then
-            echo "::error::main has moved on from this run's commit, so this build is not deployed. The release for the newer commit decides what goes live."
-            exit 1
+          # A first run needs no head check: releases run one at a time, in merge order, and a
+          # text-only merge behind it starts no run of its own. A re-run must not put an older
+          # build over a newer one.
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            head=$(git ls-remote "$REPO_URL" refs/heads/main | cut -f1)
+            if [ "$head" != "$GITHUB_SHA" ]; then
+              echo "::error::This is a re-run and main has moved on from its commit, so this build is not deployed. Start a new release (Run workflow) instead."
+              exit 1
+            fi
           fi
           if ! curl -fsS --compressed --max-time 20 "$STAGING_URL/?release=$GITHUB_RUN_ID-production" -o served.html \
             || ! cmp -s served.html dist/index.html; then
