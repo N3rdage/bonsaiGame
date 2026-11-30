@@ -24,13 +24,6 @@ interface BonsaiTestHook {
   /** Both scenes: whether the UI font (src/scenes/textStyle.ts) was loaded and registered before the scene drew its text. */
   readonly fontLoaded: boolean;
   readonly scene: string;
-  /** Device pixels per logical pixel the scene's camera renders at (canvas width / 480); 1 would mean the camera is not fitted. */
-  readonly zoom: number;
-  /**
-   * World only: the world camera. `zoom` is the world zoom factor on top of the device zoom (1.25 on a phone-sized
-   * viewport, else 1), `scrollX` and `scrollY` the view's top-left in room units (logical px of the 480x270 room).
-   */
-  readonly camera?: { readonly zoom: number; readonly scrollX: number; readonly scrollY: number };
   /** World: the season of the game day at the last publish. Title: ''. */
   readonly season: string;
   /** World: the game day at the last publish (the day clock moves it). Title: -1. */
@@ -173,10 +166,8 @@ interface BonsaiTestHook {
   }[];
   /** World only: the key of the door in the current room the player was set down beside on entering it (one of `doors`), or '' in the room the world started in. */
   readonly arrivedBeside?: string;
-  /** The 2D player in logical px (feet position) and its facing: 'right', 'left', 'down' or 'up'. */
+  /** The player in logical px (feet position) and its facing: 'right', 'left', 'down' or 'up'. */
   readonly player: { readonly x: number; readonly y: number; readonly facing: string };
-  /** World only: the room's sorted furniture, each sheet key and its depth (its bottom edge); the player's depth is its y + 12. */
-  readonly sortedDecor?: readonly { readonly sheet: string; readonly depth: number }[];
   /** World only: the furniture placed in the current room, its footprint (top-left, logical px) and its display spot keys. */
   readonly placed?: readonly {
     readonly id: number;
@@ -303,8 +294,6 @@ interface BonsaiTestHook {
     | undefined;
   /** World: `state.money`. Title: 0. */
   readonly money: number;
-  /** World: the ambient weather's kind ('motes', 'petals', 'fireflies', 'leaves', 'snow') and particle count while it steps and draws; undefined while the setting is off, under the viewer and on the title. */
-  readonly weather?: { readonly kind: string; readonly count: number } | undefined;
   /**
    * Every tappable Phaser control on screen, by id, with its centre in logical px (480x270); empty under the viewer.
    * Includes the tree inspector's enabled buttons 'panel-water', 'panel-fertilise', 'panel-skip', 'panel-pickup'

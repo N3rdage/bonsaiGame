@@ -151,10 +151,9 @@ import {
   type WeatherArea,
   type WeatherProfile,
 } from '../world/weather';
-import { furnitureSprites } from '../world/roomArt';
 import { GAME_HEIGHT, GAME_WIDTH } from '../world/resolution';
 import type { UiMetrics } from '../world/uiScale';
-import { crispText, fitCamera, hitArea, sceneUi, sceneZoom, setHitArea } from './crisp';
+import { crispText, fitCamera, hitArea, sceneUi, setHitArea } from './crisp';
 import { fullscreenState, onFullscreenChange, toggleSetting } from './settings';
 import { CameraGesture, WHEEL_ZOOM_PER_UNIT, cameraRig, pressRoute } from '../world3d/camera';
 import { DOOR_RULES, doorWalkedInto } from '../world3d/doorWalk';
@@ -282,7 +281,7 @@ export class WorldScene extends Phaser.Scene {
   private arrivedBeside = '';
   /** The Babylon room under the game's canvas while the 3D world setting is on (src/world3d/world3d.ts). */
   private world3d!: World3d;
-  /** The pointers turning and zooming the 3D world's camera; empty while the 2D world draws. */
+  /** The pointers turning and zooming the 3D world's camera. */
   private readonly cameraGesture = new CameraGesture(cameraRig);
   /** The camera's presses followed down to up, to tell a tap from a drag. */
   private readonly taps = new TapTracker();
@@ -1933,10 +1932,6 @@ export class WorldScene extends Phaser.Scene {
         score: scoreTree(inspected).total,
       },
       money: state.money,
-      weather:
-        this.weather && !this.viewer.isOpen
-          ? { kind: this.weather.profile.kind, count: this.weather.profile.count }
-          : undefined,
       activeSlot: slot,
       slots: this.slots,
       toast: this.toast.text,
@@ -1959,7 +1954,6 @@ export class WorldScene extends Phaser.Scene {
       controls: this.controls(),
       ready: true,
       scene: this.scene.key,
-      zoom: sceneZoom(this),
       // The game state's own flag, not the viewer's, so a test sees what the
       // simulation would see after the viewer has let go.
       paused: state.paused,
@@ -1972,7 +1966,6 @@ export class WorldScene extends Phaser.Scene {
       ),
       arrivedBeside: this.arrivedBeside,
       player: { x: this.player.x, y: this.player.y, facing: this.player.facing },
-      sortedDecor: furnitureSprites(this.room).map((f) => ({ sheet: f.sheet.key, depth: f.depth })),
       placed: state.placed
         .filter((p) => p.room === this.room.key)
         .map((p) => ({

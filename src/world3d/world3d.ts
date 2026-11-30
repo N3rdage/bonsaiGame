@@ -71,7 +71,7 @@ export class World3d {
     return hit;
   }
 
-  /** True once the renderer is up, which is when the 2D world stops drawing. */
+  /** True once the renderer is up and the world is being drawn. */
   get active(): boolean {
     return this.renderer !== undefined;
   }

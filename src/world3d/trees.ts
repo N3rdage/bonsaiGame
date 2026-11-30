@@ -1,6 +1,6 @@
 /**
  * Where the 3D world stands its trees, as pure data: the same trees on the
- * same spots the 2D world draws (src/world/treeSprites.ts), turned into plan
+ * spots src/world/treeSprites.ts lays out, turned into plan
  * metres (plan.ts's frame: x east, y south, z up from the floor). The tree's
  * shape is not decided here: the renderer builds it from the tree viewer's
  * mesh builders, so a tree is one model in both.
