@@ -3,8 +3,8 @@
  * Tutorial (one page per step with its title, status badge and texts from
  * src/sim/tutorial.ts, and a finale once it is done), Seasons, "A tree's
  * numbers" and Care (notebookNotes.ts), then Scoring and Styles (the criteria
- * and one page per style and per example, from src/sim/grannyNotes.ts). A contents page lists the sections as
- * buttons; every page has `< Prev`, `Next >` and `Contents` on Close's line.
+ * and one page per style and per example, from src/sim/grannyNotes.ts). A
+ * contents page lists the sections as buttons, one row each; every page has `< Prev`, `Next >` and `Contents` on Close's line.
  * Pure; WorldScene keeps the page index and reopens the panel on the page
  * `notebookAction` names.
  */

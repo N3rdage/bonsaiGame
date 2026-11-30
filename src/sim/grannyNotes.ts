@@ -169,7 +169,7 @@ export function styleNote(key: StyleKey): StyleNote {
           example(
             'good',
             'A gentle S',
-            'It leans out, then comes back and the top stands up straight. Two bends, one each way, and the top stands up again.',
+            'It leans out, then comes back, and the top stands up straight: two bends, one each way.',
             build(key, {
               branches: b([0, 180, 90, 270]),
               bends: [
