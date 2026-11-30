@@ -14,7 +14,6 @@ import {
   pickSlot,
   saveGame,
   startNewGame,
-  tapControl,
   test,
   toTitle,
 } from './drive';

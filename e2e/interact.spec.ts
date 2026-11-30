@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import type { Page } from '@playwright/test';
 import {
   bootWorld,
   closePanel,
@@ -8,44 +5,12 @@ import {
   dragLogical,
   expect,
   hook,
-  interact,
   loadGame,
   openPlanting,
-  pickPanelSlot,
-  pickSlot,
-  startNewGame,
   test,
-  toTitle,
-  walkTo,
 } from './drive';
 
-/** A real GameMaker save (version 1) from the importer's fixtures, written as-is. */
-const PROTOTYPE_SAVE = readFileSync(
-  path.join(import.meta.dirname, '../src/sim/__fixtures__/prototype-save-v1-day14.json'),
-  'utf8',
-);
-const PROTOTYPE = JSON.parse(PROTOTYPE_SAVE.replace(/\0+$/, '')) as {
-  game_day: number;
-  trees: { trunk: { height_cm: number } }[];
-};
-
 const ids = (h: BonsaiTestHook): string[] => h.controls.map((c) => c.id);
-
-async function frames(page: Page, n: number): Promise<void> {
-  await page.evaluate(
-    (count) =>
-      new Promise<void>((resolve) => {
-        let i = 0;
-        const tick = (): void => {
-          i += 1;
-          if (i >= count) resolve();
-          else requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      }),
-    n,
-  );
-}
 
 test.describe('interactables and panels', () => {
   test('Load with nothing saved opens an empty picker; Close keeps the game', async ({ page }) => {

@@ -1,21 +1,7 @@
 import { serializeState } from '../src/sim/save';
 import { createNewGameState } from '../src/sim/state';
-import {
-  bootWorld,
-  collectErrors,
-  continueGame,
-  expect,
-  holdUntilNear,
-  hook,
-  interact,
-  pickUpTree,
-  placeTree,
-  saveGame,
-  test,
-  toTitle,
-  walkTo,
-} from './drive';
-import { shedToLounge, throughDoor, toLoungePedestal } from './rooms';
+import { collectErrors, continueGame, expect, hook, interact, test, toTitle } from './drive';
+import { shedToLounge, toLoungePedestal } from './rooms';
 
 /** A version-3 save, before the shed's pedestals moved, with Granny's juniper on the shed's shed_main. */
 function v3SaveOnShedMain(): string {

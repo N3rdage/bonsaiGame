@@ -1,15 +1,6 @@
 import type { Page } from '@playwright/test';
-import {
-  bootWorld,
-  closePanel,
-  collectErrors,
-  expect,
-  hook,
-  tapControl,
-  test,
-  walkTo,
-} from './drive';
-import { openShop, shedToFront } from './rooms';
+import { bootWorld, closePanel, collectErrors, expect, hook, tapControl, test } from './drive';
+import { openShop } from './rooms';
 
 const SEEDS = ['panel-buy-seed_juniper', 'panel-buy-seed_maple', 'panel-buy-seed_pine'];
 const FURNITURE = ['panel-buy-pedestal', 'panel-buy-floor_shelf'];

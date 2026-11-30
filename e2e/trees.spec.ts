@@ -9,13 +9,9 @@ import {
   expect,
   hook,
   interact,
-  loadGame,
   openMenu,
-  openViewer,
   pickUpTree,
-  placeTree,
   putDownTree,
-  saveGame,
   tapControl,
   test,
   toTitle,
@@ -41,13 +37,6 @@ async function toMantel(page: Page): Promise<void> {
 const locations = async (page: Page): Promise<string[]> =>
   (await hook(page)).treeLocations.map((t) => t.location);
 const ids = (h: BonsaiTestHook): string[] => h.controls.map((c) => c.id);
-
-async function carryStarterToMantel(page: Page): Promise<void> {
-  await toFloorTree(page, 0);
-  await pickUpTree(page);
-  await toMantel(page);
-  await placeTree(page);
-}
 
 test.describe('trees in the room', () => {
   test('an empty pedestal explains itself when nothing is carried', async ({ page }) => {

@@ -1,21 +1,17 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { TUTORIAL_SKIP_WEEK, TUTORIAL_WATER, tutorialStepLabel } from '../src/sim/tutorial';
+import { TUTORIAL_WATER, tutorialStepLabel } from '../src/sim/tutorial';
 import {
   bootWorld,
-  closePanel,
   collectErrors,
   continueGame,
   expect,
   hook,
-  inspectorAction,
-  openInspector,
   openNotebook,
   skipTutorial,
   test,
   toTitle,
   turnNotebookPage,
-  walkTo,
 } from './drive';
 
 const ids = (h: BonsaiTestHook): string[] => h.controls.map((c) => c.id);

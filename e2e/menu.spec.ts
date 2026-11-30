@@ -17,9 +17,6 @@ import {
 // The menu by tap is what these tests test, so it is tapped on every project.
 
 const ids = (h: BonsaiTestHook): string[] => h.controls.map((c) => c.id);
-/** The room's controls on a new game: the HUD buttons and the tutorial's Skip. */
-const HUD = ['view', 'notebook', 'menu', 'tutorial-skip'];
-
 /** Waits two animation frames, so a key just pressed has reached the scene. */
 async function nextFrames(page: Page): Promise<void> {
   await page.evaluate(
@@ -32,12 +29,6 @@ async function nextFrames(page: Page): Promise<void> {
         });
       }),
   );
-}
-
-async function saveByMenu(page: Page): Promise<void> {
-  await openMenu(page);
-  await tapControl(page, 'menu-save');
-  await page.waitForFunction(() => window.__bonsai?.toast === 'Saved to slot 1');
 }
 
 test.describe('world menu', () => {

@@ -2,18 +2,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import {
-  bootWorld,
-  closeViewer,
   collectErrors,
   continueGame,
   expect,
   hook,
   inspectorAction,
   openInspector,
-  openViewer,
   test,
   toTitle,
-  walkTo,
 } from './drive';
 import { shedToLounge, toLoungePedestal } from './rooms';
 
@@ -33,7 +29,6 @@ function fixture(name: string): { text: string; trees: FixtureTree[] } {
 }
 
 const ids = (h: BonsaiTestHook): string[] => h.controls.map((c) => c.id);
-const BUTTONS = ['panel-water', 'panel-fertilise', 'panel-skip', 'panel-pickup', 'panel-view'];
 /** The second row on a tree whose repot is refused (a new game's starter is on cooldown). */
 const SUB = ['panel-rename', 'panel-style', 'panel-sell'];
 

@@ -1,21 +1,14 @@
 import type { Page } from '@playwright/test';
 import { serializeState } from '../src/sim/save';
-import { DAYS_PER_SEASON, SEASONS, seasonForDay, seasonWaterMultiplier } from '../src/sim/seasons';
-import { getSpecies } from '../src/sim/species';
 import { createNewGameState } from '../src/sim/state';
-import { TUTORIAL_DONE } from '../src/sim/tutorial';
 import {
   bootWorld,
-  closePanel,
   collectErrors,
   continueGame,
   expect,
   hook,
   interact,
-  openInspector,
   openMenu,
-  openSettingsFromMenu,
-  skipTutorial,
   tapControl,
   test,
   toTitle,

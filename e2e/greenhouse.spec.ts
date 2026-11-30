@@ -1,19 +1,5 @@
 import type { Page } from '@playwright/test';
-import { serializeState } from '../src/sim/save';
-import { createNewGameState } from '../src/sim/state';
-import { DISPLAYED_PREFIX } from '../src/sim/tree';
-import {
-  bootWorld,
-  collectErrors,
-  continueGame,
-  expect,
-  hook,
-  openSettingsFromMenu,
-  skipTutorial,
-  tapControl,
-  test,
-  toTitle,
-} from './drive';
+import { bootWorld, collectErrors, expect, hook, test } from './drive';
 import { gardenToGreenhouse, greenhouseToGarden, shedToGarden } from './rooms';
 
 // The doors and landings are in rooms.ts. The greenhouse is a glass house

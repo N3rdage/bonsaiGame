@@ -1,4 +1,4 @@
-import { expect, startNewGame, test } from './drive';
+import { expect, test } from './drive';
 
 test.describe('boot', () => {
   test('is installable: serves a web manifest and registers a service worker', async ({

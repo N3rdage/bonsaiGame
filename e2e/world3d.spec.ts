@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { serializeState } from '../src/sim/save';
 import { createNewGameState } from '../src/sim/state';
-import { CARRIED, createTree } from '../src/sim/tree';
+import { createTree } from '../src/sim/tree';
 import { ROOMS } from '../src/world/gardenRoom';
 import type { RoomKey } from '../src/world/shedRoom';
 import { BODY_HALF } from '../src/world3d/move';
@@ -21,28 +21,14 @@ import {
   holdUntilNear,
   hook,
   interact,
-  openSettingsFromMenu,
   skipTutorial,
   sleepOneNight,
-  startPlacing,
-  tapControl,
   test,
   toTitle,
   walkToColumn,
   walkToRow,
 } from './drive';
-import {
-  gardenToGreenhouse,
-  hallwayToFrontByInteract,
-  hallwayToStudy,
-  loungeToHallway,
-  loungeToShed,
-  shedToGarden,
-  shedToLounge,
-} from './rooms';
-
-/** A repeat room change slower than this has become plainly slow; it is not a frame budget. */
-const PLAINLY_SLOW_ROOM_CHANGE_MS = 1000;
+import { shedToLounge } from './rooms';
 
 // The 3D world (preview) setting: Babylon draws the room under the Phaser canvas
 // (src/world3d/), which keeps the movement, the doors and the HUD. The setting is
@@ -71,16 +57,6 @@ async function waitForBuilt(page: Page, rooms: readonly RoomKey[]): Promise<void
  */
 async function waitForAhead(page: Page): Promise<void> {
   await page.waitForFunction(() => window.__bonsai?.world3d?.aheadPending === 0);
-}
-
-/** Waits for the pack model of furniture `kind` to load and stand in the room shown, in place of the box drawn meanwhile. */
-async function waitForPacked(page: Page, kind: string): Promise<void> {
-  await page.waitForFunction(
-    (k) =>
-      window.__bonsai?.world3d?.packed.includes(k) === true &&
-      (window.__bonsai.world3d.instances[k] ?? 0) > 0,
-    kind,
-  );
 }
 
 /** Each room's pieces drawn from pack models: a screenshot of the room waits for each to replace its box. */
@@ -610,32 +586,3 @@ test.describe('the 3D world', () => {
     expect(errors).toEqual([]);
   });
 });
-
-/** Continues a save with a tree on each display spot `spots` (a lounge or study spot's key), in the shed with the tutorial skipped. */
-async function continueWithDisplayed(page: Page, spots: readonly string[]): Promise<void> {
-  const state = createNewGameState();
-  state.trees = spots.map((spot, id) => ({
-    ...createTree('juniper', 'cutting', id),
-    location: `displayed:${spot}`,
-  }));
-  await page.goto('/');
-  await page.evaluate(
-    (text) => {
-      localStorage.setItem('bonsai.save.1', text);
-    },
-    serializeState(state, new Date(2026, 10, 11, 0, 0)),
-  );
-  await toTitle(page);
-  await continueGame(page);
-  await waitForRoom(page, 'shed');
-  await skipTutorial(page, true);
-  await page.waitForFunction(() => window.__bonsai?.tutorialStep === -1);
-}
-
-/** Scrolls the camera in by `wheel` units and waits for it to reach `radius` metres or nearer. */
-async function zoomIn(page: Page, wheel: number, radius: number): Promise<void> {
-  await page.mouse.move(240, 135);
-  await page.mouse.wheel(0, -wheel);
-  await expect.poll(async () => (await world3d(page)).camera.radius).toBeLessThan(radius);
-  await page.waitForTimeout(500);
-}

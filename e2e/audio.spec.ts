@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
   bootWorld,
-  closePanel,
   closeViewer,
   collectErrors,
   expect,
@@ -9,37 +8,14 @@ import {
   inspectorAction,
   interact,
   openInspector,
-  openSettingsFromMenu,
-  openSettingsFromTitle,
   openViewer,
-  startNewGame,
-  tapControl,
   test,
-  toTitle,
   walkTo,
 } from './drive';
 
 // The hook's `lastSound` is the last key the world's SoundPlayer handed to
 // Phaser after the Sound gate. The suite runs headless with no audio device,
 // so these tests prove what the game asked to play, never what was heard.
-
-/** Taps the Settings panel's Sound row and waits for the stored switch to become `to`. */
-async function setSound(page: Page, to: boolean): Promise<void> {
-  await tapControl(page, 'panel-sound');
-  await page.waitForFunction((v) => window.__bonsai?.settings.sound === v, to);
-}
-
-/**
- * Closes the modal panel and waits for a fixed step after it: the hook lists
- * Interact as soon as the panel is gone, but the button shows again only on
- * the world's next update, and a tap before that hits nothing.
- */
-async function closeAndStep(page: Page): Promise<void> {
-  await closePanel(page);
-  await page.waitForFunction(() => window.__bonsai?.panel === '');
-  const frames = (await hook(page)).frames;
-  await page.waitForFunction((f) => (window.__bonsai?.frames ?? 0) > f, frames);
-}
 
 /** From the shed's start to the starter's inspector. */
 async function inspectStarter(page: Page): Promise<void> {
@@ -75,12 +51,6 @@ test.describe('sound effects', () => {
 
 // The hook's `track` is the loop the world's MusicPlayer is playing after the
 // Music gate; like `lastSound`, it is what the game asked for, not what was heard.
-
-/** Taps the Settings panel's Music row and waits for the stored switch to become `to`. */
-async function setMusic(page: Page, to: boolean): Promise<void> {
-  await tapControl(page, 'panel-music');
-  await page.waitForFunction((v) => window.__bonsai?.settings.music === v, to);
-}
 
 test.describe('ambient music', () => {
   test('a new game plays the shed loop, the garden door the garden one, the viewer its own', async ({

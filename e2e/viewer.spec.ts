@@ -1,11 +1,8 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import type { Page } from '@playwright/test';
 import {
   bootWorld,
   closeViewer as closeByRoute,
   collectErrors,
-  continueGame,
   expect,
   openViewer as openByRoute,
   press,
