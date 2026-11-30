@@ -82,7 +82,7 @@ test.describe('settings', () => {
     await page.waitForFunction(() => window.__bonsai?.panel === '');
 
     await bootWorld(page);
-    const before = (await hook(page)).player;
+    const before = (await hook(page)).world3d?.player;
     expect((await hook(page)).settings.weather).toBe(false);
     await openSettingsFromMenu(page);
     expect(ids(await hook(page))).toEqual(PANEL_CONTROLS);
@@ -92,7 +92,7 @@ test.describe('settings', () => {
     await page.waitForFunction(() => window.__bonsai?.panel === '');
     const h = await hook(page);
     expect(h.settings.weather).toBe(true);
-    expect(h.player).toEqual(before);
+    expect(h.world3d?.player).toEqual(before);
     expect(errors).toEqual([]);
   });
 

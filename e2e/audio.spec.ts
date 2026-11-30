@@ -6,12 +6,12 @@ import {
   expect,
   hook,
   inspectorAction,
-  interact,
   openInspector,
   openViewer,
   test,
   walkTo,
 } from './drive';
+import { shedToGarden } from './rooms';
 
 // The hook's `lastSound` is the last key the world's SoundPlayer handed to
 // Phaser after the Sound gate. The suite runs headless with no audio device,
@@ -39,12 +39,10 @@ test.describe('sound effects', () => {
   test('walking through the shed door plays door', async ({ page }) => {
     const errors = collectErrors(page);
     await bootWorld(page);
-    await walkTo(page, 200, 'left', 'door');
-    expect((await hook(page)).lastSound).not.toBe('door');
+    expect((await hook(page)).recentSounds).not.toContain('door');
 
-    await interact(page);
-    await page.waitForFunction(() => window.__bonsai?.room === 'garden');
-    expect((await hook(page)).lastSound).toBe('door');
+    await shedToGarden(page);
+    expect((await hook(page)).recentSounds).toContain('door');
     expect(errors).toEqual([]);
   });
 });
@@ -60,9 +58,7 @@ test.describe('ambient music', () => {
     await bootWorld(page);
     expect((await hook(page)).track).toBe('shed');
 
-    await walkTo(page, 200, 'left', 'door');
-    await interact(page);
-    await page.waitForFunction(() => window.__bonsai?.room === 'garden');
+    await shedToGarden(page);
     expect((await hook(page)).track).toBe('garden');
 
     await openViewer(page);

@@ -2382,6 +2382,7 @@ export class WorldScene extends Phaser.Scene {
       closeLabel: this.panel?.buttons.find((b) => b.id === 'panel-close')?.text.text ?? '',
       settings: { ...this.ctx.settings },
       lastSound: this.sfx.lastSound,
+      recentSounds: [...this.sfx.recent],
       track: this.music.track,
       musicPaused: this.music.paused,
       near: this.near?.key ?? '',

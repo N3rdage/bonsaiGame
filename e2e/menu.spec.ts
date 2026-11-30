@@ -58,13 +58,13 @@ test.describe('world menu', () => {
     // A press outside the panel closes it and starts no joystick, so the drag
     // that follows (well past the 4 px dead zone) walks nobody.
     await openMenu(page);
-    expect((await hook(page)).player.x).toBe(240);
+    const before = (await hook(page)).world3d?.player;
+    expect(before).toBeTruthy();
     await dragLogical(page, 240, 135, 60);
     await page.waitForFunction(() => window.__bonsai?.panel === '');
     const h = await hook(page);
     expect(h.scene).toBe('world');
-    expect(h.player.x).toBe(240);
-    expect(h.player.y).toBe(135);
+    expect(h.world3d?.player).toEqual(before);
     expect(errors).toEqual([]);
   });
 
@@ -105,6 +105,8 @@ test.describe('world menu', () => {
     const errors = collectErrors(page);
     await bootWorld(page);
     await openMenu(page);
+    const before = (await hook(page)).world3d?.player;
+    expect(before).toBeTruthy();
     // Inside the panel's background, above its first row (menuPanel() and
     // menuItems() in src/world/menu.ts at this screen's UI metrics: on the
     // desktop the panel starts at y 16, Inventory at 35; on the phone at 28, its
@@ -124,8 +126,7 @@ test.describe('world menu', () => {
     await dragLogical(page, x, y, 60);
     const h = await hook(page);
     expect(h.panel).toBe('menu');
-    expect(h.player.x).toBe(240);
-    expect(h.player.y).toBe(135);
+    expect(h.world3d?.player).toEqual(before);
     expect(errors).toEqual([]);
   });
 
