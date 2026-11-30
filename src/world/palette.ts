@@ -1,9 +1,8 @@
 /**
  * The Inked palette entries the world draws with at runtime, as 0xRRGGBB:
  * each mirrors the `WASHES` entry of the same name in art/inked/style.mjs,
- * where the art's colours live. The gardens' season washes (roomArt's
- * `seasonWash`), the cast shadows' wash and the weather's particles
- * (weather.ts) read them here.
+ * where the art's colours live. The weather's particles (weather.ts) read
+ * them here.
  */
 export const PALETTE = {
   /** The gardens' season washes: WASHES.lawnSpring, lawnAutumn, frost. */
@@ -27,7 +26,7 @@ export const PALETTE = {
   snowShade: 0xe2ecf6,
   /** The indoor rooms' dust motes: WASHES.mote. */
   mote: 0xe8e2c8,
-  /** The cast shadows on every room's floor (roomArt's `castShadows`): WASHES.shadow. */
+  /** The cast shadows on every room's floor (lighting.ts's SHADOW_ALPHA): WASHES.shadow. */
   shadow: 0x6e5e50,
   /** The surfaces of the 3D plan (world3d/plan.ts): WASHES.wall, floor, wood, stone, soil. */
   wall: 0xeee2c8,

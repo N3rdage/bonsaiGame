@@ -3,7 +3,7 @@ import { createNewGameState } from '../sim/state';
 import { DISPLAYED_PREFIX, pickUpTree, placeTree } from '../sim/tree';
 import type { GameState, PlacedItem } from '../sim/types';
 import { advanceDayAllTrees } from '../sim/world';
-import { SHEETS, type Sheet } from './assets';
+import { SHEETS, sheetPxPerLogical, type Sheet } from './assets';
 import { GREENHOUSE_ROOM } from './greenhouseRoom';
 import {
   DISPLAY_PROMPT,
@@ -22,7 +22,6 @@ import {
   snapToGrid,
 } from './placement';
 import type { Facing } from './player';
-import { furnitureSprites } from './roomArt';
 import { SHED_ROOM, type Room } from './shedRoom';
 
 /** Clear of everything placed in these tests: the door's landing. */
@@ -339,16 +338,14 @@ describe('placed furniture in the room', () => {
   it("puts each spot's top edge, where a displayed tree stands, on its furniture's drawn top face", () => {
     const state = laidOut();
     const room = { ...GREENHOUSE_ROOM, furniture: placedFurniture(state, GREENHOUSE_ROOM) };
-    const sprites = furnitureSprites(room);
     const spots = placedProps(state, GREENHOUSE_ROOM, false);
     const tops: number[] = [];
     for (const [i, item] of state.placed.filter((p) => p.room === 'greenhouse').entries()) {
-      const sprite = sprites[i];
-      if (!sprite) throw new Error(`no sprite for ${String(item.id)}`);
-      const { w, h } = PLACEABLES[item.kind];
-      // Standing bottom-centre on the footprint's bottom edge.
-      expect([sprite.x, sprite.y, sprite.originY]).toEqual([item.x + w / 2, item.y + h, 1]);
-      const top = sprite.y - sprite.sheet.frameHeight * sprite.scale;
+      const piece = room.furniture[i];
+      if (!piece) throw new Error(`no furniture for ${String(item.id)}`);
+      const { h } = PLACEABLES[item.kind];
+      // The sheet stands bottom-centre on the footprint's bottom edge.
+      const top = item.y + h - piece.sheet.frameHeight / sheetPxPerLogical(piece.sheet);
       tops.push(top);
       // The top face is the frame's top h px (the footprint's depth); the front face is below it.
       const frontFace = top + h;

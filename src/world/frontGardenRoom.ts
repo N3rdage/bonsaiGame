@@ -17,8 +17,7 @@
  * The canvas is taller than `bounds`: the road, x −3.5..14.5 m and y
  * −7..−4 m, fills the 96 px above the fence, and the roofs of the garage and
  * the house the strip below the faces. Both are furniture outside `bounds`,
- * drawn and never walked; the world camera shows them where the view is
- * taller than `bounds` (a desktop's) and keeps to `bounds` where it is not.
+ * drawn and never walked.
  */
 
 import { SHEETS } from './assets';

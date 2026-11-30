@@ -31,7 +31,7 @@ import {
 import { SETTINGS_KEY, settingsPanel } from '../world/settingsPanel';
 import type { UiMetrics } from '../world/uiScale';
 import { SoundPlayer } from './audio';
-import { crispText, fitCamera, hitArea, sceneUi, sceneZoom, setHitArea } from './crisp';
+import { crispText, fitCamera, hitArea, sceneUi, setHitArea } from './crisp';
 import { fullscreenState, onFullscreenChange, toggleSetting } from './settings';
 import { IDLE_HOOK, type TitleSceneData, type WorldSceneData } from './sceneData';
 import { drawPanel, underline } from './inkPanel';
@@ -418,7 +418,6 @@ export class TitleScene extends Phaser.Scene {
       fontLoaded: fontLoaded(),
       ready: true,
       scene: this.scene.key,
-      zoom: sceneZoom(this),
       activeSlot: 0,
       slots: occupiedSlots(this.rows),
       toast: this.message,

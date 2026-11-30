@@ -9,8 +9,7 @@ import { getSpecies } from '../sim/species';
 import { treeOnPedestal, treesInRoom } from '../sim/tree';
 import type { BonsaiTree, GameState } from '../sim/types';
 import type { Interactable } from './interactables';
-import { PEDESTAL_EMPTY_LABEL, PEDESTAL_LABEL_DY } from './roomArt';
-import { SHED_ROOM, fromPrototype, insideWalls, type Prop, type Room } from './shedRoom';
+import { SHED_ROOM, fromPrototype, insideWalls, type Room } from './shedRoom';
 
 /**
  * First floor spot, prototype (340, 320); columns 64 and rows 80 prototype px
@@ -70,14 +69,6 @@ export function floorSpot(
   return { x: sx, y: sy, depth: sy - lap * FLOOR_LAP_DEPTH };
 }
 
-/**
- * Sprite height per cm of trunk: the prototype drew a fixed 48 px sprite, 24
- * logical px, for the 25 cm starter, so 25 cm is the anchor.
- */
-export const SPRITE_PX_PER_CM = fromPrototype(48) / 25;
-export const SPRITE_MIN_PX = 12;
-export const SPRITE_MAX_PX = 48;
-
 /** obj_tree_sprite/Create_0.gml line 6. */
 export const TREE_PROMPT = 'Inspect';
 
@@ -87,8 +78,6 @@ export interface TreeSprite {
   /** Bottom centre of the pot, logical px; a floor tree's interact origin. */
   readonly x: number;
   readonly y: number;
-  /** Height of the whole sprite, pot to canopy top. */
-  readonly size: number;
   /** Draw depth against the props and the player (their bottom edges). */
   readonly depth: number;
   /** The pedestal it is displayed on, or undefined on the floor. */
@@ -105,17 +94,12 @@ export function treeLabel(tree: BonsaiTree): string {
   return tree.name === '' ? getSpecies(tree.speciesKey).displayName : tree.name;
 }
 
-export function spriteSize(heightCm: number): number {
-  return Math.min(SPRITE_MAX_PX, Math.max(SPRITE_MIN_PX, heightCm * SPRITE_PX_PER_CM));
-}
-
 /** Every tree on the room's floor (grid spot i for the i-th) or on one of its pedestals. */
 export function treeSprites(state: GameState, room: Room): TreeSprite[] {
   const floor = treesInRoom(state, room.key).map((tree, i): TreeSprite => ({
     tree,
     label: treeLabel(tree),
     ...floorSpot(i, room),
-    size: spriteSize(tree.trunk.heightCm),
     pedestalKey: undefined,
   }));
   const displayed = room.props.flatMap((p): TreeSprite[] => {
@@ -128,67 +112,12 @@ export function treeSprites(state: GameState, room: Room): TreeSprite[] {
         label: treeLabel(tree),
         x: p.x,
         y: p.y - p.h / 2,
-        size: spriteSize(tree.trunk.heightCm),
         depth: p.y + p.h / 2 + 0.5,
         pedestalKey: p.pedestalKey,
       },
     ];
   });
   return [...floor, ...displayed];
-}
-
-/**
- * The depth of a display label: above every sorted world depth (a bottom edge
- * in the room, or the player's feet, never past a few hundred px), so a label
- * reads over the player standing in front of its furniture; under the weather.
- */
-export const DISPLAY_LABEL_DEPTH = 8_000;
-
-/** Between the names of the trees on one piece of furniture. */
-export const DISPLAY_LABEL_JOIN = ' · ';
-
-/** One piece of display furniture's label (obj_pedestal Draw_0): top centre, logical px. */
-export interface DisplayLabel {
-  readonly x: number;
-  readonly y: number;
-  readonly text: string;
-  /** No tree on any of the piece's spots: `(empty)`, in the softer ink. */
-  readonly empty: boolean;
-  readonly depth: number;
-}
-
-/**
- * One label per piece of display furniture in `room`: a placed item's spots
- * (one per `placedId`) share one, a built-in spot has its own. It is centred
- * under the piece's spots, `PEDESTAL_LABEL_DY` below their centre, and reads
- * the names of the trees on them left to right, joined, or `(empty)` when
- * none holds a tree.
- */
-export function displayLabels(state: GameState, room: Room): DisplayLabel[] {
-  const pieces = new Map<string, Prop[]>();
-  for (const p of room.props) {
-    if (p.pedestalKey === undefined) continue;
-    const piece = p.placedId === undefined ? `spot:${p.key}` : `placed:${String(p.placedId)}`;
-    pieces.set(piece, [...(pieces.get(piece) ?? []), p]);
-  }
-  return [...pieces.values()].map((spots) => {
-    const names = [...spots]
-      .sort((a, b) => a.x - b.x)
-      .flatMap((p) => {
-        const tree = p.pedestalKey === undefined ? undefined : treeOnPedestal(state, p.pedestalKey);
-        return tree ? [treeLabel(tree)] : [];
-      });
-    const left = Math.min(...spots.map((p) => p.x - p.w / 2));
-    const right = Math.max(...spots.map((p) => p.x + p.w / 2));
-    const centreY = Math.min(...spots.map((p) => p.y));
-    return {
-      x: (left + right) / 2,
-      y: centreY + PEDESTAL_LABEL_DY,
-      text: names.length === 0 ? PEDESTAL_EMPTY_LABEL : names.join(DISPLAY_LABEL_JOIN),
-      empty: names.length === 0,
-      depth: DISPLAY_LABEL_DEPTH,
-    };
-  });
 }
 
 /** The floor trees as interactables; a displayed tree is reached through its pedestal. */

@@ -88,7 +88,7 @@ export interface RoomWindow {
 /**
  * A piece of furniture (the house rooms', new content, or the shed's decor):
  * its sheet drawn from the rect's top-left, one frame the rect's size or a
- * tile repeated over it, baked into the room with the walls (roomArt's
+ * tile repeated over it, drawn with the walls (roomArt's
  * `furnitureRuns`) unless it is `sorted`. A solid piece's rect joins the room's walls.
  */
 export interface Furniture extends Rect {
@@ -96,7 +96,7 @@ export interface Furniture extends Rect {
   readonly solid: boolean;
   /**
    * What the piece stands on and how tall it is, so it casts a shadow on the
-   * floor (roomArt's `castShadows`): `height` logical px (its front face, real
+   * floor (world3d/plan.ts): `height` logical px (its front face, real
    * height x 21.33 px/m) on a footprint of the rect's bottom `foot` px (the
    * whole rect unless given; a piece whose rect is its whole drawn frame
    * stands on the frame's bottom). None for a piece that is `flat` or drawn on
@@ -106,15 +106,15 @@ export interface Furniture extends Rect {
   readonly stands?: { readonly height: number; readonly foot?: number };
   /**
    * Lies flat on the floor (a runner, the kitchen's tiles, the front garden's
-   * road, drive, path and beds): baked with the floor, under the cast
-   * shadows, where every other baked piece is drawn over them.
+   * road, drive, path and beds): drawn with the floor, under every
+   * other piece.
    */
   readonly flat?: boolean;
   /**
-   * Left out of the bake and drawn as its own sprite at its bottom edge's
-   * depth (roomArt's `furnitureSprites`), so the player walks behind and in
-   * front of it: the shed's floor clutter and the house rooms' furniture, each
-   * an Inked sheet standing on its footprint's bottom edge.
+   * Left out of the wall and floor runs (roomArt's `furnitureRuns`) and drawn
+   * as its own piece standing on its footprint's bottom edge, so the player
+   * walks behind and in front of it: the shed's floor clutter and the house
+   * rooms' furniture, each an Inked sheet.
    */
   readonly sorted?: boolean;
 }
@@ -262,7 +262,7 @@ export const SHED_ROOM: Room = {
   height: HEIGHT,
   bounds: SHED_BOUNDS,
   // Draw_73's spr_window, 56 px wide, centred at prototype x 560 in the top
-  // wall: 32 px centred on 280, drawn on the back wall's face (roomArt's windowRuns).
+  // wall: 32 px centred on 280, on the back wall's face (roomArt's windowRuns).
   windows: [{ x: 264, w: 32 }],
   // Step_0: clamp(x, 8, room_width - 8), against the room's bounds.
   edgeMargin: fromPrototype(8),

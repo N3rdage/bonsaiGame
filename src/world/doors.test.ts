@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LANDING_MARGIN, PLAYER_HALF, landing, wallDoor, type WallDoor } from './doors';
-import { PLAYER_FEET, PLAYER_SCALE, SHEETS } from './assets';
+import { PLAYER_FEET, SHEETS, sheetPxPerLogical } from './assets';
 import { GARDEN_ROOM, GREENHOUSE, HOUSE, ROOMS, SHED } from './gardenRoom';
 import { GREENHOUSE_ROOM } from './greenhouseRoom';
 import { HALLWAY_ROOM } from './hallwayRoom';
@@ -13,7 +13,7 @@ import { STUDY_ROOM } from './studyRoom';
 const INWARD: Record<Wall, Facing> = { N: 'down', S: 'up', E: 'left', W: 'right' };
 
 /** The player sprite's drawn width, logical px. */
-const SPRITE_W = SHEETS.player.frameWidth * PLAYER_SCALE;
+const SPRITE_W = SHEETS.player.frameWidth / sheetPxPerLogical(SHEETS.player);
 
 const doors = Object.values(ROOMS).flatMap((room) =>
   room.props.flatMap((p) => (p.target ? [{ room, door: wallDoor(room, p.key) }] : [])),
