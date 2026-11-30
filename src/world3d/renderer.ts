@@ -678,7 +678,6 @@ export class Renderer {
     this.bench = new Bench();
   }
 
-  /** The benchmark's state for the test hook: running now, and its result once in. */
   /** Shows the placement ghost on the floor at `rect` (room px; green when `ok`, else red), or hides it when undefined. */
   setGhost(rect: GhostRect | undefined): void {
     const shown = this.ghostShown;
@@ -722,6 +721,7 @@ export class Renderer {
     return this.ghostShown;
   }
 
+  /** The benchmark's state for the test hook: running now, and its result once in. */
   benchState(): { running: boolean; result: BenchResult | null } {
     return { running: this.bench?.running ?? false, result: this.bench?.result ?? null };
   }
