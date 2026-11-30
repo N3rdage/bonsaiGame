@@ -46,7 +46,7 @@ interface BonsaiTestHook {
   readonly viewer?: BonsaiViewerHook;
   /** Key of the room the world is showing, 'shed', 'garden', 'frontGarden', 'lounge', 'hallway', 'study' or 'greenhouse'; '' on the title. */
   readonly room: string;
-  /** World only: the 3D world (Settings, 3D world (preview)): `on` once Babylon is drawing, its `room` (null while off), the scene's mesh count and the player's feet in plan metres (x east, y south, z up). */
+  /** World only: the 3D world: `on` once Babylon is drawing, its `room` (null while off), the scene's mesh count and the player's feet in plan metres (x east, y south, z up). */
   readonly world3d?: {
     readonly on: boolean;
     readonly room:
@@ -128,7 +128,7 @@ interface BonsaiTestHook {
     readonly aheadBuilds: readonly { readonly room: string; readonly ms: number }[];
     /** How many rooms behind the shown room's doors are still queued to be built ahead (one a frame, once the player has stood still for 200 ms); 0 while off. */
     readonly aheadPending: number;
-    /** The benchmark (Menu, Benchmark, while the 3D world is on): `running` from the tap until the result is in (2 s warm-up, 12 s of frames), then `result`: frames drawn, fps, median, 95th percentile and worst frame ms, draw calls a frame (mean and max), the canvas's render size, the device pixel ratio, the user agent and the room; `result` is null before a run and while off. */
+    /** The benchmark (Menu, Benchmark): `running` from the tap until the result is in (2 s warm-up, 12 s of frames), then `result`: frames drawn, fps, median, 95th percentile and worst frame ms, draw calls a frame (mean and max), the canvas's render size, the device pixel ratio, the user agent and the room; `result` is null before a run and while off. */
     readonly bench: {
       readonly running: boolean;
       readonly result: {
@@ -230,8 +230,6 @@ interface BonsaiTestHook {
     readonly weather: boolean;
     readonly sound: boolean;
     readonly music: boolean;
-    /** Settings, 3D world (preview). */
-    readonly world3d: boolean;
     readonly timeSpeed: number;
   };
   /** Both scenes: the last sound effect key the scene's SoundPlayer asked Phaser to play after the Sound gate, or ''. It does not prove audio came out (the e2e suite has no audio device). */
@@ -307,7 +305,7 @@ interface BonsaiTestHook {
    * (enabled ones) and the Skip confirmation's 'panel-cancel' and 'panel-skip'; Plant's
    * 'panel-select-<species>' (unselected cuttings), 'panel-select-seed-<species>' (unselected seeds), 'panel-fancy' and 'panel-soil' (while shown) and 'panel-plant' (while enabled);
    * 'menu-settings' (the HUD menu's Settings row), 'menu-inventory' (its Inventory (I) row), 'menu-sleep' and 'menu-sleep-week' (its Sleep (Z) and Sleep a week rows), and the Settings panel's 'panel-fullscreen' (only where the browser offers
-   * fullscreen), 'panel-weather', 'panel-sound', 'panel-music', 'panel-world3d', 'panel-timespeed' and 'panel-close', in the world and on the title (whose menu button is 'settings').
+   * fullscreen), 'panel-weather', 'panel-sound', 'panel-music', 'panel-timespeed' and 'panel-close', in the world and on the title (whose menu button is 'settings').
    * `hit` is the control's tap target (the rect the scene gave Phaser's setInteractive) in logical px, top-left and
    * size: its text box grown to the UI metrics' `hit` (src/world/uiScale.ts) and kept inside the canvas.
    */

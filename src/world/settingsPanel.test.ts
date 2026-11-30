@@ -18,7 +18,6 @@ describe('settings panel', () => {
       ['panel-weather', 'Weather effects: On', true],
       ['panel-sound', 'Sound: On', true],
       ['panel-music', 'Music: On', true],
-      ['panel-world3d', '3D world (preview): Off', true],
       ['panel-timespeed', 'Time speed: 1x', true],
     ]);
   });
@@ -30,7 +29,6 @@ describe('settings panel', () => {
         weather: false,
         sound: false,
         music: false,
-        world3d: true,
         timeSpeed: 2,
       },
       { available: true, active: true },
@@ -40,7 +38,6 @@ describe('settings panel', () => {
       'Weather effects: Off',
       'Sound: Off',
       'Music: Off',
-      '3D world (preview): On',
       'Time speed: 2x',
     ]);
   });

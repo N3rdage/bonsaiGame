@@ -42,11 +42,9 @@ const opts = (carrying: boolean): MenuOptions => ({
 });
 
 describe('world HUD menu layout', () => {
-  it('has Benchmark and Room times rows between Settings and Title only while the 3D world is on', () => {
+  it('always has Benchmark and Room times rows between Settings and Title', () => {
     const ids = (o: MenuOptions) => menuItems(o, DESKTOP_UI).map((i) => i.id);
-    expect(ids(opts(false))).not.toContain('bench');
-    expect(ids({ ...opts(false), bench: false })).not.toContain('bench');
-    expect(ids({ ...opts(false), bench: true })).toEqual([
+    expect(ids(opts(false))).toEqual([
       'inventory',
       'sleep',
       'sleep-week',
@@ -57,8 +55,8 @@ describe('world HUD menu layout', () => {
       'times',
       'title',
     ]);
-    expect(menuItems({ ...opts(false), bench: true }, DESKTOP_UI)[6]?.label).toBe('Benchmark');
-    expect(menuItems({ ...opts(false), bench: true }, DESKTOP_UI)[7]?.label).toBe('Room times');
+    expect(menuItems(opts(false), DESKTOP_UI)[6]?.label).toBe('Benchmark');
+    expect(menuItems(opts(false), DESKTOP_UI)[7]?.label).toBe('Room times');
   });
 
   it('has Inventory, Sleep, Sleep a week, Save, Load, Settings and Title, in that order', () => {
@@ -69,6 +67,8 @@ describe('world HUD menu layout', () => {
       ['save', 'Save (F5)'],
       ['load', 'Load (F9)'],
       ['settings', 'Settings'],
+      ['bench', 'Benchmark'],
+      ['times', 'Room times'],
       ['title', 'Title (Esc)'],
     ]);
   });
@@ -82,6 +82,8 @@ describe('world HUD menu layout', () => {
       ['save', 'Save (F5)'],
       ['load', 'Load (F9)'],
       ['settings', 'Settings'],
+      ['bench', 'Benchmark'],
+      ['times', 'Room times'],
       ['title', 'Title (Esc)'],
     ]);
   });
@@ -112,28 +114,28 @@ describe('world HUD menu layout', () => {
       expect(panel.y).toBeGreaterThanOrEqual(MENU_PANEL.y);
       const first = (items[0]?.y ?? 0) - pitch / 2;
       // The first column's last row (the second column may be a row short).
-      const last = (items[3]?.y ?? 0) + pitch / 2;
+      const last = (items[4]?.y ?? 0) + pitch / 2;
       expect(first - panel.y).toBe(panel.y + panel.h - last);
       expect(first - panel.y).toBe(3);
       expect(panel.y + panel.h).toBeLessThanOrEqual(270 - PHONE_UI.hit);
     }
   });
 
-  it('splits its rows into two columns of four on the phone, column by column', () => {
+  it('splits its rows into two columns of five on the phone, column by column', () => {
     for (const carrying of [false, true]) {
       const items = menuItems(opts(carrying), PHONE_UI);
       const x = MENU_PANEL.x + 6;
-      expect(items.map((i) => i.x)).toEqual(items.map((_, i) => (i < 4 ? x : x + MENU_PANEL.w)));
-      expect(items[4]?.y).toBe(items[0]?.y);
+      expect(items.map((i) => i.x)).toEqual(items.map((_, i) => (i < 5 ? x : x + MENU_PANEL.w)));
+      expect(items[5]?.y).toBe(items[0]?.y);
       expect(menuPanel(opts(carrying), PHONE_UI).w).toBe(2 * MENU_PANEL.w);
     }
   });
 
   it('is MENU_PANEL with rows MENU_ROW_SPACING apart at the desktop scale', () => {
-    expect(menuPanel(opts(true), DESKTOP_UI)).toEqual(MENU_PANEL);
-    expect(menuPanel(opts(false), DESKTOP_UI)).toEqual(MENU_PANEL);
+    expect(menuPanel(opts(true), DESKTOP_UI)).toEqual({ ...MENU_PANEL, h: 166 });
+    expect(menuPanel(opts(false), DESKTOP_UI)).toEqual({ ...MENU_PANEL, h: 150 });
     expect(menuItems(opts(false), DESKTOP_UI).map((i) => i.y)).toEqual([
-      35, 51, 67, 83, 99, 115, 131,
+      27, 43, 59, 75, 91, 107, 123, 139, 155,
     ]);
     expect(menuRowPitch(PHONE_UI)).toBe(PHONE_UI.hit);
   });
@@ -223,14 +225,14 @@ describe('world HUD menu layout', () => {
     escapeReaches: true,
   };
 
-  it('lays 8, 9 and 10 rows out column by column on the phone, clear of View tree', () => {
+  it('lays 10, 11 and 12 rows out column by column on the phone, clear of View tree', () => {
     const viewTop = hitRect(
       estimatedHudBox('View tree (V)', VIEW_BUTTON.left, VIEW_BUTTON.bottom, 0, 1, PHONE_UI),
       PHONE_UI.hit,
     ).y;
     const cases: [MenuOptions, number, number][] = [
-      [{ carrying: false, placeable: true, placing: false, escapeReaches: true }, 2, 4],
-      [{ carrying: true, placeable: true, placing: false, escapeReaches: true }, 2, 5],
+      [{ carrying: false, placeable: true, placing: false, escapeReaches: true }, 2, 5],
+      [{ carrying: true, placeable: true, placing: false, escapeReaches: true }, 2, 6],
       [
         {
           carrying: false,
@@ -240,9 +242,9 @@ describe('world HUD menu layout', () => {
           escapeReaches: true,
         },
         2,
-        5,
+        6,
       ],
-      [longest, 2, 5],
+      [longest, 2, 6],
     ];
     const x = MENU_PANEL.x + 6;
     for (const [o, columns, perColumn] of cases) {
@@ -263,7 +265,7 @@ describe('world HUD menu layout', () => {
     }
   });
 
-  it('grows the desktop panel down for 9 and 10 rows, in one column', () => {
+  it('grows the desktop panel down for 11 and 12 rows, in one column', () => {
     for (const o of [{ ...longest, carrying: false }, longest]) {
       const panel = menuPanel(o, DESKTOP_UI);
       const items = menuItems(o, DESKTOP_UI);
@@ -298,23 +300,21 @@ describe('menu columns at 711x273', () => {
   it('keep every row tap target apart in every menu state', () => {
     const ui = uiMetrics(cssPerLogical(711, 273), true);
     for (const carrying of [false, true]) {
-      for (const bench of [false, true]) {
-        for (const [placeable, placing] of [
-          [false, false],
-          [true, false],
-          [true, true],
-        ] as const) {
-          const items = menuItems(
-            { carrying, placeable, placing, bench, nextKind: 'Floor shelf', escapeReaches: true },
-            ui,
-          );
-          const rects = items.map((i) =>
-            hitRect(estimatedBox(i.label, i.x, i.y, 0, 0.5, ui), ui.hit),
-          );
-          rects.forEach((a, i) => {
-            for (const b of rects.slice(i + 1)) expect(rectsOverlap(a, b)).toBe(false);
-          });
-        }
+      for (const [placeable, placing] of [
+        [false, false],
+        [true, false],
+        [true, true],
+      ] as const) {
+        const items = menuItems(
+          { carrying, placeable, placing, nextKind: 'Floor shelf', escapeReaches: true },
+          ui,
+        );
+        const rects = items.map((i) =>
+          hitRect(estimatedBox(i.label, i.x, i.y, 0, 0.5, ui), ui.hit),
+        );
+        rects.forEach((a, i) => {
+          for (const b of rects.slice(i + 1)) expect(rectsOverlap(a, b)).toBe(false);
+        });
       }
     }
   });

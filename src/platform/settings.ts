@@ -15,8 +15,6 @@ export interface Settings {
   sound: boolean;
   /** Music on or off, gated the same way. */
   music: boolean;
-  /** The 3D world (preview): Babylon draws the room under the 2D HUD. Off by default; the 2D game is the game. */
-  world3d: boolean;
   /** The day clock's speed (1x, 2x or 4x). Per machine: a save never carries it. */
   timeSpeed: TimeSpeed;
 }
@@ -27,7 +25,6 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   weather: true,
   sound: true,
   music: true,
-  world3d: false,
   timeSpeed: 1,
 };
 
@@ -54,7 +51,7 @@ export function loadSettings(storage: SettingsStorage): Settings {
   }
   if (typeof data !== 'object' || data === null) return settings;
   const stored = data as Record<string, unknown>;
-  for (const key of ['fullscreen', 'weather', 'sound', 'music', 'world3d'] as const) {
+  for (const key of ['fullscreen', 'weather', 'sound', 'music'] as const) {
     const value = stored[key];
     if (typeof value === 'boolean') settings[key] = value;
   }
@@ -64,6 +61,6 @@ export function loadSettings(storage: SettingsStorage): Settings {
 
 /** save_settings. */
 export function saveSettings(storage: SettingsStorage, settings: Settings): void {
-  const { fullscreen, weather, sound, music, world3d, timeSpeed } = settings;
-  storage.write(JSON.stringify({ fullscreen, weather, sound, music, world3d, timeSpeed }));
+  const { fullscreen, weather, sound, music, timeSpeed } = settings;
+  storage.write(JSON.stringify({ fullscreen, weather, sound, music, timeSpeed }));
 }

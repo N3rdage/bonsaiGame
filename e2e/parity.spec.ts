@@ -14,7 +14,6 @@ import {
   openMenu,
   openLoadPicker,
   openNotebook,
-  openSettingsFromTitle,
   pickSlot,
   pickUpTree,
   placeTree,
@@ -110,17 +109,8 @@ test.describe('the playthrough', () => {
 
     // Leaves: a new game in slot 1, standing in the shed in the 3D world,
     // Granny's juniper on the floor, $100, the tutorial at its first step.
-    await test.step('turn on the 3D world in Settings and start a new game', async () => {
+    await test.step('start a new game', async () => {
       await toTitle(page);
-      await openSettingsFromTitle(page);
-      await tapControl(page, 'panel-world3d');
-      await until(
-        page,
-        'the 3D world switched on in Settings',
-        () => window.__bonsai?.settings.world3d === true,
-      );
-      await closePanel(page);
-      await until(page, 'the Settings panel closed', () => window.__bonsai?.panel === '');
       await startNewGame(page);
       await until(
         page,
