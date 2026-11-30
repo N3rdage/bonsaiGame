@@ -291,17 +291,18 @@ test.describe('the playthrough', () => {
     await test.step("sleep a night: the mantel's display pays", async () => {
       const before = await hook(page);
       await sleepOneNight(page);
+      // The toast clears after two seconds of game time, so the wait itself sees it.
       await until(
         page,
-        'the next day',
-        (d) => window.__bonsai?.day === d + 1 && window.__bonsai.panel === '',
+        "the next day and its toast 'Day N  |  Display revenue: +$7'",
+        (d) =>
+          window.__bonsai?.day === d + 1 &&
+          window.__bonsai.panel === '' &&
+          window.__bonsai.toast === `Day ${String(d + 1)}  |  Display revenue: +$7`,
         before.day,
       );
       const h = await hook(page);
-      const paid = Number(/Display revenue: \+\$(\d+)$/.exec(h.toast)?.[1]);
-      expect(paid, 'the display pays something').toBeGreaterThan(0);
-      expect(h.money - before.money, 'the purse rose by the display revenue').toBe(paid);
-      expect(paid, 'the mantel pays the same every game').toBe(7);
+      expect(h.money - before.money, 'the mantel pays $7 a night, the same every game').toBe(7);
     });
 
     // Leaves: a day of the next season, the menu closed.
