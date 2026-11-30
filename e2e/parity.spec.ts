@@ -6,10 +6,12 @@ import {
   collectErrors,
   continueGame,
   expect,
+  holdUntilAtMost,
   holdUntilNear,
   hook,
   inspectorAction,
   interact,
+  nextPlacingKind,
   openInspector,
   openMenu,
   openLoadPicker,
@@ -22,6 +24,8 @@ import {
   setMode,
   sleepOneNight,
   startNewGame,
+  startPlacing,
+  stopPlacing,
   tapControl,
   test,
   toTitle,
@@ -33,6 +37,8 @@ import {
 import { explore, exploreSeed } from './explore';
 import {
   bicycleToLounge,
+  bicycleToShed,
+  gardenToGreenhouse,
   gardenToShed,
   hallwayToLounge,
   hallwayToStudy,
@@ -460,6 +466,105 @@ test.describe('the playthrough', () => {
       expect(loaded.treeLocations, 'trees after Load').toEqual(first.treeLocations);
       expect(loaded.money, 'money after Load').toBe(first.money);
       expect(loaded.day, 'day after Load').toBe(first.day);
+    });
+
+    // Placing furniture in the greenhouse: the 3D world draws the placement
+    // ghost on the floor (the hook's `world3d.ghost`), green where the item can
+    // go and red where it is refused. The free pedestal is in the inventory
+    // already; the floor shelf is bought at the shop.
+    // Leaves: in the greenhouse, a floor shelf placed with the New Juniper on
+    // its first spot, one pedestal still in the inventory, the menu closed.
+    await test.step('buy a floor shelf, place it in the greenhouse under its ghost, display a tree on it', async () => {
+      await openShop(page);
+      const before = await hook(page);
+      expect(before.money, 'the run can afford a $50 floor shelf').toBeGreaterThanOrEqual(50);
+      await tapControl(page, 'panel-buy-floor_shelf');
+      await until(
+        page,
+        'a floor shelf bought for $50',
+        (m) => window.__bonsai?.money === m - 50 && window.__bonsai.inventory.floor_shelf === 1,
+        before.money,
+      );
+      await closePanel(page);
+      await until(page, 'the shop closed', () => window.__bonsai?.panel === '');
+      await bicycleToShed(page);
+      await walkTo(page, 160, 'left', 'tree:1');
+      await pickUpTree(page);
+      expect((await hook(page)).carrying, 'the New Juniper is carried').toBe('New Juniper');
+      await shedToGarden(page);
+      await gardenToGreenhouse(page);
+
+      expect((await hook(page)).world3d?.ghost, 'no ghost before placing').toBeUndefined();
+      await startPlacing(page);
+      await nextPlacingKind(page);
+      expect((await hook(page)).placing?.kind, 'the floor shelf is being placed').toBe(
+        'floor_shelf',
+      );
+      // Up from the landing onto open floor, clear of the door.
+      await holdUntilAtMost(page, 'ArrowUp', 'y', 138);
+      await until(
+        page,
+        'a green ghost on the floor under the floor shelf',
+        () => window.__bonsai?.world3d?.ghost?.ok === true,
+      );
+      const h = await hook(page);
+      const ghost = h.world3d?.ghost;
+      expect(ghost, 'the ghost is the placement footprint, green').toEqual({
+        x: h.placing?.x,
+        y: h.placing?.y,
+        w: 32,
+        h: 16,
+        ok: true,
+      });
+      expect(h.prompt, 'the prompt agrees with the ghost').toBe('E: Place Floor shelf');
+      await interact(page);
+      await until(
+        page,
+        "the 'Placed Floor shelf' toast",
+        () => window.__bonsai?.toast === 'Placed Floor shelf',
+      );
+      // The pedestal is still in stock, so the mode carries on, refused over the shelf: a red ghost.
+      await until(
+        page,
+        'a red ghost over the shelf just placed',
+        () => window.__bonsai?.world3d?.ghost?.ok === false,
+      );
+      await stopPlacing(page);
+      await until(
+        page,
+        'the ghost gone with placement',
+        () => window.__bonsai?.world3d?.ghost === undefined,
+      );
+      const placed = await hook(page);
+      expect(placed.placed, 'the floor shelf stands where the ghost was').toEqual([
+        {
+          id: 0,
+          kind: 'floor_shelf',
+          x: ghost?.x,
+          y: ghost?.y,
+          w: 32,
+          h: 16,
+          spots: ['placed_0', 'placed_0_2'],
+        },
+      ]);
+      expect([placed.inventory.floor_shelf, placed.inventory.pedestal]).toEqual([0, 1]);
+
+      await walkTo(page, (ghost?.y ?? NaN) + 8, 'right', 'placed_0');
+      await placeTree(page);
+      expect(
+        (await hook(page)).treeLocations.find((t) => t.name === 'New Juniper')?.location,
+        'the New Juniper displayed on the shelf',
+      ).toBe('displayed:placed_0');
+
+      await openMenu(page);
+      await tapControl(page, 'menu-inventory');
+      await until(page, 'the inventory open', () => window.__bonsai?.panel === 'inventory');
+      const furniture = (await hook(page)).inventorySections?.find((x) => x.title === 'Furniture');
+      expect(furniture?.entries, 'the inventory lists the pedestal left, not the shelf').toEqual([
+        { label: 'Pedestals', count: 1 },
+      ]);
+      await closePanel(page);
+      await until(page, 'the inventory closed', () => window.__bonsai?.panel === '');
     });
 
     // The exploratory tail: four seeded random actions from wherever the
