@@ -981,7 +981,6 @@ export class WorldScene extends Phaser.Scene {
       placeable: this.placeable(),
       placing: placing !== undefined,
       escapeReaches: escapeReachesPage(closeKeyState()),
-      bench: this.world3d.active,
       nextKind: next !== undefined && next !== placing ? PLACEABLES[next].label : undefined,
     };
     const bg = this.panelBox(menuPanel(options, this.ui), HUD_DEPTH);
@@ -2141,7 +2140,7 @@ export class WorldScene extends Phaser.Scene {
         if (footstepDue(prev, this.player.walkAnim)) this.sfx.play('footstep');
         // The 3D world's doors are walked through: into the doorway, no Interact.
         const through =
-          DOOR_RULES.walkThrough && this.world3d.active && !this.placing
+          DOOR_RULES.walkThrough && !this.placing
             ? doorWalkedInto(this.player, walk ?? input, this.room)
             : undefined;
         if (through) {
@@ -2162,22 +2161,21 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The 3D world setting (src/world3d/world3d.ts): while Babylon draws the
+   * The 3D world (src/world3d/world3d.ts): while Babylon draws the
    * room under the canvas, the world camera and the canvas's clear colour step
    * aside so it shows through, and the HUD and panels draw over it as ever.
    * The body animates on the game time this frame's `steps` covered.
    */
   private draw3d(steps = 0): void {
-    const { state, settings } = this.ctx;
+    const { state } = this.ctx;
     const season = seasonForDay(state.day);
     const room = this.liveRoom();
-    const trees = settings.world3d ? treeStands(state, room, season) : [];
-    const mats = settings.world3d ? spotMats(state, room) : [];
+    const trees = treeStands(state, room, season);
+    const mats = spotMats(state, room);
     // The 3D world draws the outdoor weather only; the indoor motes stay a 2D touch.
     const weather = isIndoor(this.room) ? undefined : this.weather;
     const gameSeconds = (steps * STEP_MS) / 1000;
     this.world3d.sync(
-      settings.world3d,
       room,
       this.player,
       trees,

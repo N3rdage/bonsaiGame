@@ -57,8 +57,6 @@ export interface MenuOptions {
   readonly nextKind?: string | undefined;
   /** Whether Escape reaches the game (src/world/closeKey.ts): the Title item names it, else no key. */
   readonly escapeReaches: boolean;
-  /** The 3D world is on: `Benchmark` and `Room times` follow Settings. */
-  readonly bench?: boolean;
 }
 
 export interface MenuItem {
@@ -93,12 +91,8 @@ function entries(o: MenuOptions): readonly { id: MenuItemId; label: string }[] {
   return [
     ...lead,
     ...ITEMS,
-    ...(o.bench
-      ? [
-          { id: 'bench' as const, label: 'Benchmark' },
-          { id: 'times' as const, label: 'Room times' },
-        ]
-      : []),
+    { id: 'bench', label: 'Benchmark' },
+    { id: 'times', label: 'Room times' },
     { id: 'title', label: withCloseKey('Title', o.escapeReaches ? 'Esc' : undefined) },
   ];
 }

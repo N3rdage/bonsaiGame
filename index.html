@@ -322,6 +322,21 @@
       #rotate-prompt.open {
         display: flex;
       }
+      /* No WebGL (src/platform/webgl.ts): a plain message over the page, above even the rotate prompt. */
+      #webgl-message {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        box-sizing: border-box;
+        background: #3e3632;
+        color: #f2eada;
+        font: 20px sans-serif;
+        text-align: center;
+      }
       #rotate-prompt .detail {
         color: #bcb4a8;
         font-size: 20px;

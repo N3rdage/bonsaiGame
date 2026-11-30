@@ -1,12 +1,13 @@
 /**
  * The 3D world's adapter for the Phaser world scene: the one place game code
- * touches it. While the `world3d` setting is on, `sync` loads the Babylon
- * renderer (a dynamic import, its own chunk) and draws the room it is given
- * every frame, with the season's weather where the scene has one; when the setting goes off it lets the renderer go. Movement,
- * collision and the HUD stay in the scene.
+ * touches it. `sync` loads the Babylon renderer (a dynamic import, its own
+ * chunk) and draws the room it is given every frame, with the season's weather
+ * where the scene has one; a load that fails shows the WebGL message
+ * (src/platform/webgl.ts). Movement, collision and the HUD stay in the scene.
  */
 
 import type Phaser from 'phaser';
+import { showWebglMessage } from '../platform/webgl';
 import { SURROUND } from '../scenes/textStyle';
 import type { Season } from '../sim/seasons';
 import type { Room, RoomKey } from '../world/shedRoom';
@@ -54,7 +55,13 @@ export class World3d {
   private benchPanel: HTMLElement | undefined;
   private timesPanel: HTMLElement | undefined;
 
-  constructor(private readonly host: HTMLCanvasElement) {}
+  /** `onFail` runs once when the renderer fails to load: by default the page's WebGL message. */
+  constructor(
+    private readonly host: HTMLCanvasElement,
+    private readonly onFail: () => void = () => {
+      showWebglMessage(document);
+    },
+  ) {}
 
   /** What a tap at (`u`, `v`), fractions of the game canvas, lands on, a prop reaching `radius` game px; a prop is also remembered as the last picked. */
   pick(u: number, v: number, radius = 0): Picked | undefined {
@@ -73,9 +80,8 @@ export class World3d {
     return this.renderer?.hasBody() ?? false;
   }
 
-  /** Follows the setting (`roomOf` gives a room's live data, which the rooms behind the doors are built ahead from): starts loading the renderer when it turns on, drops it when it turns off, and draws a frame while it is up. */
+  /** Starts loading the renderer on the first call and draws a frame while it is up (`roomOf` gives a room's live data, which the rooms behind the doors are built ahead from). */
   sync(
-    on: boolean,
     room: Room,
     player: { readonly x: number; readonly y: number },
     trees: readonly TreeStand[],
@@ -86,7 +92,7 @@ export class World3d {
     gameSeconds = 0,
     carrying = false,
   ): void {
-    if (on && !this.renderer && !this.loading && !this.failed) {
+    if (!this.renderer && !this.loading && !this.failed) {
       this.loading = true;
       const generation = this.generation;
       void import('./renderer')
@@ -97,12 +103,12 @@ export class World3d {
           if (generation !== this.generation) return;
           this.failed = true;
           console.warn('3D world failed to load', error);
+          this.onFail();
         })
         .finally(() => {
           if (generation === this.generation) this.loading = false;
         });
     }
-    if (!on) this.dispose();
     this.renderer?.setCarrying(carrying);
     this.renderer?.frame(room, player, trees, mats, season, weather, roomOf, gameSeconds);
     const bench = this.renderer?.benchState().result;

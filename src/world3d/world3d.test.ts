@@ -31,9 +31,9 @@ const flush = async (): Promise<void> => {
   await new Promise((r) => setTimeout(r, 0));
 };
 
-async function fresh(): Promise<World3d> {
+async function fresh(onFail: () => void = () => undefined): Promise<World3d> {
   const { World3d } = await import('./world3d');
-  return new World3d({} as HTMLCanvasElement);
+  return new World3d({} as HTMLCanvasElement, onFail);
 }
 
 function gated(): () => void {
@@ -59,7 +59,7 @@ describe('World3d loading', () => {
 
   it('builds the renderer once the chunk has loaded', async () => {
     const w = await fresh();
-    w.sync(true, room, player, [], [], 'spring', undefined, () => room);
+    w.sync(room, player, [], [], 'spring', undefined, () => room);
     await flush();
     expect(hoisted.built).toHaveLength(1);
     expect(w.active).toBe(true);
@@ -68,7 +68,7 @@ describe('World3d loading', () => {
   it('does not build the renderer when dispose ran while the chunk loaded', async () => {
     const release = gated();
     const w = await fresh();
-    w.sync(true, room, player, [], [], 'spring', undefined, () => room);
+    w.sync(room, player, [], [], 'spring', undefined, () => room);
     w.dispose();
     release();
     await flush();
@@ -79,9 +79,9 @@ describe('World3d loading', () => {
   it('can start loading again after a dispose that cancelled a load', async () => {
     const release = gated();
     const w = await fresh();
-    w.sync(true, room, player, [], [], 'spring', undefined, () => room);
+    w.sync(room, player, [], [], 'spring', undefined, () => room);
     w.dispose();
-    w.sync(true, room, player, [], [], 'spring', undefined, () => room);
+    w.sync(room, player, [], [], 'spring', undefined, () => room);
     release();
     await flush();
     expect(hoisted.built).toHaveLength(1);
@@ -90,22 +90,24 @@ describe('World3d loading', () => {
 
   it('warns once on a failed load, does not retry per frame, and retries after dispose', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const onFail = vi.fn();
     hoisted.fail.current = true;
-    const w = await fresh();
+    const w = await fresh(onFail);
     for (let i = 0; i < 5; i += 1) {
-      w.sync(true, room, player, [], [], 'spring', undefined, () => room);
+      w.sync(room, player, [], [], 'spring', undefined, () => room);
       await flush();
     }
     expect(warn).toHaveBeenCalledTimes(1);
+    expect(onFail).toHaveBeenCalledTimes(1);
     expect(w.active).toBe(false);
 
     hoisted.fail.current = false;
-    w.sync(true, room, player, [], [], 'spring', undefined, () => room);
+    w.sync(room, player, [], [], 'spring', undefined, () => room);
     await flush();
     expect(w.active).toBe(false);
 
-    w.sync(false, room, player, [], [], 'spring', undefined, () => room);
-    w.sync(true, room, player, [], [], 'spring', undefined, () => room);
+    w.dispose();
+    w.sync(room, player, [], [], 'spring', undefined, () => room);
     await flush();
     expect(w.active).toBe(true);
   });
