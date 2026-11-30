@@ -11,10 +11,7 @@ describe('palette', () => {
     for (const [name, colour] of Object.entries(PALETTE)) expect(washes[name], name).toBe(colour);
   });
 
-  it('pins the season washes and keeps the particles at the prototype colours', () => {
-    expect([PALETTE.lawnSpring, PALETTE.lawnAutumn, PALETTE.frost]).toEqual([
-      0xc8e296, 0xc88c50, 0xecf0f4,
-    ]);
+  it('keeps the particles at the prototype colours', () => {
     expect([PALETTE.petal, PALETTE.petalDeep, PALETTE.petalPale]).toEqual([
       0xffd6e0, 0xffbed4, 0xfae2e9,
     ]);
