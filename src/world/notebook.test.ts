@@ -562,6 +562,14 @@ describe('notebook example pages', () => {
     expect(notebookAction(state, first, chipId(9))).toBeUndefined();
     expect(notebookAction(state, 0, chipId(0))).toBeUndefined();
   });
+
+  it("keeps a later style's chips on that style's own examples", () => {
+    const last = examplePages[examplePages.length - 1] ?? 0;
+    const style = notebookHeader(state, last).style;
+    const own = examplePages.filter((i) => notebookHeader(state, i).style === style);
+    expect(style).not.toBe(notebookHeader(state, examplePages[0] ?? 0).style);
+    expect(notebookAction(state, last, chipId(0))).toBe(own[0]);
+  });
 });
 
 describe('notebook wording by input', () => {

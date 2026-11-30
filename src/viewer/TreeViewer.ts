@@ -496,13 +496,18 @@ export class TreeViewer {
     this.rebuildFoliageMesh(tree, season);
   }
 
+  /** The preview canvas's CSS height: its rect less the buttons' strip, at least 1 px however short the page. */
+  private get previewCanvasHeight(): number {
+    return Math.max(1, this.previewRect.height - PREVIEW_BUTTONS_STRIP);
+  }
+
   private applyPreviewRect(): void {
-    const { left, top, width, height } = this.previewRect;
+    const { left, top, width } = this.previewRect;
     const { style } = this.canvas;
     style.left = `${String(left)}px`;
     style.top = `${String(top)}px`;
     style.width = `${String(width)}px`;
-    style.height = `${String(height - PREVIEW_BUTTONS_STRIP)}px`;
+    style.height = `${String(this.previewCanvasHeight)}px`;
     this.previewCamera.place(this.previewRect);
     this.resize();
   }
@@ -823,9 +828,7 @@ export class TreeViewer {
   private resize(): void {
     if (!this.renderer) return;
     const width = this.previewing ? this.previewRect.width : window.innerWidth;
-    const height = this.previewing
-      ? this.previewRect.height - PREVIEW_BUTTONS_STRIP
-      : window.innerHeight;
+    const height = this.previewing ? this.previewCanvasHeight : window.innerHeight;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(width, height, false);
     // The ink width in clip units: 2 per viewport, so OUTLINE_WIDTH_PX CSS px whatever the pixel ratio.
