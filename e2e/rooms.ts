@@ -177,7 +177,8 @@ const STUDY_DOOR_ROW = 96;
  * late, and into the hallway.
  */
 export async function studyToHallway(page: Page): Promise<Crossing> {
-  await walkTo(page, STUDY_DOOR_ROW, 'left', 'door_hallway');
+  // The 3D body must clear the desk's south edge (y 80) by its half-extent, so the up leg aims lower.
+  await walkTo(page, STUDY_DOOR_ROW + (await bodyHalf(page)), 'left', 'door_hallway');
   return throughDoor(page, 'hallway');
 }
 
@@ -257,6 +258,14 @@ const NOTCH_ROW = 146;
  * face until the study door is in reach, and into the study.
  */
 export async function passageToStudy(page: Page): Promise<Crossing> {
+  if ((await bodyHalf(page)) > 0) {
+    // The 3D body clears the house's east face only below y 154.86: down to the row y 160, along
+    // it to the door's column and up into the back face, which stops it in reach of the door.
+    await walkToRow(page, 160);
+    await walkToColumn(page, 344);
+    await holdUntilNear(page, 'ArrowUp', 'door_study');
+    return throughDoor(page, 'study');
+  }
   await walkTo(page, NOTCH_ROW, 'left', 'door_study');
   return throughDoor(page, 'study');
 }
@@ -285,6 +294,12 @@ export async function gardenToShed(page: Page): Promise<Crossing> {
     await holdUntilAtMost(page, 'ArrowLeft', 'x', GREENHOUSE_WEST - 24);
   }
   if ((await hook(page)).player.y < SHED_DOOR_ROW) await walkToRow(page, 274);
+  if ((await bodyHalf(page)) > 0) {
+    // The 3D body is stopped a half-extent short of the face, a spot too fine to walk to: along
+    // the landing's row to the door's column and up into its doorway, which takes it.
+    await walkToColumn(page, 80);
+    return intoDoorway(page, 'ArrowUp', 'shed');
+  }
   const { x } = (await hook(page)).player;
   await walkTo(page, SHED_DOOR_ROW, x < 80 ? 'right' : 'left', 'door');
   return throughDoor(page, 'shed');

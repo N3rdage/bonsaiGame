@@ -1,3 +1,4 @@
+import { ROOMS } from '../src/world/gardenRoom';
 import { bootWorld, collectErrors, expect, hook, test } from './drive';
 import {
   frontToGate,
@@ -51,12 +52,19 @@ const WALL_BAND = 16;
 /** Asserts one door's crossing from room `from` to room `to` (see the comment at the top). */
 function expectCrossing({ from, to }: Crossing, fromRoom: string, toRoom: string): void {
   const where = `${fromRoom} -> ${toRoom}`;
-  expect(from.room, where).toBe(fromRoom);
+  // The 3D world's walk may carry the player through the door before the hook is read.
+  expect([fromRoom, toRoom], where).toContain(from.room);
   expect(to.room, where).toBe(toRoom);
-  const left = doorIn(from, from.near);
+  // The 3D world's walk takes a door from its doorway, so nothing was in reach just
+  // before: the door left is the one in the room it came from that leads to the
+  // arrival door.
+  const leftWall = ROOMS[fromRoom as keyof typeof ROOMS].props.find(
+    (p) => p.target?.room === toRoom && p.target.door === to.arrivedBeside,
+  )?.wall;
+  if (leftWall === undefined) throw new Error(`${where}: no door leads to the arrival door`);
   const arrived = doorIn(to, to.arrivedBeside ?? '');
   // (a) Out of the wall opposite the one gone into: S to N, W to E.
-  expect(arrived.wall, `${where}: arrival wall`).toBe(OPPOSITE[left.wall]);
+  expect(arrived.wall, `${where}: arrival wall`).toBe(OPPOSITE[leftWall]);
   // (b) Set down level with the arrival door, on the room's side of it, inside the room's walls.
   const { x, y, facing } = to.player;
   const side = {
@@ -84,7 +92,11 @@ function expectCrossing({ from, to }: Crossing, fromRoom: string, toRoom: string
   ).toBe(true);
   // (c) Facing into the room, and out of the door's reach.
   expect(facing, `${where}: facing`).toBe(INWARD[arrived.wall]);
-  expect(to.near, `${where}: nothing in reach`).toBe('');
+  // The 3D body's reach also takes in furniture beside a landing (the lounge's armchair), never a door.
+  expect(
+    to.doors?.map((d) => d.key),
+    `${where}: no door in reach`,
+  ).not.toContain(to.near);
 }
 
 test.describe('the full loop', () => {
