@@ -45,7 +45,9 @@ export default defineConfig<RouteOptions>({
   // Time limits here are hang guards, not performance budgets: the tests assert
   // state and pixels, and a tighter limit only makes them flakier. Each is set
   // several times above the slowest honest CI run (walks are frame-paced, so a
-  // starved runner stretches a long test), and no test sets its own. Two waits
+  // starved runner stretches a long test), and no test sets its own; the
+  // playthrough's project has a longer one, since it is one game played as a
+  // single test that takes minutes on an honest run. Two waits
   // inside tests do: the sleep test's 100 s poll for the night's toast to clear
   // (e2e/world3d.spec.ts), and throughDoor's 500 ms look for a walk that already
   // took the door (WALK_THROUGH_MS, e2e/rooms.ts). A walk that cannot arrive
@@ -109,6 +111,7 @@ export default defineConfig<RouteOptions>({
       name: 's22-landscape-parity',
       use: { ...s22Ultra(824, 384), tapRoute: true },
       testMatch: PARITY,
+      timeout: 1_200_000,
       dependencies: ['chromium', 'mobile', 's22-portrait', 's22-landscape'],
     },
   ],

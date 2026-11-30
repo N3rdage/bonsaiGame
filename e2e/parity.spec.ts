@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  backToTitle,
   closePanel,
   closeViewer,
   collectErrors,
@@ -11,8 +12,10 @@ import {
   interact,
   openInspector,
   openMenu,
+  openLoadPicker,
   openNotebook,
   openSettingsFromTitle,
+  pickSlot,
   pickUpTree,
   placeTree,
   pressHotspot,
@@ -34,6 +37,7 @@ import {
   hallwayToLounge,
   hallwayToStudy,
   loungeToHallway,
+  loungeToShed,
   openShop,
   shedToGarden,
   shedToLounge,
@@ -359,6 +363,112 @@ test.describe('the playthrough', () => {
           .poll(async () => (await hook(page)).world3d?.room, `the 3D world drawing the ${room}`)
           .toBe(room);
       }
+    });
+
+    // Prune is winter's alone (PRUNE_SEASONS, src/sim/training.ts), so the run
+    // sleeps on into winter before it. The New Juniper is the shed's only floor
+    // tree, on spot 0 (170, 160); it came from a cutting with two branches and
+    // has grown more by winter.
+    // Leaves: a winter day in the shed beside the New Juniper, the viewer and
+    // the inspector closed, the juniper one branch fewer.
+    await test.step('sleep into winter, then prune a branch of the new juniper in the viewer', async () => {
+      let h = await hook(page);
+      for (let weeks = 0; h.season !== 'winter' && weeks < 10; weeks++) {
+        const day = h.day;
+        await openMenu(page);
+        await tapControl(page, 'menu-sleep-week');
+        await until(page, 'a week slept', (d) => window.__bonsai?.day !== d, day);
+        await until(page, 'the menu closed', () => window.__bonsai?.panel === '');
+        h = await hook(page);
+      }
+      expect(h.season, 'slept on into winter').toBe('winter');
+      await loungeToShed(page);
+      await walkTo(page, 160, 'left', 'tree:1');
+      await openInspector(page);
+      await inspectorAction(page, 'view');
+      await until(
+        page,
+        "the New Juniper's viewer open and drawn",
+        () => window.__bonsai?.viewer?.open === true && window.__bonsai.viewer.renders >= 1,
+      );
+      await setMode(page, 'prune');
+      await until(
+        page,
+        'the viewer in prune mode with branch 0 to tap',
+        () =>
+          window.__bonsai?.viewer?.mode === 'prune' &&
+          window.__bonsai.viewer.hotspots.some((s) => s.kind === 'branch' && s.id === 0),
+      );
+      const branches = (await hook(page)).viewer?.branchCount ?? NaN;
+      expect(branches, 'the juniper has a branch to spare').toBeGreaterThanOrEqual(2);
+      await pressHotspot(page, 'branch', 0);
+      await until(
+        page,
+        'branch 0 pruned away',
+        (n) => window.__bonsai?.viewer?.branchCount === n - 1,
+        branches,
+      );
+      await closeViewer(page);
+      await until(
+        page,
+        'the viewer closed, and the inspector with it',
+        () => window.__bonsai?.viewer?.open === false && window.__bonsai.panel === '',
+      );
+    });
+
+    // The HUD's Save writes the slot the game plays in, so a second slot is
+    // reached the way a player starts one: New Game on the title, slot 2.
+    // Leaves: the first game loaded from slot 1 in the shed, slot 2 holding a
+    // new game.
+    await test.step('save, start a second game in slot 2, and Load the first from the title', async () => {
+      await saveGame(page);
+      await until(
+        page,
+        "the 'Saved to slot 1' toast",
+        () => window.__bonsai?.toast === 'Saved to slot 1',
+      );
+      const first = await hook(page);
+      await backToTitle(page);
+      await until(page, 'the title', () => window.__bonsai?.scene === 'title');
+      await startNewGame(page);
+      await until(page, "New Game's slot picker", () => window.__bonsai?.picker === 'new');
+      await pickSlot(page, 2);
+      await until(
+        page,
+        'a new game in slot 2',
+        () =>
+          window.__bonsai?.ready === true &&
+          window.__bonsai.scene === 'world' &&
+          window.__bonsai.activeSlot === 2,
+      );
+      expect((await hook(page)).money, 'the second game starts with $100').toBe(100);
+      await saveGame(page);
+      await until(
+        page,
+        "the 'Saved to slot 2' toast",
+        () => window.__bonsai?.toast === 'Saved to slot 2',
+      );
+      await backToTitle(page);
+      await until(page, 'the title', () => window.__bonsai?.scene === 'title');
+      expect(
+        (await hook(page)).slots.map((s) => s.slot),
+        'both slots listed on the title',
+      ).toEqual([1, 2]);
+      await openLoadPicker(page);
+      await until(page, "Load's slot picker", () => window.__bonsai?.picker === 'load');
+      await pickSlot(page, 1);
+      await until(
+        page,
+        'the first game loaded from slot 1',
+        () =>
+          window.__bonsai?.ready === true &&
+          window.__bonsai.scene === 'world' &&
+          window.__bonsai.activeSlot === 1,
+      );
+      const loaded = await hook(page);
+      expect(loaded.treeLocations, 'trees after Load').toEqual(first.treeLocations);
+      expect(loaded.money, 'money after Load').toBe(first.money);
+      expect(loaded.day, 'day after Load').toBe(first.day);
     });
 
     expect(errors, 'no page or console errors during the playthrough').toEqual([]);
