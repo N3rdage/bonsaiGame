@@ -14,6 +14,7 @@ import {
   BRANCH_COUNT_BAND,
   FOLIAGE_BAND,
   PROPORTION_BAND,
+  STYLE_LABEL_PREFIX,
   STYLE_WEIGHT,
   TAPER_TARGET,
   VERTICAL_SPREAD_TARGET,
@@ -44,7 +45,7 @@ export function scoringNotes(): ScoringNote[] {
   return [
     {
       label: 'Trunk taper',
-      text: `Look at how the trunk thins as it climbs. It is best around ${String(TAPER_TARGET)}, which is a trunk that is clearly fatter at the foot than at the top, but not a carrot. It falls away either side. It counts the same as the other plain marks.`,
+      text: `I always look at how the trunk thins as it climbs. It is best around ${String(TAPER_TARGET)}, which is a trunk that is clearly fatter at the foot than at the top, but not a carrot. It falls away either side. It counts the same as the other plain marks.`,
     },
     {
       label: 'Trunk proportion',
@@ -64,7 +65,7 @@ export function scoringNotes(): ScoringNote[] {
     },
     {
       label: 'Foliage',
-      text: `How full the green is. Between ${String(FOLIAGE_BAND.lo)} and ${String(FOLIAGE_BAND.hi)} is healthy. Thinner looks sparse, thicker looks smothered. Clipping thins it, and so does pruning. It counts the same as the other plain marks.`,
+      text: `How full the green is. Between ${String(FOLIAGE_BAND.lo)} and ${String(FOLIAGE_BAND.hi)} is healthy. Thinner looks sparse, thicker looks smothered, and I like a crown that is full but airy. Clipping thins it, and so does pruning. It counts the same as the other plain marks.`,
     },
     {
       label: STYLE_NOTE_LABEL,
@@ -143,7 +144,7 @@ export function styleNote(key: StyleKey): StyleNote {
           example(
             'good',
             'Taking turns',
-            'Left, right, left, right, all the way up, and the trunk is as straight as a rule. This is the look.',
+            'Left, right, left, right, all the way up, and the trunk is as straight as a rule. This is the look I love.',
             build(key, { branches: b([0, 180, 0, 180]) }),
           ),
           example(
@@ -168,7 +169,7 @@ export function styleNote(key: StyleKey): StyleNote {
           example(
             'good',
             'A gentle S',
-            'It leans out, then comes back and the top stands up straight. One bend, and one wire to undo it.',
+            'It leans out, then comes back, and the top stands up straight: two bends, one each way.',
             build(key, {
               branches: b([0, 180, 90, 270]),
               bends: [
@@ -397,7 +398,7 @@ function branchTree(bendDeg?: number): BonsaiTree {
 
 /** Granny's wiring examples, each with the tree before and after the wire. */
 export function wiringNotes(): WiringNotes {
-  const slanting = 'Style: Slanting';
+  const slanting = `${STYLE_LABEL_PREFIX}Slanting`;
   return {
     trunk: [
       {

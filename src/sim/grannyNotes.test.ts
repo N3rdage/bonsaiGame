@@ -12,6 +12,7 @@ import {
   BRANCH_COUNT_BAND,
   FOLIAGE_BAND,
   PROPORTION_BAND,
+  STYLE_LABEL_PREFIX,
   STYLE_WEIGHT,
   TAPER_TARGET,
   VERTICAL_SPREAD_TARGET,
@@ -28,7 +29,7 @@ function criterion(tree: BonsaiTree, label: string): number {
 }
 
 function styleCriterion(tree: BonsaiTree): number {
-  const found = scoreTree(tree).breakdown.find((c) => c.label.startsWith('Style: '));
+  const found = scoreTree(tree).breakdown.find((c) => c.label.startsWith(STYLE_LABEL_PREFIX));
   if (found === undefined) throw new Error('no style criterion');
   return found.value;
 }
@@ -38,7 +39,7 @@ describe('scoringNotes', () => {
     const tree = createTree('juniper', 'cutting', 0);
     tree.targetStyle = 'slanting';
     const labels = scoreTree(tree).breakdown.map((c) =>
-      c.label.startsWith('Style: ') ? STYLE_NOTE_LABEL : c.label,
+      c.label.startsWith(STYLE_LABEL_PREFIX) ? STYLE_NOTE_LABEL : c.label,
     );
     const noted = scoringNotes().map((n) => n.label);
     expect([...noted].sort()).toEqual([...labels].sort());

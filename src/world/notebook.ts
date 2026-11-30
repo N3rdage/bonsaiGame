@@ -2,8 +2,9 @@
  * Granny's notebook (obj_ui_notebook) as a PanelModel, in sections: the
  * Tutorial (one page per step with its title, status badge and texts from
  * src/sim/tutorial.ts, and a finale once it is done), Seasons, "A tree's
- * numbers" and Care (notebookNotes.ts). A contents page lists the sections as
- * buttons; every page has `< Prev`, `Next >` and `Contents` on Close's line.
+ * numbers" and Care (notebookNotes.ts), then Scoring and Styles (the criteria
+ * and one page per style and per example, from src/sim/grannyNotes.ts). A
+ * contents page lists the sections as buttons, one row each; every page has `< Prev`, `Next >` and `Contents` on Close's line.
  * Pure; WorldScene keeps the page index and reopens the panel on the page
  * `notebookAction` names.
  */
@@ -29,8 +30,10 @@ import {
 } from '../sim/seasons';
 import { CUTTING_SEASONS } from '../sim/sourcePlant';
 import { SPECIES_KEYS, getSpecies } from '../sim/species';
+import { scoringNotes, styleNotes } from '../sim/grannyNotes';
+import { getStyle } from '../sim/styles';
 import { PRUNE_SEASONS } from '../sim/training';
-import type { GameState } from '../sim/types';
+import type { GameState, StyleKey } from '../sim/types';
 import { keyProse, type InputMode } from './keyHints';
 import { carePages, numbersPages, type NotesPage } from './notebookNotes';
 import { PANEL_INSET, panelClose, rowY, wrapLines, type PanelModel, type PanelRow } from './panels';
@@ -68,18 +71,31 @@ export const CONTENTS_PAGE = -1;
 const CONTENTS_TITLE = 'Contents';
 /** Id prefix of a contents row; the section key follows. */
 export const SECTION_ID_PREFIX = 'notebook-section-';
-const BLURB_INDENT = 12;
+/**
+ * Pixels a character takes at the layouts' 6 px a character. The contents
+ * page's blurbs share one column after the longest row; a blurb that would
+ * pass the wrap from there is left out.
+ */
+const CHAR_PX = 6;
+const BLURB_GAP = 2;
 const BLURB_COLOR = PANEL_STYLE.soft;
 
 /** The sections a later slice adds to are keys here and entries in SECTIONS. */
-export type NotebookSectionKey = 'tutorial' | 'seasons' | 'numbers' | 'care';
+export type NotebookSectionKey = 'tutorial' | 'seasons' | 'numbers' | 'care' | 'scoring' | 'styles';
 /** The hook's `notebook.section`: the open page's section, or 'contents'. */
 export type NotebookSectionName = NotebookSectionKey | 'contents';
 
 /** A page of the notebook: a tutorial step (TUTORIAL_DONE for the finale), or a page of notes. */
 export type NotebookPage =
   | { readonly section: 'tutorial'; readonly step: number }
-  | { readonly section: NotebookSectionKey; readonly notes: NotesPage };
+  | {
+      readonly section: NotebookSectionKey;
+      readonly notes: NotesPage;
+      /** On a Styles page, the style it is about. */
+      readonly style?: StyleKey;
+      /** On a Styles example page, the example's index in that style's `styleNote(key).examples`. */
+      readonly example?: number;
+    };
 
 interface SectionDef {
   readonly key: NotebookSectionKey;
@@ -108,7 +124,7 @@ const SECTIONS: readonly SectionDef[] = [
   {
     key: 'seasons',
     title: 'Seasons',
-    blurb: 'How the year turns and what each season allows.',
+    blurb: 'The year, and what each season allows.',
     pages: () => notesPages('seasons', [{ title: 'Seasons', paragraphs: seasonsPageParagraphs() }]),
   },
   {
@@ -123,7 +139,106 @@ const SECTIONS: readonly SectionDef[] = [
     blurb: 'What a tree likes and what hurts it.',
     pages: () => notesPages('care', carePages()),
   },
+  {
+    key: 'scoring',
+    title: 'Scoring',
+    blurb: 'What each mark in the score looks at.',
+    pages: () => notesPages('scoring', scoringPages()),
+  },
+  {
+    key: 'styles',
+    title: 'Styles',
+    blurb: 'Each style, with good and bad trees.',
+    pages: () => stylesPages(),
+  },
 ];
+
+/** How many lines fit under the title and above the footer line. */
+function pageLines(): number {
+  const box = NOTEBOOK_PANEL;
+  return Math.floor((panelClose(box).y - box.rowSpacing - rowY(box, 0)) / box.rowSpacing);
+}
+
+/**
+ * The Scoring pages: each criterion's label (a heading) and its wrapped note,
+ * a blank line between criteria, packed onto pages by measured line count.
+ */
+function scoringPages(): NotesPage[] {
+  const capacity = pageLines();
+  const groups: { paragraphs: string[]; headings: number[] }[] = [];
+  let rows = 0;
+  for (const { label, text } of scoringNotes()) {
+    const need = 1 + wrapLines(text, NOTEBOOK_WRAP).length;
+    const group = groups[groups.length - 1];
+    if (group === undefined || rows + 1 + need > capacity) {
+      groups.push({ paragraphs: [label, text], headings: [0] });
+      rows = need;
+    } else {
+      group.headings.push(group.paragraphs.length + 1);
+      group.paragraphs.push('', label, text);
+      rows += 1 + need;
+    }
+  }
+  return groups.map((g, i) => ({
+    title: `Scoring (${String(i + 1)} of ${String(groups.length)})`,
+    paragraphs: g.paragraphs,
+    headings: g.headings,
+  }));
+}
+
+interface StyleText {
+  readonly key: StyleKey;
+  readonly note: string;
+  readonly examples: readonly {
+    readonly kind: string;
+    readonly label: string;
+    readonly note: string;
+  }[];
+}
+
+let styleTexts: readonly StyleText[] | undefined;
+
+/** The text of every style note, read once: `styleNotes()` builds its example trees on every call. */
+function styleTextsOnce(): readonly StyleText[] {
+  styleTexts ??= styleNotes().map((s) => ({
+    key: s.key,
+    note: s.note,
+    examples: s.examples.map((e) => ({ kind: e.kind, label: e.label, note: e.note })),
+  }));
+  return styleTexts;
+}
+
+/** A style's name as a page title has it: 'Formal upright'. */
+function styleShortName(key: StyleKey): string {
+  const name = getStyle(key).displayName;
+  const paren = name.indexOf(' (');
+  const short = paren >= 0 ? name.slice(0, paren) : name;
+  return short.charAt(0) + short.slice(1).toLowerCase();
+}
+
+/** The Styles pages: for each style its note, then one page per example. */
+function stylesPages(): NotebookPage[] {
+  return styleTextsOnce().flatMap((s): NotebookPage[] => {
+    const name = styleShortName(s.key);
+    return [
+      {
+        section: 'styles',
+        style: s.key,
+        notes: { title: `${name}: the style`, paragraphs: [s.note] },
+      },
+      ...s.examples.map((e, i): NotebookPage => ({
+        section: 'styles',
+        style: s.key,
+        example: i,
+        notes: {
+          title: `${name}: ${e.kind}, ${String(i + 1)} of ${String(s.examples.length)}`,
+          paragraphs: [e.label, e.note],
+          headings: [0],
+        },
+      })),
+    ];
+  });
+}
 
 /** A multiplier as the page prints it: 1.3x, 1.0x. */
 export function multiplierText(m: number): string {
@@ -215,7 +330,14 @@ export function notebookAction(state: GameState, page: number, id: string): numb
 export function notebookHeader(
   state: GameState,
   page: number,
-): { indicator: string; title: string; badge: string; section: NotebookSectionName } {
+): {
+  indicator: string;
+  title: string;
+  badge: string;
+  section: NotebookSectionName;
+  style?: StyleKey;
+  example?: number;
+} {
   const pages = notebookPages(state.tutorialStep);
   if (page === CONTENTS_PAGE) {
     return {
@@ -233,6 +355,8 @@ export function notebookHeader(
       title: current?.notes.title ?? '',
       badge: '',
       section: current?.section ?? 'tutorial',
+      ...(current?.style === undefined ? {} : { style: current.style }),
+      ...(current?.example === undefined ? {} : { example: current.example }),
     };
   }
   if (current.step === TUTORIAL_DONE) {
@@ -269,21 +393,28 @@ export function notebookPanel(
 
   let content: PanelRow[] = [];
   if (page === CONTENTS_PAGE) {
-    notebookSections(state.tutorialStep).forEach((s, i) => {
-      content.push(
-        {
-          text: `${s.title} - page ${String(s.first + 1)}`,
-          id: `${SECTION_ID_PREFIX}${s.key}`,
-          x: left,
-          y: rowY(box, 1 + 2 * i),
-        },
-        line(2 + 2 * i, s.blurb, BLURB_COLOR, left + BLURB_INDENT),
-      );
+    const sections = notebookSections(state.tutorialStep).map((s) => ({
+      ...s,
+      text: `${s.title} - page ${String(s.first + 1)}`,
+    }));
+    const column = Math.max(...sections.map((s) => s.text.length)) + BLURB_GAP;
+    sections.forEach((s, i) => {
+      content.push({
+        text: s.text,
+        id: `${SECTION_ID_PREFIX}${s.key}`,
+        x: left,
+        y: rowY(box, 1 + i),
+      });
+      if (column + s.blurb.length <= NOTEBOOK_WRAP) {
+        content.push(line(1 + i, s.blurb, BLURB_COLOR, left + column * CHAR_PX));
+      }
     });
   } else if (current !== undefined && !('step' in current)) {
     let i = 1;
-    for (const text of current.notes.paragraphs) {
-      const lines = text === '' ? [] : paragraph(i, text, FLAVOUR_COLOR);
+    const { paragraphs, headings = [] } = current.notes;
+    for (const [index, text] of paragraphs.entries()) {
+      const color = headings.includes(index) ? TITLE_COLOR : FLAVOUR_COLOR;
+      const lines = text === '' ? [] : paragraph(i, text, color);
       content.push(...lines);
       i += Math.max(1, lines.length);
     }

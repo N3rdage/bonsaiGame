@@ -259,13 +259,16 @@ interface BonsaiTestHook {
   readonly tutorialLabel?: string;
   /** World only: the first-dormancy season tip the corner panel holds ('Winter: Japanese Maple is dormant. ...'), '' when none. */
   readonly seasonTip?: string;
-  /** World only: the open notebook page's indicator ('Page 1 / 13', or '13 pages' on the contents page), title, badge ('done', 'in progress', 'not yet', '' off the tutorial's step pages) and section ('tutorial', 'seasons', 'numbers', 'care' or 'contents'); undefined while the notebook is closed. */
+  /** World only: the open notebook page's indicator ('Page 1 / 13', or '13 pages' on the contents page), title, badge ('done', 'in progress', 'not yet', '' off the tutorial's step pages) and section ('tutorial', 'seasons', 'numbers', 'care', 'scoring', 'styles' or 'contents'), and on a Styles page its `style` key and, on an example page, the `example` index; undefined while the notebook is closed. */
   readonly notebook?:
     | {
         readonly indicator: string;
         readonly title: string;
         readonly badge: string;
-        readonly section: 'tutorial' | 'seasons' | 'numbers' | 'care' | 'contents';
+        readonly section:
+          'tutorial' | 'seasons' | 'numbers' | 'care' | 'scoring' | 'styles' | 'contents';
+        readonly style?: string;
+        readonly example?: number;
       }
     | undefined;
   /** World only: the open Inventory panel's sections ('Resources', 'Seeds', 'Cuttings') with the labels and counts they list (zeros hidden); undefined while it is closed. */
