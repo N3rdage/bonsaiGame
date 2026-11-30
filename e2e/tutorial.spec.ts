@@ -152,4 +152,29 @@ test.describe('tutorial', () => {
     await expect(page.locator('#viewer')).toBeHidden();
     expect(errors).toEqual([]);
   });
+
+  test('a wiring example page draws its tree, and its chips stay within the same part', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await bootWorld(page);
+    await openNotebook(page);
+    await tapControl(page, 'panel-contents');
+    await page.waitForFunction(() => window.__bonsai?.notebook?.section === 'contents');
+    await tapControl(page, 'notebook-section-wiring');
+    await page.waitForFunction(() => window.__bonsai?.notebook?.section === 'wiring');
+    expect((await hook(page)).notebook?.wiring).toBe('trunk');
+    await turnNotebookPage(page, 'panel-next');
+    await page.waitForFunction(() => (window.__bonsai?.notebook?.preview?.renders ?? 0) > 0);
+    let n = (await hook(page)).notebook;
+    expect([n?.section, n?.wiring, n?.example]).toEqual(['wiring', 'trunk', 0]);
+
+    await tapControl(page, 'notebook-example-1');
+    await page.waitForFunction(() => window.__bonsai?.notebook?.example === 1);
+    n = (await hook(page)).notebook;
+    expect([n?.wiring, n?.example]).toEqual(['trunk', 1]);
+    expect((await hook(page)).panel).toBe('notebook');
+    await page.waitForFunction(() => (window.__bonsai?.notebook?.preview?.renders ?? 0) > 0);
+    expect(errors).toEqual([]);
+  });
 });

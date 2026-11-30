@@ -672,7 +672,10 @@ export class TreeViewer {
   /** Replaces the tree mesh with one built from the tree as it is now. */
   private rebuildTreeMesh(tree: BonsaiTree): void {
     this.disposeMesh(this.treeMesh);
-    this.treeMesh = this.inked(toGeometry(buildTreeMesh(tree, this.meshOptions)), this.barkMaterial);
+    this.treeMesh = this.inked(
+      toGeometry(buildTreeMesh(tree, this.meshOptions)),
+      this.barkMaterial,
+    );
     this.world.add(this.treeMesh);
     this.builtRevision = tree.revision;
   }

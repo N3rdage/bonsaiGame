@@ -581,7 +581,8 @@ describe('notebook example pages', () => {
   });
 
   it("keeps a later style's chips on that style's own examples", () => {
-    const last = examplePages.filter((p) => notebookHeader(state, p).style !== undefined).pop() ?? 0;
+    const last =
+      examplePages.filter((p) => notebookHeader(state, p).style !== undefined).pop() ?? 0;
     const style = notebookHeader(state, last).style;
     const own = examplePages.filter((i) => notebookHeader(state, i).style === style);
     expect(style).not.toBe(notebookHeader(state, examplePages[0] ?? 0).style);
@@ -648,6 +649,11 @@ describe('notebook Wiring section', () => {
         expect(notebookAction(state, from, chipId(notes[part].length))).toBeUndefined();
       }
     }
+  });
+
+  it('shows a coil on the branch examples (the tree after the wire has a wired branch) and the trunk ones a movement', () => {
+    for (const e of notes.branch) expect(e.after.branches.some((b) => b.wired)).toBe(true);
+    for (const e of notes.trunk) expect(e.after.trunk.movement.length).toBeGreaterThan(0);
   });
 
   it('publishes the part on its pages and not on others', () => {

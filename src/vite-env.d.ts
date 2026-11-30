@@ -266,7 +266,14 @@ interface BonsaiTestHook {
         readonly title: string;
         readonly badge: string;
         readonly section:
-          'tutorial' | 'seasons' | 'numbers' | 'care' | 'scoring' | 'styles' | 'wiring' | 'contents';
+          | 'tutorial'
+          | 'seasons'
+          | 'numbers'
+          | 'care'
+          | 'scoring'
+          | 'styles'
+          | 'wiring'
+          | 'contents';
         readonly style?: string;
         readonly wiring?: 'trunk' | 'branch';
         readonly example?: number;

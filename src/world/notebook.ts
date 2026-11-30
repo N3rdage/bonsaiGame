@@ -129,13 +129,7 @@ const BLURB_COLOR = PANEL_STYLE.soft;
 
 /** The sections a later slice adds to are keys here and entries in SECTIONS. */
 export type NotebookSectionKey =
-  | 'tutorial'
-  | 'seasons'
-  | 'numbers'
-  | 'care'
-  | 'scoring'
-  | 'styles'
-  | 'wiring';
+  'tutorial' | 'seasons' | 'numbers' | 'care' | 'scoring' | 'styles' | 'wiring';
 /** The two parts of the Wiring section. */
 export type WiringPart = 'trunk' | 'branch';
 const WIRING_PARTS: readonly WiringPart[] = ['trunk', 'branch'];
@@ -417,17 +411,17 @@ export function seasonsPageParagraphs(): string[] {
  * The group of examples an example page belongs to (a style's, or a wiring
  * part's: chips only step within it) and its index, undefined on any other page.
  */
-function exampleOf(
-  page: NotebookPage | undefined,
-): { group: string; example: number } | undefined {
-  if (page === undefined || !('example' in page) || page.example === undefined) return undefined;
+function exampleOf(page: NotebookPage | undefined): { group: string; example: number } | undefined {
+  if (page === undefined || !('notes' in page)) return undefined;
+  const { example } = page;
+  if (example === undefined) return undefined;
   const group =
     page.style !== undefined
       ? `style:${page.style}`
       : page.wiring !== undefined
         ? `wiring:${page.wiring}`
         : undefined;
-  return group === undefined ? undefined : { group, example: page.example };
+  return group === undefined ? undefined : { group, example };
 }
 
 /** The examples of an example group, as the chips list them. */
