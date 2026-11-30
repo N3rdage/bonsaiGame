@@ -37,7 +37,7 @@ test.describe('tutorial', () => {
     expect(ids(h)).toEqual(['view', 'notebook', 'menu']);
     await openNotebook(page);
     expect((await hook(page)).notebook).toEqual({
-      indicator: 'Page 6 / 43',
+      indicator: 'Page 6 / 49',
       title: 'All caught up',
       badge: '',
       section: 'tutorial',
@@ -75,7 +75,7 @@ test.describe('tutorial', () => {
 
     await openNotebook(page);
     h = await hook(page);
-    expect(h.notebook?.indicator).toBe('Page 6 / 43');
+    expect(h.notebook?.indicator).toBe('Page 6 / 49');
     expect(h.notebook?.title).toBe('All caught up');
     expect(ids(h)).toEqual(['panel-prev', 'panel-next', 'panel-contents', 'panel-close']);
     await turnNotebookPage(page, 'panel-prev');
@@ -83,7 +83,7 @@ test.describe('tutorial', () => {
     await turnNotebookPage(page, 'panel-next');
     await turnNotebookPage(page, 'panel-next');
     expect((await hook(page)).notebook).toEqual({
-      indicator: 'Page 7 / 43',
+      indicator: 'Page 7 / 49',
       title: 'Seasons',
       badge: '',
       section: 'seasons',

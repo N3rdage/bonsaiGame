@@ -259,15 +259,16 @@ interface BonsaiTestHook {
   readonly tutorialLabel?: string;
   /** World only: the first-dormancy season tip the corner panel holds ('Winter: Japanese Maple is dormant. ...'), '' when none. */
   readonly seasonTip?: string;
-  /** World only: the open notebook page's indicator ('Page 1 / 13', or '13 pages' on the contents page), title, badge ('done', 'in progress', 'not yet', '' off the tutorial's step pages) and section ('tutorial', 'seasons', 'numbers', 'care', 'scoring', 'styles' or 'contents'), and on a Styles page its `style` key and, on an example page, the `example` index and, while its 3D tree is drawn, the tree's `preview` camera (`yaw` and `pitch` in degrees, `distance`, and `renders`, the viewer's frame count); undefined while the notebook is closed. */
+  /** World only: the open notebook page's indicator ('Page 1 / 13', or '13 pages' on the contents page), title, badge ('done', 'in progress', 'not yet', '' off the tutorial's step pages) and section ('tutorial', 'seasons', 'numbers', 'care', 'scoring', 'styles', 'wiring' or 'contents'), and on a Styles page its `style` key, on a Wiring page its `wiring` part ('trunk' or 'branch') and, on an example page, the `example` index and, while its 3D tree is drawn, the tree's `preview` camera (`yaw` and `pitch` in degrees, `distance`, and `renders`, the viewer's frame count); undefined while the notebook is closed. */
   readonly notebook?:
     | {
         readonly indicator: string;
         readonly title: string;
         readonly badge: string;
         readonly section:
-          'tutorial' | 'seasons' | 'numbers' | 'care' | 'scoring' | 'styles' | 'contents';
+          'tutorial' | 'seasons' | 'numbers' | 'care' | 'scoring' | 'styles' | 'wiring' | 'contents';
         readonly style?: string;
+        readonly wiring?: 'trunk' | 'branch';
         readonly example?: number;
         readonly preview?: {
           readonly yaw: number;
@@ -315,7 +316,7 @@ interface BonsaiTestHook {
    * 'panel-rename-save', 'panel-style-<key>', 'panel-style-none' and 'panel-sell'; 'panel-place' (an empty pedestal's
    * panel while carrying) and 'menu-putdown' (the HUD menu while carrying); 'notebook' (the HUD's Notebook (J)) and
    * 'tutorial-skip' (the tutorial corner panel's Skip, with no modal open) or, while it holds the season tip,
-   * 'tip-dismiss' (its Got it) in Skip's place, and its 'tutorial-more' (More / Less) while the panel is the compact form and the HUD menu is closed (an open menu keeps the box folded, so the toggle is hidden); the notebook's 'panel-prev', 'panel-next', 'panel-contents' (on every page but the contents) 'notebook-section-<key>' (a contents row) and, on a style's example page, 'notebook-example-<i>' (a chip for each other example of the style)
+   * 'tip-dismiss' (its Got it) in Skip's place, and its 'tutorial-more' (More / Less) while the panel is the compact form and the HUD menu is closed (an open menu keeps the box folded, so the toggle is hidden); the notebook's 'panel-prev', 'panel-next', 'panel-contents' (on every page but the contents) 'notebook-section-<key>' (a contents row) and, on an example page of a style or a wiring part, 'notebook-example-<i>' (a chip for each other example of the same style or part)
    * (enabled ones) and the Skip confirmation's 'panel-cancel' and 'panel-skip'; Plant's
    * 'panel-select-<species>' (unselected cuttings), 'panel-select-seed-<species>' (unselected seeds), 'panel-fancy' and 'panel-soil' (while shown) and 'panel-plant' (while enabled);
    * 'menu-settings' (the HUD menu's Settings row), 'menu-inventory' (its Inventory (I) row), 'menu-sleep' and 'menu-sleep-week' (its Sleep (Z) and Sleep a week rows), and the Settings panel's 'panel-fullscreen' (only where the browser offers

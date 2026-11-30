@@ -89,7 +89,7 @@ import {
   type ToolbarModel,
   type ToolbarToggle,
 } from './toolbar';
-import { buildTreeMesh } from './treeMesh';
+import { buildTreeMesh, type TreeMeshOptions } from './treeMesh';
 import { placeCamera } from './threeCamera';
 import {
   INK_RGB,
@@ -322,6 +322,8 @@ export class TreeViewer {
   private opened = false;
   /** Preview mode: drawn into `previewRect`, with no game state. Never true while `opened`. */
   private previewing = false;
+  /** Mesh options for the tree shown; only a preview sets any. */
+  private meshOptions: TreeMeshOptions = {};
   private previewRect: CssRect = { left: 0, top: 0, width: 1, height: 1 };
   private readonly previewCamera: PreviewCamera;
   private destroyed = false;
@@ -439,12 +441,17 @@ export class TreeViewer {
    * nothing while the full viewer is open or if WebGL is unavailable. Writes
    * no game state.
    */
-  openPreview(tree: BonsaiTree, season: Season, rect: CssRect): boolean {
+  openPreview(
+    tree: BonsaiTree,
+    season: Season,
+    rect: CssRect,
+    options: TreeMeshOptions = {},
+  ): boolean {
     if (this.opened || !this.ensureRenderer()) return false;
     this.endGesture();
     this.previewing = true;
     this.previewRect = rect;
-    this.show(tree, season);
+    this.show(tree, season, options);
     this.canvas.classList.add('preview');
     this.applyPreviewRect();
     this.requestRender();
@@ -478,7 +485,8 @@ export class TreeViewer {
   }
 
   /** The pot, tree and foliage of `tree` in `season` at the default camera, in place of any shown. */
-  private show(tree: BonsaiTree, season: Season): void {
+  private show(tree: BonsaiTree, season: Season, options: TreeMeshOptions = {}): void {
+    this.meshOptions = options;
     this.potTier = tree.potTier;
     this.ground?.position.setZ(groundZ(tree.potTier));
     this.cam = {
@@ -664,7 +672,7 @@ export class TreeViewer {
   /** Replaces the tree mesh with one built from the tree as it is now. */
   private rebuildTreeMesh(tree: BonsaiTree): void {
     this.disposeMesh(this.treeMesh);
-    this.treeMesh = this.inked(toGeometry(buildTreeMesh(tree)), this.barkMaterial);
+    this.treeMesh = this.inked(toGeometry(buildTreeMesh(tree, this.meshOptions)), this.barkMaterial);
     this.world.add(this.treeMesh);
     this.builtRevision = tree.revision;
   }

@@ -2,13 +2,15 @@
  * Granny's notebook (obj_ui_notebook) as a PanelModel, in sections: the
  * Tutorial (one page per step with its title, status badge and texts from
  * src/sim/tutorial.ts, and a finale once it is done), Seasons, "A tree's
- * numbers" and Care (notebookNotes.ts), then Scoring and Styles (the criteria
- * and one page per style and per example, from src/sim/grannyNotes.ts). A
- * contents page lists the sections as buttons, one row each; every page has
- * `< Prev`, `Next >` and `Contents` on Close's line. A style's example page
- * wraps its text narrower, leaving the right of the box to a live 3D tree
- * (`NOTEBOOK_PREVIEW`, drawn by the viewer's preview mode), and carries one
- * chip per example of the style (`1 good`, `2 bad`) above the footer.
+ * numbers" and Care (notebookNotes.ts), then Scoring, Styles and Wiring (the
+ * criteria, one page per style and per example, and Granny's two wiring parts,
+ * the trunk and a branch, each with a note page and one page per example, from
+ * src/sim/grannyNotes.ts). A contents page lists the sections as buttons, one
+ * row each; every page has `< Prev`, `Next >` and `Contents` on Close's line.
+ * An example page (of a style or of a wiring part) wraps its text narrower,
+ * leaving the right of the box to a live 3D tree (`NOTEBOOK_PREVIEW`, drawn by
+ * the viewer's preview mode), and carries one chip per example of its group,
+ * the style or the wiring part (`1 good`, `2 bad`), above the footer.
  * Pure; WorldScene keeps the page index and reopens the panel on the page
  * `notebookAction` names.
  */
@@ -34,7 +36,7 @@ import {
 } from '../sim/seasons';
 import { CUTTING_SEASONS } from '../sim/sourcePlant';
 import { SPECIES_KEYS, getSpecies } from '../sim/species';
-import { scoringNotes, styleNotes } from '../sim/grannyNotes';
+import { scoringNotes, styleNotes, wiringNotes } from '../sim/grannyNotes';
 import { getStyle } from '../sim/styles';
 import { PRUNE_SEASONS } from '../sim/training';
 import type { GameState, StyleKey } from '../sim/types';
@@ -126,7 +128,17 @@ const BLURB_GAP = 2;
 const BLURB_COLOR = PANEL_STYLE.soft;
 
 /** The sections a later slice adds to are keys here and entries in SECTIONS. */
-export type NotebookSectionKey = 'tutorial' | 'seasons' | 'numbers' | 'care' | 'scoring' | 'styles';
+export type NotebookSectionKey =
+  | 'tutorial'
+  | 'seasons'
+  | 'numbers'
+  | 'care'
+  | 'scoring'
+  | 'styles'
+  | 'wiring';
+/** The two parts of the Wiring section. */
+export type WiringPart = 'trunk' | 'branch';
+const WIRING_PARTS: readonly WiringPart[] = ['trunk', 'branch'];
 /** The hook's `notebook.section`: the open page's section, or 'contents'. */
 export type NotebookSectionName = NotebookSectionKey | 'contents';
 
@@ -140,6 +152,8 @@ export type NotebookPage =
       readonly style?: StyleKey;
       /** On a Styles example page, the example's index in that style's `styleNote(key).examples`. */
       readonly example?: number;
+      /** On a Wiring page, the part it is about. */
+      readonly wiring?: WiringPart;
     };
 
 interface SectionDef {
@@ -195,6 +209,12 @@ const SECTIONS: readonly SectionDef[] = [
     title: 'Styles',
     blurb: 'Each style, with good and bad trees.',
     pages: () => stylesPages(),
+  },
+  {
+    key: 'wiring',
+    title: 'Wiring',
+    blurb: 'Wire on the trunk and on a branch.',
+    pages: () => wiringPages(),
   },
 ];
 
@@ -285,6 +305,65 @@ function stylesPages(): NotebookPage[] {
   });
 }
 
+interface ExampleText {
+  readonly kind: string;
+  readonly label: string;
+  readonly note: string;
+}
+
+let wiringTexts: Readonly<Record<WiringPart, readonly ExampleText[]>> | undefined;
+
+/** The text of every wiring example, read once: `wiringNotes()` builds its trees on every call. */
+function wiringTextsOnce(): Readonly<Record<WiringPart, readonly ExampleText[]>> {
+  if (wiringTexts === undefined) {
+    const notes = wiringNotes();
+    const text = (part: WiringPart): ExampleText[] =>
+      notes[part].map((e) => ({ kind: e.kind, label: e.label, note: e.note }));
+    wiringTexts = { trunk: text('trunk'), branch: text('branch') };
+  }
+  return wiringTexts;
+}
+
+/** Granny's note on each wiring part, before its examples. */
+const WIRING_INTRO: Readonly<Record<WiringPart, { title: string; paragraphs: string[] }>> = {
+  trunk: {
+    title: 'Wiring: the trunk',
+    paragraphs: [
+      'I wire the trunk to set a bend that stays. Pick a height and an angle, and the trunk bends there toward that angle for good. It takes one wire from the shelf, and the wire does not stay on. The bend does.',
+      'The coil you see on the examples is only my drawing, to show where the wire went.',
+    ],
+  },
+  branch: {
+    title: 'Wiring: a branch',
+    paragraphs: [
+      'I wire a branch to bend it. The coil stays on the branch until I take it off, so you can always see which ones I have wired. Keep the bend small on a thin branch, and it stays healthy.',
+      'Wiring changes how a branch sits, not where it grows from the trunk.',
+    ],
+  },
+};
+
+/** The Wiring pages: for each part its note, then one page per example. */
+function wiringPages(): NotebookPage[] {
+  const texts = wiringTextsOnce();
+  return WIRING_PARTS.flatMap((part): NotebookPage[] => {
+    const intro = WIRING_INTRO[part];
+    const examples = texts[part];
+    return [
+      { section: 'wiring', wiring: part, notes: intro },
+      ...examples.map((e, i): NotebookPage => ({
+        section: 'wiring',
+        wiring: part,
+        example: i,
+        notes: {
+          title: `Wiring, ${part === 'trunk' ? 'the trunk' : 'a branch'}: ${e.kind}, ${String(i + 1)} of ${String(examples.length)}`,
+          paragraphs: [e.label, e.note],
+          headings: [0],
+        },
+      })),
+    ];
+  });
+}
+
 /** A multiplier as the page prints it: 1.3x, 1.0x. */
 export function multiplierText(m: number): string {
   return `${m.toFixed(1)}x`;
@@ -334,13 +413,29 @@ export function seasonsPageParagraphs(): string[] {
   ];
 }
 
-/** The style and example index of an example page, undefined on any other page. */
+/**
+ * The group of examples an example page belongs to (a style's, or a wiring
+ * part's: chips only step within it) and its index, undefined on any other page.
+ */
 function exampleOf(
   page: NotebookPage | undefined,
-): { style: StyleKey; example: number } | undefined {
-  return page && 'style' in page && 'example' in page
-    ? { style: page.style, example: page.example }
-    : undefined;
+): { group: string; example: number } | undefined {
+  if (page === undefined || !('example' in page) || page.example === undefined) return undefined;
+  const group =
+    page.style !== undefined
+      ? `style:${page.style}`
+      : page.wiring !== undefined
+        ? `wiring:${page.wiring}`
+        : undefined;
+  return group === undefined ? undefined : { group, example: page.example };
+}
+
+/** The examples of an example group, as the chips list them. */
+function groupExamples(group: string | undefined): readonly ExampleText[] {
+  if (group === undefined) return [];
+  const [kind, key] = group.split(':');
+  if (kind === 'style') return styleTextsOnce().find((s) => s.key === key)?.examples ?? [];
+  return key === 'trunk' || key === 'branch' ? wiringTextsOnce()[key] : [];
 }
 
 /** The pages the notebook turns through, section by section: the tutorial's steps (and the finale once done), Seasons, numbers and care. */
@@ -381,7 +476,7 @@ export function notebookAction(state: GameState, page: number, id: string): numb
     const example = Number(id.slice(EXAMPLE_ID_PREFIX.length));
     const target = pages.findIndex((p) => {
       const e = exampleOf(p);
-      return e !== undefined && e.style === from?.style && e.example === example;
+      return e !== undefined && e.group === from?.group && e.example === example;
     });
     return target < 0 ? undefined : target;
   }
@@ -400,6 +495,7 @@ export function notebookHeader(
   badge: string;
   section: NotebookSectionName;
   style?: StyleKey;
+  wiring?: WiringPart;
   example?: number;
 } {
   const pages = notebookPages(state.tutorialStep);
@@ -420,6 +516,7 @@ export function notebookHeader(
       badge: '',
       section: current?.section ?? 'tutorial',
       ...(current?.style === undefined ? {} : { style: current.style }),
+      ...(current?.wiring === undefined ? {} : { wiring: current.wiring }),
       ...(current?.example === undefined ? {} : { example: current.example }),
     };
   }
@@ -507,9 +604,7 @@ export function notebookPanel(
   }
 
   const footer = panelClose(box).y;
-  const chips: PanelRow[] = (
-    styleTextsOnce().find((s) => s.key === shown?.style)?.examples ?? []
-  ).map((e, i) => ({
+  const chips: PanelRow[] = groupExamples(shown?.group).map((e, i) => ({
     text: `${String(i + 1)} ${e.kind}`,
     id: `${EXAMPLE_ID_PREFIX}${String(i)}`,
     x: left + i * CHIP_PITCH,
