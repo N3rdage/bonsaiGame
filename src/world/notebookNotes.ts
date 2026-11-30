@@ -23,10 +23,11 @@ import {
 } from '../sim/growth';
 import { PRUNE_SEASONS } from '../sim/training';
 
-/** One page of notes: a title and its paragraphs, '' for a blank line. */
+/** One page of notes: a title and its paragraphs, '' for a blank line; the paragraphs indexed in `headings` are drawn in the heading ink. */
 export interface NotesPage {
   readonly title: string;
   readonly paragraphs: readonly string[];
+  readonly headings?: readonly number[];
 }
 
 const n = (value: number): string => String(value);
@@ -59,7 +60,7 @@ export function numbersPages(): NotesPage[] {
       paragraphs: [
         'Vigor is how lively the roots are, out of 100. Growth follows it: at 50 a tree grows at its usual pace, at 25 at half of it.',
         '',
-        `Vigor only goes down, ${n(VIGOR_DRIFT_PER_DAY)} a day as the soil tires, and never under ${n(VIGOR_FLOOR)}. Premium soil slows that by ${soilCut(PREMIUM_SOIL_DRIFT_MULT)}%.`,
+        `Vigor only goes down on its own,${n(VIGOR_DRIFT_PER_DAY)} a day as the soil tires, and never under ${n(VIGOR_FLOOR)}. Premium soil slows that by ${soilCut(PREMIUM_SOIL_DRIFT_MULT)}%.`,
         '',
         `Repotting is the cure: it sets vigor back to ${n(REPOT_VIGOR)}. Repot in ${REPOT_SEASONS.join(' and ')} only, ${n(REPOT_COOLDOWN_DAYS)} days apart, with a pot from the shop.`,
       ],
@@ -79,7 +80,7 @@ export function numbersPages(): NotesPage[] {
       paragraphs: [
         'Foliage thickens as the tree grows. Clipping a branch shortens it and thins the leaves, and they grow back. A crown that is full but not crowded scores best.',
         '',
-        `Branches sprout by themselves until there are ${n(MAX_NATURAL_BRANCHES)}. Pruning takes one off for good, and only in ${PRUNE_SEASONS.join(' and ')}.`,
+        `Branches sprout by themselves until there are ${n(MAX_NATURAL_BRANCHES)}. Pruning takes one off for good, and only in ${PRUNE_SEASONS.join(' and ')}, though new branches still sprout up to that limit.`,
         '',
         'Age counts the days since the tree began. It only goes up.',
       ],
