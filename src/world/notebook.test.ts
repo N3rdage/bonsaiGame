@@ -36,7 +36,7 @@ import {
 } from '../sim/seasons';
 import { CUTTING_SEASONS } from '../sim/sourcePlant';
 import { SPECIES, SPECIES_KEYS } from '../sim/species';
-import { PRUNE_SEASONS } from '../sim/training';
+import { PRUNE_SEASONS, WIRE_SET_DAYS } from '../sim/training';
 import { PANEL_STYLE } from '../scenes/textStyle';
 import { scoringNotes, styleNotes, wiringNotes } from '../sim/grannyNotes';
 import { getStyle } from '../sim/styles';
@@ -654,6 +654,18 @@ describe('notebook Wiring section', () => {
   it('shows a coil on the branch examples (the tree after the wire has a wired branch) and the trunk ones a movement', () => {
     for (const e of notes.branch) expect(e.after.branches.some((b) => b.wired)).toBe(true);
     for (const e of notes.trunk) expect(e.after.trunk.movement.length).toBeGreaterThan(0);
+  });
+
+  it("says on the branch note page how long a wire stays on to set, from the sim's WIRE_SET_DAYS", () => {
+    const branchIntro = wiring.find((p) => {
+      const h = notebookHeader(state, p);
+      return h.wiring === 'branch' && h.example === undefined;
+    });
+    const text = notebookPanel(state, branchIntro ?? 0)
+      .rows.map((r) => r.text)
+      .join(' ')
+      .replace(/\s+/g, ' ');
+    expect(text).toContain(`${String(WIRE_SET_DAYS)} days`);
   });
 
   it('publishes the part on its pages and not on others', () => {

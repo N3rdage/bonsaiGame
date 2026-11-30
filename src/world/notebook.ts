@@ -38,7 +38,7 @@ import { CUTTING_SEASONS } from '../sim/sourcePlant';
 import { SPECIES_KEYS, getSpecies } from '../sim/species';
 import { scoringNotes, styleNotes, wiringNotes } from '../sim/grannyNotes';
 import { getStyle } from '../sim/styles';
-import { PRUNE_SEASONS } from '../sim/training';
+import { PRUNE_SEASONS, WIRE_SET_DAYS } from '../sim/training';
 import type { GameState, StyleKey } from '../sim/types';
 import { keyProse, type InputMode } from './keyHints';
 import { carePages, numbersPages, type NotesPage } from './notebookNotes';
@@ -323,7 +323,7 @@ const WIRING_INTRO: Readonly<Record<WiringPart, { title: string; paragraphs: str
   trunk: {
     title: 'Wiring: the trunk',
     paragraphs: [
-      'I wire the trunk to set a bend that stays. Pick a height and an angle, and the trunk bends there toward that angle for good. It takes one wire from the shelf, and the wire does not stay on. The bend does.',
+      'I wire the trunk to set a bend that stays. Tap the trunk where you want it to bend, and it bends there, the way you chose, for good. Each bend takes one wire from the shelf. The wire does not stay on, but the bend does.',
       'The coil you see on the examples is only my drawing, to show where the wire went.',
     ],
   },
@@ -331,7 +331,7 @@ const WIRING_INTRO: Readonly<Record<WiringPart, { title: string; paragraphs: str
     title: 'Wiring: a branch',
     paragraphs: [
       'I wire a branch to bend it. The coil stays on the branch until I take it off, so you can always see which ones I have wired. Keep the bend small on a thin branch, and it stays healthy.',
-      'Wiring changes how a branch sits, not where it grows from the trunk.',
+      `Leave the wire on ${String(WIRE_SET_DAYS)} days before you take it off, and the bend holds. Take it off sooner and the branch springs partway back.`,
     ],
   },
 };
