@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 import type { RouteOptions } from './e2e/drive';
 
@@ -57,23 +56,9 @@ export default defineConfig<RouteOptions>({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
-  // Baselines are generated on Linux (as CI runs); no OS suffix keeps the path stable.
-  snapshotPathTemplate: '{testDir}/__screenshots__/{testFileName}/{arg}-{projectName}{ext}',
   expect: {
-    // A hang guard for expect, expect.poll and toHaveScreenshot (see `timeout`).
+    // A hang guard for expect and expect.poll (see `timeout`).
     timeout: 60_000,
-    toHaveScreenshot: {
-      // A pixel count, not a ratio: a ratio scales with the viewport, and 0.005
-      // of 1280x720 (4,608 px) let a young tree's whole foliage vanish unseen.
-      // Measured (agentic-gaming#23): a still viewer frame matches its baseline
-      // with 0 pixels changed run to run; the smallest real loss, the wire coil
-      // on s22-landscape, changes 48. A capture that would animate on purpose
-      // (the weather particles) turns the animation off first rather than
-      // loosening the cap per call.
-      maxDiffPixels: 24,
-      animations: 'disabled',
-      stylePath: path.join(import.meta.dirname, 'e2e/screenshot.css'),
-    },
   },
   use: {
     baseURL,
