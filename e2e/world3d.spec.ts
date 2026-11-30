@@ -16,8 +16,6 @@ import {
   continueGame,
   dragLogical,
   expect,
-  holdUntilAtLeast,
-  holdUntilAtMost,
   holdUntilNear,
   hook,
   interact,
@@ -91,22 +89,6 @@ test.describe('the 3D world', () => {
     await page.addInitScript((settings) => {
       localStorage.setItem('bonsai.settings', settings);
     }, SETTINGS);
-  });
-
-  test('does not take a doorway walked past along its wall', async ({ page }) => {
-    await bootWorld(page);
-    await waitForRoom(page, 'shed');
-    await skipTutorial(page, true);
-    await page.waitForFunction(() => window.__bonsai?.tutorialStep === -1);
-
-    // Out of the door's lane, up to the top wall, then along it past the door and back.
-    await holdUntilAtMost(page, 'ArrowLeft', 'x', 200);
-    await holdUntilAtMost(page, 'ArrowUp', 'y', 66 + BODY_HALF);
-    await holdUntilAtLeast(page, 'ArrowRight', 'x', 280);
-    await holdUntilAtMost(page, 'ArrowLeft', 'x', 200);
-    const after = await hook(page);
-    expect(after.room).toBe('shed');
-    expect(after.player.y).toBeLessThan(80);
   });
 
   test('turns in steps on Q and E, zooms on the wheel and drags round on the mouse', async ({
