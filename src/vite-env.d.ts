@@ -166,8 +166,6 @@ interface BonsaiTestHook {
   }[];
   /** World only: the key of the door in the current room the player was set down beside on entering it (one of `doors`), or '' in the room the world started in. */
   readonly arrivedBeside?: string;
-  /** The player in logical px (feet position) and its facing: 'right', 'left', 'down' or 'up'. */
-  readonly player: { readonly x: number; readonly y: number; readonly facing: string };
   /** World only: the furniture placed in the current room, its footprint (top-left, logical px) and its display spot keys. */
   readonly placed?: readonly {
     readonly id: number;

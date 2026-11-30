@@ -40,7 +40,6 @@ export const IDLE_HOOK = {
   starterHeightCm: -1,
   paused: false,
   room: '',
-  player: { x: 0, y: 0, facing: '' },
   hud: '',
   frames: 0,
   panel: '',

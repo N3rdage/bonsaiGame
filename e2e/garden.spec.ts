@@ -7,6 +7,7 @@ import {
   continueGame,
   expect,
   hook,
+  playerPx,
   interact,
   openMenu,
   tapControl,
@@ -39,14 +40,16 @@ test.describe('the garden', () => {
 
     await toGarden(page);
     let h = await hook(page);
-    expect([h.room, h.player.x, h.player.y, h.player.facing]).toEqual(['garden', 80, 274, 'down']);
+    const feet = await playerPx(page);
+    expect([h.room, feet.x, feet.y]).toEqual(['garden', 80, 274]);
     expect(h.near).toBe('');
 
     await gardenToShed(page);
     h = await hook(page);
     // The 3D walk into the doorway lands at (240, 190) and carries on up while the key is held.
-    expect([h.room, h.player.x]).toEqual(['shed', 240]);
-    expect(h.player.y).toBeLessThanOrEqual(190);
+    const inShed = await playerPx(page);
+    expect([h.room, inShed.x]).toEqual(['shed', 240]);
+    expect(inShed.y).toBeLessThanOrEqual(190);
     // On the floor above the shed door, out of its reach; a step down reaches it.
     expect(h.near).toBe('');
     await walkTo(page, 200, 'left', 'door');
