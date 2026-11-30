@@ -30,11 +30,11 @@ import {
 } from './drive';
 import { shedToLounge } from './rooms';
 
-// The 3D world (preview) setting: Babylon draws the room under the Phaser canvas
-// (src/world3d/), which keeps the movement, the doors and the HUD. The setting is
+// The 3D world: Babylon draws the room under the Phaser canvas (src/world3d/),
+// which keeps the movement, the doors and the HUD. The settings (weather off) are
 // stored in localStorage before the page loads.
 
-const SETTINGS = JSON.stringify({ fullscreen: false, weather: false, world3d: true });
+const SETTINGS = JSON.stringify({ fullscreen: false, weather: false });
 
 async function world3d(page: Page): Promise<NonNullable<BonsaiTestHook['world3d']>> {
   const state = (await hook(page)).world3d;
