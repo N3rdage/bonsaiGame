@@ -338,7 +338,7 @@ export function seasonsPageParagraphs(): string[] {
 function exampleOf(
   page: NotebookPage | undefined,
 ): { style: StyleKey; example: number } | undefined {
-  return page && 'style' in page && page.style !== undefined && page.example !== undefined
+  return page && 'style' in page && 'example' in page
     ? { style: page.style, example: page.example }
     : undefined;
 }

@@ -122,7 +122,7 @@ test.describe('tutorial', () => {
 
     const before = await preview();
     const cdp = await page.context().newCDPSession(page);
-    const touch = async (type: string, xs: number[]) => {
+    const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', xs: number[]) => {
       await cdp.send('Input.dispatchTouchEvent', {
         type,
         touchPoints: xs.map((x, id) => ({ id, x: cx + x, y: cy })),

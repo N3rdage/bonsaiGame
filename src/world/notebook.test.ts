@@ -491,9 +491,7 @@ describe('notebook Scoring and Styles sections', () => {
 describe('notebook example pages', () => {
   const state = at(TUTORIAL_WATER);
   const pages = notebookPages(TUTORIAL_WATER);
-  const examplePages = pages.flatMap((p, i) =>
-    'example' in p && p.example !== undefined ? [i] : [],
-  );
+  const examplePages = pages.flatMap((p, i) => ('example' in p ? [i] : []));
   const box = NOTEBOOK_PANEL;
   const footer = panelClose(box).y;
   const chipId = (i: number) => `${EXAMPLE_ID_PREFIX}${String(i)}`;
