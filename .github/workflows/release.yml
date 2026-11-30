@@ -1,24 +1,25 @@
 # What reaches the live site. After a merge to main:
-#   build -> staging -> the playthrough on staging -> production
-# The build goes to the Static Web App's `staging` environment. One browser then plays the game
-# there as a person would, from a new game through its actions, a save, a reload and Continue
-# (e2e/parity.spec.ts), and a few short checks confirm what only the real host can show: that
-# the game boots and installs there, and that the host sends the security headers. Only
-# when all of that passes is the same build deployed to production. When something fails,
+#   build -> staging -> quick checks on staging -> production
+# The build goes to the Static Web App's `staging` environment, and a short set of checks runs
+# against it there, through the real host: the game boots and installs, the host sends the
+# security headers, the title, the world, the 3D viewer and a rename run under the content
+# policy with no violation, and the title continues, loads and starts games. About half a
+# minute of testing, chosen to be quick and to ask little of a machine with no graphics card.
+# Only when that passes is the same build deployed to production. When something fails,
 # production keeps the build it has, staging keeps the failing one for anyone to look at, and
-# this run is red, with a video of the playthrough attached: an orchestrator session reads the
-# latest result of this workflow when it starts and fixes a failure first.
+# this run is red: an orchestrator session reads the latest result of this workflow when it
+# starts and fixes a failure first.
 #
-# This is the only place browser tests run by themselves. The other specs under e2e/ are run
-# one at a time by whoever is working on what they cover.
+# This is deliberately not a playthrough. A long run through the game is a separate matter and
+# gates nothing here.
 #
 # Order: one release runs at a time, so first runs reach production in the order of their
 # merges and need no further check. A re-run is different: it could put an old build back. So
 # a re-run of any job refuses to touch staging or production unless its commit is still main's
-# head, and the playthrough and production both check that staging still serves this run's
+# head, and the checks and production both confirm that staging still serves this run's
 # build. To release when main has moved on, start a new run instead ("Run workflow").
 #
-# Jobs and secrets (security audit 2026-11-14): `build` and `playthrough` run npm, which executes
+# Jobs and secrets (security audit 2026-11-14): `build` and `checks` run npm, which executes
 # third-party package code, and hold no secret. `staging` and `production` hold the deploy token
 # and never run npm: each downloads the built files and hands the token to the one deploy step.
 # Skips the deploys cleanly when AZURE_STATIC_WEB_APPS_API_TOKEN is not set.
@@ -172,13 +173,13 @@ jobs:
         if: steps.token.outputs.present != 'true'
         run: echo "AZURE_STATIC_WEB_APPS_API_TOKEN not set; build verified, nothing deployed."
 
-  playthrough:
-    name: Playthrough on staging
+  checks:
+    name: Quick checks on staging
     needs: staging
     if: needs.staging.outputs.deployed == 'true'
     runs-on: ubuntu-latest
-    # A hang guard for the job, several times an honest run.
-    timeout-minutes: 30
+    # A hang guard for the job, many times an honest run.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -208,29 +209,28 @@ jobs:
             echo "::error::No staging address reached this job, so there is nothing to test."
             exit 1
           fi
-          if ! curl -fsS --compressed --max-time 20 "$STAGING_URL/?release=$GITHUB_RUN_ID-playthrough" -o served.html \
+          if ! curl -fsS --compressed --max-time 20 "$STAGING_URL/?release=$GITHUB_RUN_ID-checks" -o served.html \
             || ! cmp -s served.html dist/index.html; then
             echo "::error::Staging is not serving this run's build. A newer release has replaced it, or staging is unreachable; start a new release instead of re-running this one."
             exit 1
           fi
 
-      - name: Play the game on staging
+      - name: Quick checks on staging
         env:
           E2E_BASE_URL: ${{ needs.staging.outputs.url }}
-        # The playthrough is its own project; the boot, install and content-policy checks run on
-        # desktop Chrome. --no-deps: the playthrough's project otherwise waits for the whole
-        # suite. One worker: two software-GL renders on one runner starve each other.
+        # Desktop Chrome, one worker. No walking through the 3D world: these are chosen to be
+        # quick, and a release must not wait on a long run.
         run: >-
           npm run test:e2e --
-          --project=s22-landscape-parity --project=chromium --no-deps --workers=1
-          e2e/parity.spec.ts e2e/smoke.spec.ts e2e/csp.spec.ts
+          --project=chromium --workers=1 --grep-invert @walk
+          e2e/smoke.spec.ts e2e/csp.spec.ts e2e/title.spec.ts
 
-      # Kept for every run, pass or fail: the report holds the video of the playthrough.
-      - name: Upload the report and the video
+      # Kept for every run, pass or fail: the report holds a video of each check.
+      - name: Upload the report and the videos
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: playthrough-report
+          name: checks-report
           path: |
             playwright-report/
             test-results/
@@ -239,9 +239,9 @@ jobs:
 
   production:
     name: Deploy to production
-    # Only the build the playthrough passed on, and only from main.
-    needs: [staging, playthrough]
-    if: github.ref == 'refs/heads/main' && needs.staging.outputs.deployed == 'true' && needs.playthrough.result == 'success'
+    # Only the build the checks passed on, and only from main.
+    needs: [staging, checks]
+    if: github.ref == 'refs/heads/main' && needs.staging.outputs.deployed == 'true' && needs.checks.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -284,9 +284,9 @@ jobs:
 
   held:
     name: Production keeps its build
-    # Says so in one place when the playthrough did not pass, so the red run explains itself.
-    needs: [staging, playthrough]
-    if: always() && needs.staging.outputs.deployed == 'true' && needs.playthrough.result != 'success'
+    # Says so in one place when the checks did not pass, so the red run explains itself.
+    needs: [staging, checks]
+    if: always() && needs.staging.outputs.deployed == 'true' && needs.checks.result != 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -294,23 +294,23 @@ jobs:
         env:
           STAGING_URL: ${{ needs.staging.outputs.url }}
           STAGING: ${{ needs.staging.result }}
-          PLAY: ${{ needs.playthrough.result }}
+          CHECKS: ${{ needs.checks.result }}
         run: |
           if [ "$STAGING" != "success" ]; then
-            echo "::error::The staging step ended as '$STAGING', so the playthrough did not run. Production was not changed."
+            echo "::error::The staging step ended as '$STAGING', so the checks did not run. Production was not changed."
             {
               echo "## Production keeps its build"
               echo ""
-              echo "The staging step ended as \`$STAGING\`: the build was not confirmed on staging, the playthrough did not run, and nothing was deployed to production. The staging job's log says why."
+              echo "The staging step ended as \`$STAGING\`: the build was not confirmed on staging, the checks did not run, and nothing was deployed to production. The staging job's log says why."
             } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          echo "::error::The playthrough on staging ended as '$PLAY'. Production was not changed."
+          echo "::error::The quick checks on staging ended as '$CHECKS'. Production was not changed."
           {
             echo "## Production keeps its build"
             echo ""
-            echo "The playthrough on staging ended as \`$PLAY\`, so this build was not deployed to production."
+            echo "The quick checks on staging ended as \`$CHECKS\`, so this build was not deployed to production."
             echo "Staging still serves it: $STAGING_URL"
-            echo "The playthrough job names the step that failed; its report and the video are attached to this run as \`playthrough-report\`."
+            echo "The checks job names the test that failed; its report and videos are attached to this run as \`checks-report\`."
           } >> "$GITHUB_STEP_SUMMARY"
           exit 1

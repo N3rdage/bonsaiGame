@@ -105,7 +105,7 @@ jobs:
 
   checks:
     # The required check: its name must not change without changing the ruleset. The name says
-    # e2e, but no browser test runs here; the playthrough on staging is release.yml's.
+    # e2e, but no browser test runs here; the quick checks on staging are release.yml's.
     name: Lint, typecheck, test, build, e2e
     needs: [changes, static]
     if: always()
