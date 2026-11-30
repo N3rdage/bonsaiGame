@@ -13,6 +13,7 @@ import type { Season } from '../sim/seasons';
 import type { Room, RoomKey } from '../world/shedRoom';
 import { cameraRig } from './camera';
 import type { OneShotKind } from './character';
+import type { GhostRect } from './ghost';
 import type { Seat, SeatKey } from './seats';
 import { showBench, showPanel } from './benchPanel';
 import { roomTimeLines } from './roomTimes';
@@ -91,6 +92,7 @@ export class World3d {
     roomOf: (key: RoomKey) => Room,
     gameSeconds = 0,
     carrying = false,
+    ghost?: GhostRect,
   ): void {
     if (!this.renderer && !this.loading && !this.failed) {
       this.loading = true;
@@ -110,6 +112,7 @@ export class World3d {
         });
     }
     this.renderer?.setCarrying(carrying);
+    this.renderer?.setGhost(ghost);
     this.renderer?.frame(room, player, trees, mats, season, weather, roomOf, gameSeconds);
     const bench = this.renderer?.benchState().result;
     if (bench && bench !== this.benchShown) {
@@ -180,6 +183,7 @@ export class World3d {
       meshes: state?.meshes ?? 0,
       trees: state?.trees ?? 0,
       spotMats: state?.spotMats ?? 0,
+      ghost: this.renderer?.ghost(),
       instances: state ? { ...state.instances } : {},
       packed: state ? [...state.packed] : [],
       camera: state?.camera ?? {

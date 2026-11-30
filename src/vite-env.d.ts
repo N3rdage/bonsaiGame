@@ -56,6 +56,16 @@ interface BonsaiTestHook {
     readonly trees: number;
     /** The mats marking the room's empty display spots (a stone stand on each spot with no tree); 0 while off. */
     readonly spotMats: number;
+    /** The placement ghost drawn on the floor (footprint top-left and size in room px, and whether the item can go there); undefined while not placing, under a modal panel and while off. */
+    readonly ghost?:
+      | {
+          readonly x: number;
+          readonly y: number;
+          readonly w: number;
+          readonly h: number;
+          readonly ok: boolean;
+        }
+      | undefined;
     /** The room's furniture drawn with thin instances: each model kind ('pedestal', 'floor_shelf', 'shelf', 'tools', 'watering_can', 'pot_stack', 'sack') and how many pieces of it stand; a kind with none is absent, and the record is empty while off. */
     readonly instances: Readonly<Record<string, number>>;
     /** The furniture kinds drawn from a pack model ('side_table', 'desk', 'low_bookcase') whose file has loaded, sorted; a kind not yet loaded is drawn as a plain box. */
