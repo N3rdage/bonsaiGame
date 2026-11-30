@@ -155,7 +155,7 @@ function ground() {
   return finishCutOut(page);
 }
 
-/** The backdrop: one grain period square, as `paperSheet.mjs` lays the rooms' surround. */
+/** The backdrop: one grain period square, washed all over in the surround wash. */
 const BACKDROP = { size: 64, oversize: 16 };
 
 function backdrop() {
