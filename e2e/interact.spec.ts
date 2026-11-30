@@ -27,7 +27,7 @@ test.describe('interactables and panels', () => {
     expect(h.scene).toBe('world');
     expect(h.activeSlot).toBe(1);
     expect(h.day).toBe(0);
-    expect(h.player).toEqual(before.player);
+    expect(h.world3d?.player).toEqual(before.world3d?.player);
     expect(errors).toEqual([]);
   });
 
@@ -43,7 +43,7 @@ test.describe('interactables and panels', () => {
     await dragLogical(page, 10, 250, 20);
     const h = await hook(page);
     expect(h.panel).toBe('plant');
-    expect(h.player).toEqual(before.player);
+    expect(h.world3d?.player).toEqual(before.world3d?.player);
     expect(ids(h)).toEqual(['panel-select-seed-juniper', 'panel-select-seed-maple', 'panel-close']);
     expect(errors).toEqual([]);
   });

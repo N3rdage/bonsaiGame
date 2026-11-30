@@ -18,6 +18,7 @@ import {
   expect,
   holdUntilNear,
   hook,
+  playerPx,
   interact,
   skipTutorial,
   sleepOneNight,
@@ -439,7 +440,7 @@ test.describe('the 3D world', () => {
     // edge; the gap to the coffee table is narrower than the body), and nothing nearer.
     await walkToRow(page, 172);
     await holdUntilNear(page, 'ArrowLeft', 'seat_sofa');
-    const beside = (await hook(page)).player;
+    const beside = await playerPx(page);
     expect(await hook(page)).toMatchObject({ near: 'seat_sofa', prompt: 'E: Sit' });
     await interact(page);
     await clip('sitIdle');
@@ -450,9 +451,9 @@ test.describe('the 3D world', () => {
     await page.keyboard.down('ArrowDown');
     await clip('sitStandUp');
     await expect.poll(async () => (await hook(page)).prompt).toBe('');
-    expect((await hook(page)).player).toEqual(beside);
+    expect(await playerPx(page)).toEqual(beside);
     await page.waitForFunction(() => window.__bonsai?.world3d?.seated === null);
-    await page.waitForFunction((y) => (window.__bonsai?.player.y ?? 0) > y + 4, beside.y);
+    await expect.poll(async () => (await playerPx(page)).y).toBeGreaterThan(beside.y + 4);
     await page.keyboard.up('ArrowDown');
 
     // Along the row under the table, up the column west of the armchair until its seat is in reach.
@@ -460,7 +461,7 @@ test.describe('the 3D world', () => {
     await walkToColumn(page, 250);
     await holdUntilNear(page, 'ArrowUp', 'seat_armchair');
     expect(await hook(page)).toMatchObject({ near: 'seat_armchair', prompt: 'E: Sit' });
-    const armchair = (await hook(page)).player;
+    const armchair = await playerPx(page);
     await interact(page);
     await clip('sitIdle');
     expect((await world3d(page)).seated).toBe('armchair');
@@ -471,7 +472,7 @@ test.describe('the 3D world', () => {
     await expect.poll(async () => (await hook(page)).prompt).toBe('');
     await expect.poll(shot).toBeNull();
     expect((await world3d(page)).seated).toBeNull();
-    expect((await hook(page)).player).toEqual(armchair);
+    expect(await playerPx(page)).toEqual(armchair);
   });
 
   // #539: collision was a point, so the drawn body (70% of a person, 10.86 px each side) stood half
@@ -495,10 +496,9 @@ test.describe('the 3D world', () => {
       /** Holds `arrow` until the player is within a step of `edge`, then 60 frames more against what stops it. */
       const pressInto = async (arrow: Arrow, axis: 'x' | 'y', edge: number): Promise<void> => {
         await page.keyboard.down(arrow);
-        await page.waitForFunction(([a, limit]) => (window.__bonsai?.player[a] ?? 0) >= limit, [
-          axis,
-          edge - 1.5,
-        ] as const);
+        await expect
+          .poll(async () => (await playerPx(page))[axis])
+          .toBeGreaterThanOrEqual(edge - 1.5);
         const { frames } = await hook(page);
         await page.waitForFunction((n) => (window.__bonsai?.frames ?? 0) >= n + 60, frames);
         await page.keyboard.up(arrow);
@@ -506,7 +506,7 @@ test.describe('the 3D world', () => {
 
       // East along the landing's row into the run's west end: stopped with the body's edge on its face.
       await pressInto('ArrowRight', 'x', west);
-      let { player } = await hook(page);
+      let player = await playerPx(page);
       expect(player.x).toBeLessThanOrEqual(336 - BODY_HALF + 1e-6);
       expect(player.x).toBeGreaterThan(west - 1.5);
 
@@ -514,7 +514,7 @@ test.describe('the 3D world', () => {
       await walkToRow(page, 150);
       await walkToColumn(page, 380);
       await pressInto('ArrowDown', 'y', front);
-      ({ player } = await hook(page));
+      player = await playerPx(page);
       expect(player.y).toBeLessThanOrEqual(front + 1e-6);
       expect(player.y).toBeGreaterThan(front - 1.5);
       expect(errors).toEqual([]);
@@ -538,14 +538,12 @@ test.describe('the 3D world', () => {
       const front = 100 + BODY_HALF;
       await walkToColumn(page, 125);
       await page.keyboard.down('ArrowUp');
-      await page.waitForFunction(
-        (limit) => (window.__bonsai?.player.y ?? Infinity) <= limit,
-        front + 1.5,
-      );
+      await expect.poll(async () => (await playerPx(page)).y).toBeLessThanOrEqual(front + 1.5);
       const { frames } = await hook(page);
       await page.waitForFunction((n) => (window.__bonsai?.frames ?? 0) >= n + 60, frames);
       await page.keyboard.up('ArrowUp');
-      const { player, near } = await hook(page);
+      const { near } = await hook(page);
+      const player = await playerPx(page);
       expect(player.y).toBeGreaterThanOrEqual(front - 1e-6);
       expect(player.y).toBeLessThan(front + 1.5);
       expect(near).toBe('workbench');
