@@ -21,7 +21,7 @@ import { gardenToShed, throughDoor } from './rooms';
 // (240, 190). Source plants along the south fence on the row y 472: juniper
 // x 80, maple 112, pine 144; a walk along the row y 469 has each in reach
 // from either side. The side gate (432, 8) tops the passage, to the front
-// garden (rooms.ts, front.spec.ts).
+// garden (rooms.ts).
 
 /** The row the walks to the source plants take, 3 px above the plants' centres. */
 const BED_ROW = 469;
