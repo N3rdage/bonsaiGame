@@ -437,8 +437,26 @@ describe('sprite sheets', () => {
     ]);
   });
 
-  it('has a committed strip for every sheet, its frames side by side', () => {
-    for (const s of ALL_SHEETS) {
+  it('has a committed strip for every sheet the 3D world loads, its frames side by side', () => {
+    const loaded = [
+      SHEETS.floorGarden,
+      SHEETS.fence,
+      SHEETS.fenceV,
+      SHEETS.fenceCorner,
+      SHEETS.fenceLow,
+      SHEETS.greenhouseCap,
+      SHEETS.greenhouseCapV,
+      SHEETS.greenhouseWall,
+      SHEETS.shedCap,
+      SHEETS.shedCapV,
+      SHEETS.loungeCap,
+      SHEETS.loungeCapV,
+      SHEETS.hallwayCap,
+      SHEETS.hallwayCapV,
+      SHEETS.studyCap,
+      SHEETS.studyCapV,
+    ];
+    for (const s of loaded) {
       expect(pngSize(s.key)).toEqual({
         width: s.frameWidth * s.frames,
         height: s.frameHeight,

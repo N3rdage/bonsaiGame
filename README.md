@@ -2,7 +2,7 @@
 
 A cozy simulation game where you grow, shape, and care for bonsai trees. Take cuttings from plants in your garden, pot them up in your shed, train them with wire and clippers over the course of many simulated days, and watch them take shape in a 3D viewer.
 
-Play the current build at **https://bonsai.silly.ninja** (installable as a PWA; every merge to `main` deploys there). Built as an installable **web game** in TypeScript (Vite, Phaser, Three.js). It began life as a GameMaker prototype, which is preserved whole in [`archive/gamemaker/`](./archive/gamemaker/); the decision to rewrite is recorded in [`docs/ADR-001-typescript-rewrite.md`](./docs/ADR-001-typescript-rewrite.md).
+Play the current build at **https://bonsai.silly.ninja** (installable as a PWA; every merge to `main` deploys there). Built as an installable **web game** in TypeScript (Vite; Phaser draws the HUD and UI, Babylon.js the 3D world, Three.js the tree viewer). It began life as a GameMaker prototype, which is preserved whole in [`archive/gamemaker/`](./archive/gamemaker/); the decision to rewrite is recorded in [`docs/ADR-001-typescript-rewrite.md`](./docs/ADR-001-typescript-rewrite.md).
 
 ## About this repo
 
@@ -33,7 +33,7 @@ npm run check       # lint, format, typecheck, unit tests, build
 npm run test:e2e    # browser tests against the production build (run npm run build first)
 ```
 
-Every pull request runs `npm run check` in CI and deploys a preview to Azure Static Web Apps. After a merge the build goes to a staging copy of the site, a browser plays the game through there, and the build reaches the live site only if that passes.
+Every pull request runs `npm run check` in CI and deploys a preview to Azure Static Web Apps. After a merge the build goes to a staging copy of the site, a browser runs a few quick checks there, and the build reaches the live site only if that passes.
 
 The title screen's corner shows which build you are playing, for example `v2026.11.10.142 (6d2152e)`: the UTC date of the commit it was built from, the CI run number (`0` for a local build) and the short commit SHA; tap it to open that commit on GitHub.
 
@@ -92,7 +92,7 @@ The game has sound effects and quiet ambient music, each with its own switch in 
 4. Press E on the bush to take a cutting. Each bush gives 3 cuttings before needing two weeks to recover.
 5. Return to the shed through the "Back to Shed" door.
 6. Walk to the planting table, press E to open the planting panel. Select your cutting, click "Plant Cutting." (The panel also lists the juniper and maple seed you start with; select one and click "Plant Seed" to sow it.)
-7. A new tree sprite appears. Press E on it to open the inspector.
+7. A new tree appears. Press E on it to open the inspector.
 8. Water it, use Skip 7d to grow it a week, and use View in 3D to see it in 3D and wire, clip or (in winter) prune its branches.
 9. To show a tree off, pick it up in the inspector and place it on a display pedestal: two stand in the lounge, through the shed's top door marked "To Lounge", and two in the study, through the lounge's right-hand door to the hallway and on through its far door.
 

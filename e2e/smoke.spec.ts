@@ -65,6 +65,6 @@ test.describe('boot', () => {
       .map(([, url]) => url);
     expect(stale).toEqual([]);
     const sprites = entries.filter(([, url]) => url?.includes('assets/spr_'));
-    expect(sprites.length).toBeGreaterThan(20);
+    expect(sprites.length).toBeGreaterThan(10);
   });
 });

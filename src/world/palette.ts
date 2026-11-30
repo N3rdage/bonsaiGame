@@ -5,10 +5,6 @@
  * them here.
  */
 export const PALETTE = {
-  /** The gardens' season washes: WASHES.lawnSpring, lawnAutumn, frost. */
-  lawnSpring: 0xc8e296,
-  lawnAutumn: 0xc88c50,
-  frost: 0xecf0f4,
   /** Spring's petals: WASHES.petal, petalDeep, petalPale. */
   petal: 0xffd6e0,
   petalDeep: 0xffbed4,

@@ -128,7 +128,7 @@ describe('Cache-Control routes', () => {
   });
 
   it.each([
-    ['/assets/spr_player.png', NO_CACHE],
+    ['/assets/spr_fence.png', NO_CACHE],
     ['/assets/audio/click.wav', NO_CACHE],
     ['/assets/index-abc123.js', IMMUTABLE],
     ['/assets/phaser-abc123.js', IMMUTABLE],
