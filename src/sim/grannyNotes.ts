@@ -33,7 +33,11 @@ export interface ScoringNote {
   text: string;
 }
 
-const heavier = `${String(STYLE_WEIGHT / BASE_WEIGHT)} times`;
+const heavier = `${String(STYLE_WEIGHT / BASE_WEIGHT)} times as much`;
+
+/** The trunk height Granny's proportion note works its example from, in cm. */
+export const PROPORTION_EXAMPLE_HEIGHT_CM = 30;
+const thickCm = (ratio: number): string => String(PROPORTION_EXAMPLE_HEIGHT_CM / ratio);
 
 /** One note per criterion `scoreTree` can produce. */
 export function scoringNotes(): ScoringNote[] {
@@ -44,7 +48,7 @@ export function scoringNotes(): ScoringNote[] {
     },
     {
       label: 'Trunk proportion',
-      text: `Height against thickness. Take the height in centimetres, times ten, and divide by the girth in millimetres. Between ${String(PROPORTION_BAND.lo)} and ${String(PROPORTION_BAND.hi)} looks sturdy and right; a spindle or a stump loses marks. It counts the same as the other plain marks.`,
+      text: `Height against thickness. A tree ${String(PROPORTION_EXAMPLE_HEIGHT_CM)} cm tall looks sturdy and right with a trunk between ${thickCm(PROPORTION_BAND.hi)} and ${thickCm(PROPORTION_BAND.lo)} cm thick, and a taller tree wants a thicker trunk to match. A spindle or a stump loses marks. It counts the same as the other plain marks.`,
     },
     {
       label: 'Branch count',
@@ -68,7 +72,7 @@ export function scoringNotes(): ScoringNote[] {
     },
     {
       label: 'Vitality',
-      text: `This one is not a mark but a multiplier. A tree at full health keeps all its points, and a tree at half health keeps half of them, however pretty. Water it, feed it, and do not wire it past what it can bear.`,
+      text: `This one is not a mark but a multiplier. A tree at full health keeps all its points, and a tree at half health keeps half of them, however pretty. Keep its water right, neither dry nor soaking, and do not wire it past what it can bear.`,
     },
   ];
 }

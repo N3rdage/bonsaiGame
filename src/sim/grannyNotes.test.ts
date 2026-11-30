@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { STYLE_NOTE_LABEL, scoringNotes, styleNote, styleNotes, wiringNotes } from './grannyNotes';
+import {
+  PROPORTION_EXAMPLE_HEIGHT_CM,
+  STYLE_NOTE_LABEL,
+  scoringNotes,
+  styleNote,
+  styleNotes,
+  wiringNotes,
+} from './grannyNotes';
 import {
   BASE_WEIGHT,
   BRANCH_COUNT_BAND,
@@ -41,8 +48,10 @@ describe('scoringNotes', () => {
     const text = (label: string): string =>
       scoringNotes().find((n) => n.label === label)?.text ?? '';
     expect(text('Trunk taper')).toContain(String(TAPER_TARGET));
-    expect(text('Trunk proportion')).toContain(String(PROPORTION_BAND.lo));
-    expect(text('Trunk proportion')).toContain(String(PROPORTION_BAND.hi));
+    const thick = (ratio: number): string => String(PROPORTION_EXAMPLE_HEIGHT_CM / ratio);
+    expect(text('Trunk proportion')).toContain(
+      `between ${thick(PROPORTION_BAND.hi)} and ${thick(PROPORTION_BAND.lo)} cm thick`,
+    );
     expect(text('Branch count')).toContain(String(BRANCH_COUNT_BAND.lo));
     expect(text('Branch count')).toContain(String(BRANCH_COUNT_BAND.hi));
     expect(text('Vertical spread')).toContain(String(VERTICAL_SPREAD_TARGET));
