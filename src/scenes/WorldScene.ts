@@ -113,20 +113,8 @@ import {
   placedSpots,
   type PlacementRefusal,
 } from '../world/placement';
-import {
-  PROTOTYPE_SCALE,
-  SHED_ROOM,
-  type DoorTarget,
-  type Prop,
-  type Room,
-} from '../world/shedRoom';
-import {
-  displayLabels,
-  treeSprites,
-  treeTargets,
-  treeLabel,
-  type TreeTarget,
-} from '../world/treeSprites';
+import { SHED_ROOM, type DoorTarget, type Prop, type Room } from '../world/shedRoom';
+import { treeSprites, treeTargets, treeLabel, type TreeTarget } from '../world/treeSprites';
 import {
   renameCounter,
   renameInput,
@@ -156,7 +144,6 @@ import { SETTINGS_KEY, settingsPanel } from '../world/settingsPanel';
 import {
   createParticles,
   isIndoor,
-  particleDraw,
   stepParticles,
   weatherArea,
   weatherProfile,
@@ -164,49 +151,10 @@ import {
   type WeatherArea,
   type WeatherProfile,
 } from '../world/weather';
-import {
-  PLAYER_FEET,
-  PLAYER_SCALE,
-  SHEETS,
-  playerFrame,
-  sheetPxPerLogical,
-  type Sheet,
-} from '../world/assets';
-import {
-  CAST_SHADOW_WASH,
-  ROOM_STYLES,
-  bakeScale,
-  castShadows,
-  floorTiles,
-  furnitureRuns,
-  furnitureSprites,
-  paperTiles,
-  pieceShadows,
-  playerShadow,
-  propShadow,
-  propSprite,
-  seasonWash,
-  wallRuns,
-  washPieces,
-  type Shadow,
-  type ShadowPolygon,
-  type Wash,
-  type WallRun,
-} from '../world/roomArt';
+import { furnitureSprites } from '../world/roomArt';
 import { GAME_HEIGHT, GAME_WIDTH } from '../world/resolution';
-import { treeArt, type TreeArt } from '../world/treeArt';
-import { viewSize, worldView, worldZoom, type WorldView } from '../world/worldCamera';
 import type { UiMetrics } from '../world/uiScale';
-import {
-  crispText,
-  fitCamera,
-  hitArea,
-  sceneUi,
-  sceneZoom,
-  setHitArea,
-  textZoom,
-  type DeviceZoom,
-} from './crisp';
+import { crispText, fitCamera, hitArea, sceneUi, sceneZoom, setHitArea } from './crisp';
 import { fullscreenState, onFullscreenChange, toggleSetting } from './settings';
 import { CameraGesture, WHEEL_ZOOM_PER_UNIT, cameraRig, pressRoute } from '../world3d/camera';
 import { DOOR_RULES, doorWalkedInto } from '../world3d/doorWalk';
@@ -227,60 +175,15 @@ import {
   fontLoaded,
   hudStyle,
   labelStyle,
-  worldLabelStyle,
 } from './textStyle';
 
 const TOAST_MS = 2000;
-/** The player sprite's drawn height, logical px: a 128 px frame at 0.25, 32. */
-const PLAYER_H = SHEETS.player.frameHeight * PLAYER_SCALE;
-/** The sprite's origin: its x centre, and `PLAYER_FEET` above its bottom edge, so the feet land at y + PLAYER_FEET. */
-const PLAYER_ORIGIN_Y = (PLAYER_H - PLAYER_FEET) / PLAYER_H;
-/** The baked room (floor, rug, walls) under everything, then the drop shadows; props and the player sort by y above 0. */
-const FLOOR_DEPTH = -2;
-const SHADOW_DEPTH = -1;
-/**
- * The baked room's quad: one texture sample per fragment, with the baked
- * texture's own filter (nearest at prototype px as the game's pixelArt
- * textures are, linear for a bake at Inked px; bakeRoom). An Image would go through Phaser's batched sprite
- * shader, whose per-fragment work over the whole canvas costs a third of the
- * frame rate on software GL (headless Chromium, CI). A Shader draws only under
- * WebGL, which src/main.ts asks Phaser for explicitly (the 3D viewer needs it anyway).
- */
-const ROOM_QUAD = {
-  name: 'roomQuad',
-  fragmentSource: `precision mediump float;
-uniform sampler2D uMainSampler;
-varying vec2 outTexCoord;
-void main () { gl_FragColor = texture2D(uMainSampler, outTexCoord); }`,
-  setupUniforms: (setUniform: (name: string, value: number) => void): void => {
-    setUniform('uMainSampler', 0);
-  },
-};
 const HUD_DEPTH = 10_000;
 /** Modal panels and their dimmer sit above the HUD, so a press on the HUD under them hits the dimmer. */
 const MODAL_DEPTH = 10_001;
-/** Weather falls past the room, props, trees and player (depth = bottom y, at most 270) and the display labels (DISPLAY_LABEL_DEPTH), under the HUD. */
-const WEATHER_DEPTH = 9_000;
-/** The placement ghost lies on the floor, under the drop shadows, sorted furniture and the player. */
-const GHOST_DEPTH = FLOOR_DEPTH + 0.5;
-/** The ghost's colour where its kind can go down, and where it is refused. */
-const GHOST_OK = 0x5ad26a;
-const GHOST_REFUSED = 0xd25a5a;
-
 /** A placement refusal as the prompt and toast say it: `In the way`. */
 function refusalText(reason: PlacementRefusal | 'none left'): string {
   return reason.charAt(0).toUpperCase() + reason.slice(1);
-}
-
-/** Fills each piece of cast shadow into `g` in the shadow wash (washPieces: pieces that do not overlap). */
-function fillShadows(g: Phaser.GameObjects.Graphics, polygons: readonly ShadowPolygon[]): void {
-  g.fillStyle(CAST_SHADOW_WASH.colour, CAST_SHADOW_WASH.alpha);
-  for (const points of polygons) {
-    g.fillPoints(
-      points.map((p) => new Phaser.Math.Vector2(p.x, p.y)),
-      true,
-    );
-  }
 }
 
 /** The particle field of the room shown, built for one season (obj_weather's instance). */
@@ -314,14 +217,14 @@ type HudPart = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Vis
 const BAR_H = 6;
 
 /**
- * The rooms drawn from the prototype's sprites (src/world/roomArt.ts): floor
- * tiles, walls or fence, the props, their shadows, and the player's animated
- * sprite depth-sorted at its feet against the props' bottom edges; trees are drawn in code as
- * obj_tree_sprite did (src/world/treeArt.ts). A new or
- * loaded game starts in the shed; a door redraws the scene as its target room
- * (`ROOMS` in src/world/gardenRoom.ts) with the player at its target spot. Room data,
- * movement and the HUD text come from the pure modules in src/world/; this
- * scene only reads input, draws and publishes the test hook.
+ * The world's logic and its HUD: the room's data, the player, what E can
+ * reach, the panels and the day clock. The 3D world (src/world3d/) draws the
+ * room, its trees, the player and the weather; this scene draws the HUD and
+ * panels over it. A new or loaded game starts in the shed; a door puts the
+ * player in its target room (`ROOMS` in src/world/gardenRoom.ts) at its target
+ * spot. Room data, movement and the HUD text come from the pure modules in
+ * src/world/; this scene only reads input, draws the HUD and publishes the
+ * test hook.
  *
  * The 3D viewer is a DOM canvas over this one. While it is open the world
  * ignores its own keys and pointers and does not step.
@@ -359,15 +262,11 @@ const BAR_H = 6;
  * Inventory panel (src/world/inventoryPanel.ts).
  *
  * Ambient weather (src/world/weather.ts) falls over the room: the season's in
- * the garden, dust motes in the shed. It steps with the player, rebuilds on
- * room entry and when a day changes the season, and is off with the setting.
+ * the garden, dust motes in the shed. Its field steps with the player, rebuilds
+ * on room entry and when a day changes the season, and is off with the setting.
  *
- * Two cameras (src/world/worldCamera.ts): the world camera draws the room,
- * props, shadows, trees, the player, its prompt and the weather, zoomed by
- * the world zoom and following the player inside the room's drawn extent; the
- * main camera, added on top, draws everything else (HUD, menu, toast,
- * panels, dimmers, the tutorial box) on the unzoomed logical canvas. An
- * object is the main camera's unless `inWorld` hands it to the world camera.
+ * The one camera draws the HUD, menu, toast, panels, dimmers and the tutorial
+ * box on the unzoomed logical canvas.
  */
 export class WorldScene extends Phaser.Scene {
   private ctx!: WorldSceneData;
@@ -381,10 +280,6 @@ export class WorldScene extends Phaser.Scene {
   private room: Room = SHED_ROOM;
   /** The key of the door in `room` the player was set down beside on entering it, '' in the room the world started in. */
   private arrivedBeside = '';
-  /** The camera that draws the room; `cameras.main` is the HUD's, on top of it. */
-  private worldCamera!: Phaser.Cameras.Scene2D.Camera;
-  /** What the world camera shows, in room units: the hook's `camera`. */
-  private view: WorldView = { zoom: 1, scrollX: 0, scrollY: 0 };
   /** The Babylon room under the game's canvas while the 3D world setting is on (src/world3d/world3d.ts). */
   private world3d!: World3d;
   /** The pointers turning and zooming the 3D world's camera; empty while the 2D world draws. */
@@ -393,19 +288,12 @@ export class WorldScene extends Phaser.Scene {
   private readonly taps = new TapTracker();
   /** The walk a tap in the 3D world set going, in the room's px: where to, and the prop to use there; ended by any key or stick, a panel, a new room or a wall. */
   private goal: { room: Room['key']; x: number; y: number; key?: string } | undefined;
-  private roomParts: Phaser.GameObjects.GameObject[] = [];
-  /** The room's static art, baked on entry (bakeRoom); destroyed on leaving the room or the scene. */
-  private roomTexture: Phaser.Textures.DynamicTexture | undefined;
-  /** The season's wash the room was baked with (seasonWash), so a season that changes it rebakes the room. */
-  private roomWash: Wash | undefined;
-  /** The props', floor trees' and the player's drop shadows, at floor depth. */
-  private shadowGfx!: Phaser.GameObjects.Graphics;
-  private playerShadow!: Phaser.GameObjects.Ellipse;
+  /** Whether the canvas has been cleared transparent so the 3D world shows through (setSurround). */
+  private surrounded = false;
   /** obj_source_plant's counters, per plant key for this visit to the room. */
   private readonly plants = new Map<string, SourcePlantState>();
-  /** The weather of the room shown, undefined while the setting is off; drawn into `weatherGfx`. */
+  /** The weather of the room shown, undefined while the setting is off; the 3D world draws it. */
   private weather: WeatherField | undefined;
-  private weatherGfx!: Phaser.GameObjects.Graphics;
   private viewer!: TreeViewer;
   private slots: BonsaiTestHook['slots'] = [];
   private toast!: Phaser.GameObjects.Text;
@@ -414,7 +302,6 @@ export class WorldScene extends Phaser.Scene {
   private viewerClosedAt = -1;
   private keys!: MoveKeys;
   private player!: PlayerState;
-  private playerSprite!: Phaser.GameObjects.Sprite;
   private hud!: Phaser.GameObjects.Text;
   private viewButton!: Phaser.GameObjects.Text;
   private notebookButton!: Phaser.GameObjects.Text;
@@ -431,13 +318,10 @@ export class WorldScene extends Phaser.Scene {
   private notebookPage = 0;
   private menuButton!: Phaser.GameObjects.Text;
   private interactButton!: Phaser.GameObjects.Text;
-  private promptText!: Phaser.GameObjects.Text;
-  /** The prompt over the Interact button, on the HUD, while the 3D world draws and the world camera's promptText is not seen. */
+  /** The prompt over the Interact button. */
   private hudPrompt!: Phaser.GameObjects.Text;
   private carryText!: Phaser.GameObjects.Text;
   private timeLine!: Phaser.GameObjects.Text;
-  /** The tree sprites drawn now, redrawn whenever a location changes. */
-  private treeParts: Phaser.GameObjects.GameObject[] = [];
   /** Props and floor trees, what E can reach. */
   private targets: readonly (Prop | TreeTarget)[] = [];
   /** The prop or floor tree in interact range of the player, if any. */
@@ -447,17 +331,11 @@ export class WorldScene extends Phaser.Scene {
   private placing: { kind: PlaceableKind } | undefined;
   /** While placing: the ghost's footprint and its placement check. */
   private ghost: PlacementGhost | undefined;
-  /** The 2D drawing of `ghost`, made when it first shows. */
-  private ghostGfx: Phaser.GameObjects.Graphics | undefined;
-  /** The prompt over the player, as `refreshNear` last worked it out. */
-  private promptLabel = '';
   /**
    * The UI metrics of the HUD and panels (src/world/uiScale.ts), read at
    * create; a resize updates only `hit`, so text sizes stay until a restart.
    */
   private ui!: UiMetrics;
-  /** The metrics at the world camera's zoom, for the texts it draws (the prompt and tree labels). */
-  private worldUi!: UiMetrics;
   private accumulatorMs = 0;
   private frames = 0;
   private joystick: { id: number; x: number; y: number; input: MoveInput } | undefined;
@@ -496,12 +374,9 @@ export class WorldScene extends Phaser.Scene {
     this.panel = undefined;
     this.placing = undefined;
     this.ghost = undefined;
-    this.ghostGfx = undefined;
-    this.promptLabel = '';
     this.room = SHED_ROOM;
     this.arrivedBeside = '';
-    this.roomParts = [];
-    this.roomTexture = undefined;
+    this.surrounded = false;
     this.plants.clear();
     this.tutorialParts = [];
     this.tutorialDrawn = '';
@@ -510,37 +385,12 @@ export class WorldScene extends Phaser.Scene {
     this.tutorialExpandedFor = undefined;
     this.seasonTip = undefined;
     this.player = createPlayer(SHED_ROOM);
-    // The scene's own camera becomes the world camera; the HUD's, added after it, draws on top.
-    this.worldCamera = this.cameras.main;
     this.world3d = new World3d(this.game.canvas);
-    this.cameras.add(0, 0, undefined, undefined, true, 'hud');
-    const toHud = (o: Phaser.GameObjects.GameObject): void => {
-      this.worldCamera.ignore(o);
-    };
-    this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, toHud);
     this.plates = new PlateEdges(this);
     this.ui = sceneUi(this);
-    this.worldUi = sceneUi(this, worldZoom(window.innerWidth, window.innerHeight));
-    fitCamera(this, this.onResize, this.fitWorld);
+    fitCamera(this, this.onResize);
 
-    this.shadowGfx = this.inWorld(this.add.graphics().setDepth(SHADOW_DEPTH));
-    this.drawRoom();
-    this.weatherGfx = this.inWorld(this.add.graphics().setDepth(WEATHER_DEPTH));
     this.buildWeather();
-    const shadow = playerShadow(0, 0);
-    this.playerShadow = this.inWorld(
-      this.add.ellipse(0, 0, shadow.w, shadow.h, 0x000000, shadow.alpha).setDepth(SHADOW_DEPTH),
-    );
-    // The feet stand PLAYER_FEET below (x, y), where the prototype's centred sprite put them; the head rises above.
-    this.playerSprite = this.inWorld(
-      this.add
-        .sprite(0, 0, SHEETS.player.key, 0)
-        .setScale(PLAYER_SCALE)
-        .setOrigin(0.5, PLAYER_ORIGIN_Y),
-    );
-    this.promptText = this.inWorld(
-      this.text(0, 0, '', worldLabelStyle(this.worldUi)).setOrigin(0.5, 1).setDepth(HUD_DEPTH),
-    );
 
     const hud = hudStyle(this.ui);
     this.hud = this.text(HUD_BADGE.right, HUD_BADGE.top, hudText(data.state), hud)
@@ -557,11 +407,8 @@ export class WorldScene extends Phaser.Scene {
     )
       .setOrigin(1, 0)
       .setDepth(HUD_DEPTH);
-    this.treeParts = [];
     this.refreshTargets();
-    this.drawTrees();
     this.refreshNear();
-    this.drawPlayer();
     this.viewButton = this.hudButton(
       VIEW_BUTTON.left,
       VIEW_BUTTON.bottom,
@@ -705,11 +552,6 @@ export class WorldScene extends Phaser.Scene {
           return;
         }
         const button = over.length > 0;
-        if (!this.world3d.active) {
-          if (button) return;
-          if (!this.joystick) this.startStick(pointer);
-          return;
-        }
         // In the 3D world a press on a HUD button is held by the gesture, so a second finger anywhere,
         // on a button or not, makes both a pinch that only zooms and presses nothing as they lift.
         // A press on bare ground is the stick's only as a touch on the left half of the screen,
@@ -788,7 +630,6 @@ export class WorldScene extends Phaser.Scene {
     });
     this.events.once('shutdown', () => {
       unregisterSave();
-      this.events.off(Phaser.Scenes.Events.ADDED_TO_SCENE, toHud);
       this.game.events.off(Phaser.Core.Events.PAUSE, pauseMusic);
       this.game.events.off(Phaser.Core.Events.RESUME, resumeMusic);
       this.panel?.dispose?.();
@@ -796,7 +637,6 @@ export class WorldScene extends Phaser.Scene {
       this.world3d.dispose();
       setSurround(this.game, false);
       this.music.stop();
-      this.roomTexture?.destroy();
       keyboard.removeCapture([K.F5, K.F9]);
     });
     this.music.play(trackFor(this.room.key));
@@ -815,14 +655,6 @@ export class WorldScene extends Phaser.Scene {
     return t;
   }
 
-  /** Hands `o` to the world camera alone (a text at its zoom, so it stays crisp); everything else is the HUD camera's. */
-  private inWorld<T extends Phaser.GameObjects.GameObject>(o: T): T {
-    // A camera skips an object whose cameraFilter has its id bit: here, only the HUD camera's.
-    o.cameraFilter = this.cameras.main.id;
-    if (o instanceof Phaser.GameObjects.Text) o.setResolution(textZoom(this, o));
-    return o;
-  }
-
   /** Starts the stick at the press `pointer` made. */
   private startStick(pointer: Phaser.Input.Pointer): void {
     const { x, y } = this.screenPoint(pointer);
@@ -832,21 +664,6 @@ export class WorldScene extends Phaser.Scene {
   /** A pointer in logical screen px through the HUD camera, so the joystick's dead zone and radius ignore the world zoom. */
   private screenPoint(pointer: Phaser.Input.Pointer): Phaser.Math.Vector2 {
     return this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-  }
-
-  /** On create and each resize, after the HUD camera is fitted: the world camera's zoom for this viewport, then its view. */
-  private readonly fitWorld = (zoom: DeviceZoom): void => {
-    const factor = worldZoom(window.innerWidth, window.innerHeight);
-    this.worldCamera.setZoom(zoom.x * factor, zoom.y * factor);
-    this.view = { ...this.view, zoom: factor };
-    this.follow();
-  };
-
-  /** Points the world camera at the player, clamped to the room's drawn extent (src/world/worldCamera.ts). */
-  private follow(): void {
-    this.view = worldView(this.player, this.room.bounds, this.view.zoom);
-    const { w, h } = viewSize(this.view.zoom);
-    this.worldCamera.centerOn(this.view.scrollX + w / 2, this.view.scrollY + h / 2);
   }
 
   /**
@@ -1481,9 +1298,7 @@ export class WorldScene extends Phaser.Scene {
   private care(tree: BonsaiTree, id: 'water' | 'fertilise' | 'skip'): void {
     if (inspectorAction(this.ctx.state, tree, id) && id === 'water') this.sfx.play('water');
     this.refreshTargets();
-    this.drawTrees();
     this.refreshNear();
-    this.drawPlayer();
     this.openInspector(tree);
   }
 
@@ -1607,7 +1422,6 @@ export class WorldScene extends Phaser.Scene {
     this.music.play(trackFor(this.room.key));
     this.plants.clear();
     this.joystick = undefined;
-    this.drawRoom();
     this.buildWeather();
     this.player = { ...this.player, x, y, facing };
     this.relocated();
@@ -1620,34 +1434,12 @@ export class WorldScene extends Phaser.Scene {
   private buildWeather(): void {
     if (!this.ctx.settings.weather) {
       this.weather = undefined;
-      this.weatherGfx.clear();
       return;
     }
     const season = seasonForDay(this.ctx.state.day);
     const profile = weatherProfile(season, isIndoor(this.room));
     const area = weatherArea(this.room);
     this.weather = { season, profile, area, parts: createParticles(profile, area) };
-    this.drawWeather();
-  }
-
-  /** obj_weather's Draw: circles, and rotated quads for petals and leaves, each in its colour and alpha. */
-  private drawWeather(): void {
-    const g = this.weatherGfx.clear();
-    const field = this.weather;
-    if (!field) return;
-    for (const part of field.parts) {
-      const d = particleDraw(part, field.profile);
-      for (const shape of d.shapes) {
-        g.fillStyle(d.colour, shape.alpha);
-        if (shape.kind === 'circle') {
-          g.fillCircle(d.x, d.y, shape.r);
-        } else {
-          const [p0, p1, p2, p3] = shape.points;
-          g.fillTriangle(p0.x, p0.y, p1.x, p1.y, p2.x, p2.y);
-          g.fillTriangle(p0.x, p0.y, p2.x, p2.y, p3.x, p3.y);
-        }
-      }
-    }
   }
 
   /** obj_source_plant: the season's cutting or seed rule in src/sim/sourcePlant.ts, its message as a toast. */
@@ -1663,168 +1455,6 @@ export class WorldScene extends Phaser.Scene {
   private nearPrompt(near: Prop | TreeTarget): string {
     const seasonal = !('tree' in near) && near.speciesKey !== undefined;
     return promptFor(seasonal ? { ...near, prompt: sourcePlantPrompt(this.ctx.state.day) } : near);
-  }
-
-  /**
-   * The room from its sprite sheets (src/world/roomArt.ts), replacing the last
-   * room's: its static art baked into one texture (bakeRoom) shown as one
-   * full-room quad, and each prop's and sorted piece of furniture's sprite at
-   * its depth (propSprite, furnitureSprites). Every
-   * prototype px is half a logical px.
-   */
-  private drawRoom(): void {
-    for (const part of this.roomParts) part.destroy();
-    this.roomTexture?.destroy();
-    const room = this.room;
-    const key = `room-${room.key}`;
-    this.roomWash = seasonWash(room, seasonForDay(this.ctx.state.day));
-    this.roomTexture = this.bakeRoom(key, room, this.roomWash);
-    this.roomParts = [
-      this.add
-        .shader(ROOM_QUAD, 0, 0, room.width, room.height, [key])
-        .setOrigin(0)
-        .setDepth(FLOOR_DEPTH),
-      ...room.props.flatMap((p) => {
-        const art = propSprite(p);
-        if (!art) return [];
-        return [
-          this.add
-            .sprite(art.x, art.y, art.sheet.key, art.frame)
-            .setOrigin(0.5, art.originY)
-            .setScale(art.scale)
-            .setDepth(art.depth),
-        ];
-      }),
-      ...furnitureSprites(this.liveRoom()).map((art) =>
-        this.add
-          .sprite(art.x, art.y, art.sheet.key, art.frame)
-          .setOrigin(0.5, art.originY)
-          .setScale(art.scale)
-          .setDepth(art.depth),
-      ),
-    ].map((part) => this.inWorld(part));
-  }
-
-  /**
-   * The room's static art baked once into a texture at the room's bake scale
-   * (bakeScale: prototype px for pixel sheets, Inked px once any sheet it
-   * draws is Inked), so each tile keeps its pixels and a frame draws it as one
-   * quad: the room's colour (the prototype's background layer), the paper
-   * when its style lays it, the floor tiles, the room style's rug (the
-   * shed's), the wall, face or fence runs with the windows, the furniture
-   * lying flat, the shadows the walls, furniture and props cast (one wash
-   * over all of them), the standing furniture, and last the season's wash
-   * over all of it (the gardens'). A sheet coarser than the bake
-   * scale is scaled up to it; a bake finer than prototype px is
-   * linear-filtered, as its Inked sheets are.
-   */
-  private bakeRoom(
-    key: string,
-    room: Room,
-    wash: Wash | undefined,
-  ): Phaser.Textures.DynamicTexture | undefined {
-    const s = bakeScale(room);
-    const texture = this.textures.addDynamicTexture(key, room.width * s, room.height * s);
-    if (!texture) return undefined;
-    if (s !== PROTOTYPE_SCALE) texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
-    texture.fill(room.floor);
-    /** Stamps a sheet's frame with its top-left at logical (x, y), scaled from its own px to the bake's. */
-    const stampAt = (sheet: Sheet, frame: number, x: number, y: number): void => {
-      const f = s / sheetPxPerLogical(sheet);
-      texture.stamp(sheet.key, frame, x * s, y * s, {
-        originX: 0,
-        originY: 0,
-        scaleX: f,
-        scaleY: f,
-      });
-    };
-    for (const t of paperTiles(room)) stampAt(t.sheet, 0, t.x, t.y);
-    const floor = floorTiles(room);
-    const tileW = floor.sheet.frameWidth / sheetPxPerLogical(floor.sheet);
-    const tileH = floor.sheet.frameHeight / sheetPxPerLogical(floor.sheet);
-    const { area } = floor;
-    floor.frames.forEach((row, y) => {
-      row.forEach((frame, x) => {
-        stampAt(floor.sheet, frame, area.x + x * tileW, area.y + y * tileH);
-      });
-    });
-    const { rug } = ROOM_STYLES[room.key];
-    if (rug) stampAt(rug.sheet, 0, rug.x, rug.y);
-    // A run repeats its sheet's frame over its rect; a TileSprite `scale` of f draws each sheet px
-    // as f bake px, so the repeated area is the rect's bake px over f and the last tile still crops.
-    const repeat = (runs: readonly WallRun[]): void => {
-      for (const w of runs) {
-        const f = s / sheetPxPerLogical(w.sheet);
-        texture.repeat(w.sheet.key, w.frame ?? 0, w.x * s, w.y * s, (w.w * s) / f, (w.h * s) / f, {
-          scale: f,
-        });
-      }
-    };
-    repeat(wallRuns(room));
-    repeat(furnitureRuns(room, 'flat'));
-    // roomArt's polygons are in logical px; the Graphics scales them up to the texture's px. The
-    // shadows are washed in pieces that do not overlap, so where two meet the floor is washed once.
-    const shadows = this.make.graphics({}, false).setScale(s);
-    fillShadows(shadows, washPieces(castShadows(room)));
-    texture.draw(shadows);
-    repeat(furnitureRuns(room, 'standing'));
-    const over = this.make.graphics({}, false).setScale(s);
-    if (wash) over.fillStyle(wash.colour, wash.alpha).fillRect(0, 0, room.width, room.height);
-    texture.draw(over).render();
-    shadows.destroy();
-    over.destroy();
-    return texture;
-  }
-
-  /**
-   * The live shadows: the shadows the pieces the player has placed cast (the
-   * room's own are baked), and the drop shadows of the room's props and the
-   * trees on its floor (the pedestal trees' are drawn with them).
-   */
-  private drawShadows(trees: readonly TreeArt[]): void {
-    const g = this.shadowGfx.clear();
-    const placed = pieceShadows(this.room, placedFurniture(this.ctx.state, this.room));
-    fillShadows(g, washPieces(placed, castShadows(this.room)));
-    const fill = (s: Shadow): void => {
-      g.fillStyle(0x000000, s.alpha).fillEllipse(s.x, s.y, s.w, s.h);
-    };
-    for (const p of this.liveRoom().props) {
-      const s = propShadow(p);
-      if (s) fill(s);
-    }
-    for (const t of trees) fill(t.shadow);
-  }
-
-  /** obj_tree_sprite's Draw event into `g`: feet, the shaded body, sheen, outline, rim, trunk and the leaf circles. */
-  private paintTree(g: Phaser.GameObjects.Graphics, art: TreeArt): void {
-    const line = art.scale;
-    g.fillStyle(art.feetColour);
-    for (const f of art.feet) g.fillRect(f.x, f.y, f.w, f.h);
-    for (const row of art.body) {
-      const [a, b, c, d] = row.points;
-      g.fillStyle(row.colour);
-      g.fillTriangle(a.x, a.y, b.x, b.y, c.x, c.y).fillTriangle(a.x, a.y, c.x, c.y, d.x, d.y);
-    }
-    if (art.sheen) {
-      const r = art.sheen.rect;
-      g.fillStyle(art.sheen.colour).fillRect(r.x, r.y, r.w, r.h);
-    }
-    g.lineStyle(line, art.outline.colour).beginPath();
-    art.outline.points.forEach((p, i) => {
-      if (i === 0) g.moveTo(p.x, p.y);
-      else g.lineTo(p.x, p.y);
-    });
-    g.closePath().strokePath();
-    const rim = art.rim.rect;
-    g.fillStyle(art.rim.fill).fillRect(rim.x, rim.y, rim.w, rim.h);
-    g.lineStyle(line, art.rim.line).strokeRect(rim.x, rim.y, rim.w, rim.h);
-    const trunk = art.trunk.rect;
-    g.fillStyle(art.trunk.colour).fillRect(trunk.x, trunk.y, trunk.w, trunk.h);
-    if (!art.canopy) return;
-    g.fillStyle(art.canopy.fill);
-    for (const c of art.canopy.circles) g.fillCircle(c.x, c.y, c.r);
-    g.lineStyle(line, art.canopy.line);
-    for (const c of art.canopy.circles) g.strokeCircle(c.x, c.y, c.r);
   }
 
   /** The inspector's Pick up: refused with a toast while another tree is carried. */
@@ -1863,7 +1493,6 @@ export class WorldScene extends Phaser.Scene {
     const result = pickUpItem(this.ctx.state, id);
     if (result === 'ok') {
       this.world3d.play('pickUp');
-      this.drawRoom();
       this.relocated();
       this.showToast(`Picked up ${label}`);
     } else if (result === 'a tree is on it') {
@@ -1900,7 +1529,6 @@ export class WorldScene extends Phaser.Scene {
       if (first) this.placing = { kind: first };
     }
     this.refreshNear();
-    this.drawPlayer();
     this.publishHook();
   }
 
@@ -1908,11 +1536,8 @@ export class WorldScene extends Phaser.Scene {
   private stopPlacing(): void {
     if (!this.placing) return;
     this.placing = undefined;
-    this.ghostGfx?.destroy();
-    this.ghostGfx = undefined;
     this.ghost = undefined;
     this.refreshNear();
-    this.drawPlayer();
     this.publishHook();
   }
 
@@ -1929,28 +1554,8 @@ export class WorldScene extends Phaser.Scene {
       if (next) this.placing = { kind: next };
       else this.stopPlacing();
     }
-    this.drawRoom();
     this.relocated();
     this.showToast(`Placed ${PLACEABLES[kind].label}`);
-  }
-
-  /**
-   * While placing, the ghost on the tile the player faces, green where its
-   * kind can go down and red where it is refused; nothing otherwise. Draws
-   * the ghost state `refreshNear` worked out.
-   */
-  private drawGhost(): void {
-    if (!this.ghost) return;
-    const { rect, check } = this.ghost;
-    const gfx = this.ghostGfx ?? this.inWorld(this.add.graphics().setDepth(GHOST_DEPTH));
-    this.ghostGfx = gfx;
-    const colour = check === 'ok' ? GHOST_OK : GHOST_REFUSED;
-    gfx
-      .clear()
-      .fillStyle(colour, 0.35)
-      .fillRect(rect.x, rect.y, rect.w, rect.h)
-      .lineStyle(1, colour)
-      .strokeRect(rect.x, rect.y, rect.w, rect.h);
   }
 
   /** The prompt over the player: the placement's (Place <label>, or why not) while placing, else the near target's. */
@@ -1968,12 +1573,10 @@ export class WorldScene extends Phaser.Scene {
     return this.near ? this.nearPrompt(this.near) : '';
   }
 
-  /** After a location change: redraw the trees and the carry line, publish. */
+  /** After a location change: refresh the targets, the carry line and what is near, publish. */
   private relocated(): void {
     this.refreshTargets();
-    this.drawTrees();
     this.refreshNear();
-    this.drawPlayer();
     this.publishHook();
   }
 
@@ -1983,49 +1586,6 @@ export class WorldScene extends Phaser.Scene {
     const room = this.liveRoom();
     this.targets = [...room.props, ...treeTargets(treeSprites(state, room))];
     this.carryText.setText(carryLine(state));
-  }
-
-  /**
-   * obj_tree_sprite for every tree in the room (src/world/treeArt.ts), sized
-   * from its trunk height, in the season's leaf colour. A floor tree is
-   * labelled above; each piece of display furniture has one label under it
-   * (displayLabels), its trees' names or `(empty)`, as obj_pedestal did.
-   */
-  private drawTrees(): void {
-    for (const part of this.treeParts) part.destroy();
-    const { state } = this.ctx;
-    const season = seasonForDay(state.day);
-    const room = this.liveRoom();
-    const sprites = treeSprites(state, room);
-    const floorArt: TreeArt[] = [];
-    this.treeParts = sprites.flatMap((s) => {
-      const art = treeArt(s.tree, season, s.x, s.y, s.size);
-      const g = this.add.graphics().setDepth(s.depth);
-      if (s.pedestalKey === undefined) {
-        floorArt.push(art);
-      } else {
-        g.fillStyle(0x000000, art.shadow.alpha);
-        g.fillEllipse(art.shadow.x, art.shadow.y, art.shadow.w, art.shadow.h);
-      }
-      this.paintTree(g, art);
-      if (s.pedestalKey !== undefined) return [g];
-      return [
-        g,
-        this.text(s.x, art.labelY, s.label, worldLabelStyle(this.worldUi))
-          .setOrigin(0.5, 1)
-          .setDepth(s.depth),
-      ];
-    });
-    for (const l of displayLabels(state, room)) {
-      // An empty piece's `(empty)` in the softer ink.
-      const label = this.text(l.x, l.y, l.text, {
-        ...worldLabelStyle(this.worldUi),
-        color: l.empty ? PANEL_STYLE.soft : PANEL_STYLE.text,
-      });
-      this.treeParts.push(label.setOrigin(0.5, 0).setDepth(l.depth));
-    }
-    for (const part of this.treeParts) this.inWorld(part);
-    this.drawShadows(floorArt);
   }
 
   /** obj_ui_save_slots in load mode over the room; Close keeps the unsaved game. */
@@ -2112,7 +1672,6 @@ export class WorldScene extends Phaser.Scene {
     this.toast.setVisible(this.toast.text !== '');
     this.menuButton.setVisible(!viewerOpen && !modal);
     this.notebookButton.setVisible(!viewerOpen && !modal);
-    this.promptText.setVisible(showInteract);
     this.interactButton.setVisible(showInteract);
     const hudPrompt = showInteract && this.world3d.active;
     this.hudPrompt
@@ -2122,8 +1681,6 @@ export class WorldScene extends Phaser.Scene {
         this.interactButton.y - this.interactButton.displayHeight - 2,
       )
       .setVisible(hudPrompt);
-    this.ghostGfx?.setVisible(ghostShown(this.ghost, viewerOpen, modal));
-    this.weatherGfx.setVisible(!viewerOpen);
     if (viewerOpen) {
       this.joystick = undefined;
       this.accumulatorMs = 0;
@@ -2169,9 +1726,7 @@ export class WorldScene extends Phaser.Scene {
       if (this.weather) stepParticles(this.weather.parts, this.weather.profile, this.weather.area);
       this.frames += 1;
     }
-    this.drawWeather();
     this.refreshNear();
-    this.drawPlayer();
     this.hud.setText(hudText(this.ctx.state));
     this.draw3d(steps);
     this.publishHook();
@@ -2179,8 +1734,8 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * The 3D world (src/world3d/world3d.ts): while Babylon draws the
-   * room under the canvas, the world camera and the canvas's clear colour step
-   * aside so it shows through, and the HUD and panels draw over it as ever.
+   * room under the canvas, the canvas's clear colour steps aside so it shows
+   * through, and the HUD and panels draw over it.
    * The body animates on the game time this frame's `steps` covered.
    */
   private draw3d(steps = 0): void {
@@ -2189,7 +1744,7 @@ export class WorldScene extends Phaser.Scene {
     const room = this.liveRoom();
     const trees = treeStands(state, room, season);
     const mats = spotMats(state, room);
-    // The 3D world draws the outdoor weather only; the indoor motes stay a 2D touch.
+    // The 3D world draws the outdoor weather only.
     const weather = isIndoor(this.room) ? undefined : this.weather;
     const gameSeconds = (steps * STEP_MS) / 1000;
     this.world3d.sync(
@@ -2207,8 +1762,8 @@ export class WorldScene extends Phaser.Scene {
         : undefined,
     );
     const on = this.world3d.active;
-    if (this.worldCamera.visible === !on) return;
-    this.worldCamera.visible = !on;
+    if (this.surrounded === on) return;
+    this.surrounded = on;
     setSurround(this.game, on);
   }
 
@@ -2249,13 +1804,9 @@ export class WorldScene extends Phaser.Scene {
       this.seasonTip = tip;
     }
     this.refreshTargets();
-    this.drawTrees();
     this.refreshNear();
-    this.drawPlayer();
     // obj_weather's season recheck: the season only changes with the day.
     if (this.weather && this.weather.season !== seasonForDay(state.day)) this.buildWeather();
-    // The garden's scenery turns with the season too; an indoor room's wash never changes.
-    if (this.roomWash !== seasonWash(this.room, seasonForDay(state.day))) this.drawRoom();
     if (this.panel?.tree) this.openInspector(this.panel.tree);
     this.hud.setText(hudText(state));
     const paid = revenue > 0 ? `Display revenue: +$${String(revenue)}` : '';
@@ -2294,23 +1845,6 @@ export class WorldScene extends Phaser.Scene {
     this.ghost = this.placing
       ? placementGhost(this.placing.kind, this.room, this.ctx.state, this.player)
       : undefined;
-    this.promptLabel = this.prompt();
-  }
-
-  /** The player's sprite and shadow, the ghost, the prompt text and the camera, from what `refreshNear` worked out. */
-  private drawPlayer(): void {
-    const { x, y, facing, walkAnim } = this.player;
-    // Sorted at the feet (y + PLAYER_FEET, the sprite's bottom edge), as the props are at their bottom edges.
-    this.playerSprite
-      .setPosition(x, y)
-      .setFrame(playerFrame(facing, walkAnim))
-      .setDepth(y + PLAYER_FEET);
-    const shadow = playerShadow(x, y);
-    this.playerShadow.setPosition(shadow.x, shadow.y);
-    this.drawGhost();
-    // Just above the head, the sprite's top edge.
-    this.promptText.setText(this.promptLabel).setPosition(x, y + PLAYER_FEET - PLAYER_H - 2);
-    this.follow();
   }
 
   /**
@@ -2330,9 +1864,7 @@ export class WorldScene extends Phaser.Scene {
     this.timeLine.setVisible(false);
     this.menuButton.setVisible(false);
     this.notebookButton.setVisible(false);
-    this.promptText.setVisible(false);
     this.interactButton.setVisible(false);
-    this.weatherGfx.setVisible(false);
     this.publishHook();
   }
 
@@ -2428,7 +1960,6 @@ export class WorldScene extends Phaser.Scene {
       ready: true,
       scene: this.scene.key,
       zoom: sceneZoom(this),
-      camera: { ...this.view },
       // The game state's own flag, not the viewer's, so a test sees what the
       // simulation would see after the viewer has let go.
       paused: state.paused,

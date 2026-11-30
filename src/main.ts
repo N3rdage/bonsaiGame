@@ -44,7 +44,7 @@ function targetSize(): { width: number; height: number } {
 function boot(): void {
   const initial = targetSize();
   const game = new Phaser.Game({
-    // WebGL explicitly: the room's baked quad is a Shader (WorldScene) and the 3D viewer is Three.js.
+    // WebGL explicitly: the 3D viewer and the 3D world are WebGL, so a missing context is caught at boot either way.
     type: Phaser.WEBGL,
     parent: 'game',
     width: initial.width,
