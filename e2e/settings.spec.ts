@@ -83,6 +83,7 @@ test.describe('settings', () => {
 
     await bootWorld(page);
     const before = (await hook(page)).world3d?.player;
+    expect(before).toBeTruthy();
     expect((await hook(page)).settings.weather).toBe(false);
     await openSettingsFromMenu(page);
     expect(ids(await hook(page))).toEqual(PANEL_CONTROLS);
