@@ -8,7 +8,7 @@ import { bootWorld, collectErrors, expect, hook, skipTutorial, test } from './dr
 // including as the fingers lift. Real two-pointer touch input through the DevTools
 // protocol, since Playwright's touchscreen only taps.
 
-const SETTINGS = JSON.stringify({ fullscreen: false, weather: false, world3d: true });
+const SETTINGS = JSON.stringify({ fullscreen: false, weather: false });
 
 interface Finger {
   readonly id: number;
