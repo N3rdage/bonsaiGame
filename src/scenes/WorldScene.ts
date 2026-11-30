@@ -128,6 +128,7 @@ import { shopItemFor, shopPanel } from '../world/shopPanel';
 import { INVENTORY_KEY, inventoryPanel, inventorySections } from '../world/inventoryPanel';
 import {
   NOTEBOOK_KEY,
+  notebookAction,
   notebookHeader,
   notebookOpeningPage,
   notebookPanel,
@@ -998,15 +999,16 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * obj_ui_notebook on `page`, the active step's by default; Prev and Next
-   * reopen it on their page. Opening it puts a held season tip away.
+   * obj_ui_notebook on `page`, the active step's by default; Prev, Next,
+   * Contents and the contents rows reopen it on their page. Opening it puts a held season tip away.
    */
   private openNotebook(page = notebookOpeningPage(this.ctx.state.tutorialStep)): void {
     this.seasonTip = undefined;
     const model = notebookPanel(this.ctx.state, page, currentInputMode());
     this.notebookPage = page;
     this.openPanel(model, (i) => {
-      this.openNotebook(model.rows[i]?.id === 'panel-prev' ? page - 1 : page + 1);
+      const next = notebookAction(this.ctx.state, page, model.rows[i]?.id ?? '');
+      if (next !== undefined) this.openNotebook(next);
     });
   }
 

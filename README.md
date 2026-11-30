@@ -60,7 +60,7 @@ The game has sound effects and quiet ambient music, each with its own switch in 
 | Menu button → Place item, or P (in the greenhouse) | Place furniture: a ghost of the pedestal or floor shelf from your inventory shows on the tile you face, green where it fits; E or Interact puts it down, P or Menu → Next switches to the other kind, Esc, Q or Menu → Stop placing cancels |
 | Inspector → View in 3D | Open the 3D viewer on that tree |
 | View tree button or V | Open the 3D viewer on the first tree |
-| Notebook button or J | Open or close Granny's notebook: one page per tutorial step, Prev and Next to turn |
+| Notebook button or J | Open or close Granny's notebook: a contents page of sections (Tutorial, Seasons, A tree's numbers, Care), Prev, Next and Contents to turn; it opens on the active tutorial step |
 | Menu button → Inventory, or I | Open or close the inventory: resources, seeds and cuttings with their counts |
 | Menu button → Sleep, or Z | Sleep until the next morning: the whole world advances one day, as if the clock had run |
 | Menu button → Sleep a week | Sleep through seven days, waking on the seventh morning |

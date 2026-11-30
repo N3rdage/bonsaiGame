@@ -10,7 +10,23 @@ import {
   tutorialStepBody,
   tutorialStepFlavour,
 } from '../sim/tutorial';
-import { REPOT_COOLDOWN_DAYS, REPOT_SEASONS } from '../sim/growth';
+import {
+  FERTILIZER_DAYS,
+  FERTILIZER_MULT,
+  MAX_NATURAL_BRANCHES,
+  PREMIUM_SOIL_DRIFT_MULT,
+  PREMIUM_SOIL_STRESS_MULT,
+  REPOT_COOLDOWN_DAYS,
+  REPOT_SEASONS,
+  REPOT_VIGOR,
+  VIGOR_DRIFT_PER_DAY,
+  VIGOR_FLOOR,
+  VITALITY_LOSS_DRY,
+  VITALITY_LOSS_WET,
+  VITALITY_RECOVERY_PER_DAY,
+  WATER_DRY_BELOW,
+  WATER_WET_ABOVE,
+} from '../sim/growth';
 import {
   DAYS_PER_SEASON,
   SEASONS,
@@ -23,13 +39,16 @@ import { SPECIES, SPECIES_KEYS } from '../sim/species';
 import { PRUNE_SEASONS } from '../sim/training';
 import { PANEL_INSET, panelClose, panelTitleY, type PanelModel } from './panels';
 import {
+  CONTENTS_PAGE,
   NOTEBOOK_PANEL,
-  SEASONS_PAGE,
+  SECTION_ID_PREFIX,
   multiplierText,
+  notebookAction,
   notebookHeader,
   notebookOpeningPage,
   notebookPages,
   notebookPanel,
+  notebookSections,
   seasonsPageParagraphs,
 } from './notebook';
 
@@ -47,20 +66,122 @@ const enabled = (m: PanelModel) =>
   m.rows.filter((r) => r.id !== '' && r.enabled !== false).map((r) => r.id);
 
 describe("Granny's notebook", () => {
-  it('pages through every step and Seasons, with the finale only once the tutorial is done', () => {
-    expect(notebookPages(TUTORIAL_WATER)).toEqual([...tutorialAllSteps(), SEASONS_PAGE]);
-    expect(notebookPages(TUTORIAL_PLANT)).toEqual([...tutorialAllSteps(), SEASONS_PAGE]);
-    expect(notebookPages(TUTORIAL_DONE)).toEqual([
-      ...tutorialAllSteps(),
-      SEASONS_PAGE,
-      TUTORIAL_DONE,
+  it('pages through the tutorial, Seasons, numbers and care, with the finale only once done', () => {
+    const steps = (tutorialStep: number) =>
+      notebookPages(tutorialStep).flatMap((p) => ('step' in p ? [p.step] : []));
+    expect(steps(TUTORIAL_WATER)).toEqual(tutorialAllSteps());
+    expect(steps(TUTORIAL_PLANT)).toEqual(tutorialAllSteps());
+    expect(steps(TUTORIAL_DONE)).toEqual([...tutorialAllSteps(), TUTORIAL_DONE]);
+    const sections = (tutorialStep: number) => [
+      ...new Set(notebookPages(tutorialStep).map((p) => p.section)),
+    ];
+    expect(sections(TUTORIAL_WATER)).toEqual(['tutorial', 'seasons', 'numbers', 'care']);
+    expect(notebookPages(TUTORIAL_WATER)).toHaveLength(13);
+    expect(notebookPages(TUTORIAL_DONE)).toHaveLength(14);
+  });
+
+  it('lists each present section on the contents page with its first page', () => {
+    const state = at(TUTORIAL_WATER);
+    const sections = notebookSections(TUTORIAL_WATER);
+    expect(sections.map((s) => [s.key, s.first])).toEqual([
+      ['tutorial', 0],
+      ['seasons', 5],
+      ['numbers', 6],
+      ['care', 11],
     ]);
+    const m = notebookPanel(state, CONTENTS_PAGE);
+    expect(notebookHeader(state, CONTENTS_PAGE)).toEqual({
+      indicator: '13 pages',
+      title: 'Contents',
+      badge: '',
+      section: 'contents',
+    });
+    const rows = m.rows.filter((r) => r.id.startsWith(SECTION_ID_PREFIX));
+    expect(rows.map((r) => [r.id, r.text])).toEqual(
+      sections.map((s) => [
+        `${SECTION_ID_PREFIX}${s.key}`,
+        `${s.title} - page ${String(s.first + 1)}`,
+      ]),
+    );
+    expect(enabled(m)).toEqual([...rows.map((r) => r.id), 'panel-next']);
+    // The finale shifts later sections by one page.
+    expect(notebookSections(TUTORIAL_DONE).map((s) => s.first)).toEqual([0, 6, 7, 12]);
+  });
+
+  it('jumps from a contents row to its first page, and back with Contents', () => {
+    const state = at(TUTORIAL_WATER);
+    const pages = notebookPages(TUTORIAL_WATER);
+    for (const s of notebookSections(TUTORIAL_WATER)) {
+      const target = notebookAction(state, CONTENTS_PAGE, `${SECTION_ID_PREFIX}${s.key}`);
+      expect(target).toBe(s.first);
+      expect(pages[target ?? -1]?.section).toBe(s.key);
+      expect(notebookHeader(state, target ?? CONTENTS_PAGE).section).toBe(s.key);
+      expect(pages[(target ?? 0) - 1]?.section).not.toBe(s.key);
+    }
+    expect(notebookAction(state, 7, 'panel-contents')).toBe(CONTENTS_PAGE);
+    expect(notebookAction(state, CONTENTS_PAGE, 'panel-next')).toBe(0);
+    expect(notebookAction(state, 7, 'panel-next')).toBe(8);
+    expect(notebookAction(state, 7, 'panel-prev')).toBe(6);
+    expect(notebookAction(state, 7, 'panel-close')).toBeUndefined();
+    expect(enabled(notebookPanel(state, 7))).toContain('panel-contents');
   });
 
   it("opens on the active step's page, or the finale when done", () => {
     expect(notebookOpeningPage(TUTORIAL_WATER)).toBe(0);
     expect(notebookOpeningPage(TUTORIAL_TRAIN)).toBe(2);
-    expect(notebookOpeningPage(TUTORIAL_DONE)).toBe(6);
+    expect(notebookOpeningPage(TUTORIAL_DONE)).toBe(5);
+  });
+
+  it("prints the sim's numbers on every numbers and care page", () => {
+    const sections = ['numbers', 'care'] as const;
+    const figures: Record<string, readonly (number | string)[]> = {
+      "A tree's numbers: Vitality": [
+        VITALITY_RECOVERY_PER_DAY,
+        WATER_DRY_BELOW,
+        WATER_WET_ABOVE,
+        VITALITY_LOSS_DRY,
+        VITALITY_LOSS_WET,
+        Math.round((1 - PREMIUM_SOIL_STRESS_MULT) * 100),
+      ],
+      "A tree's numbers: Water": [WATER_DRY_BELOW, WATER_WET_ABOVE],
+      "A tree's numbers: Vigor": [
+        VIGOR_DRIFT_PER_DAY,
+        VIGOR_FLOOR,
+        REPOT_VIGOR,
+        REPOT_COOLDOWN_DAYS,
+        REPOT_SEASONS.join(' and '),
+        Math.round((1 - PREMIUM_SOIL_DRIFT_MULT) * 100),
+      ],
+      "A tree's numbers: Trunk and growth": [FERTILIZER_MULT, FERTILIZER_DAYS],
+      "A tree's numbers: Foliage, branches, age": [
+        MAX_NATURAL_BRANCHES,
+        PRUNE_SEASONS.join(' and '),
+      ],
+      'Care: What a tree likes': [
+        WATER_DRY_BELOW,
+        WATER_WET_ABOVE,
+        VITALITY_RECOVERY_PER_DAY,
+        FERTILIZER_MULT,
+        FERTILIZER_DAYS,
+        REPOT_SEASONS.join(' and '),
+        PRUNE_SEASONS.join(' and '),
+      ],
+      'Care: What to avoid': [
+        VITALITY_LOSS_DRY,
+        VITALITY_LOSS_WET,
+        REPOT_COOLDOWN_DAYS,
+        REPOT_SEASONS.join(' and '),
+      ],
+    };
+    const state = at(TUTORIAL_WATER);
+    const seen: string[] = [];
+    notebookPages(TUTORIAL_WATER).forEach((p, i) => {
+      if (!sections.some((s) => s === p.section) || 'step' in p) return;
+      const text = texts(notebookPanel(state, i)).join(' ');
+      seen.push(p.notes.title);
+      for (const figure of figures[p.notes.title] ?? [NaN]) expect(text).toContain(String(figure));
+    });
+    expect(seen).toEqual(Object.keys(figures));
   });
 
   it('shows a reached page with its badge, flavour and quick prompt', () => {
@@ -68,12 +189,13 @@ describe("Granny's notebook", () => {
     const m = notebookPanel(state, 0);
     expect([m.key, m.title]).toEqual(['notebook', "Granny's Notebook"]);
     expect(notebookHeader(state, 0)).toEqual({
-      indicator: 'Page 1 / 6',
+      indicator: 'Page 1 / 13',
       title: "Water Granny's juniper",
       badge: 'done',
+      section: 'tutorial',
     });
     const lines = texts(m);
-    expect(lines.slice(0, 3)).toEqual(["Water Granny's juniper", 'Page 1 / 6', 'done']);
+    expect(lines.slice(0, 3)).toEqual(["Water Granny's juniper", 'Page 1 / 13', 'done']);
     const prompt = lines.indexOf('Quick prompt:');
     expect(lines.slice(3, prompt).join(' ')).toBe(tutorialStepFlavour(TUTORIAL_WATER));
     expect(lines.slice(prompt + 1).join(' ')).toBe(tutorialStepBody(TUTORIAL_WATER));
@@ -84,38 +206,41 @@ describe("Granny's notebook", () => {
     const state = at(TUTORIAL_SKIP_WEEK);
     expect(texts(notebookPanel(state, 2))).toEqual([
       'Train a branch in the 3D viewer',
-      'Page 3 / 6',
+      'Page 3 / 13',
       'not yet',
       'Granny left this page blank for now.',
     ]);
   });
 
-  it('ends on the finale with its flavour alone once done', () => {
+  it('ends the tutorial on the finale with its flavour alone once done', () => {
     const state = at(TUTORIAL_DONE);
     expect(notebookHeader(state, 4).badge).toBe('done');
-    expect(notebookHeader(state, 6)).toEqual({
-      indicator: 'Page 7 / 7',
+    expect(notebookHeader(state, 5)).toEqual({
+      indicator: 'Page 6 / 14',
       title: 'All caught up',
       badge: '',
+      section: 'tutorial',
     });
-    const lines = texts(notebookPanel(state, 6));
-    expect(lines.slice(0, 2)).toEqual(['All caught up', 'Page 7 / 7']);
+    const lines = texts(notebookPanel(state, 5));
+    expect(lines.slice(0, 2)).toEqual(['All caught up', 'Page 6 / 14']);
     expect(lines.slice(2).join(' ')).toBe(tutorialStepFlavour(TUTORIAL_DONE));
   });
 
-  it('has a Seasons page after the steps and before the finale, with no badge', () => {
+  it('has a Seasons page after the tutorial, with no badge', () => {
     expect(notebookHeader(at(TUTORIAL_WATER), 5)).toEqual({
-      indicator: 'Page 6 / 6',
+      indicator: 'Page 6 / 13',
       title: 'Seasons',
       badge: '',
+      section: 'seasons',
     });
-    expect(notebookHeader(at(TUTORIAL_DONE), 5)).toEqual({
-      indicator: 'Page 6 / 7',
+    expect(notebookHeader(at(TUTORIAL_DONE), 6)).toEqual({
+      indicator: 'Page 7 / 14',
       title: 'Seasons',
       badge: '',
+      section: 'seasons',
     });
-    const lines = texts(notebookPanel(at(TUTORIAL_DONE), 5));
-    expect(lines.slice(0, 2)).toEqual(['Seasons', 'Page 6 / 7']);
+    const lines = texts(notebookPanel(at(TUTORIAL_DONE), 6));
+    expect(lines.slice(0, 2)).toEqual(['Seasons', 'Page 7 / 14']);
     expect(lines.slice(2).join(' ')).toBe(
       seasonsPageParagraphs()
         .filter((p) => p !== '')
@@ -173,11 +298,18 @@ describe("Granny's notebook", () => {
 
   it('enables Prev except on the first page and Next except on the last', () => {
     const state = at(TUTORIAL_WATER);
-    expect(enabled(notebookPanel(state, 0))).toEqual(['panel-next']);
-    expect(enabled(notebookPanel(state, 2))).toEqual(['panel-prev', 'panel-next']);
-    expect(enabled(notebookPanel(state, 4))).toEqual(['panel-prev', 'panel-next']);
-    expect(enabled(notebookPanel(state, 5))).toEqual(['panel-prev']);
-    expect(enabled(notebookPanel(at(TUTORIAL_DONE), 5))).toEqual(['panel-prev', 'panel-next']);
+    expect(enabled(notebookPanel(state, 0))).toEqual(['panel-next', 'panel-contents']);
+    expect(enabled(notebookPanel(state, 2))).toEqual([
+      'panel-prev',
+      'panel-next',
+      'panel-contents',
+    ]);
+    expect(enabled(notebookPanel(state, 12))).toEqual(['panel-prev', 'panel-contents']);
+    expect(enabled(notebookPanel(at(TUTORIAL_DONE), 12))).toEqual([
+      'panel-prev',
+      'panel-next',
+      'panel-contents',
+    ]);
   });
 
   it('fits every page inside 480x270: lines inside the box and above Prev, Next and Close', () => {
@@ -188,14 +320,15 @@ describe("Granny's notebook", () => {
     const closeHalf = ('Close (Esc)'.length * GLYPH_W) / 2;
     for (const step of [...tutorialAllSteps(), TUTORIAL_DONE]) {
       const state = at(step);
-      notebookPages(step).forEach((_, page) => {
+      const indexes = [CONTENTS_PAGE, ...notebookPages(step).map((_, page) => page)];
+      indexes.forEach((page) => {
         const m = notebookPanel(state, page);
         let above = panelTitleY(box);
         for (const row of m.rows) {
           const left = row.x ?? NaN;
           const right = left + row.text.length * GLYPH_W;
           expect(right).toBeLessThanOrEqual(box.x + box.w - PANEL_INSET);
-          if (row.id === '') {
+          if (row.id === '' || row.id.startsWith(SECTION_ID_PREFIX)) {
             expect(row.y - above === 0 || row.y - above >= LINE_H).toBe(true);
             above = row.y;
           } else {
@@ -207,10 +340,12 @@ describe("Granny's notebook", () => {
       });
     }
     // The page title stays clear of the indicator on its line.
-    const title = notebookPanel(at(TUTORIAL_WATER), 3).rows.slice(0, 2);
-    expect((title[0]?.x ?? 0) + (title[0]?.text.length ?? 0) * GLYPH_W).toBeLessThan(
-      title[1]?.x ?? 0,
-    );
+    for (const page of [CONTENTS_PAGE, ...notebookPages(TUTORIAL_DONE).map((_, i) => i)]) {
+      const title = notebookPanel(at(TUTORIAL_DONE), page).rows.slice(0, 2);
+      expect((title[0]?.x ?? 0) + (title[0]?.text.length ?? 0) * GLYPH_W).toBeLessThan(
+        title[1]?.x ?? 0,
+      );
+    }
   });
 });
 
@@ -227,7 +362,7 @@ describe('notebook wording by input', () => {
   });
 
   it('does not name J on the last page by touch', () => {
-    const last = notebookPages(TUTORIAL_DONE).length - 1;
+    const last = notebookOpeningPage(TUTORIAL_DONE);
     const keyboard = texts(notebookPanel(at(TUTORIAL_DONE), last, 'keyboard')).join(' ');
     const touch = texts(notebookPanel(at(TUTORIAL_DONE), last, 'touch')).join(' ');
     expect(keyboard).toContain('flip back here any time with J.');

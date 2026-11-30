@@ -9,6 +9,7 @@ import {
   hook,
   openNotebook,
   skipTutorial,
+  tapControl,
   test,
   toTitle,
   turnNotebookPage,
@@ -36,10 +37,24 @@ test.describe('tutorial', () => {
     expect(ids(h)).toEqual(['view', 'notebook', 'menu']);
     await openNotebook(page);
     expect((await hook(page)).notebook).toEqual({
-      indicator: 'Page 7 / 7',
+      indicator: 'Page 6 / 14',
       title: 'All caught up',
       badge: '',
+      section: 'tutorial',
     });
+    expect(errors).toEqual([]);
+  });
+
+  test('a contents row in the notebook jumps to its section', async ({ page }) => {
+    const errors = collectErrors(page);
+    await bootWorld(page);
+    await openNotebook(page);
+    expect((await hook(page)).notebook?.section).toBe('tutorial');
+    await tapControl(page, 'panel-contents');
+    await page.waitForFunction(() => window.__bonsai?.notebook?.section === 'contents');
+    await tapControl(page, 'notebook-section-numbers');
+    await page.waitForFunction(() => window.__bonsai?.notebook?.section === 'numbers');
+    expect((await hook(page)).notebook?.title).toBe("A tree's numbers: Vitality");
     expect(errors).toEqual([]);
   });
 
@@ -60,17 +75,19 @@ test.describe('tutorial', () => {
 
     await openNotebook(page);
     h = await hook(page);
-    expect(h.notebook?.indicator).toBe('Page 7 / 7');
+    expect(h.notebook?.indicator).toBe('Page 6 / 14');
     expect(h.notebook?.title).toBe('All caught up');
-    expect(ids(h)).toEqual(['panel-prev', 'panel-close']);
-    await turnNotebookPage(page, 'panel-prev');
-    expect((await hook(page)).notebook).toEqual({
-      indicator: 'Page 6 / 7',
-      title: 'Seasons',
-      badge: '',
-    });
+    expect(ids(h)).toEqual(['panel-prev', 'panel-next', 'panel-contents', 'panel-close']);
     await turnNotebookPage(page, 'panel-prev');
     expect((await hook(page)).notebook?.badge).toBe('done');
+    await turnNotebookPage(page, 'panel-next');
+    await turnNotebookPage(page, 'panel-next');
+    expect((await hook(page)).notebook).toEqual({
+      indicator: 'Page 7 / 14',
+      title: 'Seasons',
+      badge: '',
+      section: 'seasons',
+    });
     expect(errors).toEqual([]);
   });
 });

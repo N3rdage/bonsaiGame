@@ -4,6 +4,12 @@ import {
   MAX_NATURAL_BRANCHES,
   REPOT_COOLDOWN_DAYS,
   REPOT_SEASONS,
+  REPOT_VIGOR,
+  VITALITY_LOSS_DRY,
+  VITALITY_LOSS_WET,
+  VITALITY_RECOVERY_PER_DAY,
+  WATER_DRY_BELOW,
+  WATER_WET_ABOVE,
   fertilizeTree,
   repotCheck,
   repotTree,
@@ -341,5 +347,13 @@ describe('skipTreeTime', () => {
     expect(skipTreeTime(tree, state, 7, NEVER)).toBe(false);
     expect(state.inventory.fertilizer).toBe(3);
     expect(tree).toEqual(before);
+  });
+});
+
+describe('the water and vigor numbers the notebook prints', () => {
+  it('pins the thresholds, the vitality changes and the repot vigor', () => {
+    expect([WATER_DRY_BELOW, WATER_WET_ABOVE]).toEqual([10, 90]);
+    expect([VITALITY_LOSS_DRY, VITALITY_LOSS_WET, VITALITY_RECOVERY_PER_DAY]).toEqual([2, 1, 0.3]);
+    expect(REPOT_VIGOR).toBe(50);
   });
 });
