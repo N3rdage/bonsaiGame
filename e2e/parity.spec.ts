@@ -258,8 +258,8 @@ test.describe('the playthrough', () => {
       expect(h.inventory.fertilizer, 'fertiliser after the purchase').toBe(47);
     });
 
-    // Leaves: the same game continued in slot 1 after a reload, in the lounge
-    // in the 3D world, with everything above.
+    // Leaves: the same game continued in slot 1 after a reload, in the shed (a
+    // save keeps no room) in the 3D world, with everything above.
     await test.step('save, reload the page and Continue: the same game comes back', async () => {
       await saveGame(page);
       await until(
