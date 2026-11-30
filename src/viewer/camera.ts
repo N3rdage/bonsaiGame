@@ -26,6 +26,7 @@ export const ZOOM_MAX = 6.0;
 export const DRAG_DEGREES_PER_PIXEL = 0.4;
 export const WHEEL_ZOOM_STEP = 0.08;
 export const PITCH_LIMIT = 80;
+export const SPIN_DEGREES = 20;
 /**
  * Change in finger distance, in CSS px, worth one wheel notch. At 20 px a
  * comfortable thumb-and-finger spread on a phone (about 200 px) moves as far
@@ -83,6 +84,11 @@ export function pinchZoom(
   if (startDistancePx <= 0) return camAtPinchStart;
   const notches = (startDistancePx - nowDistancePx) / PINCH_PX_PER_NOTCH;
   return zoomCamera(camAtPinchStart, notches);
+}
+
+/** A spin button: one `SPIN_DEGREES` step of yaw, left (-1) or right (+1). */
+export function spinCamera(cam: OrbitCamera, dir: -1 | 1): OrbitCamera {
+  return { ...cam, yaw: cam.yaw + dir * SPIN_DEGREES };
 }
 
 export function resetCamera(cam: OrbitCamera): OrbitCamera {

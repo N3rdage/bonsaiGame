@@ -12,6 +12,7 @@ import {
   RESET_DISTANCE,
   RESET_PITCH,
   RESET_YAW,
+  SPIN_DEGREES,
   WHEEL_ZOOM_STEP,
   ZOOM_MAX,
   ZOOM_MIN,
@@ -20,6 +21,7 @@ import {
   pinchZoom,
   resetCamera,
   rotateCamera,
+  spinCamera,
   targetZForTree,
   zoomCamera,
 } from './camera';
@@ -123,6 +125,13 @@ describe('orbit camera', () => {
       distance: 0.8,
       target: { x: 1, y: 2, z: 3 },
     });
+  });
+
+  it('spins by one step of yaw each way and changes nothing else', () => {
+    const cam = createOrbitCamera();
+    expect(spinCamera(cam, 1)).toEqual({ ...cam, yaw: cam.yaw + SPIN_DEGREES });
+    expect(spinCamera(cam, -1)).toEqual({ ...cam, yaw: cam.yaw - SPIN_DEGREES });
+    expect(spinCamera(spinCamera(cam, 1), -1)).toEqual(cam);
   });
 
   it('targets halfway up the trunk in display units', () => {

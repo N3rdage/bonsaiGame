@@ -45,6 +45,39 @@
       #viewer.open {
         display: block;
       }
+      /* The notebook's preview: the same canvas, placed and sized inline to a rect of the page. */
+      #viewer.preview {
+        display: block;
+        inset: auto;
+        width: auto;
+        height: auto;
+      }
+      /* Spin, zoom and reset along the bottom of the preview; left, top and width are set inline. */
+      #notebook-preview-camera {
+        position: fixed;
+        z-index: 12;
+        display: none;
+        justify-content: center;
+        gap: var(--tb-preview-gap);
+        font: 18px monospace;
+      }
+      #notebook-preview-camera.open {
+        display: flex;
+      }
+      #notebook-preview-camera button {
+        box-sizing: border-box;
+        width: var(--tb-preview-size);
+        height: var(--tb-preview-size);
+        padding: 0;
+        border: 1px solid var(--tb-border);
+        background: var(--tb-fill);
+        color: var(--tb-text);
+        font: inherit;
+        cursor: pointer;
+      }
+      #notebook-preview-camera button:hover {
+        background: var(--tb-fill-hover);
+      }
       /* Toolbar sizes and colours are custom properties set from src/viewer/toolbar.ts. */
       #viewer-toolbar {
         position: fixed;

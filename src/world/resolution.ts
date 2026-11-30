@@ -32,3 +32,29 @@ export function canvasSize(scale: number): { width: number; height: number } {
 export function cameraZoom(canvasWidth: number, canvasHeight: number): { x: number; y: number } {
   return { x: canvasWidth / GAME_WIDTH, y: canvasHeight / GAME_HEIGHT };
 }
+
+/** A rectangle of the page in CSS px. */
+export interface CssRect {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * A box in logical px (top-left `x`, `y`, size `w`, `h`) as a rectangle of the
+ * page, given the page rectangle the 480x270 canvas is displayed in.
+ */
+export function logicalToCss(
+  box: { readonly x: number; readonly y: number; readonly w: number; readonly h: number },
+  canvas: CssRect,
+): CssRect {
+  const sx = canvas.width / GAME_WIDTH;
+  const sy = canvas.height / GAME_HEIGHT;
+  return {
+    left: canvas.left + box.x * sx,
+    top: canvas.top + box.y * sy,
+    width: box.w * sx,
+    height: box.h * sy,
+  };
+}

@@ -21,7 +21,8 @@ import {
   setTargetStyle,
   treeOnPedestal,
 } from '../sim/tree';
-import type { BonsaiTree, GameState, PlaceableKind } from '../sim/types';
+import type { BonsaiTree, GameState, PlaceableKind, StyleKey } from '../sim/types';
+import { styleNote } from '../sim/grannyNotes';
 import { TreeViewer } from '../viewer/TreeViewer';
 import { closeKeyName, escapeReachesPage } from '../world/closeKey';
 import { keyLabel } from '../world/keyHints';
@@ -128,10 +129,12 @@ import { shopItemFor, shopPanel } from '../world/shopPanel';
 import { INVENTORY_KEY, inventoryPanel, inventorySections } from '../world/inventoryPanel';
 import {
   NOTEBOOK_KEY,
+  NOTEBOOK_PANEL,
   notebookAction,
   notebookHeader,
   notebookOpeningPage,
   notebookPanel,
+  notebookPreviewBox,
 } from '../world/notebook';
 import {
   seasonTipParts,
@@ -152,7 +155,7 @@ import {
   type WeatherArea,
   type WeatherProfile,
 } from '../world/weather';
-import { GAME_HEIGHT, GAME_WIDTH } from '../world/resolution';
+import { GAME_HEIGHT, GAME_WIDTH, logicalToCss, type CssRect } from '../world/resolution';
 import type { UiMetrics } from '../world/uiScale';
 import { crispText, fitCamera, hitArea, sceneUi, setHitArea } from './crisp';
 import { fullscreenState, onFullscreenChange, toggleSetting } from './settings';
@@ -1010,6 +1013,39 @@ export class WorldScene extends Phaser.Scene {
       const next = notebookAction(this.ctx.state, page, model.rows[i]?.id ?? '');
       if (next !== undefined) this.openNotebook(next);
     });
+    const { style, example } = notebookHeader(this.ctx.state, page);
+    if (style !== undefined && example !== undefined) this.showExampleTree(style, example, model);
+  }
+
+  /**
+   * The viewer's preview of Granny's example tree in the notebook's preview
+   * box (as `fitRows` laid the page out), kept on the box through a resize and
+   * closed with the panel by whatever route.
+   */
+  private showExampleTree(style: StyleKey, example: number, model: PanelModel): void {
+    const tree = styleNote(style).examples[example]?.tree;
+    if (!tree || !this.panel) return;
+    const box = notebookPreviewBox(fitRows(model, this.ui).box ?? NOTEBOOK_PANEL, this.ui.hit);
+    const rect = (): CssRect => logicalToCss(box, this.game.canvas.getBoundingClientRect());
+    if (!this.viewer.openPreview(tree, seasonForDay(this.ctx.state.day), rect())) return;
+    const place = (): void => {
+      this.viewer.setPreviewRect(rect());
+    };
+    this.scale.on('resize', place);
+    this.panel = {
+      ...this.panel,
+      dispose: () => {
+        this.scale.off('resize', place);
+        this.viewer.closePreview();
+      },
+    };
+  }
+
+  /** The hook's `notebook`: the page's header, and the preview's camera while the example tree is drawn. */
+  private notebookHook(state: GameState): BonsaiTestHook['notebook'] {
+    if (this.panel?.key !== NOTEBOOK_KEY) return undefined;
+    const preview = this.viewer.previewSnapshot();
+    return { ...notebookHeader(state, this.notebookPage), ...(preview ? { preview } : {}) };
   }
 
   /** obj_ui_tutorial_skip_confirm: Skip ends the tutorial, Cancel keeps it; both close. */
@@ -1914,8 +1950,7 @@ export class WorldScene extends Phaser.Scene {
             : tutorialStepLabel(state.tutorialStep)
           : '',
       seasonTip: this.seasonTip ?? '',
-      notebook:
-        this.panel?.key === NOTEBOOK_KEY ? notebookHeader(state, this.notebookPage) : undefined,
+      notebook: this.notebookHook(state),
       inventorySections:
         this.panel?.key === INVENTORY_KEY ? inventorySections(state.inventory) : undefined,
       inspected: inspected && {

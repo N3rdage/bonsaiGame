@@ -430,16 +430,22 @@ test.describe('viewer camera', () => {
     await openViewer(page, '/');
     await expect(page.locator('#viewer-camera')).toBeVisible();
     await expect(page.locator('#viewer-camera button')).toHaveText(['+', '−', 'R']);
-    await expect(page.locator('[data-camera="in"]')).toHaveAttribute('aria-label', 'Zoom in');
-    await expect(page.locator('[data-camera="out"]')).toHaveAttribute('aria-label', 'Zoom out');
-    await expect(page.locator('[data-camera="reset"]')).toHaveAttribute(
+    await expect(page.locator('#viewer-camera [data-camera="in"]')).toHaveAttribute(
+      'aria-label',
+      'Zoom in',
+    );
+    await expect(page.locator('#viewer-camera [data-camera="out"]')).toHaveAttribute(
+      'aria-label',
+      'Zoom out',
+    );
+    await expect(page.locator('#viewer-camera [data-camera="reset"]')).toHaveAttribute(
       'aria-label',
       'Reset camera',
     );
 
-    await zoomTo(page, () => press(page, '[data-camera="in"]'), 2.5 - 0.08);
-    await zoomTo(page, () => press(page, '[data-camera="out"]'), 2.5);
-    await zoomTo(page, () => press(page, '[data-camera="out"]'), 2.5 + 0.08);
+    await zoomTo(page, () => press(page, '#viewer-camera [data-camera="in"]'), 2.5 - 0.08);
+    await zoomTo(page, () => press(page, '#viewer-camera [data-camera="out"]'), 2.5);
+    await zoomTo(page, () => press(page, '#viewer-camera [data-camera="out"]'), 2.5 + 0.08);
     expect((await viewerHook(page)).distance).toBeCloseTo(2.58);
 
     await closeViewer(page);
@@ -459,7 +465,7 @@ test.describe('viewer camera', () => {
     await page.waitForFunction(() => Math.abs((window.__bonsai?.viewer?.yaw ?? 0) - 13) < 1e-9);
     await zoomTo(page, () => page.mouse.wheel(0, 100), 2.58);
 
-    await zoomTo(page, () => press(page, '[data-camera="reset"]'), 0.8);
+    await zoomTo(page, () => press(page, '#viewer-camera [data-camera="reset"]'), 0.8);
     const viewer = await viewerHook(page);
     expect(viewer.yaw).toBe(45);
     expect(viewer.pitch).toBe(20);
@@ -485,7 +491,7 @@ test.describe('viewer camera', () => {
     expect(before.modal).toBe(1);
     await expect(page.locator('#viewer-camera')).toHaveJSProperty('inert', true);
 
-    await press(page, '[data-camera="in"]', true);
+    await press(page, '#viewer-camera [data-camera="in"]', true);
     // Two animation frames: time for any render the press might have requested.
     await page.evaluate(
       () =>
