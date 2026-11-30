@@ -10,16 +10,20 @@ import {
   inspectorAction,
   interact,
   openInspector,
+  openMenu,
+  openNotebook,
   openSettingsFromTitle,
   pickUpTree,
   placeTree,
   pressHotspot,
   saveGame,
   setMode,
+  sleepOneNight,
   startNewGame,
   tapControl,
   test,
   toTitle,
+  turnNotebookPage,
   walkTo,
   walkToColumn,
   walkToRow,
@@ -54,9 +58,14 @@ import { bicycleToLounge, gardenToShed, openShop, shedToGarden, toLoungePedestal
  * the game is. The limit is the config's hang guard for `expect` (60 s), so a
  * wait that cannot succeed reports itself instead of running out the test's.
  */
-async function until(page: Page, expected: string, predicate: () => boolean): Promise<void> {
+async function until(
+  page: Page,
+  expected: string,
+  predicate: (arg: number) => boolean,
+  arg = 0,
+): Promise<void> {
   try {
-    await page.waitForFunction(predicate, undefined, { timeout: 60_000 });
+    await page.waitForFunction(predicate, arg, { timeout: 60_000 });
   } catch {
     const h = await hook(page);
     throw new Error(
@@ -78,7 +87,9 @@ async function toShedTable(page: Page, x: number, key: string): Promise<void> {
 }
 
 test.describe('the playthrough', () => {
-  test('plays a new game in the 3D world through save, reload and Continue', async ({ page }) => {
+  test("plays a new game in the 3D world through save, reload, Continue, a night's sleep and a new season", async ({
+    page,
+  }) => {
     const errors = collectErrors(page);
 
     // Leaves: a new game in slot 1, standing in the shed in the 3D world,
@@ -107,6 +118,8 @@ test.describe('the playthrough', () => {
       const h = await hook(page);
       expect(h.money, 'a new game starts with $100').toBe(100);
       expect(h.activeSlot, 'a new game plays in slot 1').toBe(1);
+      expect(h.tutorialStep, 'the tutorial corner panel starts at its first step').toBe(0);
+      expect(h.tutorialLabel, "the first step's label").toBe("Water Granny's juniper");
     });
 
     // Leaves: Granny's inspector open, the tree watered and a week older,
@@ -231,7 +244,7 @@ test.describe('the playthrough', () => {
       // the mantel column x 240 and up it: the band of rows between the chair and
       // the fireplace is narrower than one frame's step, so no walk runs along it.
       // The landing varies by a few px; the walk east stops at most 6.25 px past
-      // x 316, so the body (BODY_HALF 11.75) stays clear of the hallway door at x 336.
+      // x 316, so the body (BODY_HALF 10.86) stays clear of the hallway door at x 336.
       if ((await hook(page)).player.x < 316) await walkToColumn(page, 316);
       await walkToRow(page, 172);
       await walkToColumn(page, 240);
@@ -272,6 +285,51 @@ test.describe('the playthrough', () => {
       expect(loaded.money, 'money after Continue').toBe(saved.money);
       expect(loaded.day, 'day after Continue').toBe(saved.day);
       expect(loaded.activeSlot, 'slot after Continue').toBe(1);
+    });
+
+    // Leaves: the next morning, the menu closed, the mantel's pay in the purse.
+    await test.step("sleep a night: the mantel's display pays", async () => {
+      const before = await hook(page);
+      await sleepOneNight(page);
+      await until(
+        page,
+        'the next day',
+        (d) => window.__bonsai?.day === d + 1 && window.__bonsai.panel === '',
+        before.day,
+      );
+      const h = await hook(page);
+      const paid = Number(/Display revenue: \+\$(\d+)$/.exec(h.toast)?.[1]);
+      expect(paid, 'the display pays something').toBeGreaterThan(0);
+      expect(h.money - before.money, 'the purse rose by the display revenue').toBe(paid);
+      expect(paid, 'the mantel pays the same every game').toBe(7);
+    });
+
+    // Leaves: a day of the next season, the menu closed.
+    await test.step('sleep weeks until the season turns', async () => {
+      const start = await hook(page);
+      let h = start;
+      for (let weeks = 0; h.season === start.season && weeks < 6; weeks++) {
+        const day = h.day;
+        await openMenu(page);
+        await tapControl(page, 'menu-sleep-week');
+        await until(page, 'a week slept', (d) => window.__bonsai?.day !== d, day);
+        await until(page, 'the menu closed', () => window.__bonsai?.panel === '');
+        h = await hook(page);
+      }
+      expect(h.season, 'a different season').not.toBe(start.season);
+      expect(h.season, 'the first season turned is summer').toBe('summer');
+    });
+
+    // Leaves: the notebook closed again (it opens on its last page, so the turn goes back).
+    await test.step("open Granny's notebook, turn a page, close it", async () => {
+      await openNotebook(page);
+      const first = (await hook(page)).notebook?.indicator;
+      await turnNotebookPage(page, 'panel-prev');
+      const second = (await hook(page)).notebook?.indicator;
+      expect(second, 'the previous page').not.toBe(first);
+      await closePanel(page);
+      await until(page, 'the notebook closed', () => window.__bonsai?.panel === '');
+      expect((await hook(page)).notebook, 'no notebook page while closed').toBeUndefined();
     });
 
     expect(errors, 'no page or console errors during the playthrough').toEqual([]);
