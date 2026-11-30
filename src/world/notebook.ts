@@ -407,29 +407,44 @@ export function seasonsPageParagraphs(): string[] {
   ];
 }
 
+/** An example group: a style's examples, or a wiring part's. Chips only step within one. */
+type ExampleGroup = { readonly style: StyleKey } | { readonly wiring: WiringPart };
+
+/** Whether two example groups are the same group. */
+function sameGroup(a: ExampleGroup, b: ExampleGroup | undefined): boolean {
+  if (b === undefined) return false;
+  return 'style' in a
+    ? 'style' in b && a.style === b.style
+    : 'wiring' in b && a.wiring === b.wiring;
+}
+
 /**
  * The group of examples an example page belongs to (a style's, or a wiring
  * part's: chips only step within it) and its index, undefined on any other page.
  */
-function exampleOf(page: NotebookPage | undefined): { group: string; example: number } | undefined {
+function exampleOf(
+  page: NotebookPage | undefined,
+): { group: ExampleGroup; example: number } | undefined {
   if (page === undefined || !('notes' in page)) return undefined;
   const { example } = page;
   if (example === undefined) return undefined;
-  const group =
+  const group: ExampleGroup | undefined =
     page.style !== undefined
-      ? `style:${page.style}`
+      ? { style: page.style }
       : page.wiring !== undefined
-        ? `wiring:${page.wiring}`
+        ? { wiring: page.wiring }
         : undefined;
   return group === undefined ? undefined : { group, example };
 }
 
 /** The examples of an example group, as the chips list them. */
-function groupExamples(group: string | undefined): readonly ExampleText[] {
+function groupExamples(group: ExampleGroup | undefined): readonly ExampleText[] {
   if (group === undefined) return [];
-  const [kind, key] = group.split(':');
-  if (kind === 'style') return styleTextsOnce().find((s) => s.key === key)?.examples ?? [];
-  return key === 'trunk' || key === 'branch' ? wiringTextsOnce()[key] : [];
+  if ('style' in group) {
+    const style = group.style;
+    return styleTextsOnce().find((s) => s.key === style)?.examples ?? [];
+  }
+  return wiringTextsOnce()[group.wiring];
 }
 
 /** The pages the notebook turns through, section by section: the tutorial's steps (and the finale once done), Seasons, numbers and care. */
@@ -470,7 +485,7 @@ export function notebookAction(state: GameState, page: number, id: string): numb
     const example = Number(id.slice(EXAMPLE_ID_PREFIX.length));
     const target = pages.findIndex((p) => {
       const e = exampleOf(p);
-      return e !== undefined && e.group === from?.group && e.example === example;
+      return e !== undefined && sameGroup(e.group, from?.group) && e.example === example;
     });
     return target < 0 ? undefined : target;
   }
