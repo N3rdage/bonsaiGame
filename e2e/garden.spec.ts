@@ -44,8 +44,10 @@ test.describe('the garden', () => {
 
     await gardenToShed(page);
     h = await hook(page);
-    expect([h.room, h.player.x, h.player.y]).toEqual(['shed', 240, 190]);
-    // Landed on the floor above the shed door, just out of its reach; a step down reaches it.
+    // The 3D walk into the doorway lands at (240, 190) and carries on up while the key is held.
+    expect([h.room, h.player.x]).toEqual(['shed', 240]);
+    expect(h.player.y).toBeLessThanOrEqual(190);
+    // On the floor above the shed door, out of its reach; a step down reaches it.
     expect(h.near).toBe('');
     await walkTo(page, 200, 'left', 'door');
     expect(h.treeLocations).toEqual([{ id: 0, name: "Granny's", location: 'shed' }]);
