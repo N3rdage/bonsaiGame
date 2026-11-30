@@ -33,7 +33,7 @@ describe('the seats', () => {
 
   it('rest the hips on the cushion, 10 px back from the front edge and centred along it', () => {
     expect([seat('sofa').x, seat('sofa').y]).toEqual([130, 128]);
-    expect([seat('armchair').x, seat('armchair').y]).toEqual([286, 124]);
+    expect([seat('armchair').x, seat('armchair').y]).toEqual([196, 124]);
     for (const s of SEATS) {
       expect(s.x).toBeGreaterThan(s.on.x);
       expect(s.x).toBeLessThan(s.on.x + s.on.w);
@@ -77,11 +77,11 @@ describe('the seat targets', () => {
     expect(seatOf('door_hallway')).toBeUndefined();
   });
 
-  /** Where the body stands to sit: under the sofa's south end, over its north end, and against the armchair's west face. The lane behind the sofa and its gap to the coffee table are both narrower than the body. */
+  /** Where the body stands to sit: under the sofa's south end, over its north end, and below the armchair. The lane behind the sofa and its gap to the coffee table are both narrower than the body. */
   const STANCES = [
-    [126, 170, 'seat_sofa'],
+    [135, 170, 'seat_sofa'],
     [126, 87, 'seat_sofa'],
-    [265, 124, 'seat_armchair'],
+    [198, 152, 'seat_armchair'],
   ] as const;
 
   it('are in reach of the body from either end of the sofa and beside the armchair', () => {
@@ -90,8 +90,8 @@ describe('the seat targets', () => {
       nearestInteractable({ x, y }, targets, BODY_HALF)?.key;
     for (const [x, y, key] of STANCES) expect(at(x, y)).toBe(key);
     expect(at(240, 190)).toBeUndefined();
-    // Past the coffee table, in front of the sofa, is out of reach.
-    expect(at(178, 128)).toBeUndefined();
+    // Mid-room, east of the armchair, is out of reach.
+    expect(at(260, 128)).toBeUndefined();
   });
 
   it('are reached from the furniture edge, so a stance there is clear of every solid for the body', () => {
@@ -129,7 +129,7 @@ describe('where the body is drawn', () => {
     expect(placed.y).toBeCloseTo(metres(128), 9);
     const chair = bodyPlace(standing, seat('armchair'), 1, scale);
     expect(chair.heading).toBeCloseTo(Math.PI, 9);
-    expect(chair.x).toBeCloseTo(metres(286) - SIT_HIPS_BACK * scale, 9);
+    expect(chair.x).toBeCloseTo(metres(196) - SIT_HIPS_BACK * scale, 9);
     expect(chair.y).toBeCloseTo(metres(124), 9);
   });
 

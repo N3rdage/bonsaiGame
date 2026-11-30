@@ -3,7 +3,16 @@ import { SHEETS } from '../world/assets';
 import { ROOMS } from '../world/gardenRoom';
 import type { Prop } from '../world/shedRoom';
 import { roomDetails } from './details';
-import { DOOR_WIDTH, doorWidth, isGlazedDoor, roomPlan3d } from './plan';
+import { HALLWAY_BLOCK } from '../world/loungeRoom';
+import {
+  DOOR_WIDTH,
+  doorWidth,
+  FACE_RELIEF,
+  furnitureBox,
+  isGlazedDoor,
+  metres,
+  roomPlan3d,
+} from './plan';
 
 /** Every door of every room: [room, key, width along its wall (m), glazed]. */
 const DOORS: readonly (readonly [keyof typeof ROOMS, string, number, boolean])[] = [
@@ -77,7 +86,7 @@ describe('door widths', () => {
       const detail = roomDetails(ROOMS[room], roomPlan3d(ROOMS[room])).find(
         (d) => d.kind === 'door' && d.name === key,
       );
-      if (detail === undefined) continue;
+      if (detail === undefined) throw new Error(`${room}.${key} has no door detail`);
       const panes = detail.parts.filter((p) => p.glass === true);
       expect(panes.length).toBe(glazed ? 1 : 0);
       expect(detail.parts.some((p) => p.wash === 'floor')).toBe(!glazed);
@@ -104,5 +113,22 @@ describe('door widths', () => {
       (d) => d.name === 'door_garden',
     );
     expect(study?.parts).toHaveLength((single?.parts.length ?? 0) + 1);
+  });
+});
+
+describe('a door in a papered mass', () => {
+  it("stands against the hallway block's west face, as wide as the door and centred on it", () => {
+    const prop = propOf('lounge', 'door_hallway');
+    const room = ROOMS.lounge;
+    const detail = roomDetails(room, roomPlan3d(room)).find((d) => d.name === 'door_hallway');
+    const block = furnitureBox(HALLWAY_BLOCK, room.furniture.indexOf(HALLWAY_BLOCK), room.key);
+    expect(detail?.host).toBe(block.name);
+    const parts = detail?.parts ?? [];
+    const y0 = Math.min(...parts.map((p) => p.y0));
+    const y1 = Math.max(...parts.map((p) => p.y1));
+    expect((y0 + y1) / 2).toBeCloseTo(metres(prop.y), 9);
+    expect(y1 - y0).toBeCloseTo(doorWidth(prop, false), 9);
+    expect(Math.min(...parts.map((p) => p.x0))).toBeCloseTo(metres(336) - FACE_RELIEF, 9);
+    expect(Math.max(...parts.map((p) => p.x1))).toBeCloseTo(metres(336) + FACE_RELIEF, 9);
   });
 });
