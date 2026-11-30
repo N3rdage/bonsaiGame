@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import {
+  PROPORTION_EXAMPLE_HEIGHT_CM,
+  STYLE_NOTE_LABEL,
+  scoringNotes,
+  styleNote,
+  styleNotes,
+  wiringNotes,
+} from './grannyNotes';
+import {
+  BASE_WEIGHT,
+  BRANCH_COUNT_BAND,
+  FOLIAGE_BAND,
+  PROPORTION_BAND,
+  STYLE_WEIGHT,
+  TAPER_TARGET,
+  VERTICAL_SPREAD_TARGET,
+  scoreTree,
+} from './scoring';
+import { STYLE_KEYS } from './styles';
+import { createTree } from './tree';
+import type { BonsaiTree } from './types';
+
+function criterion(tree: BonsaiTree, label: string): number {
+  const found = scoreTree(tree).breakdown.find((c) => c.label === label);
+  if (found === undefined) throw new Error(`no criterion ${label}`);
+  return found.value;
+}
+
+function styleCriterion(tree: BonsaiTree): number {
+  const found = scoreTree(tree).breakdown.find((c) => c.label.startsWith('Style: '));
+  if (found === undefined) throw new Error('no style criterion');
+  return found.value;
+}
+
+describe('scoringNotes', () => {
+  it('has a note for every criterion scoreTree emits', () => {
+    const tree = createTree('juniper', 'cutting', 0);
+    tree.targetStyle = 'slanting';
+    const labels = scoreTree(tree).breakdown.map((c) =>
+      c.label.startsWith('Style: ') ? STYLE_NOTE_LABEL : c.label,
+    );
+    const noted = scoringNotes().map((n) => n.label);
+    expect([...noted].sort()).toEqual([...labels].sort());
+  });
+
+  it('puts the exported figures in the text', () => {
+    const text = (label: string): string =>
+      scoringNotes().find((n) => n.label === label)?.text ?? '';
+    expect(text('Trunk taper')).toContain(String(TAPER_TARGET));
+    const thick = (ratio: number): string => String(PROPORTION_EXAMPLE_HEIGHT_CM / ratio);
+    expect(text('Trunk proportion')).toContain(
+      `between ${thick(PROPORTION_BAND.hi)} and ${thick(PROPORTION_BAND.lo)} cm thick`,
+    );
+    expect(text('Branch count')).toContain(String(BRANCH_COUNT_BAND.lo));
+    expect(text('Branch count')).toContain(String(BRANCH_COUNT_BAND.hi));
+    expect(text('Vertical spread')).toContain(String(VERTICAL_SPREAD_TARGET));
+    expect(text('Foliage')).toContain(String(FOLIAGE_BAND.lo));
+    expect(text('Foliage')).toContain(String(FOLIAGE_BAND.hi));
+    expect(text(STYLE_NOTE_LABEL)).toContain(String(STYLE_WEIGHT / BASE_WEIGHT));
+  });
+});
+
+describe('style examples', () => {
+  it('covers every style with a note, a good and a bad example', () => {
+    expect(styleNotes().map((s) => s.key)).toEqual([...STYLE_KEYS]);
+    for (const key of STYLE_KEYS) {
+      const note = styleNote(key);
+      expect(note.note.length).toBeGreaterThan(0);
+      expect(note.examples.some((e) => e.kind === 'good')).toBe(true);
+      expect(note.examples.some((e) => e.kind === 'bad')).toBe(true);
+    }
+  });
+
+  it('scores good examples at 0.75 or more and bad ones below 0.4', () => {
+    for (const key of STYLE_KEYS) {
+      for (const e of styleNote(key).examples) {
+        e.tree.targetStyle = key;
+        const value =
+          e.criterion === undefined ? styleCriterion(e.tree) : criterion(e.tree, e.criterion);
+        if (e.kind === 'good') expect(value, `${key}: ${e.label}`).toBeGreaterThanOrEqual(0.75);
+        else expect(value, `${key}: ${e.label}`).toBeLessThan(0.4);
+      }
+    }
+  });
+
+  it('totals every good example above every bad one', () => {
+    const totals = { good: [] as number[], bad: [] as number[] };
+    for (const key of STYLE_KEYS) {
+      for (const e of styleNote(key).examples) {
+        e.tree.targetStyle = key;
+        totals[e.kind].push(scoreTree(e.tree).total);
+      }
+    }
+    expect(Math.min(...totals.good)).toBeGreaterThan(Math.max(...totals.bad));
+  });
+
+  it('builds fresh trees on every call', () => {
+    const first = styleNote('slanting').examples[0];
+    const second = styleNote('slanting').examples[0];
+    expect(first?.tree).not.toBe(second?.tree);
+  });
+});
+
+describe('wiring examples', () => {
+  it('lets a good trunk wire raise the criterion and a bad one lower it', () => {
+    for (const e of wiringNotes().trunk) {
+      const before = criterion(e.before, e.criterion);
+      const after = criterion(e.after, e.criterion);
+      if (e.kind === 'good') expect(after).toBeGreaterThan(before);
+      else expect(after).toBeLessThan(before);
+      expect(e.after.trunk.movement).toHaveLength(e.before.trunk.movement.length + 1);
+    }
+  });
+
+  it('keeps vitality for a good branch wire and costs it for a bad one', () => {
+    for (const e of wiringNotes().branch) {
+      const before = criterion(e.before, e.criterion);
+      const after = criterion(e.after, e.criterion);
+      if (e.kind === 'good') expect(after).toBe(before);
+      else expect(after).toBeLessThan(before);
+      expect(e.after.wiresApplied).toHaveLength(1);
+      expect(criterion(e.after, 'Angular spread')).toBe(criterion(e.before, 'Angular spread'));
+      expect(criterion(e.after, 'Vertical spread')).toBe(criterion(e.before, 'Vertical spread'));
+    }
+  });
+});

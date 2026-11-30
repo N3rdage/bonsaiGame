@@ -25,6 +25,33 @@ export function scoreBand(value: number, lo: number, hi: number, falloff: number
   return Math.max(0, 1 - (value - hi) / falloff);
 }
 
+/** Trunk taper scores best at this value; it falls away either side. */
+export const TAPER_TARGET = 0.6;
+/** How quickly the taper score falls away from `TAPER_TARGET`. */
+export const TAPER_SIGMA = 0.2;
+
+/** Trunk proportion (height in cm times ten, over girth in mm) scores full marks inside this band. */
+export const PROPORTION_BAND = { lo: 6, hi: 10, falloff: 5 } as const;
+
+/** Branch count scores full marks inside this band. */
+export const BRANCH_COUNT_BAND = { lo: 3, hi: 7, falloff: 4 } as const;
+
+/** Vertical spread (spread of branch heights, as a fraction of trunk height) scores best at this value. */
+export const VERTICAL_SPREAD_TARGET = 0.3;
+/** How quickly the vertical spread score falls away from `VERTICAL_SPREAD_TARGET`. */
+export const VERTICAL_SPREAD_SIGMA = 0.15;
+
+/** Foliage density scores full marks inside this band. */
+export const FOLIAGE_BAND = { lo: 0.3, hi: 0.7, falloff: 0.3 } as const;
+
+/** Weight of each of the six base criteria. */
+export const BASE_WEIGHT = 1.0;
+/** Weight of the style criterion, half again a base criterion's. */
+export const STYLE_WEIGHT = 1.5;
+
+/** The style criterion's label is this prefix and the style's short name. */
+export const STYLE_LABEL_PREFIX = 'Style: ';
+
 interface RawCriterion {
   label: string;
   value: number;
@@ -37,14 +64,26 @@ export function scoreTree(tree: BonsaiTree): TreeScore {
   const n = branches.length;
 
   // 1. Trunk taper: classical bonsai taper sits around 0.6.
-  crits.push({ label: 'Trunk taper', value: scoreGauss(tree.trunk.taper, 0.6, 0.2), weight: 1.0 });
+  crits.push({
+    label: 'Trunk taper',
+    value: scoreGauss(tree.trunk.taper, TAPER_TARGET, TAPER_SIGMA),
+    weight: BASE_WEIGHT,
+  });
 
   // 2. Trunk proportion: height (cm) * 10 / girth (mm) should be 6-10.
   const ratio = tree.trunk.girthMm > 0 ? (tree.trunk.heightCm * 10) / tree.trunk.girthMm : 999;
-  crits.push({ label: 'Trunk proportion', value: scoreBand(ratio, 6, 10, 5), weight: 1.0 });
+  crits.push({
+    label: 'Trunk proportion',
+    value: scoreBand(ratio, PROPORTION_BAND.lo, PROPORTION_BAND.hi, PROPORTION_BAND.falloff),
+    weight: BASE_WEIGHT,
+  });
 
   // 3. Branch count: sweet spot 3-7.
-  crits.push({ label: 'Branch count', value: scoreBand(n, 3, 7, 4), weight: 1.0 });
+  crits.push({
+    label: 'Branch count',
+    value: scoreBand(n, BRANCH_COUNT_BAND.lo, BRANCH_COUNT_BAND.hi, BRANCH_COUNT_BAND.falloff),
+    weight: BASE_WEIGHT,
+  });
 
   // 4. Angular spread: 1 - mean resultant length of the angle unit vectors.
   let vAng = 0;
@@ -58,7 +97,7 @@ export function scoreTree(tree: BonsaiTree): TreeScore {
     }
     vAng = 1 - Math.sqrt(sx * sx + sy * sy) / n;
   }
-  crits.push({ label: 'Angular spread', value: vAng, weight: 1.0 });
+  crits.push({ label: 'Angular spread', value: vAng, weight: BASE_WEIGHT });
 
   // 5. Vertical spread: std dev of originY / trunk height, sweet spot ~0.3.
   let vVert = 0;
@@ -72,17 +111,17 @@ export function scoreTree(tree: BonsaiTree): TreeScore {
       const d = b.originY / h - mean;
       variance += d * d;
     }
-    vVert = scoreGauss(Math.sqrt(variance / n), 0.3, 0.15);
+    vVert = scoreGauss(Math.sqrt(variance / n), VERTICAL_SPREAD_TARGET, VERTICAL_SPREAD_SIGMA);
   } else if (n === 1) {
     vVert = 0.3;
   }
-  crits.push({ label: 'Vertical spread', value: vVert, weight: 1.0 });
+  crits.push({ label: 'Vertical spread', value: vVert, weight: BASE_WEIGHT });
 
   // 6. Foliage band: healthy density 0.3-0.7.
   crits.push({
     label: 'Foliage',
-    value: scoreBand(tree.foliageDensity, 0.3, 0.7, 0.3),
-    weight: 1.0,
+    value: scoreBand(tree.foliageDensity, FOLIAGE_BAND.lo, FOLIAGE_BAND.hi, FOLIAGE_BAND.falloff),
+    weight: BASE_WEIGHT,
   });
 
   // 7. Style conformance, only when a target style is set. The label drops the
@@ -93,7 +132,11 @@ export function scoreTree(tree: BonsaiTree): TreeScore {
   if (style !== undefined) {
     const paren = style.displayName.indexOf(' (');
     const short = paren >= 0 ? style.displayName.slice(0, paren) : style.displayName;
-    crits.push({ label: `Style: ${short}`, value: style.score(tree), weight: 1.5 });
+    crits.push({
+      label: STYLE_LABEL_PREFIX + short,
+      value: style.score(tree),
+      weight: STYLE_WEIGHT,
+    });
   }
 
   let sum = 0;
