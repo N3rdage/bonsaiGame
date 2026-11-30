@@ -1,0 +1,435 @@
+/**
+ * Granny's notebook notes: what each score criterion means, what each style
+ * looks for, and example trees (good and bad) built with the sim's own
+ * functions, so a note can never describe a tree the scorer would judge
+ * differently. Figures in the text come from the exports in scoring.ts.
+ *
+ * Pure data: the notebook draws it. Every tree is built fresh per call, so a
+ * caller can mutate what it gets.
+ */
+
+import { inventoryAdd } from './inventory';
+import {
+  BASE_WEIGHT,
+  BRANCH_COUNT_BAND,
+  FOLIAGE_BAND,
+  PROPORTION_BAND,
+  STYLE_WEIGHT,
+  TAPER_TARGET,
+  VERTICAL_SPREAD_TARGET,
+} from './scoring';
+import { createNewGameState } from './state';
+import { STYLE_KEYS } from './styles';
+import { applyWire, wireTrunk } from './training';
+import { addBranch, createTree } from './tree';
+import type { BonsaiTree, StyleKey } from './types';
+
+/** The label `scoreTree` gives the style criterion's note; the real label also names the style. */
+export const STYLE_NOTE_LABEL = 'Style';
+
+export interface ScoringNote {
+  /** The criterion's label as `scoreTree` emits it ('Style' stands for any 'Style: ...'). */
+  label: string;
+  text: string;
+}
+
+const heavier = `${String(STYLE_WEIGHT / BASE_WEIGHT)} times`;
+
+/** One note per criterion `scoreTree` can produce. */
+export function scoringNotes(): ScoringNote[] {
+  return [
+    {
+      label: 'Trunk taper',
+      text: `Look at how the trunk thins as it climbs. It is best around ${String(TAPER_TARGET)}, which is a trunk that is clearly fatter at the foot than at the top, but not a carrot. It falls away either side. It counts the same as the other plain marks.`,
+    },
+    {
+      label: 'Trunk proportion',
+      text: `Height against thickness. Take the height in centimetres, times ten, and divide by the girth in millimetres. Between ${String(PROPORTION_BAND.lo)} and ${String(PROPORTION_BAND.hi)} looks sturdy and right; a spindle or a stump loses marks. It counts the same as the other plain marks.`,
+    },
+    {
+      label: 'Branch count',
+      text: `Too few branches looks bare and too many looks crowded. Between ${String(BRANCH_COUNT_BAND.lo)} and ${String(BRANCH_COUNT_BAND.hi)} is the sweet spot. It counts the same as the other plain marks.`,
+    },
+    {
+      label: 'Angular spread',
+      text: `Look down from above. Branches pointing every which way, all round the trunk, score high; branches bunched on one side score low. It counts the same as the other plain marks, so a style that wants everything on one side will give up some of this.`,
+    },
+    {
+      label: 'Vertical spread',
+      text: `How the branches are spread up the trunk. Not all in a clump, and not one at the foot and one at the top either: a spread of about ${String(VERTICAL_SPREAD_TARGET)} of the trunk's height is best, and it falls away either side. One branch on its own earns only a little. It counts the same as the other plain marks.`,
+    },
+    {
+      label: 'Foliage',
+      text: `How full the green is. Between ${String(FOLIAGE_BAND.lo)} and ${String(FOLIAGE_BAND.hi)} is healthy. Thinner looks sparse, thicker looks smothered. Clipping thins it, and so does pruning. It counts the same as the other plain marks.`,
+    },
+    {
+      label: STYLE_NOTE_LABEL,
+      text: `This is how closely the tree follows the style you chose for it. It counts ${heavier} as any of the plain marks, so it is the biggest single thing in the score. Pick a style and shape toward it; the style notes show how.`,
+    },
+    {
+      label: 'Vitality',
+      text: `This one is not a mark but a multiplier. A tree at full health keeps all its points, and a tree at half health keeps half of them, however pretty. Water it, feed it, and do not wire it past what it can bear.`,
+    },
+  ];
+}
+
+export interface StyleExample {
+  kind: 'good' | 'bad';
+  label: string;
+  /** Why it is good, or what is wrong with it. */
+  note: string;
+  /** The criterion the example is about when it is not the style criterion. */
+  criterion?: string;
+  /** A fresh tree for each read of the note. */
+  tree: BonsaiTree;
+}
+
+export interface StyleNote {
+  key: StyleKey;
+  /** What the style is and what its score looks for. */
+  note: string;
+  examples: StyleExample[];
+}
+
+interface Build {
+  /** [originY cm, angle degrees] of each branch. */
+  branches: readonly (readonly [number, number])[];
+  /** [height cm, angle degrees] of each trunk bend. */
+  bends?: readonly (readonly [number, number])[];
+}
+
+/** A well-proportioned juniper (taper, proportion and foliage all in the sweet spot) that targets `key`. */
+function build(key: StyleKey, { branches, bends = [] }: Build): BonsaiTree {
+  const tree = createTree('juniper', 'seed', 0);
+  tree.trunk.heightCm = 30;
+  tree.trunk.girthMm = 40;
+  tree.trunk.taper = TAPER_TARGET;
+  tree.foliageDensity = 0.5;
+  tree.targetStyle = key;
+  for (const [y, angle] of branches) addBranch(tree, -1, y, angle, 8);
+  for (const [y, angleDeg] of bends) tree.trunk.movement.push({ y, angleDeg });
+  return tree;
+}
+
+/** Four branches climbing the trunk, one side after another. */
+const STAIRS = [5, 12, 20, 27] as const;
+
+function example(
+  kind: 'good' | 'bad',
+  label: string,
+  note: string,
+  tree: BonsaiTree,
+  criterion?: string,
+): StyleExample {
+  return criterion === undefined
+    ? { kind, label, note, tree }
+    : { kind, label, note, criterion, tree };
+}
+
+/** Granny's note and fresh example trees for one style. */
+export function styleNote(key: StyleKey): StyleNote {
+  const b = (angles: readonly number[], ys: readonly number[] = STAIRS) =>
+    angles.map((a, i): readonly [number, number] => [ys[i] ?? 0, a]);
+  switch (key) {
+    case 'formal_upright':
+      return {
+        key,
+        note: 'Formal upright is the stiff, proud tree: a straight trunk with branches taking turns. The score looks at neighbouring branches, going up the trunk, and likes each one to point the opposite way from the last.',
+        examples: [
+          example(
+            'good',
+            'Taking turns',
+            'Left, right, left, right, all the way up, and the trunk is as straight as a rule. This is the look.',
+            build(key, { branches: b([0, 180, 0, 180]) }),
+          ),
+          example(
+            'bad',
+            'All on one side',
+            'Every branch points the same way, so no branch is balancing the one below it. Wire a few round to the other side.',
+            build(key, { branches: b([0, 0, 0, 0]) }),
+          ),
+          example(
+            'bad',
+            'Almost, but not quite',
+            'Each branch only turns a little from the last, so they march round the trunk in a lazy spiral instead of taking turns. Aim for opposites.',
+            build(key, { branches: b([0, 40, 80, 120]) }),
+          ),
+        ],
+      };
+    case 'informal_upright':
+      return {
+        key,
+        note: 'Informal upright is the natural tree, the way an old one grows in a field. The trunk wanders in a gentle S but the top comes back to straight up. The score wants a visible curve and a top that stands upright.',
+        examples: [
+          example(
+            'good',
+            'A gentle S',
+            'It leans out, then comes back and the top stands up straight. One bend, and one wire to undo it.',
+            build(key, {
+              branches: b([0, 180, 90, 270]),
+              bends: [
+                [8, 0],
+                [18, 180],
+              ],
+            }),
+          ),
+          example(
+            'bad',
+            'Straight as a post',
+            'No curve at all, so this is a formal upright wearing the wrong label. Wire a bend into the trunk.',
+            build(key, { branches: b([0, 180, 90, 270]) }),
+          ),
+          example(
+            'bad',
+            'Bent and never came back',
+            'Too much lean and the top is leaning too, so it has stopped being upright. Wire the top back towards the sky.',
+            build(key, {
+              branches: b([0, 180, 90, 270]),
+              bends: [
+                [8, 0],
+                [14, 0],
+                [20, 0],
+              ],
+            }),
+          ),
+        ],
+      };
+    case 'slanting':
+      return {
+        key,
+        note: 'Slanting is a tree that leans, as if it grew up leaning from the wind or from a neighbour. The score wants the top clearly leaning, and every bend of the trunk going the same way.',
+        examples: [
+          example(
+            'good',
+            'Leaning one way',
+            'Two bends, both the same way, so the whole trunk slants and nothing fights it. Lovely.',
+            build(key, {
+              branches: b([0, 180, 90, 270]),
+              bends: [
+                [8, 0],
+                [18, 0],
+              ],
+            }),
+          ),
+          example(
+            'bad',
+            'Not leaning at all',
+            'Stood up straight, so there is nothing slanting about it. It needs a bend or two the same way.',
+            build(key, { branches: b([0, 180, 90, 270]) }),
+          ),
+          example(
+            'bad',
+            'Bends fighting each other',
+            'It leans one way then the other, which cancels out and ends upright again. That is an S, and it belongs to the informal upright.',
+            build(key, {
+              branches: b([0, 180, 90, 270]),
+              bends: [
+                [8, 0],
+                [18, 180],
+              ],
+            }),
+          ),
+        ],
+      };
+    case 'cascade':
+      return {
+        key,
+        note: 'Cascade is the tree growing down over a cliff edge. The score looks at where the top ends up compared to the foot of the trunk. It wants the tip to hang well below the base, about halfway down the trunk length.',
+        examples: [
+          example(
+            'good',
+            'Hanging down',
+            'Bend after bend near the foot, all the same way, until the top hangs below the pot. Just like a tree on a cliff.',
+            build(key, {
+              branches: b([0, 180, 90, 270]),
+              bends: [
+                [1, 0],
+                [2, 0],
+                [3, 0],
+                [4, 0],
+                [5, 0],
+                [6, 0],
+                [7, 0],
+                [8, 0],
+                [9, 0],
+              ],
+            }),
+          ),
+          example(
+            'bad',
+            'Standing tall',
+            'The tip is far above the pot. A cascade has to go down, so it needs a lot of bends.',
+            build(key, { branches: b([0, 180, 90, 270]) }),
+          ),
+          example(
+            'bad',
+            'Leaning, not falling',
+            'It leans out a good way, but the tip is still above the base. That is a slanting tree. Keep bending until it drops.',
+            build(key, {
+              branches: b([0, 180, 90, 270]),
+              bends: [
+                [8, 0],
+                [18, 0],
+              ],
+            }),
+          ),
+        ],
+      };
+    case 'broom':
+      return {
+        key,
+        note: 'Broom is a straight trunk that opens at the top like a fan or a dome. The score wants the branches high up the trunk, in the top third, and pointing out all around.',
+        examples: [
+          example(
+            'good',
+            'A dome up top',
+            'Every branch comes out near the top and they point all four ways, so it opens like an umbrella.',
+            build(key, { branches: b([0, 90, 180, 270], [20, 24, 27, 29]) }),
+          ),
+          example(
+            'bad',
+            'Branches too low',
+            'The branches start low on the trunk, so it is a tree with a bare top rather than a dome. Let the top branches grow and clip the low ones.',
+            build(key, { branches: b([0, 90, 180, 270], [3, 6, 9, 12]) }),
+          ),
+          example(
+            'bad',
+            'High, but all one way',
+            'These are up at the top, but they all point the same way, so it is a flag, not a dome. Spread them round.',
+            build(key, { branches: b([0, 10, 20, 30], [20, 24, 27, 29]) }),
+          ),
+        ],
+      };
+    case 'windswept':
+      return {
+        key,
+        note: 'Windswept looks as if a gale has been blowing at it for years, with all its growth swept one way. The score wants the branches to point in the same direction.',
+        examples: [
+          example(
+            'good',
+            'All blown one way',
+            'Every branch streams off to the same side, as if from a gale. That is the look.',
+            build(key, { branches: b([20, 35, 50, 40]) }),
+          ),
+          example(
+            'bad',
+            'Branches all round',
+            'The branches point every direction, so there is no wind here at all. Wire them round to one side.',
+            build(key, { branches: b([0, 90, 180, 270]) }),
+          ),
+          example(
+            'bad',
+            'Two winds',
+            'Half the branches go one way and half the other. The wind has to blow from one place.',
+            build(key, { branches: b([0, 10, 180, 190]) }),
+          ),
+        ],
+      };
+  }
+}
+
+/** Granny's note and example trees for every style, in `STYLE_KEYS` order. */
+export function styleNotes(): StyleNote[] {
+  return STYLE_KEYS.map(styleNote);
+}
+
+export interface WiringExample {
+  kind: 'good' | 'bad';
+  label: string;
+  /** What the wire does and what to look for. */
+  note: string;
+  /** The criterion the note says the wire affects. */
+  criterion: string;
+  /** The tree before the wire goes on. */
+  before: BonsaiTree;
+  /** The same tree after it, carrying the wire record `training.ts` makes. */
+  after: BonsaiTree;
+}
+
+export interface WiringNotes {
+  trunk: WiringExample[];
+  branch: WiringExample[];
+}
+
+/** A slanting-style tree with one bend already in the trunk. */
+function leaningTree(): BonsaiTree {
+  return build('slanting', {
+    branches: [
+      [5, 0],
+      [12, 180],
+      [20, 90],
+      [27, 270],
+    ],
+    bends: [[8, 0]],
+  });
+}
+
+/** Wire the trunk of a fresh `leaningTree` at 18 cm toward `angleDeg`. */
+function wiredTrunk(angleDeg: number): BonsaiTree {
+  const state = createNewGameState();
+  inventoryAdd(state.inventory, 'wire', 1);
+  const tree = leaningTree();
+  wireTrunk(tree, state, 18, angleDeg);
+  return tree;
+}
+
+/** A tree with four thin branches; when `bendDeg` is given, the first is wired to it. */
+function branchTree(bendDeg?: number): BonsaiTree {
+  const tree = build('formal_upright', {
+    branches: [
+      [5, 0],
+      [12, 180],
+      [20, 0],
+      [27, 180],
+    ],
+  });
+  if (bendDeg !== undefined) {
+    const state = createNewGameState();
+    inventoryAdd(state.inventory, 'wire', 1);
+    applyWire(tree, state, 0, bendDeg);
+  }
+  return tree;
+}
+
+/** Granny's wiring examples, each with the tree before and after the wire. */
+export function wiringNotes(): WiringNotes {
+  const slanting = 'Style: Slanting';
+  return {
+    trunk: [
+      {
+        kind: 'good',
+        label: 'Wire the trunk the same way',
+        note: 'The trunk already leans a little. A wire at the same angle leans it further, so it slants properly and the Slanting mark goes up. Look for every bend pointing the same way.',
+        criterion: slanting,
+        before: leaningTree(),
+        after: wiredTrunk(0),
+      },
+      {
+        kind: 'bad',
+        label: 'Wire the trunk back the other way',
+        note: 'A wire against the lean pulls the trunk back upright, so the tree stops slanting and the Slanting mark drops. Wire with the lean, not against it.',
+        criterion: slanting,
+        before: leaningTree(),
+        after: wiredTrunk(180),
+      },
+    ],
+    branch: [
+      {
+        kind: 'good',
+        label: 'A gentle bend on a thin branch',
+        note: 'A thin young branch takes a small bend easily and it stays healthy, so Vitality holds. A wire changes how the branch sits and looks. The marks for spread are worked out from where the branches grow on the trunk, so wiring does not change them.',
+        criterion: 'Vitality',
+        before: branchTree(),
+        after: branchTree(30),
+      },
+      {
+        kind: 'bad',
+        label: 'Bending it too far',
+        note: 'Bend a branch past what it can bear and it is hurt: the tree loses health, and Vitality multiplies the whole score. Small bends on thin branches. Wiring does not change the spread marks either.',
+        criterion: 'Vitality',
+        before: branchTree(),
+        after: branchTree(80),
+      },
+    ],
+  };
+}
