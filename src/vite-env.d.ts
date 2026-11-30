@@ -259,9 +259,15 @@ interface BonsaiTestHook {
   readonly tutorialLabel?: string;
   /** World only: the first-dormancy season tip the corner panel holds ('Winter: Japanese Maple is dormant. ...'), '' when none. */
   readonly seasonTip?: string;
-  /** World only: the open notebook page's indicator ('Page 1 / 6'), title and badge ('done', 'in progress', 'not yet', '' on Seasons and the finale); undefined while the notebook is closed. */
+  /** World only: the open notebook page's indicator ('Page 1 / 13', or '13 pages' on the contents page), title, badge ('done', 'in progress', 'not yet', '' off the tutorial's step pages) and section ('tutorial', 'seasons', 'numbers', 'care' or 'contents'); undefined while the notebook is closed. */
   readonly notebook?:
-    { readonly indicator: string; readonly title: string; readonly badge: string } | undefined;
+    | {
+        readonly indicator: string;
+        readonly title: string;
+        readonly badge: string;
+        readonly section: 'tutorial' | 'seasons' | 'numbers' | 'care' | 'contents';
+      }
+    | undefined;
   /** World only: the open Inventory panel's sections ('Resources', 'Seeds', 'Cuttings') with the labels and counts they list (zeros hidden); undefined while it is closed. */
   readonly inventorySections?:
     | readonly {
@@ -300,7 +306,7 @@ interface BonsaiTestHook {
    * 'panel-rename-save', 'panel-style-<key>', 'panel-style-none' and 'panel-sell'; 'panel-place' (an empty pedestal's
    * panel while carrying) and 'menu-putdown' (the HUD menu while carrying); 'notebook' (the HUD's Notebook (J)) and
    * 'tutorial-skip' (the tutorial corner panel's Skip, with no modal open) or, while it holds the season tip,
-   * 'tip-dismiss' (its Got it) in Skip's place, and its 'tutorial-more' (More / Less) while the panel is the compact form and the HUD menu is closed (an open menu keeps the box folded, so the toggle is hidden); the notebook's 'panel-prev' and 'panel-next'
+   * 'tip-dismiss' (its Got it) in Skip's place, and its 'tutorial-more' (More / Less) while the panel is the compact form and the HUD menu is closed (an open menu keeps the box folded, so the toggle is hidden); the notebook's 'panel-prev', 'panel-next', 'panel-contents' (on every page but the contents) and 'notebook-section-<key>' (a contents row)
    * (enabled ones) and the Skip confirmation's 'panel-cancel' and 'panel-skip'; Plant's
    * 'panel-select-<species>' (unselected cuttings), 'panel-select-seed-<species>' (unselected seeds), 'panel-fancy' and 'panel-soil' (while shown) and 'panel-plant' (while enabled);
    * 'menu-settings' (the HUD menu's Settings row), 'menu-inventory' (its Inventory (I) row), 'menu-sleep' and 'menu-sleep-week' (its Sleep (Z) and Sleep a week rows), and the Settings panel's 'panel-fullscreen' (only where the browser offers
