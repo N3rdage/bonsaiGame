@@ -18,6 +18,7 @@ import {
   openNotebook,
   pickSlot,
   pickUpTree,
+  playerPx,
   placeTree,
   pressHotspot,
   saveGame,
@@ -257,7 +258,7 @@ test.describe('the playthrough', () => {
       // the fireplace is narrower than one frame's step, so no walk runs along it.
       // The landing varies by a few px; the walk east stops at most 6.25 px past
       // x 316, so the body (BODY_HALF 10.86) stays clear of the hallway door at x 336.
-      if ((await hook(page)).player.x < 316) await walkToColumn(page, 316);
+      if ((await playerPx(page)).x < 316) await walkToColumn(page, 316);
       await walkToRow(page, 172);
       await walkToColumn(page, 240);
       await toLoungePedestal(page, 1);

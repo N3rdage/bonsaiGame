@@ -1,5 +1,6 @@
 import { test as base, type Page } from '@playwright/test';
 import { BODY_HALF } from '../src/world3d/move';
+import { pixels } from '../src/world3d/plan';
 
 export { expect } from '@playwright/test';
 
@@ -38,6 +39,14 @@ export async function hook(page: Page): Promise<BonsaiTestHook> {
   const h = await page.evaluate(() => window.__bonsai);
   if (!h) throw new Error('hook missing');
   return h;
+}
+
+/** The player's feet in room px, from the 3D world's plan metres (`world3d.player`), the unit the routes, doors and rects are written in. Waits for the 3D world to place the player, since it loads after the world scene is ready. */
+export async function playerPx(page: Page): Promise<{ x: number; y: number }> {
+  await page.waitForFunction(() => window.__bonsai?.world3d?.player != null);
+  const feet = (await hook(page)).world3d?.player;
+  if (!feet) throw new Error('the 3D world lost the player position');
+  return { x: pixels(feet.x), y: pixels(feet.y) };
 }
 
 /** A logical point on the 480x270 canvas in page px, through the canvas's bounding box. */
@@ -226,6 +235,8 @@ interface LegArgs {
   readonly legSteps: number;
   readonly stall: { readonly frames: number; readonly ms: number };
   readonly stopMs: number;
+  /** Room px to the metre, for the hook's plan metres. */
+  readonly pxPerMetre: number;
 }
 
 /**
@@ -244,6 +255,7 @@ async function leg(page: Page, arrow: keyof typeof ARROWS, goal: Goal): Promise<
     legSteps: LEG_BUDGET_STEPS,
     stall: STALL,
     stopMs: STOP_MS,
+    pxPerMetre: pixels(1),
   };
   try {
     return await page.evaluate(
@@ -257,7 +269,14 @@ async function leg(page: Page, arrow: keyof typeof ARROWS, goal: Goal): Promise<
           };
           const at = (): Stop | undefined => {
             const h = window.__bonsai;
-            return h && { x: h.player.x, y: h.player.y, near: h.near, room: h.room };
+            const feet = h?.world3d?.player;
+            if (!h || !feet) return undefined;
+            return {
+              x: feet.x * a.pxPerMetre,
+              y: feet.y * a.pxPerMetre,
+              near: h.near,
+              room: h.room,
+            };
           };
           const start = performance.now();
           const startSteps = window.__bonsai?.frames ?? 0;
@@ -363,7 +382,8 @@ export async function walkTo(
   };
 
   const h = await hook(page);
-  let at: Stop = { x: h.player.x, y: h.player.y, near: h.near, room: h.room };
+  const feet = await playerPx(page);
+  let at: Stop = { x: feet.x, y: feet.y, near: h.near, room: h.room };
   let rowOvershoot: number | undefined;
   if (at.y !== y) {
     const down = at.y < y;
@@ -398,7 +418,7 @@ export async function walkTo(
 
 /** Walks straight up or down to row `y`, stopping at most 6.25 px past it (see `leg`), facing the way it walked. */
 export async function walkToRow(page: Page, y: number): Promise<void> {
-  const down = (await hook(page)).player.y < y;
+  const down = (await playerPx(page)).y < y;
   const { reached, stop } = await leg(page, down ? 'ArrowDown' : 'ArrowUp', {
     until: 'row',
     row: y,
@@ -411,7 +431,7 @@ export async function walkToRow(page: Page, y: number): Promise<void> {
 
 /** Walks straight left or right to column `x`, stopping at most 6.25 px past it (see `leg`), facing the way it walked. */
 export async function walkToColumn(page: Page, x: number): Promise<void> {
-  const right = (await hook(page)).player.x < x;
+  const right = (await playerPx(page)).x < x;
   const { reached, stop } = await leg(page, right ? 'ArrowRight' : 'ArrowLeft', {
     until: 'column',
     column: x,
@@ -455,8 +475,10 @@ export async function holdUntilAtMost(
   const { room } = await hook(page);
   await page.keyboard.down(arrow);
   await page.waitForFunction(
-    ([a, limit, r]) => (window.__bonsai?.player[a] ?? NaN) <= limit || window.__bonsai?.room !== r,
-    [axis, max, room] as const,
+    ([a, limit, r, scale]) =>
+      (window.__bonsai?.world3d?.player?.[a] ?? NaN) * scale <= limit ||
+      window.__bonsai?.room !== r,
+    [axis, max, room, pixels(1)] as const,
   );
   await page.keyboard.up(arrow);
 }
@@ -471,9 +493,10 @@ export async function holdUntilAtLeast(
   const { room } = await hook(page);
   await page.keyboard.down(arrow);
   await page.waitForFunction(
-    ([a, limit, r]) =>
-      (window.__bonsai?.player[a] ?? -Infinity) >= limit || window.__bonsai?.room !== r,
-    [axis, min, room] as const,
+    ([a, limit, r, scale]) =>
+      (window.__bonsai?.world3d?.player?.[a] ?? -Infinity) * scale >= limit ||
+      window.__bonsai?.room !== r,
+    [axis, min, room, pixels(1)] as const,
   );
   await page.keyboard.up(arrow);
 }

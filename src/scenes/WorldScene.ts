@@ -1965,7 +1965,6 @@ export class WorldScene extends Phaser.Scene {
         wall === undefined ? [] : [{ key, x, y, wall }],
       ),
       arrivedBeside: this.arrivedBeside,
-      player: { x: this.player.x, y: this.player.y, facing: this.player.facing },
       placed: state.placed
         .filter((p) => p.room === this.room.key)
         .map((p) => ({

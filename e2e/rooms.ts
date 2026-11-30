@@ -5,6 +5,7 @@ import {
   holdUntilAtMost,
   holdUntilNear,
   hook,
+  playerPx,
   interact,
   walkTo,
   walkToColumn,
@@ -134,11 +135,11 @@ async function intoDoorway(
  */
 export async function shedToLounge(page: Page): Promise<Crossing> {
   if ((await bodyHalf(page)) > 0) {
-    if (Math.abs((await hook(page)).player.x - 240) > 2) await walkToColumn(page, 240);
+    if (Math.abs((await playerPx(page)).x - 240) > 2) await walkToColumn(page, 240);
     return intoDoorway(page, 'ArrowUp', 'lounge');
   }
   await holdUntilAtMost(page, 'ArrowUp', 'y', 66);
-  const fromLeft = (await hook(page)).player.x < 240;
+  const fromLeft = (await playerPx(page)).x < 240;
   await holdUntilNear(page, fromLeft ? 'ArrowRight' : 'ArrowLeft', 'door_lounge');
   await holdUntilNear(page, fromLeft ? 'ArrowLeft' : 'ArrowRight', 'door_lounge');
   return throughDoor(page, 'lounge');
@@ -208,7 +209,7 @@ export async function loungeToShed(page: Page): Promise<Crossing> {
     // barely inside the door's reach: down the door's column into its doorway, which takes it.
     // From the hallway's landing the body stands over the armchair (x 276..300, y 112..136),
     // so it first steps east to the landing's column x 318, clear of the chair and the block.
-    const { x, y } = (await hook(page)).player;
+    const { x, y } = await playerPx(page);
     if (y < 112 && x > 264) await walkToColumn(page, 318);
     await walkToRow(page, 180);
     await walkToColumn(page, 240);
@@ -233,7 +234,7 @@ const GLASS_DOORS_X = 232;
  * along it until they are, and out into the garden.
  */
 export async function studyToGarden(page: Page): Promise<Crossing> {
-  const { x } = (await hook(page)).player;
+  const { x } = await playerPx(page);
   await walkTo(page, 200, x < GLASS_DOORS_X ? 'right' : 'left', 'door_garden');
   return throughDoor(page, 'garden');
 }
@@ -289,18 +290,18 @@ const GREENHOUSE_WEST = 256;
  * door, and through it.
  */
 export async function gardenToShed(page: Page): Promise<Crossing> {
-  const start = (await hook(page)).player;
+  const start = await playerPx(page);
   if (start.y > SHED_DOOR_ROW && start.x >= GREENHOUSE_WEST) {
     await holdUntilAtMost(page, 'ArrowLeft', 'x', GREENHOUSE_WEST - 24);
   }
-  if ((await hook(page)).player.y < SHED_DOOR_ROW) await walkToRow(page, 274);
+  if ((await playerPx(page)).y < SHED_DOOR_ROW) await walkToRow(page, 274);
   if ((await bodyHalf(page)) > 0) {
     // The 3D body is stopped a half-extent short of the face, a spot too fine to walk to: along
     // the landing's row to the door's column and up into its doorway, which takes it.
     await walkToColumn(page, 80);
     return intoDoorway(page, 'ArrowUp', 'shed');
   }
-  const { x } = (await hook(page)).player;
+  const { x } = await playerPx(page);
   await walkTo(page, SHED_DOOR_ROW, x < 80 ? 'right' : 'left', 'door');
   return throughDoor(page, 'shed');
 }
@@ -313,7 +314,7 @@ export async function gardenToShed(page: Page): Promise<Crossing> {
  */
 export async function shedToGarden(page: Page): Promise<Crossing> {
   if ((await bodyHalf(page)) > 0) {
-    if (Math.abs((await hook(page)).player.x - 240) > 2) await walkToColumn(page, 240);
+    if (Math.abs((await playerPx(page)).x - 240) > 2) await walkToColumn(page, 240);
     return intoDoorway(page, 'ArrowDown', 'garden');
   }
   await walkTo(page, 200, 'left', 'door');
@@ -344,13 +345,13 @@ const GREENHOUSE_APPROACH_X = 306;
 export async function gardenToGreenhouse(page: Page): Promise<Crossing> {
   const half = await bodyHalf(page);
   if (half > 0) {
-    if (Math.abs((await hook(page)).player.y - 434) > 2) await walkToRow(page, 434);
+    if (Math.abs((await playerPx(page)).y - 434) > 2) await walkToRow(page, 434);
     await walkToColumn(page, GREENHOUSE_APPROACH_X);
     await walkTo(page, GREENHOUSE_SOUTH + half + 2, 'right', 'door_greenhouse');
     return throughDoor(page, 'greenhouse');
   }
-  if ((await hook(page)).player.y < GREENHOUSE_DOOR_ROW) await walkToRow(page, 434);
-  const { x } = (await hook(page)).player;
+  if ((await playerPx(page)).y < GREENHOUSE_DOOR_ROW) await walkToRow(page, 434);
+  const { x } = await playerPx(page);
   await walkTo(page, GREENHOUSE_DOOR_ROW, x < 336 ? 'right' : 'left', 'door_greenhouse');
   return throughDoor(page, 'greenhouse');
 }
