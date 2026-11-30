@@ -684,9 +684,8 @@ export class Renderer {
     const shown = this.ghostShown;
     if (
       shown === rect ||
-      (shown !== undefined &&
-        rect !== undefined &&
-        shown.x === rect.x &&
+      (rect !== undefined &&
+        shown?.x === rect.x &&
         shown.y === rect.y &&
         shown.w === rect.w &&
         shown.h === rect.h &&
