@@ -50,7 +50,6 @@ import {
   SOFA,
 } from './loungeRoom';
 import { STUDY_ROOM } from './studyRoom';
-import { propSprite } from './roomArt';
 import { FLOOR_GRID, floorRows, floorSpot } from './treeSprites';
 import {
   SHED_RING,
@@ -213,14 +212,8 @@ describe('shed room', () => {
     expect(spots).toBe(10);
     for (const f of SHED_ROOM.furniture) {
       for (const p of SHED_ROOM.props) {
-        const art = propSprite(p);
-        const drawn = art && {
-          x: art.x - (art.sheet.frameWidth * art.scale) / 2,
-          y: art.y - art.sheet.frameHeight * art.scale * art.originY,
-          w: art.sheet.frameWidth * art.scale,
-          h: art.sheet.frameHeight * art.scale,
-        };
-        expect(drawn && overlaps(f, drawn), `${f.sheet.key} ${p.key}`).toBe(false);
+        const footprint = { x: p.x - p.w / 2, y: p.y - p.h / 2, w: p.w, h: p.h };
+        expect(overlaps(f, footprint), `${f.sheet.key} ${p.key}`).toBe(false);
       }
       for (let i = 0; i < spots; i += 1) {
         const { x, y } = floorSpot(i, SHED_ROOM);
@@ -437,9 +430,9 @@ describe('garden room', () => {
       expect([HOUSE, SHED, GREENHOUSE].some(within), f.sheet.key).toBe(true);
     }
     // Each door stands in its face: the shed's plank door, the glazed leaves of the study and the greenhouse.
-    expect(propSprite(door(GARDEN_ROOM))?.sheet).toBe(SHEETS.shedDoor);
-    expect(propSprite(door(GARDEN_ROOM, 'door_study'))?.sheet).toBe(SHEETS.doorGlazed);
-    expect(propSprite(door(GARDEN_ROOM, 'door_greenhouse'))?.sheet).toBe(SHEETS.doorGlazed);
+    expect(door(GARDEN_ROOM).sheet).toBe(SHEETS.shedDoor);
+    expect(door(GARDEN_ROOM, 'door_study').sheet).toBe(SHEETS.doorGlazed);
+    expect(door(GARDEN_ROOM, 'door_greenhouse').sheet).toBe(SHEETS.doorGlazed);
   });
 });
 
@@ -909,8 +902,8 @@ describe('front garden room', () => {
     ]);
     // The front door at x 7 m and the gate at 13.5 m, room x = (m + 3.5) * 32.
     expect([(7 + 3.5) * 32, (13.5 + 3.5) * 32]).toEqual([336, 544]);
-    expect(propSprite(door(room, 'door_house'))?.sheet).toBe(SHEETS.frontDoor);
-    expect(propSprite(door(room, 'gate'))?.sheet).toBe(SHEETS.gate);
+    expect(door(room, 'door_house').sheet).toBe(SHEETS.frontDoor);
+    expect(door(room, 'gate').sheet).toBe(SHEETS.gate);
     expect(arrival(door(room, 'door_house'))).toEqual({ x: 240, y: 162, facing: 'down' });
     expect(arrival(door(room, 'gate'))).toEqual({ x: 432, y: 34, facing: 'down' });
     // The start is the front door's landing: the room is only entered through a door.

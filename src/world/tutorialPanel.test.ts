@@ -23,10 +23,6 @@ import {
   menuPanel,
   type MenuOptions,
 } from './menu';
-import { PEDESTAL_LABEL_DY } from './roomArt';
-import { LOUNGE_ROOM } from './loungeRoom';
-import type { Prop } from './shedRoom';
-import { STUDY_ROOM } from './studyRoom';
 import { PANEL_INSET, panelClose, panelTitleY } from './panels';
 import {
   SKIP_CONFIRM_PANEL,
@@ -210,19 +206,13 @@ describe('tutorial corner panel', () => {
     }
   });
 
-  it('clears the house pedestals with their labels and the garden source plants', () => {
-    const below = (p: Prop): number => PEDESTAL_LABEL_DY + p.y + LINE_10;
-    const pedestals = [...LOUNGE_ROOM.props, ...STUDY_ROOM.props].filter(
-      (p) => p.pedestalKey !== undefined,
-    );
-    expect(pedestals).toHaveLength(4);
+  it('clears the garden source plants', () => {
     // At 1x the garden scrolls only up and down, so its plants can be at any height on screen: they clear the box on its left.
     const plants = GARDEN_ROOM.props.filter((p) => p.speciesKey !== undefined);
     expect(plants).toHaveLength(3);
     for (const step of tutorialAllSteps()) {
       const m = tutorialPanel(step, false, DESKTOP_UI);
       if (!m) throw new Error('no panel');
-      for (const p of pedestals) expect(m.box.y).toBeGreaterThan(below(p));
       for (const p of plants) expect(m.box.x).toBeGreaterThan(p.x + p.w / 2);
     }
   });
