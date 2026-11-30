@@ -177,7 +177,8 @@ const STUDY_DOOR_ROW = 96;
  * late, and into the hallway.
  */
 export async function studyToHallway(page: Page): Promise<Crossing> {
-  await walkTo(page, STUDY_DOOR_ROW, 'left', 'door_hallway');
+  // The 3D body must clear the desk's south edge (y 80) by its half-extent, so the up leg aims lower.
+  await walkTo(page, STUDY_DOOR_ROW + (await bodyHalf(page)), 'left', 'door_hallway');
   return throughDoor(page, 'hallway');
 }
 
@@ -257,6 +258,14 @@ const NOTCH_ROW = 146;
  * face until the study door is in reach, and into the study.
  */
 export async function passageToStudy(page: Page): Promise<Crossing> {
+  if ((await bodyHalf(page)) > 0) {
+    // The 3D body clears the house's east face only below y 154.86: down to the row y 160, along
+    // it to the door's column and up into the back face, which stops it in reach of the door.
+    await walkToRow(page, 160);
+    await walkToColumn(page, 344);
+    await holdUntilNear(page, 'ArrowUp', 'door_study');
+    return throughDoor(page, 'study');
+  }
   await walkTo(page, NOTCH_ROW, 'left', 'door_study');
   return throughDoor(page, 'study');
 }
@@ -285,6 +294,12 @@ export async function gardenToShed(page: Page): Promise<Crossing> {
     await holdUntilAtMost(page, 'ArrowLeft', 'x', GREENHOUSE_WEST - 24);
   }
   if ((await hook(page)).player.y < SHED_DOOR_ROW) await walkToRow(page, 274);
+  if ((await bodyHalf(page)) > 0) {
+    // The 3D body is stopped a half-extent short of the face, a spot too fine to walk to: along
+    // the landing's row to the door's column and up into its doorway, which takes it.
+    await walkToColumn(page, 80);
+    return intoDoorway(page, 'ArrowUp', 'shed');
+  }
   const { x } = (await hook(page)).player;
   await walkTo(page, SHED_DOOR_ROW, x < 80 ? 'right' : 'left', 'door');
   return throughDoor(page, 'shed');
@@ -414,6 +429,15 @@ const SIDE_TABLE_EAST = 112;
  * ends at the left wall, x 96, still under it), then up into the table.
  */
 export async function toLoungePedestal(page: Page, pedestal: 1 | 2): Promise<void> {
+  if (pedestal === 2 && (await bodyHalf(page)) > 0) {
+    // The 3D body (10.86 px each side) fits neither west of the sofa (16 px to the wall) nor
+    // between the sofa and the side table (18 px): left past the coffee table's column, up to the
+    // top wall, then west along it into the table's east face, its pedestal 19.3 px away.
+    await holdUntilAtMost(page, 'ArrowLeft', 'x', 200);
+    await holdUntilAtMost(page, 'ArrowUp', 'y', 85);
+    await holdUntilNear(page, 'ArrowLeft', 'pedestal_2');
+    return;
+  }
   if (pedestal === 2) await holdUntilAtMost(page, 'ArrowLeft', 'x', SIDE_TABLE_EAST - 6);
   await holdUntilNear(page, 'ArrowUp', `pedestal_${String(pedestal)}`);
 }
