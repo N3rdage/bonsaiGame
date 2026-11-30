@@ -28,6 +28,7 @@ import { keyLabel } from '../world/keyHints';
 import { timeOfDay } from '../sim/timeOfDay';
 import { hudText, timeText } from '../world/hud';
 import { nearestInteractable, promptFor } from '../world/interactables';
+import { carryLine, ghostShown, placementGhost, type PlacementGhost } from '../world/sceneLogic';
 import {
   CARRY_TEXT,
   HUD_BADGE,
@@ -110,7 +111,6 @@ import {
   placedFurniture,
   placedProps,
   placedSpots,
-  placementCheck,
   type PlacementRefusal,
 } from '../world/placement';
 import {
@@ -118,7 +118,6 @@ import {
   SHED_ROOM,
   type DoorTarget,
   type Prop,
-  type Rect,
   type Room,
 } from '../world/shedRoom';
 import {
@@ -446,10 +445,12 @@ export class WorldScene extends Phaser.Scene {
   private panel: OpenPanel | undefined;
   /** Placement mode (P): the kind being put down; scene state, never saved. */
   private placing: { kind: PlaceableKind } | undefined;
-  /** While placing: the ghost drawn on the floor, the footprint it shows and its placement check. */
-  private ghost:
-    | { gfx: Phaser.GameObjects.Graphics; rect: Rect; check: ReturnType<typeof placementCheck> }
-    | undefined;
+  /** While placing: the ghost's footprint and its placement check. */
+  private ghost: PlacementGhost | undefined;
+  /** The 2D drawing of `ghost`, made when it first shows. */
+  private ghostGfx: Phaser.GameObjects.Graphics | undefined;
+  /** The prompt over the player, as `refreshNear` last worked it out. */
+  private promptLabel = '';
   /**
    * The UI metrics of the HUD and panels (src/world/uiScale.ts), read at
    * create; a resize updates only `hit`, so text sizes stay until a restart.
@@ -495,6 +496,8 @@ export class WorldScene extends Phaser.Scene {
     this.panel = undefined;
     this.placing = undefined;
     this.ghost = undefined;
+    this.ghostGfx = undefined;
+    this.promptLabel = '';
     this.room = SHED_ROOM;
     this.arrivedBeside = '';
     this.roomParts = [];
@@ -555,7 +558,9 @@ export class WorldScene extends Phaser.Scene {
       .setOrigin(1, 0)
       .setDepth(HUD_DEPTH);
     this.treeParts = [];
+    this.refreshTargets();
     this.drawTrees();
+    this.refreshNear();
     this.drawPlayer();
     this.viewButton = this.hudButton(
       VIEW_BUTTON.left,
@@ -1475,7 +1480,9 @@ export class WorldScene extends Phaser.Scene {
    */
   private care(tree: BonsaiTree, id: 'water' | 'fertilise' | 'skip'): void {
     if (inspectorAction(this.ctx.state, tree, id) && id === 'water') this.sfx.play('water');
+    this.refreshTargets();
     this.drawTrees();
+    this.refreshNear();
     this.drawPlayer();
     this.openInspector(tree);
   }
@@ -1892,6 +1899,7 @@ export class WorldScene extends Phaser.Scene {
       const [first] = this.stockedKinds();
       if (first) this.placing = { kind: first };
     }
+    this.refreshNear();
     this.drawPlayer();
     this.publishHook();
   }
@@ -1900,8 +1908,10 @@ export class WorldScene extends Phaser.Scene {
   private stopPlacing(): void {
     if (!this.placing) return;
     this.placing = undefined;
-    this.ghost?.gfx.destroy();
+    this.ghostGfx?.destroy();
+    this.ghostGfx = undefined;
     this.ghost = undefined;
+    this.refreshNear();
     this.drawPlayer();
     this.publishHook();
   }
@@ -1926,14 +1936,14 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * While placing, the ghost on the tile the player faces, green where its
-   * kind can go down and red where it is refused; nothing otherwise.
+   * kind can go down and red where it is refused; nothing otherwise. Draws
+   * the ghost state `refreshNear` worked out.
    */
   private drawGhost(): void {
-    if (!this.placing) return;
-    const { kind } = this.placing;
-    const rect = ghostFootprint(kind, this.player);
-    const check = placementCheck(this.room, this.ctx.state, kind, rect.x, rect.y, this.player);
-    const gfx = this.ghost?.gfx ?? this.inWorld(this.add.graphics().setDepth(GHOST_DEPTH));
+    if (!this.ghost) return;
+    const { rect, check } = this.ghost;
+    const gfx = this.ghostGfx ?? this.inWorld(this.add.graphics().setDepth(GHOST_DEPTH));
+    this.ghostGfx = gfx;
     const colour = check === 'ok' ? GHOST_OK : GHOST_REFUSED;
     gfx
       .clear()
@@ -1941,7 +1951,6 @@ export class WorldScene extends Phaser.Scene {
       .fillRect(rect.x, rect.y, rect.w, rect.h)
       .lineStyle(1, colour)
       .strokeRect(rect.x, rect.y, rect.w, rect.h);
-    this.ghost = { gfx, rect, check };
   }
 
   /** The prompt over the player: the placement's (Place <label>, or why not) while placing, else the near target's. */
@@ -1961,9 +1970,19 @@ export class WorldScene extends Phaser.Scene {
 
   /** After a location change: redraw the trees and the carry line, publish. */
   private relocated(): void {
+    this.refreshTargets();
     this.drawTrees();
+    this.refreshNear();
     this.drawPlayer();
     this.publishHook();
+  }
+
+  /** What E can reach in the room (its props and floor trees) and the carry line, from the game state. */
+  private refreshTargets(): void {
+    const { state } = this.ctx;
+    const room = this.liveRoom();
+    this.targets = [...room.props, ...treeTargets(treeSprites(state, room))];
+    this.carryText.setText(carryLine(state));
   }
 
   /**
@@ -2007,9 +2026,6 @@ export class WorldScene extends Phaser.Scene {
     }
     for (const part of this.treeParts) this.inWorld(part);
     this.drawShadows(floorArt);
-    this.targets = [...room.props, ...treeTargets(sprites)];
-    const carried = carriedTree(this.ctx.state);
-    this.carryText.setText(carried ? `Carrying: ${treeLabel(carried)}` : '');
   }
 
   /** obj_ui_save_slots in load mode over the room; Close keeps the unsaved game. */
@@ -2106,7 +2122,7 @@ export class WorldScene extends Phaser.Scene {
         this.interactButton.y - this.interactButton.displayHeight - 2,
       )
       .setVisible(hudPrompt);
-    this.ghost?.gfx.setVisible(!modal && !viewerOpen);
+    this.ghostGfx?.setVisible(ghostShown(this.ghost, viewerOpen, modal));
     this.weatherGfx.setVisible(!viewerOpen);
     if (viewerOpen) {
       this.joystick = undefined;
@@ -2154,6 +2170,7 @@ export class WorldScene extends Phaser.Scene {
       this.frames += 1;
     }
     this.drawWeather();
+    this.refreshNear();
     this.drawPlayer();
     this.hud.setText(hudText(this.ctx.state));
     this.draw3d(steps);
@@ -2185,7 +2202,7 @@ export class WorldScene extends Phaser.Scene {
       (key) => this.liveRoomOf(ROOMS[key]),
       gameSeconds,
       carriedTree(state) !== undefined,
-      this.ghost && !this.viewer.isOpen && this.panel?.modal !== true
+      this.ghost && ghostShown(this.ghost, this.viewer.isOpen, this.panel?.modal === true)
         ? { ...this.ghost.rect, ok: this.ghost.check === 'ok' }
         : undefined,
     );
@@ -2231,7 +2248,9 @@ export class WorldScene extends Phaser.Scene {
       state.seasonTipShown = true;
       this.seasonTip = tip;
     }
+    this.refreshTargets();
     this.drawTrees();
+    this.refreshNear();
     this.drawPlayer();
     // obj_weather's season recheck: the season only changes with the day.
     if (this.weather && this.weather.season !== seasonForDay(state.day)) this.buildWeather();
@@ -2256,15 +2275,11 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  private drawPlayer(): void {
-    const { x, y, facing, walkAnim } = this.player;
-    // Sorted at the feet (y + PLAYER_FEET, the sprite's bottom edge), as the props are at their bottom edges.
-    this.playerSprite
-      .setPosition(x, y)
-      .setFrame(playerFrame(facing, walkAnim))
-      .setDepth(y + PLAYER_FEET);
-    const shadow = playerShadow(x, y);
-    this.playerShadow.setPosition(shadow.x, shadow.y);
+  /**
+   * What the player is near: the interactable in reach (none while placing),
+   * the placement ghost while placing, and the prompt over the player.
+   */
+  private refreshNear(): void {
     // Placing suppresses the props and trees: E puts the ghost's kind down instead.
     this.near = this.placing
       ? undefined
@@ -2276,9 +2291,25 @@ export class WorldScene extends Phaser.Scene {
           ]),
           this.bodyHalf(),
         );
+    this.ghost = this.placing
+      ? placementGhost(this.placing.kind, this.room, this.ctx.state, this.player)
+      : undefined;
+    this.promptLabel = this.prompt();
+  }
+
+  /** The player's sprite and shadow, the ghost, the prompt text and the camera, from what `refreshNear` worked out. */
+  private drawPlayer(): void {
+    const { x, y, facing, walkAnim } = this.player;
+    // Sorted at the feet (y + PLAYER_FEET, the sprite's bottom edge), as the props are at their bottom edges.
+    this.playerSprite
+      .setPosition(x, y)
+      .setFrame(playerFrame(facing, walkAnim))
+      .setDepth(y + PLAYER_FEET);
+    const shadow = playerShadow(x, y);
+    this.playerShadow.setPosition(shadow.x, shadow.y);
     this.drawGhost();
     // Just above the head, the sprite's top edge.
-    this.promptText.setText(this.prompt()).setPosition(x, y + PLAYER_FEET - PLAYER_H - 2);
+    this.promptText.setText(this.promptLabel).setPosition(x, y + PLAYER_FEET - PLAYER_H - 2);
     this.follow();
   }
 
@@ -2426,7 +2457,7 @@ export class WorldScene extends Phaser.Scene {
         this.placing && this.ghost
           ? { kind: this.placing.kind, ...this.ghost.rect, check: this.ghost.check }
           : undefined,
-      placingVisible: this.ghost !== undefined && !this.viewer.isOpen && this.panel?.modal !== true,
+      placingVisible: ghostShown(this.ghost, this.viewer.isOpen, this.panel?.modal === true),
       hud: hudText(state),
       timeLine: this.timeLine.text,
       timeOfDay: timeOfDay(state.timeOfDayS).fraction,
