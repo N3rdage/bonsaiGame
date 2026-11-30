@@ -25,6 +25,7 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
+import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -47,6 +48,7 @@ import { RADIUS_DEFAULT, cameraRig, cutNames, cutSpan, cuttable, ease } from './
 import { countDetails, roomDetails, type Detail } from './details';
 import { floorLayout, floorMeshData, type QuadMeshData } from './floorTiles';
 import { furniturePieces, type FurniturePiece } from './furniture';
+import { colourRgb, ghostQuad, type GhostRect } from './ghost';
 import {
   FURNITURE_MODELS,
   type FurnitureKind,
@@ -472,6 +474,10 @@ export class Renderer {
   private readonly trees = new Map<number, Planted>();
   /** The mats on the room's empty display spots, by spot key. */
   private readonly mats = new Map<string, Mesh>();
+  /** The placement ghost's one quad and its material, made when first wanted and only moved, scaled and tinted after. */
+  private ghostMesh: Mesh | undefined;
+  private ghostMaterial: StandardMaterial | undefined;
+  private ghostShown: GhostRect | undefined;
   /** The one material of every tree part and furniture model: white, so the vertex colours the builders give are what shows. */
   private readonly colourMaterial: StandardMaterial;
   /** The material of every pane of glass: a light blue-green, translucent. */
@@ -673,6 +679,50 @@ export class Renderer {
   }
 
   /** The benchmark's state for the test hook: running now, and its result once in. */
+  /** Shows the placement ghost on the floor at `rect` (room px; green when `ok`, else red), or hides it when undefined. */
+  setGhost(rect: GhostRect | undefined): void {
+    const shown = this.ghostShown;
+    if (
+      shown === rect ||
+      (shown !== undefined &&
+        rect !== undefined &&
+        shown.x === rect.x &&
+        shown.y === rect.y &&
+        shown.w === rect.w &&
+        shown.h === rect.h &&
+        shown.ok === rect.ok)
+    ) {
+      return;
+    }
+    this.ghostShown = rect;
+    if (!rect) {
+      this.ghostMesh?.setEnabled(false);
+      return;
+    }
+    if (!this.ghostMesh || !this.ghostMaterial) {
+      const material = new StandardMaterial('ghost', this.scene);
+      material.disableLighting = true;
+      material.specularColor = Color3.Black();
+      const mesh = CreateGround('ghost', { width: 1, height: 1 }, this.scene);
+      mesh.material = material;
+      mesh.isPickable = false;
+      this.ghostMaterial = material;
+      this.ghostMesh = mesh;
+    }
+    const quad = ghostQuad(rect);
+    this.ghostMaterial.emissiveColor = new Color3(...colourRgb(quad.colour));
+    this.ghostMaterial.alpha = quad.alpha;
+    const at = toBabylon(quad);
+    this.ghostMesh.position.set(at.x, at.y, at.z);
+    this.ghostMesh.scaling.set(quad.w, 1, quad.d);
+    this.ghostMesh.setEnabled(true);
+  }
+
+  /** The ghost drawn now, or undefined. */
+  ghost(): GhostRect | undefined {
+    return this.ghostShown;
+  }
+
   benchState(): { running: boolean; result: BenchResult | null } {
     return { running: this.bench?.running ?? false, result: this.bench?.result ?? null };
   }

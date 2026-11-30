@@ -2185,6 +2185,9 @@ export class WorldScene extends Phaser.Scene {
       (key) => this.liveRoomOf(ROOMS[key]),
       gameSeconds,
       carriedTree(state) !== undefined,
+      this.ghost && !this.viewer.isOpen && this.panel?.modal !== true
+        ? { ...this.ghost.rect, ok: this.ghost.check === 'ok' }
+        : undefined,
     );
     const on = this.world3d.active;
     if (this.worldCamera.visible === !on) return;
