@@ -18,13 +18,12 @@ class MemorySettingsStorage implements SettingsStorage {
 }
 
 describe('settings', () => {
-  it('defaults to windowed with weather, sound and music on and the 3D world off', () => {
+  it('defaults to windowed with weather, sound and music on', () => {
     expect(DEFAULT_SETTINGS).toEqual({
       fullscreen: false,
       weather: true,
       sound: true,
       music: true,
-      world3d: false,
       timeSpeed: 1,
     });
     expect(loadSettings(new MemorySettingsStorage())).toEqual(DEFAULT_SETTINGS);
@@ -37,7 +36,6 @@ describe('settings', () => {
       weather: false,
       sound: false,
       music: true,
-      world3d: true,
       timeSpeed: 4,
     };
     saveSettings(storage, settings);
@@ -48,20 +46,18 @@ describe('settings', () => {
       weather: true,
       sound: true,
       music: false,
-      world3d: false,
       timeSpeed: 1,
     };
     saveSettings(storage, quiet);
     expect(loadSettings(storage)).toEqual(quiet);
   });
 
-  it('loads settings saved before the audio and 3D switches with the defaults', () => {
+  it('loads settings saved before the audio switch with the defaults', () => {
     expect(loadSettings(new MemorySettingsStorage('{"fullscreen":false,"weather":true}'))).toEqual({
       fullscreen: false,
       weather: true,
       sound: true,
       music: true,
-      world3d: false,
       timeSpeed: 1,
     });
   });
@@ -82,8 +78,25 @@ describe('settings', () => {
       'sound',
       'timeSpeed',
       'weather',
-      'world3d',
     ]);
+  });
+
+  it('loads a blob that still carries world3d, keeping its other settings and dropping it on save', () => {
+    for (const world3d of [false, true]) {
+      const storage = new MemorySettingsStorage(
+        JSON.stringify({ fullscreen: true, weather: false, music: false, timeSpeed: 4, world3d }),
+      );
+      const loaded = loadSettings(storage);
+      expect(loaded).toEqual({
+        fullscreen: true,
+        weather: false,
+        sound: true,
+        music: false,
+        timeSpeed: 4,
+      });
+      saveSettings(storage, loaded);
+      expect(JSON.parse(storage.text ?? '')).toEqual(loaded);
+    }
   });
 
   it('gives the defaults for malformed or non-object text', () => {

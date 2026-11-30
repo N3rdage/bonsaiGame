@@ -32,7 +32,6 @@ describe('audio', () => {
       weather: false,
       sound: true,
       music: false,
-      world3d: false,
       timeSpeed: 1,
     };
     expect([audioAllowed(settings, 'sound'), audioAllowed(settings, 'music')]).toEqual([

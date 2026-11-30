@@ -492,61 +492,66 @@ export class Renderer {
   private bench: Bench | undefined;
   private instrumentation: SceneInstrumentation | undefined;
 
-  /** Lays a canvas for the engine under `host`, the game's own, which it then rides above; outside `#game`, whose canvas the tests find. */
+  /** Lays a canvas for the engine under `host`, the game's own, which it then rides above; outside `#game`, whose canvas the tests find. If the engine or the scene throws, the canvas is taken down again before the error goes on. */
   constructor(private readonly host: HTMLCanvasElement) {
     this.canvas = document.createElement('canvas');
     Object.assign(this.canvas.style, { position: 'fixed', zIndex: '0', pointerEvents: 'none' });
     document.body.prepend(this.canvas);
     Object.assign(host.style, { position: 'relative', zIndex: '1' });
 
-    this.engine = new Engine(this.canvas, true, { adaptToDeviceRatio: true });
-    this.scene = new Scene(this.engine);
-    this.scene.clearColor = Color4.FromColor3(SURROUND, 1);
-    const processing = this.scene.imageProcessingConfiguration;
-    processing.isEnabled = true;
-    processing.exposure = LOOK.exposure;
-    processing.contrast = LOOK.contrast;
-    const light = lightDirectionBabylon();
-    this.toLight = { x: -light.x, y: -light.y, z: -light.z };
-    const sun = new DirectionalLight('sun', new Vector3(light.x, light.y, light.z), this.scene);
-    this.sun = sun;
-    // One room at a time is a few metres across and the camera always sees all of it, so a single
-    // shadow map covers it at a fine texel size; cascades would only split that map for no gain.
-    // The frustum is fitted to the room once (`fitShadows`), not to the casters each frame, so the
-    // map's texels never slide as the player moves; the biases keep a lit floor from shadowing itself.
-    sun.autoUpdateExtends = false;
-    sun.shadowOrthoScale = 0;
-    this.shadows = new ShadowGenerator(SHADOW_MAP_SIZE, sun);
-    this.shadows.usePercentageCloserFiltering = true;
-    this.shadows.bias = SHADOW_BIAS;
-    this.shadows.normalBias = SHADOW_NORMAL_BIAS;
-    this.shadows.darkness = shadowDarkness();
-    this.camera = new ArcRotateCamera(
-      'camera',
-      cameraRig.alpha,
-      cameraRig.beta,
-      cameraRig.radius,
-      Vector3.Zero(),
-      this.scene,
-    );
-    this.colourMaterial = new StandardMaterial('colours', this.scene);
-    this.colourMaterial.specularColor = Color3.Black();
-    lookLit(this.colourMaterial, this.toLight);
-    this.glassMaterial = new StandardMaterial('glass', this.scene);
-    this.glassMaterial.diffuseColor = washHex(GLASS_TINT);
-    this.glassMaterial.specularColor = Color3.Black();
-    this.glassMaterial.alpha = GLASS_ALPHA;
-    lookLit(this.glassMaterial, this.toLight);
-    this.player = new TransformNode('player', this.scene);
-    this.loadBody().catch((error: unknown) => {
-      console.error('The player body did not load', error);
-    });
-    for (const room of Object.values(ROOMS)) {
-      const floor = paintedFloor(room);
-      if (floor) this.surfaceTexture(floor);
-      else this.sheetTexture(floorTiles(room).sheet);
-      if (paintedWalls(room)) this.surfaceTexture('wallpaper');
-      for (const sheet of inkedWallSheets(room)) this.sheetTexture(sheet);
+    try {
+      this.engine = new Engine(this.canvas, true, { adaptToDeviceRatio: true });
+      this.scene = new Scene(this.engine);
+      this.scene.clearColor = Color4.FromColor3(SURROUND, 1);
+      const processing = this.scene.imageProcessingConfiguration;
+      processing.isEnabled = true;
+      processing.exposure = LOOK.exposure;
+      processing.contrast = LOOK.contrast;
+      const light = lightDirectionBabylon();
+      this.toLight = { x: -light.x, y: -light.y, z: -light.z };
+      const sun = new DirectionalLight('sun', new Vector3(light.x, light.y, light.z), this.scene);
+      this.sun = sun;
+      // One room at a time is a few metres across and the camera always sees all of it, so a single
+      // shadow map covers it at a fine texel size; cascades would only split that map for no gain.
+      // The frustum is fitted to the room once (`fitShadows`), not to the casters each frame, so the
+      // map's texels never slide as the player moves; the biases keep a lit floor from shadowing itself.
+      sun.autoUpdateExtends = false;
+      sun.shadowOrthoScale = 0;
+      this.shadows = new ShadowGenerator(SHADOW_MAP_SIZE, sun);
+      this.shadows.usePercentageCloserFiltering = true;
+      this.shadows.bias = SHADOW_BIAS;
+      this.shadows.normalBias = SHADOW_NORMAL_BIAS;
+      this.shadows.darkness = shadowDarkness();
+      this.camera = new ArcRotateCamera(
+        'camera',
+        cameraRig.alpha,
+        cameraRig.beta,
+        cameraRig.radius,
+        Vector3.Zero(),
+        this.scene,
+      );
+      this.colourMaterial = new StandardMaterial('colours', this.scene);
+      this.colourMaterial.specularColor = Color3.Black();
+      lookLit(this.colourMaterial, this.toLight);
+      this.glassMaterial = new StandardMaterial('glass', this.scene);
+      this.glassMaterial.diffuseColor = washHex(GLASS_TINT);
+      this.glassMaterial.specularColor = Color3.Black();
+      this.glassMaterial.alpha = GLASS_ALPHA;
+      lookLit(this.glassMaterial, this.toLight);
+      this.player = new TransformNode('player', this.scene);
+      this.loadBody().catch((error: unknown) => {
+        console.error('The player body did not load', error);
+      });
+      for (const room of Object.values(ROOMS)) {
+        const floor = paintedFloor(room);
+        if (floor) this.surfaceTexture(floor);
+        else this.sheetTexture(floorTiles(room).sheet);
+        if (paintedWalls(room)) this.surfaceTexture('wallpaper');
+        for (const sheet of inkedWallSheets(room)) this.sheetTexture(sheet);
+      }
+    } catch (error) {
+      this.canvas.remove();
+      throw error;
     }
   }
 

@@ -20,7 +20,6 @@ const PANEL_CONTROLS = [
   'panel-weather',
   'panel-sound',
   'panel-music',
-  'panel-world3d',
   'panel-timespeed',
   'panel-close',
 ];
@@ -49,7 +48,6 @@ test.describe('settings', () => {
       weather: true,
       sound: true,
       music: true,
-      world3d: false,
       timeSpeed: 1,
     });
     await openSettingsFromTitle(page);
@@ -70,7 +68,6 @@ test.describe('settings', () => {
       weather: false,
       sound: true,
       music: true,
-      world3d: false,
       timeSpeed: 1,
     });
     expect(errors).toEqual([]);
@@ -111,7 +108,6 @@ test.describe('settings', () => {
       weather: true,
       sound: false,
       music: true,
-      world3d: false,
       timeSpeed: 1,
     });
     await closePanel(page);
@@ -125,7 +121,6 @@ test.describe('settings', () => {
       weather: true,
       sound: false,
       music: true,
-      world3d: false,
       timeSpeed: 1,
     });
     await openSettingsFromTitle(page);
@@ -147,7 +142,6 @@ test.describe('settings', () => {
       weather: true,
       sound: true,
       music: false,
-      world3d: false,
       timeSpeed: 1,
     });
     await closePanel(page);
@@ -161,7 +155,6 @@ test.describe('settings', () => {
       weather: true,
       sound: true,
       music: false,
-      world3d: false,
       timeSpeed: 1,
     });
     await openSettingsFromTitle(page);
