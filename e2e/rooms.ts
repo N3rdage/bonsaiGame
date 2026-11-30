@@ -429,6 +429,15 @@ const SIDE_TABLE_EAST = 112;
  * ends at the left wall, x 96, still under it), then up into the table.
  */
 export async function toLoungePedestal(page: Page, pedestal: 1 | 2): Promise<void> {
+  if (pedestal === 2 && (await bodyHalf(page)) > 0) {
+    // The 3D body (10.86 px each side) fits neither west of the sofa (16 px to the wall) nor
+    // between the sofa and the side table (18 px): left past the coffee table's column, up to the
+    // top wall, then west along it into the table's east face, its pedestal 19.3 px away.
+    await holdUntilAtMost(page, 'ArrowLeft', 'x', 200);
+    await holdUntilAtMost(page, 'ArrowUp', 'y', 85);
+    await holdUntilNear(page, 'ArrowLeft', 'pedestal_2');
+    return;
+  }
   if (pedestal === 2) await holdUntilAtMost(page, 'ArrowLeft', 'x', SIDE_TABLE_EAST - 6);
   await holdUntilNear(page, 'ArrowUp', `pedestal_${String(pedestal)}`);
 }

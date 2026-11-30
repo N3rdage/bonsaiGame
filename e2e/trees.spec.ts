@@ -2,10 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import {
-  bodyHalf,
   bootWorld,
-  holdUntilAtMost,
-  holdUntilNear,
   closePanel,
   collectErrors,
   continueGame,
@@ -73,10 +70,7 @@ test.describe('trees in the room', () => {
 
     // The imported tree stands on the lounge's side table: its pedestal offers it.
     await shedToLounge(page);
-    // rooms.ts's toLoungePedestal(2) waits for x <= 106, which the 3D body (stopped by the wall
-    // at x 96 + its half-extent) never reaches; the wait here adds the half-extent.
-    await holdUntilAtMost(page, 'ArrowLeft', 'x', 106 + (await bodyHalf(page)));
-    await holdUntilNear(page, 'ArrowUp', 'pedestal_2');
+    await toLoungePedestal(page, 2);
     await interact(page);
     await page.waitForFunction((id) => window.__bonsai?.panel === `tree:${String(id)}`, shown.id);
     expect(ids(await hook(page))).toContain('panel-pickup');
