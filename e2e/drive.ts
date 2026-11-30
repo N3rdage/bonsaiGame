@@ -41,10 +41,11 @@ export async function hook(page: Page): Promise<BonsaiTestHook> {
   return h;
 }
 
-/** The player's feet in room px, from the 3D world's plan metres (`world3d.player`), the unit the routes, doors and rects are written in. */
+/** The player's feet in room px, from the 3D world's plan metres (`world3d.player`), the unit the routes, doors and rects are written in. Waits for the 3D world to place the player, since it loads after the world scene is ready. */
 export async function playerPx(page: Page): Promise<{ x: number; y: number }> {
+  await page.waitForFunction(() => window.__bonsai?.world3d?.player != null);
   const feet = (await hook(page)).world3d?.player;
-  if (!feet) throw new Error('the 3D world is not up: no player position');
+  if (!feet) throw new Error('the 3D world lost the player position');
   return { x: pixels(feet.x), y: pixels(feet.y) };
 }
 
