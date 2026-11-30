@@ -378,7 +378,10 @@ function wiredTrunk(angleDeg: number): BonsaiTree {
   return tree;
 }
 
-/** A tree with four thin branches; when `bendDeg` is given, the first is wired to it. */
+/** The branch a wiring example wires: the third, at 20 cm, clear of the pot so its coil shows. */
+const WIRED_BRANCH = 2;
+
+/** A tree with four thin branches; when `bendDeg` is given, `WIRED_BRANCH` is wired to it. */
 function branchTree(bendDeg?: number): BonsaiTree {
   const tree = build('formal_upright', {
     branches: [
@@ -391,7 +394,7 @@ function branchTree(bendDeg?: number): BonsaiTree {
   if (bendDeg !== undefined) {
     const state = createNewGameState();
     inventoryAdd(state.inventory, 'wire', 1);
-    applyWire(tree, state, 0, bendDeg);
+    applyWire(tree, state, WIRED_BRANCH, bendDeg);
   }
   return tree;
 }

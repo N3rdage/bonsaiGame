@@ -767,3 +767,31 @@ describe('wire (scr_bonsai_mesh add_wire_coil / add_wire_anchor)', () => {
     }
   });
 });
+
+describe('the trunk wire option (a picture of wiring; the sim keeps no trunk wire)', () => {
+  const triangles = (m: MeshArrays): number => m.positions.length / 9;
+  const movedTree = (y = 10): BonsaiTree => {
+    const tree = starterTree();
+    tree.trunk.movement.push({ y, angleDeg: 0 });
+    return tree;
+  };
+
+  it('is off by default: the mesh is the same with or without the option set false', () => {
+    expect(buildTreeMesh(movedTree())).toEqual(buildTreeMesh(movedTree(), { trunkWire: false }));
+  });
+
+  it('adds triangles only when the trunk has movement', () => {
+    const plain = triangles(buildTreeMesh(starterTree()));
+    expect(triangles(buildTreeMesh(starterTree(), { trunkWire: true }))).toBe(plain);
+    const wired = buildTreeMesh(movedTree(), { trunkWire: true });
+    expect(triangles(wired)).toBeGreaterThan(triangles(buildTreeMesh(movedTree())));
+    expect(wired.colors).toHaveLength(wired.positions.length);
+  });
+
+  it('reaches further up the trunk for a higher movement', () => {
+    const extra = (y: number): number =>
+      triangles(buildTreeMesh(movedTree(y), { trunkWire: true })) -
+      triangles(buildTreeMesh(movedTree(y)));
+    expect(extra(20)).toBeGreaterThan(extra(5));
+  });
+});

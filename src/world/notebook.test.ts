@@ -36,9 +36,9 @@ import {
 } from '../sim/seasons';
 import { CUTTING_SEASONS } from '../sim/sourcePlant';
 import { SPECIES, SPECIES_KEYS } from '../sim/species';
-import { PRUNE_SEASONS } from '../sim/training';
+import { PRUNE_SEASONS, WIRE_SET_DAYS } from '../sim/training';
 import { PANEL_STYLE } from '../scenes/textStyle';
-import { scoringNotes, styleNotes } from '../sim/grannyNotes';
+import { scoringNotes, styleNotes, wiringNotes } from '../sim/grannyNotes';
 import { getStyle } from '../sim/styles';
 import { PANEL_INSET, panelClose, panelTitleY, rowY, type PanelModel } from './panels';
 import {
@@ -93,9 +93,10 @@ describe("Granny's notebook", () => {
       'care',
       'scoring',
       'styles',
+      'wiring',
     ]);
-    expect(notebookPages(TUTORIAL_WATER)).toHaveLength(42);
-    expect(notebookPages(TUTORIAL_DONE)).toHaveLength(43);
+    expect(notebookPages(TUTORIAL_WATER)).toHaveLength(48);
+    expect(notebookPages(TUTORIAL_DONE)).toHaveLength(49);
   });
 
   it('lists each present section on the contents page with its first page', () => {
@@ -108,10 +109,11 @@ describe("Granny's notebook", () => {
       ['care', 11],
       ['scoring', 13],
       ['styles', 18],
+      ['wiring', 42],
     ]);
     const m = notebookPanel(state, CONTENTS_PAGE);
     expect(notebookHeader(state, CONTENTS_PAGE)).toEqual({
-      indicator: '42 pages',
+      indicator: '48 pages',
       title: 'Contents',
       badge: '',
       section: 'contents',
@@ -125,7 +127,7 @@ describe("Granny's notebook", () => {
     );
     expect(enabled(m)).toEqual([...rows.map((r) => r.id), 'panel-next']);
     // The finale shifts later sections by one page.
-    expect(notebookSections(TUTORIAL_DONE).map((s) => s.first)).toEqual([0, 6, 7, 12, 14, 19]);
+    expect(notebookSections(TUTORIAL_DONE).map((s) => s.first)).toEqual([0, 6, 7, 12, 14, 19, 43]);
   });
 
   it('jumps from a contents row to its first page, and back with Contents', () => {
@@ -209,13 +211,13 @@ describe("Granny's notebook", () => {
     const m = notebookPanel(state, 0);
     expect([m.key, m.title]).toEqual(['notebook', "Granny's Notebook"]);
     expect(notebookHeader(state, 0)).toEqual({
-      indicator: 'Page 1 / 42',
+      indicator: 'Page 1 / 48',
       title: "Water Granny's juniper",
       badge: 'done',
       section: 'tutorial',
     });
     const lines = texts(m);
-    expect(lines.slice(0, 3)).toEqual(["Water Granny's juniper", 'Page 1 / 42', 'done']);
+    expect(lines.slice(0, 3)).toEqual(["Water Granny's juniper", 'Page 1 / 48', 'done']);
     const prompt = lines.indexOf('Quick prompt:');
     expect(lines.slice(3, prompt).join(' ')).toBe(tutorialStepFlavour(TUTORIAL_WATER));
     expect(lines.slice(prompt + 1).join(' ')).toBe(tutorialStepBody(TUTORIAL_WATER));
@@ -226,7 +228,7 @@ describe("Granny's notebook", () => {
     const state = at(TUTORIAL_SKIP_WEEK);
     expect(texts(notebookPanel(state, 2))).toEqual([
       'Train a branch in the 3D viewer',
-      'Page 3 / 42',
+      'Page 3 / 48',
       'not yet',
       'Granny left this page blank for now.',
     ]);
@@ -236,31 +238,31 @@ describe("Granny's notebook", () => {
     const state = at(TUTORIAL_DONE);
     expect(notebookHeader(state, 4).badge).toBe('done');
     expect(notebookHeader(state, 5)).toEqual({
-      indicator: 'Page 6 / 43',
+      indicator: 'Page 6 / 49',
       title: 'All caught up',
       badge: '',
       section: 'tutorial',
     });
     const lines = texts(notebookPanel(state, 5));
-    expect(lines.slice(0, 2)).toEqual(['All caught up', 'Page 6 / 43']);
+    expect(lines.slice(0, 2)).toEqual(['All caught up', 'Page 6 / 49']);
     expect(lines.slice(2).join(' ')).toBe(tutorialStepFlavour(TUTORIAL_DONE));
   });
 
   it('has a Seasons page after the tutorial, with no badge', () => {
     expect(notebookHeader(at(TUTORIAL_WATER), 5)).toEqual({
-      indicator: 'Page 6 / 42',
+      indicator: 'Page 6 / 48',
       title: 'Seasons',
       badge: '',
       section: 'seasons',
     });
     expect(notebookHeader(at(TUTORIAL_DONE), 6)).toEqual({
-      indicator: 'Page 7 / 43',
+      indicator: 'Page 7 / 49',
       title: 'Seasons',
       badge: '',
       section: 'seasons',
     });
     const lines = texts(notebookPanel(at(TUTORIAL_DONE), 6));
-    expect(lines.slice(0, 2)).toEqual(['Seasons', 'Page 7 / 43']);
+    expect(lines.slice(0, 2)).toEqual(['Seasons', 'Page 7 / 49']);
     expect(lines.slice(2).join(' ')).toBe(
       seasonsPageParagraphs()
         .filter((p) => p !== '')
@@ -324,7 +326,7 @@ describe("Granny's notebook", () => {
       'panel-next',
       'panel-contents',
     ]);
-    expect(enabled(notebookPanel(state, 41))).toEqual(['panel-prev', 'panel-contents']);
+    expect(enabled(notebookPanel(state, 47))).toEqual(['panel-prev', 'panel-contents']);
     expect(enabled(notebookPanel(at(TUTORIAL_DONE), 12))).toEqual([
       'panel-prev',
       'panel-next',
@@ -392,6 +394,7 @@ describe('notebook Scoring and Styles sections', () => {
       'care',
       'scoring',
       'styles',
+      'wiring',
     ]);
   });
 
@@ -529,7 +532,7 @@ describe('notebook example pages', () => {
 
   it('has one chip per example, the current one greyed, in a row clear of the footer', () => {
     const chipY = footer - box.rowSpacing;
-    for (const page of examplePages) {
+    for (const page of examplePages.filter((p) => notebookHeader(state, p).style !== undefined)) {
       const header = notebookHeader(state, page);
       const examples = styleNotes().find((s) => s.key === header.style)?.examples ?? [];
       const model = notebookPanel(state, page);
@@ -544,6 +547,20 @@ describe('notebook example pages', () => {
       expect(chips.filter((c) => c.enabled !== false).map((c) => c.id)).not.toContain(
         chipId(header.example ?? -1),
       );
+    }
+  });
+
+  it('has one chip per example of the style or wiring part the page is in', () => {
+    for (const page of examplePages) {
+      const header = notebookHeader(state, page);
+      const examples =
+        header.wiring === undefined
+          ? (styleNotes().find((s) => s.key === header.style)?.examples ?? [])
+          : wiringNotes()[header.wiring];
+      const chips = notebookPanel(state, page).rows.filter((r) =>
+        r.id.startsWith(EXAMPLE_ID_PREFIX),
+      );
+      expect(chips.map((c) => c.id)).toEqual(examples.map((_, i) => chipId(i)));
     }
   });
 
@@ -564,11 +581,101 @@ describe('notebook example pages', () => {
   });
 
   it("keeps a later style's chips on that style's own examples", () => {
-    const last = examplePages[examplePages.length - 1] ?? 0;
+    const last =
+      examplePages.filter((p) => notebookHeader(state, p).style !== undefined).pop() ?? 0;
     const style = notebookHeader(state, last).style;
     const own = examplePages.filter((i) => notebookHeader(state, i).style === style);
     expect(style).not.toBe(notebookHeader(state, examplePages[0] ?? 0).style);
     expect(notebookAction(state, last, chipId(0))).toBe(own[0]);
+  });
+});
+
+describe('notebook Wiring section', () => {
+  const state = at(TUTORIAL_WATER);
+  const pages = notebookPages(TUTORIAL_WATER);
+  const wiring = pages.flatMap((p, i) => (p.section === 'wiring' ? [i] : []));
+  const chipId = (i: number) => `${EXAMPLE_ID_PREFIX}${String(i)}`;
+  const notes = wiringNotes();
+
+  it('follows Styles, with a note page then the examples of the trunk, then of a branch', () => {
+    const sections = notebookSections(TUTORIAL_WATER);
+    expect(sections.map((s) => s.key).slice(-2)).toEqual(['styles', 'wiring']);
+    expect(sections[sections.length - 1]?.first).toBe(wiring[0]);
+    expect(wiring[wiring.length - 1]).toBe(pages.length - 1);
+    const shape = wiring.map((i) => {
+      const h = notebookHeader(state, i);
+      return [h.wiring, h.example];
+    });
+    expect(shape).toEqual([
+      ['trunk', undefined],
+      ...notes.trunk.map((_, i) => ['trunk', i]),
+      ['branch', undefined],
+      ...notes.branch.map((_, i) => ['branch', i]),
+    ]);
+  });
+
+  it('has a page for every example, showing its label and note beside the preview', () => {
+    for (const part of ['trunk', 'branch'] as const) {
+      notes[part].forEach((e, i) => {
+        const page = wiring.find((p) => {
+          const h = notebookHeader(state, p);
+          return h.wiring === part && h.example === i;
+        });
+        expect(page).toBeDefined();
+        const rows = notebookPanel(state, page ?? 0).rows.filter((r) => r.id === '');
+        const text = rows.map((r) => r.text).join(' ');
+        expect(text).toContain(e.label.split(' ')[0]);
+        expect(text.replace(/\s+/g, ' ')).toContain(e.note.split(' ').slice(0, 4).join(' '));
+        for (const row of rows) expect(row.text.length).toBeLessThanOrEqual(NOTEBOOK_WRAP);
+      });
+    }
+  });
+
+  it('keeps a chip on the examples of its own part, and none across to the other part or Styles', () => {
+    for (const part of ['trunk', 'branch'] as const) {
+      const own = wiring.filter((p) => {
+        const h = notebookHeader(state, p);
+        return h.wiring === part && h.example !== undefined;
+      });
+      expect(own).toHaveLength(notes[part].length);
+      for (const from of own) {
+        const chips = notebookPanel(state, from).rows.filter((r) =>
+          r.id.startsWith(EXAMPLE_ID_PREFIX),
+        );
+        expect(chips).toHaveLength(notes[part].length);
+        notes[part].forEach((_, i) => {
+          expect(notebookAction(state, from, chipId(i))).toBe(own[i]);
+        });
+        expect(notebookAction(state, from, chipId(notes[part].length))).toBeUndefined();
+      }
+    }
+  });
+
+  it('shows a coil on the branch examples (the tree after the wire has a wired branch) and the trunk ones a movement', () => {
+    for (const e of notes.branch) expect(e.after.branches.some((b) => b.wired)).toBe(true);
+    for (const e of notes.trunk) expect(e.after.trunk.movement.length).toBeGreaterThan(0);
+  });
+
+  it("says on the branch note page how long a wire stays on to set, from the sim's WIRE_SET_DAYS", () => {
+    const branchIntro = wiring.find((p) => {
+      const h = notebookHeader(state, p);
+      return h.wiring === 'branch' && h.example === undefined;
+    });
+    const text = notebookPanel(state, branchIntro ?? 0)
+      .rows.map((r) => r.text)
+      .join(' ')
+      .replace(/\s+/g, ' ');
+    expect(text).toContain(`${String(WIRE_SET_DAYS)} days`);
+  });
+
+  it('publishes the part on its pages and not on others', () => {
+    expect(notebookHeader(state, wiring[1] ?? 0)).toMatchObject({
+      section: 'wiring',
+      wiring: 'trunk',
+      example: 0,
+    });
+    expect(notebookHeader(state, wiring[0] ?? 0)).not.toHaveProperty('example');
+    expect(notebookHeader(state, 0)).not.toHaveProperty('wiring');
   });
 });
 

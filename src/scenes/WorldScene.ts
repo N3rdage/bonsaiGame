@@ -21,8 +21,9 @@ import {
   setTargetStyle,
   treeOnPedestal,
 } from '../sim/tree';
-import type { BonsaiTree, GameState, PlaceableKind, StyleKey } from '../sim/types';
-import { styleNote } from '../sim/grannyNotes';
+import type { BonsaiTree, GameState, PlaceableKind } from '../sim/types';
+import { styleNote, wiringNotes } from '../sim/grannyNotes';
+import type { TreeMeshOptions } from '../viewer/treeMesh';
 import { TreeViewer } from '../viewer/TreeViewer';
 import { closeKeyName, escapeReachesPage } from '../world/closeKey';
 import { keyLabel } from '../world/keyHints';
@@ -1013,8 +1014,14 @@ export class WorldScene extends Phaser.Scene {
       const next = notebookAction(this.ctx.state, page, model.rows[i]?.id ?? '');
       if (next !== undefined) this.openNotebook(next);
     });
-    const { style, example } = notebookHeader(this.ctx.state, page);
-    if (style !== undefined && example !== undefined) this.showExampleTree(style, example, model);
+    const { style, wiring, example } = notebookHeader(this.ctx.state, page);
+    if (example === undefined) return;
+    if (style !== undefined) {
+      this.showExampleTree(styleNote(style).examples[example]?.tree, model);
+    } else if (wiring !== undefined) {
+      const tree = wiringNotes()[wiring][example]?.after;
+      this.showExampleTree(tree, model, { trunkWire: wiring === 'trunk' });
+    }
   }
 
   /**
@@ -1022,12 +1029,15 @@ export class WorldScene extends Phaser.Scene {
    * box (as `fitRows` laid the page out), kept on the box through a resize and
    * closed with the panel by whatever route.
    */
-  private showExampleTree(style: StyleKey, example: number, model: PanelModel): void {
-    const tree = styleNote(style).examples[example]?.tree;
+  private showExampleTree(
+    tree: BonsaiTree | undefined,
+    model: PanelModel,
+    options: TreeMeshOptions = {},
+  ): void {
     if (!tree || !this.panel) return;
     const box = notebookPreviewBox(fitRows(model, this.ui).box ?? NOTEBOOK_PANEL, this.ui.hit);
     const rect = (): CssRect => logicalToCss(box, this.game.canvas.getBoundingClientRect());
-    if (!this.viewer.openPreview(tree, seasonForDay(this.ctx.state.day), rect())) return;
+    if (!this.viewer.openPreview(tree, seasonForDay(this.ctx.state.day), rect(), options)) return;
     const place = (): void => {
       this.viewer.setPreviewRect(rect());
     };
