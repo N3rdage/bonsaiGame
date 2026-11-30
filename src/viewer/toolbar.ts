@@ -126,6 +126,8 @@ export const PREVIEW_BUTTON_SIZE = 40;
 export const PREVIEW_BUTTON_GAP = 6;
 /** Space between the preview's bottom edge and its buttons, CSS px. */
 export const PREVIEW_BUTTONS_INSET = 4;
+/** Height of the preview's bottom strip, CSS px: the buttons and their inset, below the tree. */
+export const PREVIEW_BUTTONS_STRIP = PREVIEW_BUTTON_SIZE + 2 * PREVIEW_BUTTONS_INSET;
 
 export interface ModeButton {
   mode: ViewerMode;

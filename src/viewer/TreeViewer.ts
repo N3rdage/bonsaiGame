@@ -83,6 +83,7 @@ import type { Rgb } from './potPalette';
 import { projectToScreen } from './projection';
 import {
   CAPTION_GAP,
+  PREVIEW_BUTTONS_STRIP,
   buildToolbarModel,
   type PreviewCameraAction,
   type ToolbarModel,
@@ -501,7 +502,7 @@ export class TreeViewer {
     style.left = `${String(left)}px`;
     style.top = `${String(top)}px`;
     style.width = `${String(width)}px`;
-    style.height = `${String(height)}px`;
+    style.height = `${String(height - PREVIEW_BUTTONS_STRIP)}px`;
     this.previewCamera.place(this.previewRect);
     this.resize();
   }
@@ -822,7 +823,9 @@ export class TreeViewer {
   private resize(): void {
     if (!this.renderer) return;
     const width = this.previewing ? this.previewRect.width : window.innerWidth;
-    const height = this.previewing ? this.previewRect.height : window.innerHeight;
+    const height = this.previewing
+      ? this.previewRect.height - PREVIEW_BUTTONS_STRIP
+      : window.innerHeight;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(width, height, false);
     // The ink width in clip units: 2 per viewport, so OUTLINE_WIDTH_PX CSS px whatever the pixel ratio.

@@ -139,7 +139,7 @@ test.describe('tutorial', () => {
     expect((await preview())?.distance).toBeLessThan(before?.distance ?? 0);
 
     const turned = (await preview())?.yaw;
-    await page.locator('#notebook-preview-camera [data-camera="right"]').tap();
+    await page.locator('#notebook-preview-camera [data-camera="right"]').click();
     await page.waitForFunction((yaw) => window.__bonsai?.notebook?.preview?.yaw !== yaw, turned);
     const h = await hook(page);
     expect([h.panel, h.notebook?.example]).toEqual(['notebook', 0]);
