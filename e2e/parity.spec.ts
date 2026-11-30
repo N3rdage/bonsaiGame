@@ -28,7 +28,18 @@ import {
   walkToColumn,
   walkToRow,
 } from './drive';
-import { bicycleToLounge, gardenToShed, openShop, shedToGarden, toLoungePedestal } from './rooms';
+import {
+  bicycleToLounge,
+  gardenToShed,
+  hallwayToLounge,
+  hallwayToStudy,
+  loungeToHallway,
+  openShop,
+  shedToGarden,
+  shedToLounge,
+  studyToHallway,
+  toLoungePedestal,
+} from './rooms';
 
 // The playthrough: one browser and one game, played by touch on the phone in
 // landscape (`s22-landscape-parity`, playwright.config.ts) as a demonstration
@@ -331,6 +342,23 @@ test.describe('the playthrough', () => {
       await closePanel(page);
       await until(page, 'the notebook closed', () => window.__bonsai?.panel === '');
       expect((await hook(page)).notebook, 'no notebook page while closed').toBeUndefined();
+    });
+
+    // Leaves: in the lounge at the hallway door's landing (318, 96).
+    await test.step("walk the house's rooms through their doors: lounge, hallway, study, and back", async () => {
+      const legs: [() => Promise<unknown>, string][] = [
+        [() => shedToLounge(page), 'lounge'],
+        [() => loungeToHallway(page), 'hallway'],
+        [() => hallwayToStudy(page), 'study'],
+        [() => studyToHallway(page), 'hallway'],
+        [() => hallwayToLounge(page), 'lounge'],
+      ];
+      for (const [walk, room] of legs) {
+        await walk();
+        await expect
+          .poll(async () => (await hook(page)).world3d?.room, `the 3D world drawing the ${room}`)
+          .toBe(room);
+      }
     });
 
     expect(errors, 'no page or console errors during the playthrough').toEqual([]);
