@@ -1,20 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_SHEETS,
   INKED_PER_LOGICAL,
   PLAYER_FEET,
-  PLAYER_SCALE,
   SHEETS,
-  SPRITE_SCALE,
   floorFrame,
-  playerFrame,
-  sheetFilter,
   sheetPxPerLogical,
   sheetUrl,
-  sourcePlantFrame,
 } from './assets';
 import { BACK_WALL_FACE, WALL_CAP } from './roomArt';
+
+const ALL_SHEETS = Object.values(SHEETS);
 
 /** Width and height from a PNG's IHDR chunk. */
 function pngSize(key: string): { width: number; height: number } {
@@ -196,9 +192,7 @@ describe('sprite sheets', () => {
     expect(INKED_PER_LOGICAL).toBe(4);
     expect(SHEETS.door.art).toBe('pixel');
     expect(sheetPxPerLogical(SHEETS.door)).toBe(2);
-    expect(sheetFilter(SHEETS.door)).toBe('nearest');
     expect(sheetPxPerLogical(SHEETS.paper)).toBe(4);
-    expect(sheetFilter(SHEETS.paper)).toBe('linear');
   });
 
   it('lays the paper as one 64 logical px tile, 256 sheet px square: one grain period', () => {
@@ -457,10 +451,6 @@ describe('sprite sheets', () => {
     expect(sheetUrl('/game/', SHEETS.door)).toBe('/game/assets/spr_door.png');
   });
 
-  it('halves prototype px', () => {
-    expect(SPRITE_SCALE).toBe(0.5);
-  });
-
   it('draws the Inked player at 16 x 32 logical px, its feet 12 below its position', () => {
     expect(SHEETS.player).toEqual({
       key: 'spr_player',
@@ -469,35 +459,15 @@ describe('sprite sheets', () => {
       frames: 16,
       art: 'inked',
     });
-    expect(sheetFilter(SHEETS.player)).toBe('linear');
-    expect(PLAYER_SCALE).toBe(0.25);
     expect([
-      SHEETS.player.frameWidth * PLAYER_SCALE,
-      SHEETS.player.frameHeight * PLAYER_SCALE,
+      SHEETS.player.frameWidth / sheetPxPerLogical(SHEETS.player),
+      SHEETS.player.frameHeight / sheetPxPerLogical(SHEETS.player),
     ]).toEqual([16, 32]);
     expect(PLAYER_FEET).toBe(12);
   });
 });
 
 describe('frames', () => {
-  it('picks the player frame from the facing row and the walk counter', () => {
-    expect(playerFrame('down', 0)).toBe(0);
-    expect(playerFrame('up', 0)).toBe(4);
-    expect(playerFrame('left', 0)).toBe(8);
-    expect(playerFrame('right', 0)).toBe(12);
-    expect(playerFrame('down', 0.14)).toBe(0);
-    expect(playerFrame('left', 1.4)).toBe(9);
-    expect(playerFrame('right', 3.99)).toBe(15);
-  });
-
-  it('picks the source plant frame by species', () => {
-    expect([
-      sourcePlantFrame('juniper'),
-      sourcePlantFrame('maple'),
-      sourcePlantFrame('pine'),
-    ]).toEqual([0, 1, 2]);
-  });
-
   it('hashes a floor tile to a stable frame, (column * 7 + row * 13) mod frames', () => {
     expect(floorFrame(0, 0, 3)).toBe(0);
     expect(floorFrame(1, 0, 3)).toBe(1);

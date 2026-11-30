@@ -1,6 +1,6 @@
 /**
- * The sprite sheets the world draws, as pure data shared by the boot scene
- * (which loads them), the world scene and the tests. Each pixel sheet is one
+ * The sprite sheets the 3D world paints from, as pure data shared by the
+ * renderer (which loads them), the room plans and the tests. Each pixel sheet is one
  * prototype sprite, packed by `npm run art:sheets` (art/sheets.mjs) from
  * archive/gamemaker/sprites/<key>/ into public/assets/<key>.png as a
  * horizontal strip in the order of the sprite's `.yy` frames: spr_door. Every
@@ -27,8 +27,6 @@
  * places: the pedestal and the floor shelf.
  */
 
-import type { SpeciesKey } from '../sim/types';
-import type { Facing } from './player';
 import { PROTOTYPE_SCALE } from './prototype';
 
 /**
@@ -78,11 +76,6 @@ const inked = (
 /** Sheet px per logical px: PROTOTYPE_SCALE for a pixel sheet, INKED_PER_LOGICAL for an Inked one. */
 export function sheetPxPerLogical(s: Sheet): number {
   return s.art === 'inked' ? INKED_PER_LOGICAL : PROTOTYPE_SCALE;
-}
-
-/** The texture filter the sheet is drawn with: pixel art stays crisp, Inked art scales smoothly. */
-export function sheetFilter(s: Sheet): 'nearest' | 'linear' {
-  return s.art === 'inked' ? 'linear' : 'nearest';
 }
 
 export const SHEETS = {
@@ -208,39 +201,17 @@ export const SHEETS = {
   paper: inked('spr_paper', 1, 64),
 } as const satisfies Record<string, Sheet>;
 
-/** Every sheet, in load order. */
-export const ALL_SHEETS: readonly Sheet[] = Object.values(SHEETS);
-
 /** The sheet's URL under the app's base path (`import.meta.env.BASE_URL`, which ends in `/`). */
 export function sheetUrl(base: string, s: Sheet): string {
   return `${base}assets/${s.key}.png`;
 }
 
-/** Logical px per prototype px: a sprite drawn at 1x in the prototype is drawn at this scale. */
-export const SPRITE_SCALE = 1 / PROTOTYPE_SCALE;
-/** The player sheet's draw scale: one logical px per INKED_PER_LOGICAL sheet px, 0.25, so a frame is 16 x 32 logical px. */
-export const PLAYER_SCALE = 1 / sheetPxPerLogical(SHEETS.player);
 /**
  * Logical px from the player's position (PlayerState's x, y) down to its feet,
  * the frame's bottom edge: the prototype's sprite, 24 px drawn, centred on the
  * position, halved, 12. The frame's extra height rises above the position.
  */
 export const PLAYER_FEET = 12;
-
-/** obj_player_2d Draw_0: the sheet's rows of four, down, up, left, right. */
-const FACING_ROW: Record<Facing, number> = { down: 0, up: 1, left: 2, right: 3 };
-
-/** obj_player_2d Draw_0: `row * 4 + floor(walk_anim)`; walk index 0 is the standing pose. */
-export function playerFrame(facing: Facing, walkAnim: number): number {
-  return FACING_ROW[facing] * 4 + Math.floor(walkAnim);
-}
-
-/** obj_source_plant Draw_0: frame 0 juniper, 1 maple, 2 pine. */
-const SOURCE_PLANT_FRAME: Record<SpeciesKey, number> = { juniper: 0, maple: 1, pine: 2 };
-
-export function sourcePlantFrame(species: SpeciesKey): number {
-  return SOURCE_PLANT_FRAME[species];
-}
 
 /**
  * The controller's floor draw: a stable frame per tile, a hash of the tile's
