@@ -409,9 +409,11 @@ test.describe('the playthrough', () => {
         branches,
       );
       await closeViewer(page);
-      await until(page, 'the viewer closed', () => window.__bonsai?.viewer?.open === false);
-      await closePanel(page);
-      await until(page, 'the inspector closed', () => window.__bonsai?.panel === '');
+      await until(
+        page,
+        'the viewer closed, and the inspector with it',
+        () => window.__bonsai?.viewer?.open === false && window.__bonsai.panel === '',
+      );
     });
 
     // The HUD's Save writes the slot the game plays in, so a second slot is
