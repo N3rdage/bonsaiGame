@@ -4,7 +4,11 @@
  * src/sim/tutorial.ts, and a finale once it is done), Seasons, "A tree's
  * numbers" and Care (notebookNotes.ts), then Scoring and Styles (the criteria
  * and one page per style and per example, from src/sim/grannyNotes.ts). A
- * contents page lists the sections as buttons, one row each; every page has `< Prev`, `Next >` and `Contents` on Close's line.
+ * contents page lists the sections as buttons, one row each; every page has
+ * `< Prev`, `Next >` and `Contents` on Close's line. A style's example page
+ * wraps its text narrower, leaving the right of the box to a live 3D tree
+ * (`NOTEBOOK_PREVIEW`, drawn by the viewer's preview mode), and carries one
+ * chip per example of the style (`1 good`, `2 bad`) above the footer.
  * Pure; WorldScene keeps the page index and reopens the panel on the page
  * `notebookAction` names.
  */
@@ -36,7 +40,15 @@ import { PRUNE_SEASONS } from '../sim/training';
 import type { GameState, StyleKey } from '../sim/types';
 import { keyProse, type InputMode } from './keyHints';
 import { carePages, numbersPages, type NotesPage } from './notebookNotes';
-import { PANEL_INSET, panelClose, rowY, wrapLines, type PanelModel, type PanelRow } from './panels';
+import {
+  PANEL_INSET,
+  panelClose,
+  rowY,
+  wrapLines,
+  type PanelBox,
+  type PanelModel,
+  type PanelRow,
+} from './panels';
 
 /** The hook's `panel` while the notebook is open. */
 export const NOTEBOOK_KEY = 'notebook';
@@ -49,10 +61,43 @@ export const NOTEBOOK_PANEL = { x: 20, y: 25, w: 440, h: 220, rowSpacing: 14 } a
  * about 4.9); the quick prompt is indented.
  */
 export const NOTEBOOK_WRAP = 68;
+/**
+ * On a style's example page the tree takes the right of the box, so the text
+ * wraps at this many characters: its widest line ends 16 px short of the tree.
+ */
+export const NOTEBOOK_EXAMPLE_WRAP = 34;
+/** Width of the 3D preview, and its gap above the title row and the footer, in px. */
+const PREVIEW_W = 200;
+const PREVIEW_TOP = 48;
+const PREVIEW_FOOTER_GAP = 12;
+/** Id prefix of an example chip; the example's index follows. */
+export const EXAMPLE_ID_PREFIX = 'notebook-example-';
+/** Pitch of the chips in a row. */
+const CHIP_PITCH = 54;
 const PROMPT_INDENT = 12;
 const PROMPT_WRAP = 66;
 /** Left edge of `Page i / n`, room for `Page 10 / 10` before the box's inset. */
 const INDICATOR_X = NOTEBOOK_PANEL.x + NOTEBOOK_PANEL.w - PANEL_INSET - 72;
+
+/**
+ * Where the example page's 3D tree is drawn inside `box` (the notebook's box,
+ * or that box as `fitRows` laid it out for taps `hit` px tall): the right of
+ * the box, below the title row and clear of the footer's tap targets.
+ */
+export function notebookPreviewBox(box: PanelBox, hit = 0): PanelBox {
+  const y = box.y + PREVIEW_TOP;
+  const bottom = panelClose(box).y - Math.max(PREVIEW_FOOTER_GAP, Math.ceil(hit / 2) + 2);
+  return {
+    x: box.x + box.w - PANEL_INSET - PREVIEW_W,
+    y,
+    w: PREVIEW_W,
+    h: bottom - y,
+    rowSpacing: box.rowSpacing,
+  };
+}
+
+/** The preview's box in the notebook's own box, in game px. */
+export const NOTEBOOK_PREVIEW = notebookPreviewBox(NOTEBOOK_PANEL);
 
 /** The page's inks (PANEL_STYLE): the title and prompt heading in the heading ink, the indicator and prompt softer, the badges marked. */
 const TITLE_COLOR = PANEL_STYLE.heading;
@@ -76,7 +121,7 @@ export const SECTION_ID_PREFIX = 'notebook-section-';
  * page's blurbs share one column after the longest row; a blurb that would
  * pass the wrap from there is left out.
  */
-const CHAR_PX = 6;
+export const CHAR_PX = 6;
 const BLURB_GAP = 2;
 const BLURB_COLOR = PANEL_STYLE.soft;
 
@@ -289,6 +334,15 @@ export function seasonsPageParagraphs(): string[] {
   ];
 }
 
+/** The style and example index of an example page, undefined on any other page. */
+function exampleOf(
+  page: NotebookPage | undefined,
+): { style: StyleKey; example: number } | undefined {
+  return page && 'style' in page && page.style !== undefined && page.example !== undefined
+    ? { style: page.style, example: page.example }
+    : undefined;
+}
+
 /** The pages the notebook turns through, section by section: the tutorial's steps (and the finale once done), Seasons, numbers and care. */
 export function notebookPages(tutorialStep: number): NotebookPage[] {
   return SECTIONS.flatMap((s) => s.pages(tutorialStep));
@@ -316,11 +370,21 @@ export function notebookOpeningPage(tutorialStep: number): number {
   return Math.max(0, index);
 }
 
-/** The page `id` (a footer button or a contents row) leads to from `page`, undefined for any other id. */
+/** The page `id` (a footer button, a contents row or an example chip) leads to from `page`, undefined for any other id. */
 export function notebookAction(state: GameState, page: number, id: string): number | undefined {
   if (id === 'panel-prev') return page - 1;
   if (id === 'panel-next') return page + 1;
   if (id === 'panel-contents') return CONTENTS_PAGE;
+  if (id.startsWith(EXAMPLE_ID_PREFIX)) {
+    const pages = notebookPages(state.tutorialStep);
+    const from = exampleOf(pages[page]);
+    const example = Number(id.slice(EXAMPLE_ID_PREFIX.length));
+    const target = pages.findIndex((p) => {
+      const e = exampleOf(p);
+      return e !== undefined && e.style === from?.style && e.example === example;
+    });
+    return target < 0 ? undefined : target;
+  }
   if (!id.startsWith(SECTION_ID_PREFIX)) return undefined;
   const key = id.slice(SECTION_ID_PREFIX.length);
   return notebookSections(state.tutorialStep).find((s) => s.key === key)?.first;
@@ -388,8 +452,10 @@ export function notebookPanel(
     y: rowY(box, i),
     color,
   });
+  const shown = exampleOf(current);
+  const wrap = shown === undefined ? NOTEBOOK_WRAP : NOTEBOOK_EXAMPLE_WRAP;
   const paragraph = (from: number, text: string, color: string): PanelRow[] =>
-    wrapLines(keyProse(text, mode), NOTEBOOK_WRAP).map((t, i) => line(from + i, t, color));
+    wrapLines(keyProse(text, mode), wrap).map((t, i) => line(from + i, t, color));
 
   let content: PanelRow[] = [];
   if (page === CONTENTS_PAGE) {
@@ -441,6 +507,15 @@ export function notebookPanel(
   }
 
   const footer = panelClose(box).y;
+  const chips: PanelRow[] = (
+    styleTextsOnce().find((s) => s.key === shown?.style)?.examples ?? []
+  ).map((e, i) => ({
+    text: `${String(i + 1)} ${e.kind}`,
+    id: `${EXAMPLE_ID_PREFIX}${String(i)}`,
+    x: left + i * CHIP_PITCH,
+    y: footer - box.rowSpacing,
+    enabled: i !== shown?.example,
+  }));
   return {
     key: NOTEBOOK_KEY,
     title: "Granny's Notebook",
@@ -449,6 +524,7 @@ export function notebookPanel(
       line(0, header.title, TITLE_COLOR),
       line(0, header.indicator, INDICATOR_COLOR, INDICATOR_X),
       ...content,
+      ...chips,
       { text: '< Prev', id: 'panel-prev', x: left, y: footer, enabled: page > 0 },
       {
         text: 'Next >',

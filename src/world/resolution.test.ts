@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_HEIGHT, GAME_WIDTH, cameraZoom, canvasSize, deviceScale } from './resolution';
+import {
+  GAME_HEIGHT,
+  GAME_WIDTH,
+  cameraZoom,
+  canvasSize,
+  deviceScale,
+  logicalToCss,
+} from './resolution';
 
 /** The canvas backing and camera zoom for a window, as main.ts and the scenes derive them. */
 function fit(cssWidth: number, cssHeight: number, dpr: number) {
@@ -52,5 +59,16 @@ describe('resolution', () => {
     expect(scale).toBe(1);
     expect(canvas).toEqual({ width: 480, height: 270 });
     expect(zoom).toEqual({ x: 1, y: 1 });
+  });
+
+  it('maps a logical box into the page rectangle the canvas is shown in', () => {
+    const canvas = { left: 100, top: 20, width: 960, height: 540 };
+    expect(logicalToCss({ x: 240, y: 135, w: 48, h: 27 }, canvas)).toEqual({
+      left: 580,
+      top: 290,
+      width: 96,
+      height: 54,
+    });
+    expect(logicalToCss({ x: 0, y: 0, w: GAME_WIDTH, h: GAME_HEIGHT }, canvas)).toEqual(canvas);
   });
 });

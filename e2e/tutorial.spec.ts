@@ -90,4 +90,66 @@ test.describe('tutorial', () => {
     });
     expect(errors).toEqual([]);
   });
+
+  test("a style's example page draws its tree in 3D, which spins and zooms and leaves the page alone", async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await bootWorld(page);
+    await openNotebook(page);
+    await tapControl(page, 'panel-contents');
+    await page.waitForFunction(() => window.__bonsai?.notebook?.section === 'contents');
+    await tapControl(page, 'notebook-section-styles');
+    await page.waitForFunction(() => window.__bonsai?.notebook?.section === 'styles');
+    await turnNotebookPage(page, 'panel-next');
+    await page.waitForFunction(() => (window.__bonsai?.notebook?.preview?.renders ?? 0) > 0);
+    const preview = async () => (await hook(page)).notebook?.preview;
+    const first = await preview();
+    expect(first?.yaw).toBe(45);
+
+    const rect = await page.locator('#viewer').boundingBox();
+    if (!rect) throw new Error('the preview canvas is not shown');
+    const cx = rect.x + rect.width / 2;
+    const cy = rect.y + rect.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx + 60, cy, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForFunction(
+      (yaw) => window.__bonsai?.notebook?.preview?.yaw !== yaw,
+      first?.yaw,
+    );
+
+    const before = await preview();
+    const cdp = await page.context().newCDPSession(page);
+    const touch = async (type: string, xs: number[]) => {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: xs.map((x, id) => ({ id, x: cx + x, y: cy })),
+      });
+    };
+    await touch('touchStart', [-20]);
+    await touch('touchStart', [-20, 20]);
+    for (const spread of [40, 80, 120]) await touch('touchMove', [-spread, spread]);
+    await touch('touchEnd', []);
+    await page.waitForFunction(
+      (d) => window.__bonsai?.notebook?.preview?.distance !== d,
+      before?.distance,
+    );
+    expect((await preview())?.distance).toBeLessThan(before?.distance ?? 0);
+
+    const turned = (await preview())?.yaw;
+    await page.locator('#notebook-preview-camera [data-camera="right"]').tap();
+    await page.waitForFunction((yaw) => window.__bonsai?.notebook?.preview?.yaw !== yaw, turned);
+    const h = await hook(page);
+    expect([h.panel, h.notebook?.example]).toEqual(['notebook', 0]);
+
+    await tapControl(page, 'notebook-example-1');
+    await page.waitForFunction(() => window.__bonsai?.notebook?.example === 1);
+    expect((await preview())?.yaw).toBe(45);
+    await tapControl(page, 'panel-contents');
+    await page.waitForFunction(() => window.__bonsai?.notebook?.preview === undefined);
+    await expect(page.locator('#viewer')).toBeHidden();
+    expect(errors).toEqual([]);
+  });
 });

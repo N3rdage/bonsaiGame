@@ -111,6 +111,22 @@ export const CAMERA_BUTTONS: readonly (readonly [CameraAction, string, string])[
   ['reset', 'R', 'Reset camera'],
 ];
 
+export type PreviewCameraAction = 'left' | 'right' | CameraAction;
+
+/** The notebook preview's camera buttons, left to right: label, accessible name and `data-camera` value. */
+export const PREVIEW_CAMERA_BUTTONS: readonly (readonly [PreviewCameraAction, string, string])[] = [
+  ['left', '<', 'Spin left'],
+  ['right', '>', 'Spin right'],
+  ['in', '+', 'Zoom in'],
+  ['out', '−', 'Zoom out'],
+  ['reset', 'R', 'Reset camera'],
+];
+/** A preview camera button's side in CSS px: above the 36 px toolbar button, near a thumb's width. */
+export const PREVIEW_BUTTON_SIZE = 40;
+export const PREVIEW_BUTTON_GAP = 6;
+/** Space between the preview's bottom edge and its buttons, CSS px. */
+export const PREVIEW_BUTTONS_INSET = 4;
+
 export interface ModeButton {
   mode: ViewerMode;
   label: string;
@@ -272,6 +288,8 @@ export function toolbarCssVars(): Record<string, string> {
     '--tb-camera-size': px(CAMERA_BUTTON_SIZE),
     '--tb-camera-gap': px(CAMERA_BUTTON_GAP),
     '--tb-camera-right': px(CAMERA_BUTTONS_RIGHT),
+    '--tb-preview-size': px(PREVIEW_BUTTON_SIZE),
+    '--tb-preview-gap': px(PREVIEW_BUTTON_GAP),
     '--tb-selected': rgb(SELECTED_OUTLINE),
     '--tb-selected-width': px(SELECTED_OUTLINE_WIDTH),
     '--tb-fill': rgb(BUTTON_FILL),

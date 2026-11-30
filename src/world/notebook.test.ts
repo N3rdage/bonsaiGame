@@ -42,8 +42,12 @@ import { scoringNotes, styleNotes } from '../sim/grannyNotes';
 import { getStyle } from '../sim/styles';
 import { PANEL_INSET, panelClose, panelTitleY, rowY, type PanelModel } from './panels';
 import {
+  CHAR_PX,
   CONTENTS_PAGE,
+  EXAMPLE_ID_PREFIX,
+  NOTEBOOK_EXAMPLE_WRAP,
   NOTEBOOK_PANEL,
+  NOTEBOOK_PREVIEW,
   NOTEBOOK_WRAP,
   SECTION_ID_PREFIX,
   multiplierText,
@@ -52,6 +56,7 @@ import {
   notebookOpeningPage,
   notebookPages,
   notebookPanel,
+  notebookPreviewBox,
   notebookSections,
   seasonsPageParagraphs,
 } from './notebook';
@@ -67,7 +72,9 @@ const at = (step: number) => {
 };
 const texts = (m: PanelModel) => m.rows.filter((r) => r.id === '').map((r) => r.text);
 const enabled = (m: PanelModel) =>
-  m.rows.filter((r) => r.id !== '' && r.enabled !== false).map((r) => r.id);
+  m.rows
+    .filter((r) => r.id !== '' && r.enabled !== false && !r.id.startsWith(EXAMPLE_ID_PREFIX))
+    .map((r) => r.id);
 
 describe("Granny's notebook", () => {
   it('pages through the tutorial, Seasons, numbers, care, scoring and styles, with the finale only once done', () => {
@@ -341,7 +348,11 @@ describe("Granny's notebook", () => {
           const left = row.x ?? NaN;
           const right = left + row.text.length * GLYPH_W;
           expect(right).toBeLessThanOrEqual(box.x + box.w - PANEL_INSET);
-          if (row.id === '' || row.id.startsWith(SECTION_ID_PREFIX)) {
+          if (
+            row.id === '' ||
+            row.id.startsWith(SECTION_ID_PREFIX) ||
+            row.id.startsWith(EXAMPLE_ID_PREFIX)
+          ) {
             expect(row.y - above === 0 || row.y - above >= LINE_H).toBe(true);
             above = row.y;
           } else {
@@ -470,10 +481,88 @@ describe('notebook Scoring and Styles sections', () => {
     });
     const xs = new Set(blurbs.map((b) => b?.x));
     expect(xs.size).toBe(1);
-    const column = ((blurbs[0]?.x ?? NaN) - NOTEBOOK_PANEL.x - PANEL_INSET) / 6;
+    const column = ((blurbs[0]?.x ?? NaN) - NOTEBOOK_PANEL.x - PANEL_INSET) / CHAR_PX;
     for (const b of blurbs) {
       expect(column + (b?.text.length ?? NaN)).toBeLessThanOrEqual(NOTEBOOK_WRAP);
     }
+  });
+});
+
+describe('notebook example pages', () => {
+  const state = at(TUTORIAL_WATER);
+  const pages = notebookPages(TUTORIAL_WATER);
+  const examplePages = pages.flatMap((p, i) =>
+    'example' in p && p.example !== undefined ? [i] : [],
+  );
+  const box = NOTEBOOK_PANEL;
+  const footer = panelClose(box).y;
+  const chipId = (i: number) => `${EXAMPLE_ID_PREFIX}${String(i)}`;
+
+  it('puts the preview in the right of the box, under the title row and over the footer', () => {
+    const p = NOTEBOOK_PREVIEW;
+    expect(p.x).toBeGreaterThan(box.x + box.w / 2);
+    expect(p.x + p.w).toBeLessThanOrEqual(box.x + box.w - PANEL_INSET);
+    expect(p.y).toBeGreaterThan(rowY(box, 0) + LINE_H / 2);
+    expect(p.y + p.h).toBeLessThan(footer);
+    expect(p.h).toBeGreaterThan(p.w / 2);
+  });
+
+  it('keeps the preview clear of the footer taps when the box is fitted to larger targets', () => {
+    const fitted = { ...box, y: 10, h: 250 };
+    const p = notebookPreviewBox(fitted, 31);
+    expect(p.y).toBe(fitted.y + (NOTEBOOK_PREVIEW.y - box.y));
+    expect(p.y + p.h).toBeLessThanOrEqual(panelClose(fitted).y - 31 / 2);
+  });
+
+  it('wraps every example page to end left of the preview, with its text above the chips', () => {
+    expect(examplePages.length).toBeGreaterThan(0);
+    const chipY = footer - box.rowSpacing;
+    for (const page of examplePages) {
+      const rows = notebookPanel(state, page).rows.filter((r) => r.y > rowY(box, 0));
+      for (const row of rows) {
+        expect((row.x ?? 0) + row.text.length * CHAR_PX).toBeLessThan(NOTEBOOK_PREVIEW.x);
+      }
+      for (const row of rows.filter((r) => r.id === '')) {
+        expect(row.text.length).toBeLessThanOrEqual(NOTEBOOK_EXAMPLE_WRAP);
+        expect(row.y + box.rowSpacing).toBeLessThanOrEqual(chipY);
+      }
+    }
+  });
+
+  it('has one chip per example, the current one greyed, in a row clear of the footer', () => {
+    const chipY = footer - box.rowSpacing;
+    for (const page of examplePages) {
+      const header = notebookHeader(state, page);
+      const examples = styleNotes().find((s) => s.key === header.style)?.examples ?? [];
+      const model = notebookPanel(state, page);
+      const chips = model.rows.filter((r) => r.id.startsWith(EXAMPLE_ID_PREFIX));
+      expect(chips.map((c) => c.id)).toEqual(examples.map((_, i) => chipId(i)));
+      expect(chips.map((c) => c.text)).toEqual(
+        examples.map((e, i) => `${String(i + 1)} ${e.kind}`),
+      );
+      expect(chips.map((c) => c.enabled)).toEqual(examples.map((_, i) => i !== header.example));
+      expect(chips.every((c) => c.y === chipY)).toBe(true);
+      expect(new Set(chips.map((c) => c.x)).size).toBe(examples.length);
+      expect(chips.filter((c) => c.enabled !== false).map((c) => c.id)).not.toContain(
+        chipId(header.example ?? -1),
+      );
+    }
+  });
+
+  it('has no chips off the example pages', () => {
+    for (const page of [CONTENTS_PAGE, ...pages.keys()]) {
+      if (examplePages.includes(page)) continue;
+      const ids = notebookPanel(state, page).rows.map((r) => r.id);
+      expect(ids.some((id) => id.startsWith(EXAMPLE_ID_PREFIX))).toBe(false);
+    }
+  });
+
+  it('turns to the example a chip names, within the same style', () => {
+    const first = examplePages[0] ?? 0;
+    expect(notebookAction(state, first, chipId(2))).toBe(first + 2);
+    expect(notebookAction(state, first + 2, chipId(0))).toBe(first);
+    expect(notebookAction(state, first, chipId(9))).toBeUndefined();
+    expect(notebookAction(state, 0, chipId(0))).toBeUndefined();
   });
 });
 

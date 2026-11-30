@@ -39,6 +39,7 @@ import {
   pinchZoom,
   resetCamera,
   rotateCamera,
+  spinCamera,
   targetZForTree,
   zoomCamera,
   type OrbitCamera,
@@ -80,7 +81,13 @@ import { wireRemovalModel } from './modal';
 import { buildPotGeometry } from './potGeometry';
 import type { Rgb } from './potPalette';
 import { projectToScreen } from './projection';
-import { CAPTION_GAP, buildToolbarModel, type ToolbarModel, type ToolbarToggle } from './toolbar';
+import {
+  CAPTION_GAP,
+  buildToolbarModel,
+  type PreviewCameraAction,
+  type ToolbarModel,
+  type ToolbarToggle,
+} from './toolbar';
 import { buildTreeMesh } from './treeMesh';
 import { placeCamera } from './threeCamera';
 import {
@@ -94,6 +101,8 @@ import {
   toonRampBytes,
 } from './toon';
 import { isCloseKey } from '../world/closeKey';
+import type { CssRect } from '../world/resolution';
+import { PreviewCamera } from './PreviewCamera';
 import { ViewerModal } from './ViewerModal';
 import { ViewerToolbar } from './ViewerToolbar';
 
@@ -194,6 +203,13 @@ const MODE_KEYS: Partial<Record<string, ViewerMode>> = {
  * stands still while the player trains (the prototype's `global.game_paused`).
  * Everything else, tree included, is written by the training functions (they
  * consume wire and bump `tree.revision`).
+ *
+ * The preview mode (`openPreview`) draws a tree into the same canvas, placed
+ * and sized to a rectangle of the page: pot, tree, foliage and ground, orbited
+ * by a drag, a pinch, the wheel or the `PreviewCamera` buttons. It has no
+ * toolbar, hotspots, training, keys or game state, so it never pauses the game
+ * and never calls `onClose`; `isOpen` stays false. The full viewer and the
+ * preview exclude each other: opening one ends the other.
  */
 export class TreeViewer {
   onClose?: () => void;
@@ -303,6 +319,10 @@ export class TreeViewer {
     | { kind: 'pinch'; ids: readonly [number, number]; startPx: number; cam: OrbitCamera }
     | undefined;
   private opened = false;
+  /** Preview mode: drawn into `previewRect`, with no game state. Never true while `opened`. */
+  private previewing = false;
+  private previewRect: CssRect = { left: 0, top: 0, width: 1, height: 1 };
+  private readonly previewCamera: PreviewCamera;
   private destroyed = false;
 
   constructor(parent: HTMLElement) {
@@ -346,6 +366,9 @@ export class TreeViewer {
       this.setPendingWireRemoval(-1);
     };
 
+    this.previewCamera = new PreviewCamera(parent);
+    this.previewCamera.onAction = this.onPreviewCamera;
+
     this.camera.up.set(0, 0, 1);
     this.world.scale.set(1, -1, 1);
     this.scene.add(this.world);
@@ -378,6 +401,11 @@ export class TreeViewer {
     return this.opened;
   }
 
+  /** Whether a frame is wanted: the full viewer or the preview is showing. */
+  private get drawn(): boolean {
+    return this.opened || this.previewing;
+  }
+
   /**
    * Shows the tree with its foliage as it looks in `season`, reading the wire
    * stock and day from `state` and pausing it (`state.paused = true`, the
@@ -386,10 +414,70 @@ export class TreeViewer {
    */
   open(tree: BonsaiTree, season: Season, state: GameState): boolean {
     if (!this.ensureRenderer()) return false;
+    this.closePreview();
     this.opened = true;
     if (this.state) this.state.paused = false;
     this.state = state;
     state.paused = true;
+    this.show(tree, season);
+    this.canvas.classList.add('open');
+    this.hotspotLayer.classList.add('open');
+    this.resize();
+    this.requestRender();
+    return true;
+  }
+
+  /** Whether the preview is drawn; `isOpen` is false meanwhile. */
+  get previewOpen(): boolean {
+    return this.previewing;
+  }
+
+  /**
+   * Draws `tree` in `season` into `rect` (CSS px) at the default camera, with
+   * the camera buttons along the rect's bottom. Returns false and shows
+   * nothing while the full viewer is open or if WebGL is unavailable. Writes
+   * no game state.
+   */
+  openPreview(tree: BonsaiTree, season: Season, rect: CssRect): boolean {
+    if (this.opened || !this.ensureRenderer()) return false;
+    this.endGesture();
+    this.previewing = true;
+    this.previewRect = rect;
+    this.show(tree, season);
+    this.canvas.classList.add('preview');
+    this.applyPreviewRect();
+    this.requestRender();
+    return true;
+  }
+
+  /** Moves and resizes the preview to `rect`; nothing while it is closed. */
+  setPreviewRect(rect: CssRect): void {
+    if (!this.previewing) return;
+    this.previewRect = rect;
+    this.applyPreviewRect();
+    this.requestRender();
+  }
+
+  /** Hides the preview and its buttons and lets go of its meshes; nothing while it is closed. */
+  closePreview(): void {
+    if (!this.previewing) return;
+    this.previewing = false;
+    this.endGesture();
+    this.canvas.classList.remove('preview');
+    for (const edge of ['left', 'top', 'width', 'height']) this.canvas.style.removeProperty(edge);
+    this.previewCamera.hide();
+    this.disposeMeshes();
+  }
+
+  /** The preview's camera and frame count for the test hook; undefined while it is closed. */
+  previewSnapshot(): { yaw: number; pitch: number; distance: number; renders: number } | undefined {
+    if (!this.previewing) return undefined;
+    const { yaw, pitch, distance } = this.cam;
+    return { yaw, pitch, distance, renders: this.renders };
+  }
+
+  /** The pot, tree and foliage of `tree` in `season` at the default camera, in place of any shown. */
+  private show(tree: BonsaiTree, season: Season): void {
     this.potTier = tree.potTier;
     this.ground?.position.setZ(groundZ(tree.potTier));
     this.cam = {
@@ -405,16 +493,22 @@ export class TreeViewer {
     this.season = season;
     this.rebuildTreeMesh(tree);
     this.rebuildFoliageMesh(tree, season);
-    this.canvas.classList.add('open');
-    this.hotspotLayer.classList.add('open');
+  }
+
+  private applyPreviewRect(): void {
+    const { left, top, width, height } = this.previewRect;
+    const { style } = this.canvas;
+    style.left = `${String(left)}px`;
+    style.top = `${String(top)}px`;
+    style.width = `${String(width)}px`;
+    style.height = `${String(height)}px`;
+    this.previewCamera.place(this.previewRect);
     this.resize();
-    this.requestRender();
-    return true;
   }
 
   /** Changes the season shown; while open, the foliage is rebuilt before the next frame. */
   setSeason(season: Season): void {
-    if (!this.opened || season === this.season) return;
+    if (!this.drawn || season === this.season) return;
     this.season = season;
     this.requestRender();
   }
@@ -458,6 +552,7 @@ export class TreeViewer {
 
   destroy(): void {
     this.close();
+    this.closePreview();
     this.destroyed = true;
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('resize', this.onResize);
@@ -476,6 +571,7 @@ export class TreeViewer {
     this.canvas.remove();
     this.hotspotLayer.remove();
     this.toolbar.destroy();
+    this.previewCamera.destroy();
     this.modal.destroy();
   }
 
@@ -625,7 +721,7 @@ export class TreeViewer {
     this.backdrop.renderOrder = -2;
     this.scene.add(this.backdrop);
     this.texturesReady = true;
-    if (this.opened) this.requestRender();
+    if (this.drawn) this.requestRender();
   };
 
   private updateUi(change: Partial<ViewerUiState>): void {
@@ -688,7 +784,7 @@ export class TreeViewer {
     this.frame = requestAnimationFrame(() => {
       this.frame = undefined;
       this.wheelHandled = false;
-      if (!this.opened || !this.renderer) return;
+      if (!this.drawn || !this.renderer) return;
       if (this.tree && this.tree.revision !== this.builtRevision) this.rebuildTreeMesh(this.tree);
       const built = this.foliageBuilt;
       if (
@@ -725,8 +821,8 @@ export class TreeViewer {
 
   private resize(): void {
     if (!this.renderer) return;
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const width = this.previewing ? this.previewRect.width : window.innerWidth;
+    const height = this.previewing ? this.previewRect.height : window.innerHeight;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(width, height, false);
     // The ink width in clip units: 2 per viewport, so OUTLINE_WIDTH_PX CSS px whatever the pixel ratio.
@@ -738,7 +834,7 @@ export class TreeViewer {
   }
 
   private readonly onResize = (): void => {
-    if (!this.opened) return;
+    if (!this.drawn) return;
     this.resize();
     this.requestRender();
   };
@@ -768,7 +864,7 @@ export class TreeViewer {
       return;
     }
     // The top strip is the toolbar's: a press there never starts a drag (Step_0).
-    if (e.clientY <= uiStripHeight(this.ui.mode)) return;
+    if (!this.previewing && e.clientY <= uiStripHeight(this.ui.mode)) return;
     this.canvas.setPointerCapture(e.pointerId);
     this.pointers.set(e.pointerId, point);
     this.gesture = { kind: 'drag', pointerId: e.pointerId };
@@ -797,6 +893,13 @@ export class TreeViewer {
     if (e.deltaY === 0 || this.wheelHandled) return;
     this.wheelHandled = true;
     this.setCamera(zoomCamera(this.cam, e.deltaY > 0 ? 1 : -1));
+  };
+
+  private readonly onPreviewCamera = (action: PreviewCameraAction): void => {
+    if (action === 'reset') this.setCamera(resetCamera(this.cam));
+    else if (action === 'in' || action === 'out') {
+      this.setCamera(zoomCamera(this.cam, action === 'in' ? -1 : 1));
+    } else this.setCamera(spinCamera(this.cam, action === 'left' ? -1 : 1));
   };
 
   private readonly onToggle = (toggle: ToolbarToggle): void => {
