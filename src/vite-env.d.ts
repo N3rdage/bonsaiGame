@@ -244,6 +244,8 @@ interface BonsaiTestHook {
   };
   /** Both scenes: the last sound effect key the scene's SoundPlayer asked Phaser to play after the Sound gate, or ''. It does not prove audio came out (the e2e suite has no audio device). */
   readonly lastSound: string;
+  /** World only: the last 16 sound effect keys played after the Sound gate, footsteps left out, oldest first; it lets a test see a sound a later footstep has overwritten in `lastSound`. */
+  readonly recentSounds?: readonly string[];
   /** World only: the ambient loop the world's MusicPlayer is playing after the Music gate ('shed', 'garden', 'house' for the lounge, hallway and study, 'viewer' while the 3D viewer is open), or '' with Music off; absent on the title, which plays no music. Like `lastSound`, it does not prove audio came out. */
   readonly track?: string;
   /** World only: whether the world's MusicPlayer holds its loops paused (the game paused under the rotate prompt, or the page hidden); absent on the title. */
