@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
-import { bootWorld, collectErrors, expect, hook, test, toTitle } from './drive';
+import { bootWorld, collectErrors, expect, test, toTitle } from './drive';
 
 // The canvas backing is sized to the device px of its fitted display and the
-// scene camera is zoomed to fill it with the logical 480x270 world
+// UI is drawn at that scale over the logical 480x270 layout
 // (src/world/resolution.ts), so text renders at native resolution.
 
 interface Canvas {
@@ -30,12 +30,11 @@ async function canvas(page: Page): Promise<Canvas> {
   });
 }
 
-/** The backing covers the displayed box in device px, and the hook's zoom fills it. */
+/** The backing covers the displayed box in device px. */
 async function expectFitted(page: Page): Promise<Canvas> {
   const c = await canvas(page);
   expect(Math.abs(c.width - c.cssWidth * c.dpr)).toBeLessThanOrEqual(1);
   expect(Math.abs(c.height - c.cssHeight * c.dpr)).toBeLessThanOrEqual(1);
-  expect((await hook(page)).zoom).toBeCloseTo(c.width / 480, 6);
   return c;
 }
 
@@ -54,7 +53,6 @@ test.describe('resolution', () => {
     const errors = collectErrors(page);
     await toTitle(page);
     const c = await expectFitted(page);
-    expect((await hook(page)).zoom).toBeGreaterThan(1);
     expect(c.width).toBeGreaterThan(480);
     expect(errors).toEqual([]);
   });
@@ -70,13 +68,13 @@ test.describe('resolution', () => {
     page,
   }) => {
     const dpr = await expectWindow(page, 1920, 1080);
-    expect((await hook(page)).zoom).toBeCloseTo(4 * dpr, 2);
+    expect((await canvas(page)).width / 480).toBeCloseTo(4 * dpr, 2);
   });
 
   test('a 1280x720 window renders 8/3 device px per logical px at a ratio of 1', async ({
     page,
   }) => {
     const dpr = await expectWindow(page, 1280, 720);
-    expect((await hook(page)).zoom).toBeCloseTo((8 / 3) * dpr, 2);
+    expect((await canvas(page)).width / 480).toBeCloseTo((8 / 3) * dpr, 2);
   });
 });

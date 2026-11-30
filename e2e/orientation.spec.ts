@@ -22,11 +22,11 @@ async function canvasBox(page: Page): Promise<{ width: number; height: number }>
   return { width: box?.width ?? 0, height: box?.height ?? 0 };
 }
 
-/** The canvas backing in device px and the zoom the world's camera reports. */
-async function backing(page: Page): Promise<{ width: number; height: number; zoom: number }> {
+/** The canvas backing in device px. */
+async function backing(page: Page): Promise<{ width: number; height: number }> {
   return page.evaluate(() => {
     const c = document.querySelector<HTMLCanvasElement>('#game canvas');
-    return { width: c?.width ?? 0, height: c?.height ?? 0, zoom: window.__bonsai?.zoom ?? 0 };
+    return { width: c?.width ?? 0, height: c?.height ?? 0 };
   });
 }
 
@@ -78,13 +78,13 @@ test.describe('desktop window resize', () => {
     expect(portrait.width).toBeCloseTo(PORTRAIT.width, 0);
     expect(portrait.height).toBeCloseTo((PORTRAIT.width * 9) / 16, 0);
     // The backing follows the device px of the fitted display (never below
-    // 480x270), the camera zoom with it.
+    // 480x270).
     const dpr = await page.evaluate(() => window.devicePixelRatio);
     const expectBacking = async (view: { width: number; height: number }): Promise<void> => {
       const scale = Math.max(1, Math.min((view.width * dpr) / 480, (view.height * dpr) / 270));
       const width = Math.round(480 * scale);
       const height = Math.round(270 * scale);
-      await expect.poll(() => backing(page)).toEqual({ width, height, zoom: width / 480 });
+      await expect.poll(() => backing(page)).toEqual({ width, height });
     };
     await expectBacking(PORTRAIT);
 
