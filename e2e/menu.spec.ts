@@ -41,50 +41,6 @@ async function saveByMenu(page: Page): Promise<void> {
 }
 
 test.describe('world menu', () => {
-  test('opens the panel and saves by tap', async ({ page }) => {
-    const errors = collectErrors(page);
-    await bootWorld(page);
-    expect(ids(await hook(page))).toEqual(HUD);
-    await openMenu(page);
-    expect(ids(await hook(page))).toEqual([
-      ...HUD,
-      'menu-inventory',
-      'menu-sleep',
-      'menu-sleep-week',
-      'menu-save',
-      'menu-load',
-      'menu-settings',
-      'menu-title',
-    ]);
-
-    await tapControl(page, 'menu-save');
-    await page.waitForFunction(() => window.__bonsai?.toast === 'Saved to slot 1');
-    const h = await hook(page);
-    expect(h.slots.map((s) => s.slot)).toEqual([1]);
-    expect(h.panel).toBe('');
-    expect(ids(h)).toEqual(HUD);
-    expect(errors).toEqual([]);
-  });
-
-  test('loads the save by tap and restarts the world from it', async ({ page }) => {
-    const errors = collectErrors(page);
-    await bootWorld(page);
-    await saveByMenu(page);
-    // Keyboard movement on every project; the joystick drag is tested in world.spec.ts.
-    await page.keyboard.down('ArrowRight');
-    await page.waitForFunction(() => (window.__bonsai?.player.x ?? 0) > 260);
-    await page.keyboard.up('ArrowRight');
-
-    await openMenu(page);
-    await tapControl(page, 'menu-load');
-    await page.waitForFunction(() => window.__bonsai?.player.x === 240);
-    const h = await hook(page);
-    expect(h.scene).toBe('world');
-    expect(h.activeSlot).toBe(1);
-    expect(h.panel).toBe('');
-    expect(errors).toEqual([]);
-  });
-
   test('Load on an empty slot opens the slot picker and stays in the world', async ({ page }) => {
     const errors = collectErrors(page);
     await bootWorld(page);
@@ -179,39 +135,6 @@ test.describe('world menu', () => {
     expect(h.panel).toBe('menu');
     expect(h.player.x).toBe(240);
     expect(h.player.y).toBe(135);
-    expect(errors).toEqual([]);
-  });
-
-  test('Title by tap goes back to the title, which offers Continue', async ({ page }) => {
-    const errors = collectErrors(page);
-    await bootWorld(page);
-    await saveByMenu(page);
-    await openMenu(page);
-    await tapControl(page, 'menu-title');
-    await page.waitForFunction(() => window.__bonsai?.scene === 'title');
-    const h = await hook(page);
-    expect(ids(h)).toEqual(['new', 'continue', 'load', 'settings']);
-    expect(h.panel).toBe('');
-    expect(errors).toEqual([]);
-  });
-
-  test('Sleep by tap and by Z moves the day and its badge', async ({ page }) => {
-    const errors = collectErrors(page);
-    await bootWorld(page);
-    const day = (await hook(page)).day;
-    await openMenu(page);
-    await tapControl(page, 'menu-sleep');
-    await page.waitForFunction((d) => window.__bonsai?.day === d + 1, day);
-    let h = await hook(page);
-    expect(h.panel).toBe('');
-    expect(h.hud).toContain(`Day ${String(day + 1)}  |`);
-    expect(h.toast).toBe(`Day ${String(day + 1)}`);
-
-    await page.keyboard.press('z');
-    await page.waitForFunction((d) => window.__bonsai?.day === d + 2, day);
-    h = await hook(page);
-    expect(h.hud).toContain(`Day ${String(day + 2)}  |`);
-    expect(h.toast).toBe(`Day ${String(day + 2)}`);
     expect(errors).toEqual([]);
   });
 

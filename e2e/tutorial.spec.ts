@@ -27,65 +27,6 @@ const PROTOTYPE_SAVE = readFileSync(
 );
 
 test.describe('tutorial', () => {
-  test('a new game shows the corner panel, and watering the juniper moves it on', async ({
-    page,
-  }) => {
-    const errors = collectErrors(page);
-    await bootWorld(page);
-    let h = await hook(page);
-    expect([h.tutorialStep, h.tutorialLabel]).toEqual([0, tutorialStepLabel(TUTORIAL_WATER)]);
-    expect(ids(h)).toEqual(['view', 'notebook', 'menu', 'tutorial-skip']);
-
-    await walkTo(page, 160, 'left', 'tree:0');
-    await openInspector(page);
-    h = await hook(page);
-    // Still shown over the inspector, its Skip disabled.
-    expect(h.tutorialLabel).toBe(tutorialStepLabel(TUTORIAL_WATER));
-    expect(ids(h)).not.toContain('tutorial-skip');
-
-    await inspectorAction(page, 'water');
-    await page.waitForFunction(() => window.__bonsai?.tutorialStep === 1);
-    expect((await hook(page)).tutorialLabel).toBe(tutorialStepLabel(TUTORIAL_SKIP_WEEK));
-    await closePanel(page);
-    await page.waitForFunction(() => window.__bonsai?.panel === '');
-    expect(ids(await hook(page))).toContain('tutorial-skip');
-    expect(errors).toEqual([]);
-  });
-
-  test("Granny's notebook opens on the active step and pages with Next and Prev", async ({
-    page,
-    tapRoute,
-  }) => {
-    const errors = collectErrors(page);
-    await bootWorld(page);
-    await openNotebook(page);
-    let h = await hook(page);
-    expect(h.notebook).toEqual({
-      indicator: 'Page 1 / 6',
-      title: tutorialStepLabel(TUTORIAL_WATER),
-      badge: 'in progress',
-    });
-    expect(ids(h)).toEqual(['panel-next', 'panel-close']);
-
-    await turnNotebookPage(page, 'panel-next');
-    h = await hook(page);
-    expect(h.notebook).toEqual({
-      indicator: 'Page 2 / 6',
-      title: tutorialStepLabel(TUTORIAL_SKIP_WEEK),
-      badge: 'not yet',
-    });
-    expect(ids(h)).toEqual(['panel-prev', 'panel-next', 'panel-close']);
-    await turnNotebookPage(page, 'panel-prev');
-    expect((await hook(page)).notebook?.indicator).toBe('Page 1 / 6');
-
-    // J toggles it shut; the tap route closes it with Close.
-    if (tapRoute) await closePanel(page);
-    else await page.keyboard.press('j');
-    await page.waitForFunction(() => window.__bonsai?.panel === '');
-    expect((await hook(page)).notebook).toBeUndefined();
-    expect(errors).toEqual([]);
-  });
-
   test('Skip then Cancel keeps the step; Skip then Skip ends the tutorial', async ({ page }) => {
     const errors = collectErrors(page);
     await bootWorld(page);

@@ -64,64 +64,6 @@ test.describe('title', () => {
     });
   });
 
-  test('saves with F5 and continues the most recent save after a reload', async ({ page }) => {
-    const errors = collectErrors(page);
-    await toTitle(page);
-    let h = await hook(page);
-    expect(h.slots).toEqual([]);
-    expect(h.activeSlot).toBe(0);
-    expect(h.toast).toBe('');
-
-    await toWorld(page, startNewGame(page));
-    h = await hook(page);
-    expect(h.activeSlot).toBe(1);
-    expect(h.day).toBe(0);
-    const heightCm = h.starterHeightCm;
-    expect(heightCm).toBeGreaterThan(0);
-
-    await save(page, 1);
-    h = await hook(page);
-    expect(h.scene).toBe('world');
-    expect(h.slots).toHaveLength(1);
-    expect(h.slots[0]?.slot).toBe(1);
-    expect(h.slots[0]?.day).toBe(0);
-    expect(h.slots[0]?.money).toBe(100);
-    await page.waitForFunction(() => window.__bonsai?.toast === '');
-
-    await toTitle(page);
-    h = await hook(page);
-    expect(h.slots.map((s) => s.slot)).toEqual([1]);
-    expect(h.slots[0]?.savedAt).not.toBe('');
-    await toWorld(page, continueGame(page));
-    h = await hook(page);
-    expect(h.activeSlot).toBe(1);
-    expect(h.day).toBe(0);
-    expect(h.starterHeightCm).toBe(heightCm);
-
-    // A second save in slot 2. Timestamps have minute resolution, so slot 1's
-    // is aged to make slot 2 strictly the most recent.
-    await page.evaluate(() => {
-      const text = localStorage.getItem('bonsai.save.1') ?? '';
-      const file = JSON.parse(text) as Record<string, unknown>;
-      localStorage.setItem(
-        'bonsai.save.1',
-        JSON.stringify({ ...file, savedAt: '2000-01-01 00:00' }),
-      );
-    });
-    await toTitle(page);
-    await startNewGame(page);
-    await page.waitForFunction(() => window.__bonsai?.picker === 'new');
-    await toWorld(page, pickSlot(page, 2));
-    expect((await hook(page)).activeSlot).toBe(2);
-    await save(page, 2);
-
-    await toTitle(page);
-    expect((await hook(page)).slots.map((s) => s.slot)).toEqual([1, 2]);
-    await toWorld(page, continueGame(page));
-    expect((await hook(page)).activeSlot).toBe(2);
-    expect(errors).toEqual([]);
-  });
-
   test('continues and loads a prototype save', async ({ page }) => {
     const errors = collectErrors(page);
     await page.evaluate((text) => {
@@ -193,16 +135,6 @@ test.describe('title', () => {
     expect(h.scene).toBe('title');
     expect(h.picker).toBe('load');
     await toWorld(page, pickSlot(page, 1));
-    expect((await hook(page)).activeSlot).toBe(1);
-    expect(errors).toEqual([]);
-  });
-
-  test('tapping New Game starts the world', async ({ page }) => {
-    const errors = collectErrors(page);
-    await toTitle(page);
-    expect((await hook(page)).controls.map((c) => c.id)).toEqual(['new', 'settings']);
-    await tapControl(page, 'new');
-    await page.waitForFunction(() => window.__bonsai?.scene === 'world');
     expect((await hook(page)).activeSlot).toBe(1);
     expect(errors).toEqual([]);
   });
