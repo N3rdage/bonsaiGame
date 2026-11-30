@@ -453,9 +453,9 @@ describe('lounge room', () => {
       { x: 96, y: 64, w: 16, h: 16 },
       { x: 112, y: 98, w: 28, h: 60 },
       { x: 146, y: 112, w: 20, h: 32 },
-      { x: 276, y: 112, w: 24, h: 24 },
+      { x: 186, y: 112, w: 24, h: 24 },
       { x: 258, y: 64, w: 28, h: 12 },
-      { x: 281, y: 140, w: 14, h: 14 },
+      { x: 114, y: 162, w: 14, h: 14 },
       { x: 294, y: 64, w: 20, h: 16 },
       { x: 336, y: 188, w: 96, h: 20 },
       { x: 412, y: 128, w: 20, h: 60 },
@@ -602,7 +602,7 @@ describe('lounge room', () => {
     ).toEqual([
       ['spr_sofa', 112, 98, 28, 60, true, true],
       ['spr_coffee_table', 146, 112, 20, 32, true, true],
-      ['spr_armchair', 276, 112, 24, 24, true, true],
+      ['spr_armchair', 186, 112, 24, 24, true, true],
     ]);
     const floor = insideWalls(LOUNGE_ROOM);
     for (const piece of seating) {
@@ -629,7 +629,7 @@ describe('lounge room', () => {
       ]),
     ).toEqual([
       ['spr_bookcase', 258, 64, 28, 12, true, true, 38],
-      ['spr_floor_lamp', 281, 140, 14, 14, true, true, 32],
+      ['spr_floor_lamp', 114, 162, 14, 14, true, true, 32],
       ['spr_potted_plant', 294, 64, 20, 16, true, true, 24],
     ]);
     const floor = insideWalls(LOUNGE_ROOM);
@@ -645,9 +645,23 @@ describe('lounge room', () => {
     // the column x 232..248 a walk up to the mantel takes is clear of every piece.
     expect(BOOKCASE.x).toBeGreaterThanOrEqual(256);
     expect(BOOKCASE.x + BOOKCASE.w).toBeLessThanOrEqual(288);
-    for (const piece of dressing) expect(piece.x).toBeGreaterThan(248);
+    for (const piece of [...dressing, SOFA, COFFEE_TABLE, ARMCHAIR]) {
+      expect(piece.x + piece.w <= 232 || piece.x >= 248, piece.sheet.key).toBe(true);
+    }
     // The east window's pane is x 288..320, the plant stands before it, solid, centred on it.
     expect(POTTED_PLANT.x + POTTED_PLANT.w / 2).toBe(304);
+  });
+
+  it('leaves the floor between the mantel column and the hallway block free of solid pieces', () => {
+    const walk = { x: 250, y: 88, w: 86, h: 120 };
+    for (const f of LOUNGE_ROOM.furniture.filter((piece) => piece.solid)) {
+      const apart =
+        f.x >= walk.x + walk.w ||
+        f.x + f.w <= walk.x ||
+        f.y >= walk.y + walk.h ||
+        f.y + f.h <= walk.y;
+      expect(apart, f.sheet.key).toBe(true);
+    }
   });
 
   it('keeps every door landing, display spot and the kitchen in reach of the start with the furniture in', () => {

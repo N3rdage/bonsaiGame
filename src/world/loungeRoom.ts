@@ -12,10 +12,11 @@
  * the block's west face on to the hallway, and a fireplace and a side table
  * against the top wall carrying the two display
  * spots that were the shed's pedestals (saves from before version 4 move the
- * shed's displayed trees onto them). A sofa, a coffee table and an armchair
- * seat the middle of the room, clear of both doors' walks to the spots; a tall
- * bookcase stands against the top wall beside the fireplace, a floor lamp by the
- * armchair and a potted plant before the east window.
+ * shed's displayed trees onto them). A sofa, a coffee table, an armchair and a
+ * floor lamp make one group in the west of the room, clear of both doors' walks
+ * to the spots and of the floor between the mantel and the hallway door; a tall
+ * bookcase stands against the top wall beside the fireplace and a potted plant
+ * before the east window.
  */
 
 import { SHEETS } from './assets';
@@ -148,13 +149,13 @@ export const COFFEE_TABLE: Furniture = {
 
 /**
  * The armchair, 0.75 x 0.75 x 0.9 m (24 px square), its back to the east and
- * turned toward the fire, x 276..300 and y 112..136: east of the mantel
- * column and 18 px short of the hallway door's landing (x 318), below the row
- * y 96 that landing's walk to the side table takes west.
+ * turned west toward the coffee table, x 186..210 and y 112..136: 20 px from
+ * the table, west of the mantel column x 232..248, and below the row y 96 that
+ * the hallway landing's walk to the side table takes west.
  */
 export const ARMCHAIR: Furniture = {
   sheet: SHEETS.armchair,
-  x: 276,
+  x: 186,
   y: 112,
   w: 24,
   h: 24,
@@ -182,13 +183,13 @@ export const BOOKCASE: Furniture = {
 
 /**
  * A floor lamp, 0.4375 m square and 1.5 m tall (14 px, 32 tall), beside the
- * armchair's south end, x 281..295 and y 140..154: below the armchair (y 112..136)
- * and clear of the walk from the hallway's landing down to the kitchen.
+ * sofa's south end, x 114..128 and y 162..176: 2 px off the west lane x 96..112,
+ * below the sofa (to y 158) and clear of the floor-tree spots on y 160.
  */
 export const FLOOR_LAMP: Furniture = {
   sheet: SHEETS.floorLamp,
-  x: 281,
-  y: 140,
+  x: 114,
+  y: 162,
   w: 14,
   h: 14,
   solid: true,
