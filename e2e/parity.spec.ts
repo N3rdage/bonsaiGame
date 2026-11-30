@@ -31,6 +31,7 @@ import {
   walkToColumn,
   walkToRow,
 } from './drive';
+import { explore, exploreSeed } from './explore';
 import {
   bicycleToLounge,
   gardenToShed,
@@ -469,6 +470,49 @@ test.describe('the playthrough', () => {
       expect(loaded.treeLocations, 'trees after Load').toEqual(first.treeLocations);
       expect(loaded.money, 'money after Load').toBe(first.money);
       expect(loaded.day, 'day after Load').toBe(first.day);
+    });
+
+    // The exploratory tail: four seeded random actions from wherever the
+    // run has reached (walks, panels opened and closed, whatever is in reach
+    // tried), asserting only that nothing broke. The seed is in the step's name
+    // and the report; `PLAYTHROUGH_SEED=<seed>` replays it. Keep it the last
+    // step: a feature's step splices in above it.
+    // Leaves: the first game continued in slot 1 after a reload, in the shed.
+    const seed = exploreSeed();
+    await test.step(`explore at random (seed ${String(seed)}), then save, reload and Continue`, async () => {
+      test.info().annotations.push({ type: 'seed', description: String(seed) });
+      if (process.env.CI) process.stdout.write(`[explore] seed=${String(seed)}\n`);
+      await explore(page, seed, 4);
+      expect(errors, `no page or console errors exploring with seed ${String(seed)}`).toEqual([]);
+      await saveGame(page);
+      await until(
+        page,
+        "the 'Saved to slot 1' toast",
+        () => window.__bonsai?.toast === 'Saved to slot 1',
+      );
+      const saved = await hook(page);
+      await page.reload();
+      await until(page, 'the title after the reload', () => window.__bonsai?.scene === 'title');
+      await continueGame(page);
+      await until(
+        page,
+        'the explored game continued',
+        () =>
+          window.__bonsai?.ready === true &&
+          window.__bonsai.scene === 'world' &&
+          window.__bonsai.activeSlot === 1,
+      );
+      const loaded = await hook(page);
+      expect(loaded.treeLocations, `trees after exploring (seed ${String(seed)})`).toEqual(
+        saved.treeLocations,
+      );
+      expect(loaded.inventory, `inventory after exploring (seed ${String(seed)})`).toEqual(
+        saved.inventory,
+      );
+      expect(
+        [loaded.money, loaded.day],
+        `money and day after exploring (seed ${String(seed)})`,
+      ).toEqual([saved.money, saved.day]);
     });
 
     expect(errors, 'no page or console errors during the playthrough').toEqual([]);
