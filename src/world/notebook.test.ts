@@ -460,13 +460,19 @@ describe('notebook Scoring and Styles sections', () => {
     expect(rowY(box, sections.length + 1) + box.rowSpacing).toBeLessThanOrEqual(panelClose(box).y);
   });
 
-  it('folds a section blurb onto its contents line when it fits the wrap', () => {
+  it('shows every section blurb on its contents line, in one column inside the wrap', () => {
     const rows = notebookPanel(state, CONTENTS_PAGE).rows;
-    for (const s of notebookSections(TUTORIAL_WATER)) {
+    const blurbs = notebookSections(TUTORIAL_WATER).map((s) => {
       const row = rows.find((r) => r.id === `${SECTION_ID_PREFIX}${s.key}`);
       const blurb = rows.find((r) => r.text === s.blurb);
       expect(blurb?.y).toBe(row?.y);
-      expect((row?.text.length ?? NaN) + s.blurb.length).toBeLessThanOrEqual(NOTEBOOK_WRAP);
+      return blurb;
+    });
+    const xs = new Set(blurbs.map((b) => b?.x));
+    expect(xs.size).toBe(1);
+    const column = ((blurbs[0]?.x ?? NaN) - NOTEBOOK_PANEL.x - PANEL_INSET) / 6;
+    for (const b of blurbs) {
+      expect(column + (b?.text.length ?? NaN)).toBeLessThanOrEqual(NOTEBOOK_WRAP);
     }
   });
 });

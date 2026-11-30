@@ -71,7 +71,11 @@ export const CONTENTS_PAGE = -1;
 const CONTENTS_TITLE = 'Contents';
 /** Id prefix of a contents row; the section key follows. */
 export const SECTION_ID_PREFIX = 'notebook-section-';
-/** Pixels a character takes at the layouts' 6 px a character, where a blurb sits after its row. */
+/**
+ * Pixels a character takes at the layouts' 6 px a character. The contents
+ * page's blurbs share one column after the longest row; a blurb that would
+ * pass the wrap from there is left out.
+ */
 const CHAR_PX = 6;
 const BLURB_GAP = 2;
 const BLURB_COLOR = PANEL_STYLE.soft;
@@ -120,7 +124,7 @@ const SECTIONS: readonly SectionDef[] = [
   {
     key: 'seasons',
     title: 'Seasons',
-    blurb: 'How the year turns and what each season allows.',
+    blurb: 'The year, and what each season allows.',
     pages: () => notesPages('seasons', [{ title: 'Seasons', paragraphs: seasonsPageParagraphs() }]),
   },
   {
@@ -144,7 +148,7 @@ const SECTIONS: readonly SectionDef[] = [
   {
     key: 'styles',
     title: 'Styles',
-    blurb: 'What each style wants, with good and bad trees.',
+    blurb: 'Each style, with good and bad trees.',
     pages: () => stylesPages(),
   },
 ];
@@ -389,11 +393,20 @@ export function notebookPanel(
 
   let content: PanelRow[] = [];
   if (page === CONTENTS_PAGE) {
-    notebookSections(state.tutorialStep).forEach((s, i) => {
-      const text = `${s.title} - page ${String(s.first + 1)}`;
-      content.push({ text, id: `${SECTION_ID_PREFIX}${s.key}`, x: left, y: rowY(box, 1 + i) });
-      if (text.length + BLURB_GAP + s.blurb.length <= NOTEBOOK_WRAP) {
-        content.push(line(1 + i, s.blurb, BLURB_COLOR, left + (text.length + BLURB_GAP) * CHAR_PX));
+    const sections = notebookSections(state.tutorialStep).map((s) => ({
+      ...s,
+      text: `${s.title} - page ${String(s.first + 1)}`,
+    }));
+    const column = Math.max(...sections.map((s) => s.text.length)) + BLURB_GAP;
+    sections.forEach((s, i) => {
+      content.push({
+        text: s.text,
+        id: `${SECTION_ID_PREFIX}${s.key}`,
+        x: left,
+        y: rowY(box, 1 + i),
+      });
+      if (column + s.blurb.length <= NOTEBOOK_WRAP) {
+        content.push(line(1 + i, s.blurb, BLURB_COLOR, left + column * CHAR_PX));
       }
     });
   } else if (current !== undefined && !('step' in current)) {
