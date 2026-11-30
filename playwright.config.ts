@@ -23,14 +23,14 @@ if (!Number.isInteger(port) || port <= 0) {
 }
 
 // E2E_BASE_URL points a run at a site that is already being served: the release workflow
-// sets it to the staging deployment, so its playthrough goes through the real host. With it
+// sets it to the staging deployment, so its quick checks go through the real host. With it
 // set, no preview server is started here, E2E_PORT is not used, and every test is recorded
 // on video, so a release can be watched afterwards.
 const external = process.env.E2E_BASE_URL;
 const served = external !== undefined && external !== '';
 const baseURL = served ? external : `http://localhost:${String(port)}`;
 
-// The playthrough, in its own project (see `projects`).
+// The long run-through of the whole game, in its own project (see `projects`).
 const PARITY = /parity\.spec\.ts$/;
 // The rotate prompt's tests, the only ones a phone held in portrait can run.
 const ORIENTATION = /orientation\.spec\.ts$/;
@@ -45,7 +45,7 @@ export default defineConfig<RouteOptions>({
   // state and pixels, and a tighter limit only makes them flakier. Each is set
   // several times above the slowest honest CI run (walks are frame-paced, so a
   // starved runner stretches a long test), and no test sets its own; the
-  // playthrough's project has a longer one, since it is one game played as a
+  // run-through's project has a longer one, since it is one game played as a
   // single test that takes minutes on an honest run. Two waits
   // inside tests do: the sleep test's 100 s poll for the night's toast to clear
   // (e2e/world3d.spec.ts), and throughDoor's 500 ms look for a walk that already
@@ -88,7 +88,7 @@ export default defineConfig<RouteOptions>({
       testMatch: ORIENTATION,
     },
     { name: 's22-landscape', use: { ...s22Ultra(824, 384), tapRoute: true }, testIgnore: PARITY },
-    // The playthrough, one game in one long test, by touch in landscape, after
+    // The run-through, one game in one long test, by touch in landscape, after
     // the four projects above have finished: run beside them its 3D render on
     // software GL starves the other worker's walks past their timeouts.
     {
