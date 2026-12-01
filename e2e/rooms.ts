@@ -184,7 +184,7 @@ const STUDY_DOOR_ROW = 96;
  * body at x 171.75, 19.75 px east of the door (152, 96), and the door is in
  * reach within 23 px (INTERACT_RANGE 20 plus DOOR_SLACK 3), so only rows
  * within 11.8 px of the door's row qualify: y 84.2 to 107.8. The desk (y 64 to
- * 80) keeps the body at y 90.86 or below. A row leg stops up to 6.25 px past
+ * 80) keeps the body at y 90.86 or more. A row leg stops up to 6.25 px past
  * its row (see `leg`), so row 99 keeps a stop from above at y 105.25 or less
  * and a stop from below at y 92.75 or more, both inside the band and clear of
  * the desk.
