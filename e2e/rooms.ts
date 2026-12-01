@@ -6,6 +6,7 @@ import {
   holdUntilNear,
   hook,
   playerPx,
+  waitFor,
   interact,
   walkTo,
   walkToColumn,
@@ -75,8 +76,9 @@ import {
 // garden's landing row and down into its south band (y 207.5), 8.5 px above
 // its door or gate; from the passage's landing up into its north fence
 // (y 16.5), 8.5 px below the gate. As walkTo legs: in the lounge up to the
-// hallway door's row y 96 and east to the block's face; in the study up to the
-// row y 96 and west to the left wall, and down to the row y 200 and along to
+// hallway door's row y 96 and east to the block's face; in the study to the
+// hallway door's row y 96 (3D: y 99, skipped near it) and west to the left
+// wall, and down to the row y 200 and along to
 // the glass doors; from the lounge's hallway landing down to the row y 200
 // and along the bottom wall to the shed door; from the passage's landing down
 // the passage and along the notch under the house's face to the study door.
@@ -106,7 +108,7 @@ export async function throughDoor(page: Page, room: string): Promise<Crossing> {
           () => false,
         )));
   if (!walked) await interact(page);
-  await page.waitForFunction((r) => window.__bonsai?.room === r, room);
+  await waitFor(page, `the ${room} room`, (r) => window.__bonsai?.room === r, room);
   return { from, to: await hook(page) };
 }
 
@@ -119,7 +121,12 @@ async function intoDoorway(
   const from = await hook(page);
   await page.keyboard.down(arrow);
   try {
-    await page.waitForFunction((r) => window.__bonsai?.room === r, room);
+    await waitFor(
+      page,
+      `the ${room} room through the doorway holding ${arrow}`,
+      (r) => window.__bonsai?.room === r,
+      room,
+    );
   } finally {
     await page.keyboard.up(arrow);
   }
@@ -172,14 +179,36 @@ export async function hallwayToStudy(page: Page): Promise<Crossing> {
 const STUDY_DOOR_ROW = 96;
 
 /**
+ * The row the 3D body aims at before walking west to the study's hallway door:
+ * the middle of the band the door is in reach from. The left wall stops the
+ * body at x 171.75, 19.75 px east of the door (152, 96), and the door is in
+ * reach within 23 px (INTERACT_RANGE 20 plus DOOR_SLACK 3), so only rows
+ * within 11.8 px of the door's row qualify: y 84.2 to 107.8. The desk (y 64 to
+ * 80) keeps the body at y 90.86 or more. A row leg stops up to 6.25 px past
+ * its row (see `leg`), so row 99 keeps a stop from above at y 105.25 or less
+ * and a stop from below at y 92.75 or more, both inside the band and clear of
+ * the desk.
+ */
+const STUDY_DOOR_BAND_ROW = 99;
+/** A 3D body this close to STUDY_DOOR_BAND_ROW is well inside the band and walks west as it is. */
+const STUDY_DOOR_BAND_SLACK = 5;
+
+/**
  * From a study landing, the hallway door's (178, 96) or the glass doors'
- * (232, 190): a walkTo leg up to STUDY_DOOR_ROW if below it, then west until
- * the door is in reach, the left wall stopping the leg at x 160.75 however
- * late, and into the hallway.
+ * (232, 190): a walkTo leg to the door's row (STUDY_DOOR_ROW, or in the 3D
+ * world STUDY_DOOR_BAND_ROW, skipped when the body already stands within
+ * STUDY_DOOR_BAND_SLACK of it), then west until the door is in reach, the left
+ * wall stopping the leg at x 160.75 (3D: 171.75) however late, and into the
+ * hallway.
  */
 export async function studyToHallway(page: Page): Promise<Crossing> {
-  // The 3D body must clear the desk's south edge (y 80) by its half-extent, so the up leg aims lower.
-  await walkTo(page, STUDY_DOOR_ROW + (await bodyHalf(page)), 'left', 'door_hallway');
+  if ((await bodyHalf(page)) > 0) {
+    const { y } = await playerPx(page);
+    const inBand = Math.abs(y - STUDY_DOOR_BAND_ROW) <= STUDY_DOOR_BAND_SLACK;
+    await walkTo(page, inBand ? y : STUDY_DOOR_BAND_ROW, 'left', 'door_hallway');
+  } else {
+    await walkTo(page, STUDY_DOOR_ROW, 'left', 'door_hallway');
+  }
   return throughDoor(page, 'hallway');
 }
 
@@ -463,7 +492,7 @@ export async function openShop(page: Page): Promise<void> {
   await shedToFront(page);
   await walkTo(page, 190, 'left', 'shop_bicycle');
   await interact(page);
-  await page.waitForFunction(() => window.__bonsai?.panel === 'shop');
+  await waitFor(page, "the 'shop' panel", () => window.__bonsai?.panel === 'shop');
 }
 
 /**
