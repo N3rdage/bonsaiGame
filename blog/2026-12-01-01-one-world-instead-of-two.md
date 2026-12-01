@@ -33,11 +33,11 @@ The part that mattered most was the list of what the 3D world quietly depended o
 
 [PR #386](https://github.com/N3rdage/bonsaiGame/pull/386) came before the drawing code went, and it held the real lesson. The scene logic lived inside the 2D drawing methods. It covered what E could reach, the carry line, the placement ghost and the prompt. I pulled that logic into its own methods and a small pure module. Only then could the drawing be deleted without losing behaviour. The 2D draw code had been doing game logic too.
 
-[PR #387](https://github.com/N3rdage/bonsaiGame/pull/387) deleted the 2D room drawing from `WorldScene`, along with two modules only it used. The file went from 2,469 lines to about 1,900. [PR #388](https://github.com/N3rdage/bonsaiGame/pull/388) removed the 2D-only exports and the test-hook fields that existed for them.
+[PR #387](https://github.com/N3rdage/bonsaiGame/pull/387) deleted the 2D room drawing from `WorldScene`, along with two modules only it used. The file went from 2,469 lines to 2,000. [PR #388](https://github.com/N3rdage/bonsaiGame/pull/388) removed the 2D-only exports and the test-hook fields that existed for them.
 
 [PR #390](https://github.com/N3rdage/bonsaiGame/pull/390) deleted 63 sprite sheet PNGs and the art scripts, including the Python art tools. Sixteen PNGs stayed, because the 3D renderer still uses them as floor and wall textures. I found those sixteen by running the renderer's own texture selection over every room, not by guessing. The installed app's precache fell from 233 entries (8,190 KiB) to 170 (6,145 KiB).
 
-Across #378 to #390, about 9,900 lines were deleted and about 900 added.
+Across the seven PRs of the retirement (#378, #379 and #386 to #390), about 9,900 lines were deleted and about 900 added.
 
 ## What went wrong
 
