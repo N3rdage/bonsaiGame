@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-import { type Arrow, closeViewer, hook, interact, openMenu, tapControl, test } from './drive';
+import {
+  type Arrow,
+  closeViewer,
+  hook,
+  interact,
+  openMenu,
+  tapControl,
+  test,
+  waitFor,
+} from './drive';
 
 // The playthrough's exploratory tail: a short run of random actions from the
 // state the playthrough reached, drawn from a seeded generator so a failure
@@ -68,7 +77,12 @@ async function holdFor(page: Page, arrow: Arrow, steps: number): Promise<void> {
 /** Waits for `n` world steps, so whatever a tap set going has been drawn and published. */
 async function settle(page: Page, n = 5): Promise<void> {
   const start = (await hook(page)).frames;
-  await page.waitForFunction((s) => (window.__bonsai?.frames ?? 0) >= s, start + n);
+  await waitFor(
+    page,
+    `${String(n)} world steps`,
+    (s) => (window.__bonsai?.frames ?? 0) >= s,
+    start + n,
+  );
 }
 
 /**
@@ -80,7 +94,7 @@ async function closeAll(page: Page): Promise<void> {
   let h = await hook(page);
   if (h.viewer?.open === true) {
     await closeViewer(page);
-    await page.waitForFunction(() => window.__bonsai?.viewer?.open === false);
+    await waitFor(page, 'the viewer to close', () => window.__bonsai?.viewer?.open === false);
     h = await hook(page);
   }
   for (let tries = 0; h.panel !== '' && tries < 3; tries++) {
@@ -88,7 +102,12 @@ async function closeAll(page: Page): Promise<void> {
     if (h.panel === 'menu') await tapControl(page, 'menu');
     else if (ids.includes('panel-close')) await tapControl(page, 'panel-close');
     else throw new Error(`the panel '${h.panel}' is open with no Close: [${ids.join(', ')}]`);
-    await page.waitForFunction((p) => window.__bonsai?.panel !== p, h.panel);
+    await waitFor(
+      page,
+      `the '${h.panel}' panel to close`,
+      (p) => window.__bonsai?.panel !== p,
+      h.panel,
+    );
     h = await hook(page);
   }
   if (h.panel !== '') throw new Error(`the panel '${h.panel}' would not close`);
@@ -107,7 +126,7 @@ async function pickAction(page: Page, random: () => number): Promise<Action> {
     run: async () => {
       await openMenu(page);
       await tapControl(page, row);
-      await page.waitForFunction(() => window.__bonsai?.panel !== 'menu');
+      await waitFor(page, 'the menu to close', () => window.__bonsai?.panel !== 'menu');
       await closeAll(page);
     },
   });
@@ -129,7 +148,7 @@ async function pickAction(page: Page, random: () => number): Promise<Action> {
       label: "open Granny's notebook and close it",
       run: async () => {
         await tapControl(page, 'notebook');
-        await page.waitForFunction(() => window.__bonsai?.panel === 'notebook');
+        await waitFor(page, "the 'notebook' panel", () => window.__bonsai?.panel === 'notebook');
         await closeAll(page);
       },
     },

@@ -97,6 +97,26 @@ async function until(
 }
 
 /**
+ * Waits for the save a Save press makes to slot `slot`: the hook's `slots`
+ * lists it with the day and money the game has now. A save is the state at that
+ * moment, so a slot that holds the current day and money has been written
+ * since the last change to either; the toast that shows it lasts a fixed time
+ * and cannot be relied on to be there when the wait looks.
+ */
+async function savedTo(page: Page, slot: number): Promise<void> {
+  await until(
+    page,
+    `slot ${String(slot)} saved with the game's day and money`,
+    (n) => {
+      const h = window.__bonsai;
+      const saved = h?.slots.find((s) => s.slot === n);
+      return saved !== undefined && saved.day === h?.day && saved.money === h.money;
+    },
+    slot,
+  );
+}
+
+/**
  * From anywhere on the shed floor below the tables, to the front of the one at
  * column `x` (workbench 125, planting table 165): to the row y 122, clear of
  * both, along to its column and up until it is in reach. The 3D body cannot
@@ -275,11 +295,7 @@ test.describe('the playthrough', () => {
     // save keeps no room) in the 3D world, with everything above.
     await test.step('save, reload the page and Continue: the same game comes back', async () => {
       await saveGame(page);
-      await until(
-        page,
-        "the 'Saved to slot 1' toast",
-        () => window.__bonsai?.toast === 'Saved to slot 1',
-      );
+      await savedTo(page, 1);
       const saved = await hook(page);
       await page.reload();
       await until(page, 'the title after the reload', () => window.__bonsai?.scene === 'title');
@@ -304,14 +320,10 @@ test.describe('the playthrough', () => {
     await test.step("sleep a night: the mantel's display pays", async () => {
       const before = await hook(page);
       await sleepOneNight(page);
-      // The toast clears after two seconds of game time, so the wait itself sees it.
       await until(
         page,
-        "the next day and its toast 'Day N  |  Display revenue: +$7'",
-        (d) =>
-          window.__bonsai?.day === d + 1 &&
-          window.__bonsai.panel === '' &&
-          window.__bonsai.toast === `Day ${String(d + 1)}  |  Display revenue: +$7`,
+        'the next day with the menu closed',
+        (d) => window.__bonsai?.day === d + 1 && window.__bonsai.panel === '',
         before.day,
       );
       const h = await hook(page);
@@ -420,11 +432,7 @@ test.describe('the playthrough', () => {
     // new game.
     await test.step('save, start a second game in slot 2, and Load the first from the title', async () => {
       await saveGame(page);
-      await until(
-        page,
-        "the 'Saved to slot 1' toast",
-        () => window.__bonsai?.toast === 'Saved to slot 1',
-      );
+      await savedTo(page, 1);
       const first = await hook(page);
       await backToTitle(page);
       await until(page, 'the title', () => window.__bonsai?.scene === 'title');
@@ -441,11 +449,7 @@ test.describe('the playthrough', () => {
       );
       expect((await hook(page)).money, 'the second game starts with $100').toBe(100);
       await saveGame(page);
-      await until(
-        page,
-        "the 'Saved to slot 2' toast",
-        () => window.__bonsai?.toast === 'Saved to slot 2',
-      );
+      await savedTo(page, 2);
       await backToTitle(page);
       await until(page, 'the title', () => window.__bonsai?.scene === 'title');
       expect(
@@ -518,11 +522,13 @@ test.describe('the playthrough', () => {
         ok: true,
       });
       expect(h.prompt, 'the prompt agrees with the ghost').toBe('E: Place Floor shelf');
+      const shelves = (h.placed ?? []).filter((f) => f.kind === 'floor_shelf').length;
       await interact(page);
       await until(
         page,
-        "the 'Placed Floor shelf' toast",
-        () => window.__bonsai?.toast === 'Placed Floor shelf',
+        'the floor shelf among the furniture placed',
+        (n) => (window.__bonsai?.placed?.filter((f) => f.kind === 'floor_shelf').length ?? 0) > n,
+        shelves,
       );
       // The pedestal is still in stock, so the mode carries on, refused over the shelf: a red ghost.
       await until(
@@ -581,11 +587,7 @@ test.describe('the playthrough', () => {
       await explore(page, seed, 4);
       expect(errors, `no page or console errors exploring with seed ${String(seed)}`).toEqual([]);
       await saveGame(page);
-      await until(
-        page,
-        "the 'Saved to slot 1' toast",
-        () => window.__bonsai?.toast === 'Saved to slot 1',
-      );
+      await savedTo(page, 1);
       const saved = await hook(page);
       await page.reload();
       await until(page, 'the title after the reload', () => window.__bonsai?.scene === 'title');

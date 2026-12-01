@@ -41,9 +41,43 @@ export async function hook(page: Page): Promise<BonsaiTestHook> {
   return h;
 }
 
+/** How long a wait for the game to show something may take. The config's hang guard for `expect`, and the run-through's `until`. */
+const WAIT_MS = 60_000;
+
+/**
+ * Waits in the page for `predicate` to hold, for at most WAIT_MS, so no wait
+ * runs on to the test's own limit. On timeout throws what it was waiting for
+ * and where the game is: the player's feet in room px, the room, what is in
+ * reach and the open panel.
+ */
+export async function waitFor<Arg = undefined>(
+  page: Page,
+  what: string,
+  predicate: (arg: Arg) => unknown,
+  arg?: Arg,
+): Promise<void> {
+  try {
+    await page.waitForFunction(predicate as (a: unknown) => unknown, arg, { timeout: WAIT_MS });
+  } catch (err) {
+    const where = await page
+      .evaluate((scale) => {
+        const h = window.__bonsai;
+        const feet = h?.world3d?.player;
+        const at = feet ? `(${String(feet.x * scale)}, ${String(feet.y * scale)})` : 'unplaced';
+        return `player at ${at}, room=${h?.room ?? '?'}, near='${h?.near ?? '?'}', panel='${h?.panel ?? '?'}'`;
+      }, pixels(1))
+      .catch(() => 'the page is gone');
+    throw new Error(`Timed out waiting for ${what}: ${where}.`, { cause: err });
+  }
+}
+
 /** The player's feet in room px, from the 3D world's plan metres (`world3d.player`), the unit the routes, doors and rects are written in. Waits for the 3D world to place the player, since it loads after the world scene is ready. */
 export async function playerPx(page: Page): Promise<{ x: number; y: number }> {
-  await page.waitForFunction(() => window.__bonsai?.world3d?.player != null);
+  await waitFor(
+    page,
+    'the 3D world to place the player',
+    () => window.__bonsai?.world3d?.player != null,
+  );
   const feet = (await hook(page)).world3d?.player;
   if (!feet) throw new Error('the 3D world lost the player position');
   return { x: pixels(feet.x), y: pixels(feet.y) };
@@ -90,7 +124,7 @@ async function phaser(page: Page, key: string, id: string): Promise<void> {
 
 export async function toTitle(page: Page, url = '/'): Promise<void> {
   await page.goto(url);
-  await page.waitForFunction(() => window.__bonsai?.scene === 'title');
+  await waitFor(page, 'the title scene', () => window.__bonsai?.scene === 'title');
 }
 
 export const startNewGame = (page: Page): Promise<void> => phaser(page, 'Enter', 'new');
@@ -104,14 +138,16 @@ export const confirmOverwrite = (page: Page, yes: boolean): Promise<void> =>
 /** Opens the title's Settings panel: S, or its `Settings (S)` button on the tap route. */
 export async function openSettingsFromTitle(page: Page): Promise<void> {
   await phaser(page, 's', 'settings');
-  await page.waitForFunction(() => window.__bonsai?.panel === 'settings');
+  await waitFor(page, "the 'settings' panel", () => window.__bonsai?.panel === 'settings');
 }
 
 /** Title, New Game, world. Each test has a fresh browser context, so no saves: New Game starts slot 1. */
 export async function bootWorld(page: Page, url = '/'): Promise<void> {
   await toTitle(page, url);
   await startNewGame(page);
-  await page.waitForFunction(
+  await waitFor(
+    page,
+    'the world scene ready',
     () => window.__bonsai?.ready === true && window.__bonsai.scene === 'world',
   );
 }
@@ -123,7 +159,7 @@ export const openViewer = (page: Page): Promise<void> => phaser(page, 'v', 'view
 /** Opens the HUD menu panel by tap. */
 export async function openMenu(page: Page): Promise<void> {
   await tapControl(page, 'menu');
-  await page.waitForFunction(() => window.__bonsai?.panel === 'menu');
+  await waitFor(page, "the 'menu' panel", () => window.__bonsai?.panel === 'menu');
 }
 
 /** A HUD menu row by tap on the tap route, else its `key`. */
@@ -146,27 +182,32 @@ export const sleepOneNight = (page: Page): Promise<void> => menuRow(page, 'z', '
 /** Starts placement mode in the greenhouse: P, or the menu's Place item row on the tap route. */
 export async function startPlacing(page: Page): Promise<void> {
   await menuRow(page, 'p', 'menu-place');
-  await page.waitForFunction(() => window.__bonsai?.placing !== undefined);
+  await waitFor(page, 'placement mode', () => window.__bonsai?.placing !== undefined);
 }
 
 /** Switches placement mode to the next kind in stock: P, or the menu's Next row on the tap route. */
 export async function nextPlacingKind(page: Page): Promise<void> {
   const before = (await hook(page)).placing?.kind;
   await menuRow(page, 'p', 'menu-place-next');
-  await page.waitForFunction((k) => window.__bonsai?.placing?.kind !== k, before);
+  await waitFor(
+    page,
+    'the next placement kind',
+    (k) => window.__bonsai?.placing?.kind !== k,
+    before,
+  );
 }
 
 /** Leaves placement mode: Escape, or the menu's Stop placing row on the tap route. */
 export async function stopPlacing(page: Page): Promise<void> {
   await menuRow(page, 'Escape', 'menu-place');
-  await page.waitForFunction(() => window.__bonsai?.placing === undefined);
+  await waitFor(page, 'placement mode to end', () => window.__bonsai?.placing === undefined);
 }
 
 /** Opens the HUD menu and taps its Settings row (it has no key), on every project. */
 export async function openSettingsFromMenu(page: Page): Promise<void> {
   await openMenu(page);
   await tapControl(page, 'menu-settings');
-  await page.waitForFunction(() => window.__bonsai?.panel === 'settings');
+  await waitFor(page, "the 'settings' panel", () => window.__bonsai?.panel === 'settings');
 }
 
 /** Uses the prop in range: E, or the Interact button on the tap route. */
@@ -458,11 +499,16 @@ export async function holdUntilNear(page: Page, arrow: Arrow, key: string): Prom
   const { near, room } = await hook(page);
   if (near === key) return;
   await page.keyboard.down(arrow);
-  await page.waitForFunction(
-    ([k, r]) => window.__bonsai?.near === k || window.__bonsai?.room !== r,
-    [key, room] as const,
-  );
-  await page.keyboard.up(arrow);
+  try {
+    await waitFor(
+      page,
+      `${key} in reach holding ${arrow}`,
+      ([k, r]) => window.__bonsai?.near === k || window.__bonsai?.room !== r,
+      [key, room] as const,
+    );
+  } finally {
+    await page.keyboard.up(arrow);
+  }
 }
 
 /** Holds `arrow` (up or left) until the player's coordinate on `axis` is at most `max`; a late release ends at the wall. */
@@ -474,13 +520,18 @@ export async function holdUntilAtMost(
 ): Promise<void> {
   const { room } = await hook(page);
   await page.keyboard.down(arrow);
-  await page.waitForFunction(
-    ([a, limit, r, scale]) =>
-      (window.__bonsai?.world3d?.player?.[a] ?? NaN) * scale <= limit ||
-      window.__bonsai?.room !== r,
-    [axis, max, room, pixels(1)] as const,
-  );
-  await page.keyboard.up(arrow);
+  try {
+    await waitFor(
+      page,
+      `${axis} at most ${String(max)} holding ${arrow}`,
+      ([a, limit, r, scale]) =>
+        (window.__bonsai?.world3d?.player?.[a] ?? NaN) * scale <= limit ||
+        window.__bonsai?.room !== r,
+      [axis, max, room, pixels(1)] as const,
+    );
+  } finally {
+    await page.keyboard.up(arrow);
+  }
 }
 
 /** Holds `arrow` (down or right) until the player's coordinate on `axis` is at least `min`; a late release ends at the wall. */
@@ -492,19 +543,28 @@ export async function holdUntilAtLeast(
 ): Promise<void> {
   const { room } = await hook(page);
   await page.keyboard.down(arrow);
-  await page.waitForFunction(
-    ([a, limit, r, scale]) =>
-      (window.__bonsai?.world3d?.player?.[a] ?? -Infinity) * scale >= limit ||
-      window.__bonsai?.room !== r,
-    [axis, min, room, pixels(1)] as const,
-  );
-  await page.keyboard.up(arrow);
+  try {
+    await waitFor(
+      page,
+      `${axis} at least ${String(min)} holding ${arrow}`,
+      ([a, limit, r, scale]) =>
+        (window.__bonsai?.world3d?.player?.[a] ?? -Infinity) * scale >= limit ||
+        window.__bonsai?.room !== r,
+      [axis, min, room, pixels(1)] as const,
+    );
+  } finally {
+    await page.keyboard.up(arrow);
+  }
 }
 
 /** Interacts with the tree in range (on the floor or a pedestal) and waits for its inspector. */
 export async function openInspector(page: Page): Promise<void> {
   await interact(page);
-  await page.waitForFunction(() => window.__bonsai?.panel.startsWith('tree:') === true);
+  await waitFor(
+    page,
+    "a tree's inspector",
+    () => window.__bonsai?.panel.startsWith('tree:') === true,
+  );
 }
 
 /**
@@ -519,28 +579,37 @@ export const inspectorAction = (page: Page, id: string): Promise<void> =>
 export async function openPlanting(page: Page): Promise<void> {
   await walkTo(page, 90, 'left', 'planting_table');
   await interact(page);
-  await page.waitForFunction(() => window.__bonsai?.panel === 'plant');
+  await waitFor(page, "the 'plant' panel", () => window.__bonsai?.panel === 'plant');
 }
 
 /** Opens Granny's notebook: J, or its `Notebook (J)` HUD button on the tap route. */
 export async function openNotebook(page: Page): Promise<void> {
   await phaser(page, 'j', 'notebook');
-  await page.waitForFunction(() => window.__bonsai?.panel === 'notebook');
+  await waitFor(page, "the 'notebook' panel", () => window.__bonsai?.panel === 'notebook');
 }
 
 /** Taps the notebook's `< Prev` or `Next >` (no keys, as in the prototype) and waits for the page to change. */
 export async function turnNotebookPage(page: Page, id: 'panel-prev' | 'panel-next'): Promise<void> {
   const before = (await hook(page)).notebook?.indicator;
   await tapControl(page, id);
-  await page.waitForFunction((b) => window.__bonsai?.notebook?.indicator !== b, before);
+  await waitFor(
+    page,
+    'the notebook page to change',
+    (b) => window.__bonsai?.notebook?.indicator !== b,
+    before,
+  );
 }
 
 /** Taps the tutorial corner panel's Skip, then the confirmation's Skip (`confirm`) or Cancel. */
 export async function skipTutorial(page: Page, confirm: boolean): Promise<void> {
   await tapControl(page, 'tutorial-skip');
-  await page.waitForFunction(() => window.__bonsai?.panel === 'tutorial-skip');
+  await waitFor(
+    page,
+    "the 'tutorial-skip' panel",
+    () => window.__bonsai?.panel === 'tutorial-skip',
+  );
   await tapControl(page, confirm ? 'panel-skip' : 'panel-cancel');
-  await page.waitForFunction(() => window.__bonsai?.panel === '');
+  await waitFor(page, 'the panel to close', () => window.__bonsai?.panel === '');
 }
 
 /** Types `name` into the Rename panel's DOM input and taps its Save row. */
@@ -553,22 +622,26 @@ export async function fillRename(page: Page, name: string): Promise<void> {
 export async function pickUpTree(page: Page): Promise<void> {
   await openInspector(page);
   await inspectorAction(page, 'pickup');
-  await page.waitForFunction(() => window.__bonsai?.panel === '');
+  await waitFor(page, 'the panel to close', () => window.__bonsai?.panel === '');
 }
 
 /** Interacts with the empty pedestal in range and taps its panel's Place row. */
 export async function placeTree(page: Page): Promise<void> {
   await interact(page);
-  await page.waitForFunction(() => window.__bonsai?.panel.startsWith('pedestal:') === true);
+  await waitFor(
+    page,
+    "a pedestal's panel",
+    () => window.__bonsai?.panel.startsWith('pedestal:') === true,
+  );
   await tapControl(page, 'panel-place');
-  await page.waitForFunction(() => window.__bonsai?.panel === '');
+  await waitFor(page, 'the panel to close', () => window.__bonsai?.panel === '');
 }
 
 /** Opens the HUD menu and taps Put down. */
 export async function putDownTree(page: Page): Promise<void> {
   await openMenu(page);
   await tapControl(page, 'menu-putdown');
-  await page.waitForFunction(() => window.__bonsai?.panel === '');
+  await waitFor(page, 'the panel to close', () => window.__bonsai?.panel === '');
 }
 
 // Viewer: DOM controls.
