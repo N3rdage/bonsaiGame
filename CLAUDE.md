@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Bonsai Greenhouse is a cozy bonsai-growing sim, being rewritten as an installable **TypeScript web game** (Vite, Phaser for 2D rooms, Three.js for the 3D viewer, PWA). The GameMaker prototype it grew from is preserved, whole and frozen, in `archive/gamemaker/`. The rewrite is in progress; `TODO.md` is the roadmap of what is still to do.
+Bonsai Greenhouse is a cozy bonsai-growing sim, being rewritten as an installable **TypeScript web game** (Vite, Phaser for the HUD and UI, Babylon.js for the 3D world, Three.js for the 3D tree viewer, PWA). The GameMaker prototype it grew from is preserved, whole and frozen, in `archive/gamemaker/`. The rewrite is in progress; `TODO.md` is the roadmap of what is still to do.
 
 Read in this order for anything non-trivial:
 
@@ -43,10 +43,10 @@ npm run build && npm run test:e2e -- <one spec or test>   # Playwright against t
 
 ## Layout
 
-- `src/main.ts` boots Phaser. `src/scenes/` holds Phaser scenes (world, UI). `src/sim/` is the simulation: pure, deterministic, no rendering or browser imports; `src/sim/types.ts` is its data model and `src/sim/__fixtures__/` holds real prototype saves for the importer tests. `src/platform/` is the thin browser-facing layer (storage adapters). `src/viewer/` is the Three.js tree viewer.
+- `src/main.ts` boots Phaser. `src/scenes/` holds the Phaser scenes (boot, title, and the world scene's HUD and UI). `src/world/` is the pure room data, movement and input the world scene runs on; `src/world3d/` draws that world in 3D with Babylon.js. `src/sim/` is the simulation: pure, deterministic, no rendering or browser imports; `src/sim/types.ts` is its data model and `src/sim/__fixtures__/` holds real prototype saves for the importer tests. `src/platform/` is the thin browser-facing layer (storage adapters). `src/viewer/` is the Three.js tree viewer.
 - `e2e/` Playwright specs. `public/` static assets including `staticwebapp.config.json`, which Vite copies into `dist/`.
 - `archive/gamemaker/` the prototype. Read it, do not edit it.
-- `art/` source pixel art, the Python scripts that generate placeholder sprites, and `sheets.mjs` (`npm run art:sheets`), which packs the prototype's sprite frames into the sheets under `public/assets/`.
+- `art/` the deterministic scripts that generate the committed assets under `public/assets/`: the Inked textures (`npm run art:garden`, `art:shed`, `art:house-caps` and the other room scripts, `art:viewer`), the furniture models (`art:furniture`), the sounds (`art:sounds`) and the music (`art:music`). `art/README.md` lists them.
 - `blog/` the dev blog. `docs/` decision records.
 
 ## Blog (`blog/`)
@@ -72,4 +72,4 @@ Posts in `blog/` follow the shared syndication contract; the single source of tr
 ## Known rough edges (don't treat as bugs to fix incidentally)
 
 - Only junipers can be grown from cuttings. Every species grows from seed: seeds are taken from the garden's source plants in autumn (sharing the cuttings' limit and recovery) or bought as $9 packets in the shop, and sown at the planting table.
-- Fancy pots give 1.25x display revenue; their only look is the 2D tree sprite's celadon pot with feet and sheen (and the 3D viewer's pot colours).
+- Fancy pots give 1.25x display revenue; their only look is the glazed celadon pot colour, in the 3D world and in the tree viewer.
