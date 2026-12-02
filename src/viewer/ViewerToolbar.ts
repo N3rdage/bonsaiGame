@@ -81,6 +81,7 @@ export class ViewerToolbar {
     if (key === this.drawn) return;
     this.drawn = key;
     this.bar.style.setProperty('--tb-height', `${String(model.height)}px`);
+    this.camera.style.setProperty('--tb-height', `${String(model.height)}px`);
 
     const modes = model.modes.map(({ mode, label, selected }) => {
       const el = button('ui-button mode', keyLabel(label, input), () => this.onMode?.(mode));

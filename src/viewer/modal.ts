@@ -10,6 +10,7 @@
 import { WIRE_SET_DAYS, activeWireForBranch } from '../sim/training';
 import type { BonsaiTree } from '../sim/types';
 import type { Rgb } from './potPalette';
+import { MIN_TAP_CSS } from './tapTarget';
 import { px, rgb } from './toolbar';
 
 /** Black over the whole viewport at this alpha behind the box. */
@@ -24,7 +25,7 @@ export const MODAL_DETAIL_COLOR: Rgb = { r: 220, g: 220, b: 220 };
 export const MODAL_TITLE_TOP = 18;
 export const MODAL_DETAIL_TOP = 60;
 export const MODAL_BUTTON_WIDTH = 120;
-export const MODAL_BUTTON_HEIGHT = 36;
+export const MODAL_BUTTON_HEIGHT = MIN_TAP_CSS;
 export const MODAL_BUTTON_GAP = 24;
 /** The buttons' bottom edge sits this far above the box's bottom edge. */
 export const MODAL_BUTTON_BOTTOM = 20;

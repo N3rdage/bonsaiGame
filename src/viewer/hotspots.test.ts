@@ -52,14 +52,14 @@ describe('viewer ui constants', () => {
   // archive/gamemaker/objects/obj_viewer_3d: Create_0, Step_0, Draw_64.
   it('pins the prototype numbers', () => {
     expect(UI_STRIP_HEIGHT).toBe(60);
-    expect(UI_STRIP_HEIGHT_WIRE).toBe(110);
+    expect(UI_STRIP_HEIGHT_WIRE).toBe(124);
     expect(BRANCH_HOTSPOT_T).toBe(0.7);
     expect(TRUNK_HOTSPOT_COUNT).toBe(4);
     expect(TRUNK_HOTSPOT_T_LO).toBe(0.2);
     expect(TRUNK_HOTSPOT_T_HI).toBe(0.8);
     expect(HOTSPOT_RADIUS).toBe(8);
     expect(HOTSPOT_RADIUS_HOVER).toBe(12);
-    expect(HOTSPOT_HIT_RADIUS).toBe(16);
+    expect(HOTSPOT_HIT_RADIUS).toBe(24);
     expect(HOTSPOT_ALPHA).toBe(0.6);
     expect(HOTSPOT_ALPHA_HOVER).toBe(0.9);
     expect(BEND_SIGN_PROBE_DEG).toBe(5);
@@ -88,7 +88,7 @@ describe('viewer ui constants', () => {
     expect(uiStripHeight('view')).toBe(60);
     expect(uiStripHeight('clip')).toBe(60);
     expect(uiStripHeight('prune')).toBe(60);
-    expect(uiStripHeight('wire')).toBe(110);
+    expect(uiStripHeight('wire')).toBe(124);
   });
 });
 

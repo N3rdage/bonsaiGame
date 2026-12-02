@@ -172,7 +172,7 @@ test.describe('viewer hotspots', () => {
 
     // View mode: the strip is 60 px.
     await drag(30);
-    // Wire mode: the strip grows to 110 px, so 80 px is inside it.
+    // Wire mode: the strip grows to 124 px, so 80 px is inside it.
     await pressMode(page, 'wire');
     await drag(80);
     expect(await page.evaluate(() => window.__bonsai?.viewer?.yaw)).toBe(yaw);
