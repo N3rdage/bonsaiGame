@@ -33,6 +33,7 @@ import {
   type Room,
   type RoomKey,
 } from './shedRoom';
+import { BEDROOM_ROOM } from './bedroomRoom';
 import { STUDY_ROOM } from './studyRoom';
 
 /** Logical px per metre of the site plan: two 16 px tiles. */
@@ -208,5 +209,6 @@ export const ROOMS: Record<RoomKey, Room> = {
   lounge: LOUNGE_ROOM,
   hallway: HALLWAY_ROOM,
   study: STUDY_ROOM,
+  bedroom: BEDROOM_ROOM,
   greenhouse: GREENHOUSE_ROOM,
 };

@@ -16,7 +16,7 @@ Coordinates below are metres, x east and y south, with the house's north-west co
 
 ![Plan B3: Hallway and kitchen](./plan-b3-hallway-kitchen.png)
 
-The house is a row of lounge, hallway and study (0 .. 13 x 0 .. 4.5): the hallway is 3 m wide by 2 m deep, flush with the front of the house, with a kitchen behind it, open plan to the lounge, and a window onto the back garden. The shed lies south of the lounge and the closed garage west of both; the front garden runs along the road to the north, and the back garden wraps the house's east end and the shed's south side, with a freestanding greenhouse in its lawn. The buildings are drawn as solids with shadows because they are objects seen from the gardens. In the drawing the hallway is labelled HALL to fit beside its three doors, the kitchen is the darker floor behind a dashed line that marks where the lounge ends (no wall, no door), and the window is the blue gap with a pane line in the kitchen's south wall.
+The house is a row of lounge, hallway and study (0 .. 13 x 0 .. 4.5): the hallway is 3 m wide by 2 m deep, flush with the front of the house, with a kitchen behind it, open plan to the lounge, and a window onto the back garden. The shed lies south of the lounge, the bedroom west of the lounge and the closed garage behind it; the front garden runs along the road to the north, and the back garden wraps the house's east end and the shed's south side, with a freestanding greenhouse in its lawn. The buildings are drawn as solids with shadows because they are objects seen from the gardens. In the drawing the hallway is labelled HALL to fit beside its three doors, the kitchen is the darker floor behind a dashed line that marks where the lounge ends (no wall, no door), and the window is the blue gap with a pane line in the kitchen's south wall.
 
 | Room | x | y | Interior |
 | --- | --- | --- | --- |
@@ -25,7 +25,8 @@ The house is a row of lounge, hallway and study (0 .. 13 x 0 .. 4.5): the hallwa
 | Kitchen (open plan, part of the lounge) | 5.5 .. 8.5 | 2 .. 4.5 | 3.0 x 2.5 |
 | Study | 8.5 .. 13 | 0 .. 4.5 | 4.5 x 4.5 |
 | Shed | 0 .. 5 | 4.5 .. 8 | 5.0 x 3.5 |
-| Garage (closed, no room yet) | −3.5 .. 0 | 0 .. 8 | 3.5 x 8.0 |
+| Bedroom (the garage's converted front half) | −3.5 .. 0 | 0 .. 4.5 | 3.5 x 4.5 |
+| Garage (closed, no room) | −3.5 .. 0 | 4.5 .. 8 | 3.5 x 3.5 |
 | Front garden | −3.5 .. 14.5 | −4 .. 0 | 18.0 x 4.0: drive (x −3.5 .. 0), 0.8 m path at x 7 (paving 6.6 .. 7.4), lawn |
 | Back garden | 13 .. 14.5, 5 .. 14.5 and 0 .. 14.5 | 0 .. 4.5, 4.5 .. 8 and 8 .. 16 | 1.5 x 4.5 passage, 9.5 x 3.5 notch and 14.5 x 8.0 lawn |
 | Greenhouse | 8 .. 13 | 9.5 .. 13 | 5.0 x 3.5 (freestanding in the lawn) |
@@ -53,11 +54,13 @@ Sizes at 1 tile = 50 cm: the lounge-kitchen footprint is 17 x 9 tiles with a 6 x
 | 14 | Back garden | N edge of the notch | x 10.75 (y 4.5) | Study, S glazed doors at 2.25 | just inside the study's glazed doors, facing north |
 | 15 | Back garden | the greenhouse's S face, in the lawn | x 10.5 (y 13) | Greenhouse, S wall at 2.5 | just inside the greenhouse's south door, facing north |
 | 16 | Greenhouse | S | 2.5 (x 10.5) | Back garden, the lawn just south of the greenhouse at x 10.5 | just outside the greenhouse's door, facing south |
+| 17 | Lounge | W | 4.0 | Bedroom, E wall at 4.0 | just inside the bedroom's east door, facing west |
+| 18 | Bedroom | E | 4.0 | Lounge, W wall at 4.0 | just inside the lounge's west door, facing east |
 | W | Lounge (the kitchen) | S (window, 1.2 m) | 7.0 (x 7, the kitchen's centre) | nothing: a window, not a door; it looks onto the notch's north edge, seen from the back garden as glass in the house's back face | none |
 
 The side gate stands at x 13.5, the middle of the passage's walkable metre: the east fence's band takes the passage's last 0.5 m, so at 13.75 the landing in the passage would overlap the fence.
 
-The loop closes: in at the front door (10) to the hallway, west into the lounge (5) and south through the shed (3, then 2) to the back garden, or east into the study (7) and out of its glazed doors (9); up the passage, through the gate (12) into the front garden and back in at the front door (10). The garage's roller door (N wall, 2.4 m, centred at x −1.75, onto the drive) is drawn closed from the front garden and the road and leads to no room. A new game starts in the shed.
+The loop closes: in at the front door (10) to the hallway, west into the lounge (5) and south through the shed (3, then 2) to the back garden, or east into the study (7) and out of its glazed doors (9); up the passage, through the gate (12) into the front garden and back in at the front door (10). The garage's roller door (N wall, 2.4 m, centred at x −1.75, onto the drive) is drawn closed from the front garden and the road and opens onto nothing walkable: the garage's front half behind it is converted to the bedroom, reached from the lounge, and its back half stays the closed garage. West of the lounge, door 17 leads to the bedroom, a dead end with its own door back (18) and its window in its west wall. A new game starts in the shed.
 
 Saves: trees are keyed by display-spot names and room keys, and the kitchen is part of `lounge`, so the layout needs no tree migration; placed greenhouse furniture sits on the greenhouse's 10 x 7 placement grid, which the version 6 migration fits saves to.
 

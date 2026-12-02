@@ -42,7 +42,7 @@ describe('doors', () => {
   });
 
   it('gives every door a wall and a target door in the target room that leads back', () => {
-    expect(doors).toHaveLength(16);
+    expect(doors).toHaveLength(18);
     for (const { room, door } of doors) {
       const name = `${room.key}.${door.key}`;
       const target = door.target;
@@ -92,11 +92,13 @@ describe('doors', () => {
       'frontGarden.gate:S',
       'lounge.door:S',
       'lounge.door_hallway:E',
+      'lounge.door_bedroom:W',
       'hallway.door_lounge:W',
       'hallway.door_front:N',
       'hallway.door_study:E',
       'study.door_hallway:W',
       'study.door_garden:S',
+      'bedroom.door_lounge:E',
       'greenhouse.door_garden:S',
     ]);
   });

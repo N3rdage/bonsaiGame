@@ -27,7 +27,7 @@ export interface Rect {
 
 /** The rooms the world can show; also the `location` of a tree on that room's floor. */
 export type RoomKey =
-  'shed' | 'garden' | 'frontGarden' | 'lounge' | 'hallway' | 'study' | 'greenhouse';
+  'shed' | 'garden' | 'frontGarden' | 'lounge' | 'hallway' | 'study' | 'bedroom' | 'greenhouse';
 
 /**
  * The wall a door sits in, named for the side of the player it is on: N is
@@ -75,14 +75,17 @@ export interface Prop {
 }
 
 /**
- * A window in the room's top wall (the house rooms' are new content; the
+ * A window in one of the room's walls (the house rooms' are new content; the
  * shed's is the prototype's): from `x` for `w` logical px along the wall,
  * drawn on its face and not collision; the wall under it still stops the
- * player.
+ * player. `wall` names the side, `'N'` (the top wall) when absent; for `'E'`
+ * and `'W'`, `x` and `w` run along the wall in room y px. Only the top wall's
+ * windows are drawn on the 2D face layer; the 3D walls cut any side's.
  */
 export interface RoomWindow {
   readonly x: number;
   readonly w: number;
+  readonly wall?: 'N' | 'S' | 'E' | 'W';
 }
 
 /**

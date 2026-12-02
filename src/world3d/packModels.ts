@@ -23,6 +23,9 @@ export type PackKind =
   | 'armchair'
   | 'coffee_table'
   | 'floor_lamp'
+  | 'bed'
+  | 'bedside_table'
+  | 'chest'
   | 'counter'
   | 'counter_v'
   | 'runner_rug';
@@ -272,6 +275,27 @@ export const PACK_MODELS: Readonly<Record<PackKind, PackModel>> = {
     'south',
     { w: 0.4375, d: 0.4375, h: 1.5 },
     304,
+  ),
+  bed: whole(
+    'bed_double_A.glb',
+    { w: 3.1, d: 3, h: 1 },
+    'south',
+    { w: 1.5, d: 2, h: 0.515625 },
+    669,
+  ),
+  bedside_table: whole(
+    'cabinet_small.glb',
+    { w: 1, d: 1.00156, h: 1 },
+    'south',
+    { w: 0.5, d: 0.5, h: 0.46875 },
+    548,
+  ),
+  chest: whole(
+    'cabinet_medium.glb',
+    { w: 2, d: 1.00156, h: 1 },
+    'north',
+    { w: 1, d: 0.5, h: 0.796875 },
+    648,
   ),
   counter: counterRun('north', 3, ['A', 'sink', 'B', 'stove', 'corner']),
   counter_v: counterRun('west', 1.875, ['B', 'A', 'B']),

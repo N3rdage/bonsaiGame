@@ -254,6 +254,27 @@ describe('roomPlan3d openings', () => {
     });
   });
 
+  it('cuts a west-wall window along y, from its sill to its head', () => {
+    const plan = roomPlan3d(ROOMS.bedroom);
+    const opening = plan.openings.find((o) => o.kind === 'window');
+    expect(opening).toMatchObject({
+      x0: 4.5,
+      x1: 5,
+      y0: 4.5,
+      y1: 5.5,
+      z0: WINDOW_SILL,
+      z1: WINDOW_HEAD,
+    });
+    const pieces = plan.walls.filter((w) => w.name.includes('.window.0'));
+    expect(pieces.map((w) => [w.z0, w.z1]).sort()).toEqual(
+      [
+        [0, WINDOW_SILL],
+        [WINDOW_HEAD, WALL_HEIGHT],
+      ].sort(),
+    );
+    for (const w of pieces) expect([w.y0, w.y1]).toEqual([4.5, 5.5]);
+  });
+
   it('cuts a door in a side wall along y, and none in a building the door stands against', () => {
     const hallway = roomPlan3d(ROOMS.hallway);
     expect(hallway.openings.find((o) => o.name === 'door_lounge')).toMatchObject({

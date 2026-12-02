@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createNewGameState } from '../sim/state';
 import { createTree } from '../sim/tree';
 import { HALLWAY_ROOM, RUNNER } from '../world/hallwayRoom';
+import { BEDROOM_ROOM } from '../world/bedroomRoom';
 import { LOUNGE_ROOM } from '../world/loungeRoom';
 import type { Room } from '../world/shedRoom';
 import { STUDY_ROOM } from '../world/studyRoom';
@@ -45,6 +46,9 @@ const HOMES: Readonly<
   counter: { room: LOUNGE_ROOM, sheet: 'spr_counter' },
   counter_v: { room: LOUNGE_ROOM, sheet: 'spr_counter_v' },
   runner_rug: { room: HALLWAY_ROOM, sheet: 'spr_runner', solid: false },
+  bed: { room: BEDROOM_ROOM, sheet: 'spr_bed_double' },
+  bedside_table: { room: BEDROOM_ROOM, sheet: 'spr_bedside_table' },
+  chest: { room: BEDROOM_ROOM, sheet: 'spr_chest_of_drawers' },
 };
 
 /** The kinds that carry a display spot: a tree stands on their top. */
