@@ -52,7 +52,7 @@ export function furniturePieces(room: Room): FurniturePiece[] {
 
 /**
  * The most vertices of modelled furniture one room may draw, instances counted.
- * The shed, the one room with furniture of its own, comes to 7,560; the budget
+ * The shed, the one room with furniture of its own, comes to 11,364; the budget
  * leaves room to dress other rooms, and keeps a room that gains furniture, or a
  * model that gains parts, from creeping up unseen on a phone's GPU.
  */

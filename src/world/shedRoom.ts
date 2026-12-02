@@ -234,9 +234,10 @@ export function prop(
  * obj_game_controller Draw_0's decor: `sheet`'s one frame, its bottom-centre
  * origin (each sprite's `.yy`) at prototype (px, py), so the rect is the
  * frame at its logical size (sheetPxPerLogical) standing on that foot point.
- * Not solid: the prototype's decor was draw-only, with no collision, and a
- * solid shelf against the top wall would block the walk up from the left half
- * of the shed along y 66. A piece standing on the floor is `sorted` against
+ * Not solid: the rect is the whole drawn frame, top face and all, so a solid
+ * piece would wall off several times the floor it stands on (a solid shelf
+ * against the top wall would block the walk along y 66), and a piece in a
+ * corner or on a wall is where a saved tree or player could stand. A piece standing on the floor is `sorted` against
  * the player; the shelf stays in the bake. Each stands `height` logical px
  * tall (art/inked/shed.mjs's real heights at 21.33 px/m) on the rest of its
  * frame below that.
@@ -271,16 +272,20 @@ export const SHED_ROOM: Room = {
   walls: ringWalls(SHED_BOUNDS),
   // The workshop's working furniture is its props; this is Draw_0's clutter.
   furniture: [
-    // The 0.6 m shelf, the 1.5 m spade and rake, the 0.3 m can, the 0.6 m pots and sack.
-    decor(SHEETS.shelf, 440, 174, false, 12),
-    decor(SHEETS.tools, 212, 352, true, 28),
-    decor(SHEETS.wateringCan, 706, 256, true, 6),
-    decor(SHEETS.potStack, 706, 388, true, 12),
-    decor(SHEETS.sack, 300, 384, true, 12),
+    // Each against a wall or in a corner, the middle of the floor left open: the 0.6 m shelf on
+    // the back wall under the window, the 1.5 m tool rack in its north-east corner, the 0.3 m can
+    // on the east wall, the 0.6 m pots in the south-east corner and the sack in the south-west.
+    decor(SHEETS.shelf, 560, 144, false, 12),
+    decor(SHEETS.tools, 732, 136, true, 32),
+    decor(SHEETS.wateringCan, 752, 256, true, 6),
+    decor(SHEETS.potStack, 748, 416, true, 12),
+    decor(SHEETS.sack, 216, 416, true, 12),
   ],
   props: [
-    prop('workbench', 'Workbench', 'Make Pot', 250, 180, 40, 20),
-    prop('planting_table', 'Planting', 'Plant Cutting', 330, 180, 32, 20),
+    // The two benches stand against the back wall from the north-west corner: 1.75 m and 1.5 m
+    // long, 0.625 m deep.
+    prop('workbench', 'Workbench', 'Make Pot', 248, 148, 56, 20),
+    prop('planting_table', 'Planting', 'Plant Cutting', 360, 148, 48, 20),
     // rm_shed's two pedestals (shed_main, shed_window) moved to the lounge;
     // saves before version 4 migrate their trees there (save.ts).
     // inst_52E224DC: a 32x32 door with its origin top-left at (464, 416), on the

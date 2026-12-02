@@ -87,8 +87,8 @@ describe('shed room', () => {
     expect(SHED_ROOM.playerStart).toEqual({ x: 240, y: 135 });
     expect(SHED_ROOM.edgeMargin).toBe(4);
     expect(SHED_ROOM.props.map((p) => [p.key, p.x, p.y])).toEqual([
-      ['workbench', 125, 90],
-      ['planting_table', 165, 90],
+      ['workbench', 124, 74],
+      ['planting_table', 180, 74],
       ['door', 240, 216],
       ['door_lounge', 240, 56],
     ]);
@@ -149,22 +149,22 @@ describe('shed room', () => {
 
   it("stands Draw_0's five decor pieces on their prototype foot points, halved, at their Inked frames' sizes, none of them solid", () => {
     expect(SHED_ROOM.furniture.map(({ sheet, x, y, w, h }) => [sheet.key, x, y, w, h])).toEqual([
-      // Feet at prototype (440, 174), (212, 352), (706, 256), (706, 388) and (300, 384), halved:
-      // (220, 87), (106, 176), (353, 128), (353, 194), (150, 192). The Inked frames: the shelf
-      // 24 x 20, the tools 12 x 32, the watering can 16 x 12, the pot stack 12 x 20, the sack 16 x 20.
-      ['spr_shelf', 208, 67, 24, 20],
-      ['spr_tools', 100, 144, 12, 32],
-      ['spr_watering_can', 345, 116, 16, 12],
-      ['spr_pot_stack', 347, 174, 12, 20],
-      ['spr_sack', 142, 172, 16, 20],
+      // Feet at prototype (560, 144), (732, 136), (752, 256), (748, 416) and (216, 416), halved:
+      // (280, 72), (366, 68), (376, 128), (374, 208), (108, 208). The Inked frames: the shelf
+      // 24 x 20, the tool rack 32 x 36, the watering can 16 x 12, the pot stack 12 x 20, the sack 16 x 20.
+      ['spr_shelf', 268, 52, 24, 20],
+      ['spr_tools', 350, 32, 32, 36],
+      ['spr_watering_can', 368, 116, 16, 12],
+      ['spr_pot_stack', 368, 188, 12, 20],
+      ['spr_sack', 100, 188, 16, 20],
     ]);
     // Each rect's bottom-centre is its prototype foot point, halved.
     expect(SHED_ROOM.furniture.map(({ x, y, w, h }) => [x + w / 2, y + h])).toEqual([
-      [fromPrototype(440), fromPrototype(174)],
-      [fromPrototype(212), fromPrototype(352)],
-      [fromPrototype(706), fromPrototype(256)],
-      [fromPrototype(706), fromPrototype(388)],
-      [fromPrototype(300), fromPrototype(384)],
+      [fromPrototype(560), fromPrototype(144)],
+      [fromPrototype(732), fromPrototype(136)],
+      [fromPrototype(752), fromPrototype(256)],
+      [fromPrototype(748), fromPrototype(416)],
+      [fromPrototype(216), fromPrototype(416)],
     ]);
     for (const f of SHED_ROOM.furniture) {
       expect([f.w, f.h]).toEqual([f.sheet.frameWidth / 4, f.sheet.frameHeight / 4]);
@@ -173,7 +173,7 @@ describe('shed room', () => {
     // Each stands its real height (art/inked/shed.mjs) at 21.33 px/m on the rest of its frame.
     expect(SHED_ROOM.furniture.map((f) => [f.stands?.height, f.stands?.foot])).toEqual([
       [12, 8],
-      [28, 4],
+      [32, 4],
       [6, 6],
       [12, 8],
       [12, 8],
