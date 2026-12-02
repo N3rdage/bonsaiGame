@@ -19,8 +19,10 @@ import {
   VITALITY_LOSS_WET,
   VITALITY_RECOVERY_PER_DAY,
   WATER_DRY_BELOW,
+  WATER_POUR,
   WATER_WET_ABOVE,
 } from '../sim/growth';
+import { WATER_NEEDS_BELOW } from '../sim/tree';
 import { PRUNE_SEASONS } from '../sim/training';
 
 /** One page of notes: a title and its paragraphs, '' for a blank line; the paragraphs indexed in `headings` are drawn in the heading ink. */
@@ -50,9 +52,9 @@ export function numbersPages(): NotesPage[] {
     {
       title: "A tree's numbers: Water",
       paragraphs: [
-        'Water is how full the pot is. Watering fills it to 100, then it drains a little every day: fastest in summer, slowest in winter, and quicker for thirsty species.',
+        `Water is how full the pot is. Each pour adds ${n(WATER_POUR)}, and then it drains a little every day: fastest in summer, slowest in winter, and quicker for thirsty species.`,
         '',
-        `Water before it gets under ${n(WATER_DRY_BELOW)}. A freshly watered pot sits over ${n(WATER_WET_ABOVE)} for a few days, and that costs a little, so don't top up a tree that is still well watered.`,
+        `Water when it gets low, under ${n(WATER_NEEDS_BELOW)}. One pour on a thirsty tree lands it in the good band. Pour again on a tree that is still wet and you tip it over ${n(WATER_WET_ABOVE)}, and soaking costs.`,
       ],
     },
     {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fertilizeTree, treeDailyTick, waterTree } from '../sim/growth';
+import { WATER_POUR, fertilizeTree, treeDailyTick, waterTree } from '../sim/growth';
 import { seasonWaterMultiplier } from '../sim/seasons';
 import { getSpecies } from '../sim/species';
 import { createNewGameState } from '../sim/state';
@@ -77,7 +77,7 @@ describe('sleep', () => {
     expect(tree).toEqual(expected);
     expect(tree.trunk.heightCm).toBeGreaterThan(height);
     const drink = getSpecies('juniper').waterNeed * 5 * seasonWaterMultiplier('spring');
-    expect(tree.waterLevel).toBeCloseTo(100 - 7 * drink);
+    expect(tree.waterLevel).toBeCloseTo(50 + WATER_POUR - 7 * drink);
     expect(state.day).toBeGreaterThanOrEqual(tree.fertilizedUntilDay);
   });
 

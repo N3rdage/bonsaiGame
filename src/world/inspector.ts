@@ -15,6 +15,8 @@
 import { PANEL_STYLE } from '../scenes/textStyle';
 import {
   REPOT_COOLDOWN_DAYS,
+  WATER_DRY_BELOW,
+  WATER_WET_ABOVE,
   fertilizeTree,
   repotCheck,
   skipTimeCost,
@@ -132,6 +134,8 @@ export interface InspectorBar {
   readonly max: 100;
   readonly text: string;
   readonly color: number;
+  /** Ticks drawn across the track, in bar units (Water marks its dry and soaking lines). */
+  readonly marks: readonly number[];
   readonly x: number;
   readonly y: number;
   readonly trackX: number;
@@ -206,16 +210,18 @@ export function inspectorPanel(tree: BonsaiTree, state: GameState, ui: UiMetrics
   const score = scoreTree(tree);
   const bars = (
     [
-      ['Vitality', tree.vitality, 0x78c864],
-      ['Water', tree.waterLevel, 0x64a0dc],
-      ['Vigor', tree.vigor, 0xdcb450],
-    ] as const
-  ).map(([label, value, color], i) => ({
+      ['Vitality', tree.vitality, 0x78c864, []],
+      ['Water', tree.waterLevel, 0x64a0dc, [WATER_DRY_BELOW, WATER_WET_ABOVE]],
+      ['Vigor', tree.vigor, 0xdcb450, []],
+    ] as readonly (readonly [string, number, number, readonly number[]])[]
+  ).map(([label, value, color, marks], i) => ({
     label,
     value,
     max: 100 as const,
     text: `${String(Math.floor(value))}/100`,
     color,
+    /** Tick positions in bar units: Water shows its dry and soaking lines. */
+    marks,
     x: LEFT,
     y: barsTop + i * line,
     trackX: BAR_TRACK_X,

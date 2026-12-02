@@ -9,6 +9,7 @@ import {
   VITALITY_LOSS_WET,
   VITALITY_RECOVERY_PER_DAY,
   WATER_DRY_BELOW,
+  WATER_POUR,
   WATER_WET_ABOVE,
   fertilizeTree,
   repotCheck,
@@ -20,7 +21,9 @@ import {
   waterTree,
 } from './growth';
 import { createNewGameState } from './state';
-import { addBranch, createTree } from './tree';
+import { SEASONS } from './seasons';
+import { SPECIES_KEYS } from './species';
+import { WATER_NEEDS_BELOW, addBranch, createTree, needsWater } from './tree';
 import type { BonsaiTree, GameState } from './types';
 
 const SUMMER = 29;
@@ -211,11 +214,51 @@ describe('spawnBranchNaturally', () => {
 });
 
 describe('waterTree', () => {
-  it('fills to 100 and stamps the day', () => {
+  it('pours a fixed 40', () => {
+    expect(WATER_POUR).toBe(40);
+  });
+
+  it('adds one pour and stamps the day', () => {
     const { state, tree } = fixture(SUMMER);
+    tree.waterLevel = 20;
+    waterTree(tree, state);
+    expect(tree.waterLevel).toBe(20 + WATER_POUR);
+    expect(tree.lastWateredDay).toBe(SUMMER);
+  });
+
+  it('caps at 100', () => {
+    const { state, tree } = fixture(SUMMER);
+    tree.waterLevel = 80;
     waterTree(tree, state);
     expect(tree.waterLevel).toBe(100);
-    expect(tree.lastWateredDay).toBe(SUMMER);
+  });
+
+  it('lands a thirsty tree and an empty pot in the good band', () => {
+    for (const start of [WATER_NEEDS_BELOW - 0.1, 0]) {
+      const { state, tree } = fixture(SUMMER);
+      tree.waterLevel = start;
+      waterTree(tree, state);
+      expect(tree.waterLevel).toBeGreaterThan(WATER_DRY_BELOW);
+      expect(tree.waterLevel).toBeLessThanOrEqual(WATER_WET_ABOVE);
+    }
+  });
+
+  it('never waterlogs a tree watered at the needs-water line, any species or season', () => {
+    for (const speciesKey of SPECIES_KEYS) {
+      SEASONS.forEach((_season, i) => {
+        const { state, tree } = fixture(i * 28 + 5);
+        tree.speciesKey = speciesKey;
+        tree.waterLevel = WATER_NEEDS_BELOW - 0.1;
+        expect(needsWater(tree)).toBe(true);
+        waterTree(tree, state);
+        for (let d = 0; d < 20; d++) {
+          treeDailyTick(tree, state, false, NEVER);
+          expect(tree.waterLevel).toBeLessThanOrEqual(WATER_WET_ABOVE);
+          expect(tree.vitality).toBe(100);
+          if (needsWater(tree)) waterTree(tree, state);
+        }
+      });
+    }
   });
 });
 

@@ -31,6 +31,12 @@ export const VIGOR_FLOOR = 10;
 export const WATER_DRY_BELOW = 10;
 /** A tree is waterlogged above this water level and loses VITALITY_LOSS_WET a day. */
 export const WATER_WET_ABOVE = 90;
+/**
+ * Water one pour adds, capped at 100. One pour on a tree under the needs-water
+ * line (WATER_NEEDS_BELOW) lands in the good band; a second pour on a wet tree
+ * tips it over WATER_WET_ABOVE.
+ */
+export const WATER_POUR = 40;
 /** Vitality lost a day while dry, and while waterlogged (premium soil halves both). */
 export const VITALITY_LOSS_DRY = 2;
 export const VITALITY_LOSS_WET = 1;
@@ -137,7 +143,7 @@ export function spawnBranchNaturally(tree: BonsaiTree, rng: Rng = Math.random): 
 }
 
 export function waterTree(tree: BonsaiTree, state: GameState): void {
-  tree.waterLevel = 100;
+  tree.waterLevel = Math.min(100, tree.waterLevel + WATER_POUR);
   tree.lastWateredDay = state.day;
 }
 

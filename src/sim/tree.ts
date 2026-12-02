@@ -119,8 +119,11 @@ export function markDirty(tree: BonsaiTree): void {
   tree.revision++;
 }
 
+/** A tree needs water below this level. */
+export const WATER_NEEDS_BELOW = 30;
+
 export function needsWater(tree: BonsaiTree): boolean {
-  return tree.waterLevel < 30;
+  return tree.waterLevel < WATER_NEEDS_BELOW;
 }
 
 export function isDisplayed(tree: BonsaiTree): boolean {

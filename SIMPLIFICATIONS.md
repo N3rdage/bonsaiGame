@@ -19,7 +19,7 @@ Entries should record:
 
 ## Watering / nutrients
 
-- **Watering is binary.** Click resets water to 100. Real-world: partial watering, soil moisture varies by drainage + pot size, over-watering causes root rot.
+- **Watering is a fixed pour.** Each click adds 40 water (`WATER_POUR`), capped at 100, whatever the pot, soil or species. Real-world: soil moisture varies by drainage and pot size, and over-watering causes root rot.
 - **Fertilizer is a 7-day window.** Boolean "fertilized or not." Real-world: NPK ratios, slow-vs-fast release, depletion curves over weeks, over-fertilizing burns roots.
 - **Soil is a two-tier flag, not a mix.** Basic vs premium akadama (`soil_tier`) modulates vigor-drift rate and water-stress penalties, but it's a single boolean upgrade. Real-world: akadama / lava rock / pumice mix *percentages* tune drainage, water retention and root health independently — a continuous recipe, not one switch.
 
