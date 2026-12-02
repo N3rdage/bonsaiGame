@@ -30,6 +30,11 @@ const external = process.env.E2E_BASE_URL;
 const served = external !== undefined && external !== '';
 const baseURL = served ? external : `http://localhost:${String(port)}`;
 
+// E2E_GPU=1 launches the full Chromium build with its GPU switched on, for a machine that
+// has a graphics chip (the nightly run-through's macOS runner). Without it the headless
+// browser draws the 3D world in software, many times slower and at an uneven frame rate.
+const gpu = process.env.E2E_GPU === '1';
+
 // The long run-through of the whole game, in its own project (see `projects`).
 const PARITY = /parity\.spec\.ts$/;
 // The rotate prompt's tests, the only ones a phone held in portrait can run.
@@ -65,6 +70,12 @@ export default defineConfig<RouteOptions>({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: served ? 'on' : 'off',
+    ...(gpu
+      ? {
+          channel: 'chromium',
+          launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] },
+        }
+      : {}),
   },
   ...(served
     ? {}
