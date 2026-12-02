@@ -3,7 +3,8 @@
  * on the 480x270 canvas; what a logical px is worth on screen depends on how
  * large the fitted canvas is, so the smallest tap target and the text sizes
  * are derived from it: a tap target at least 48 CSS px on a touch screen
- * (Android's 48 dp) with 8 CSS px between neighbours, and 24 CSS px with a mouse (WCAG 2.5.8),
+ * (Android's 48 dp) with 8 CSS px between neighbours, as far as the canvas
+ * holds them (MAX_CONTROL_PITCH), and 24 CSS px with a mouse (WCAG 2.5.8),
  * text at least 14 CSS px where the 8 and 10 px logical sizes fall short.
  */
 
@@ -13,6 +14,13 @@ import { GAME_HEIGHT, GAME_WIDTH } from './resolution';
 export const MIN_TAP_CSS_TOUCH = 48;
 /** The smallest gap between neighbouring tap targets on a touch screen, in CSS px. */
 export const MIN_TAP_GAP_CSS_TOUCH = 8;
+/**
+ * The largest control pitch (tap target plus gap) in logical px that the
+ * 270 px tall canvas's layouts hold. On a screen so short that 48 CSS px and
+ * the gap would need more (711x273, a phone in landscape with the browser's
+ * bars showing), the tap target stops at this and the gap shrinks first.
+ */
+export const MAX_CONTROL_PITCH = 44;
 /** The smallest click target with a mouse, in CSS px (WCAG 2.5.8). */
 export const MIN_TAP_CSS_POINTER = 24;
 /** The smallest text size, in CSS px. */
@@ -60,9 +68,13 @@ function logical(css: number, scale: number): number {
 /** The metrics at `scale` CSS px per logical px, for a touch screen or a mouse. */
 export function uiMetrics(scale: number, touch: boolean): UiMetrics {
   const minText = logical(MIN_TEXT_CSS, scale);
+  const hit = Math.min(
+    logical(touch ? MIN_TAP_CSS_TOUCH : MIN_TAP_CSS_POINTER, scale),
+    MAX_CONTROL_PITCH,
+  );
   return {
-    hit: logical(touch ? MIN_TAP_CSS_TOUCH : MIN_TAP_CSS_POINTER, scale),
-    gap: touch ? logical(MIN_TAP_GAP_CSS_TOUCH, scale) : 0,
+    hit,
+    gap: touch ? Math.min(logical(MIN_TAP_GAP_CSS_TOUCH, scale), MAX_CONTROL_PITCH - hit) : 0,
     label: Math.max(LABEL_PX, minText),
     body: Math.max(BODY_PX, minText),
   };

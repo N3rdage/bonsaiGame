@@ -304,9 +304,13 @@ describe('world HUD menu layout', () => {
   });
 });
 
-describe('menu columns at 824x384 and 800x360', () => {
+describe('menu columns at 824x384, 800x360 and 711x273', () => {
   it('keep every row tap target a gap apart in every menu state', () => {
-    for (const ui of [PHONE_UI, uiMetrics(cssPerLogical(800, 360), true)]) {
+    for (const ui of [
+      PHONE_UI,
+      uiMetrics(cssPerLogical(800, 360), true),
+      uiMetrics(cssPerLogical(711, 273), true),
+    ]) {
       for (const carrying of [false, true]) {
         for (const [placeable, placing] of [
           [false, false],

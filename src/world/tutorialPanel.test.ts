@@ -171,7 +171,7 @@ describe('tutorial corner panel', () => {
       return boxes.map((b) => hitRect(b, ui.hit));
     };
     expect(winterTip).toBeDefined();
-    for (const ui of [PHONE_UI, DESKTOP_UI]) {
+    for (const ui of [PHONE_UI, SHORT_PHONE_UI, DESKTOP_UI]) {
       for (const [step, tip] of [
         ...tutorialAllSteps().map((s) => [s, undefined] as const),
         [TUTORIAL_DONE, winterTip] as const,

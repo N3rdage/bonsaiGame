@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DESKTOP_UI,
+  MAX_CONTROL_PITCH,
   MIN_TAP_CSS_POINTER,
   MIN_TAP_CSS_TOUCH,
   MIN_TAP_GAP_CSS_TOUCH,
@@ -30,12 +31,31 @@ describe('UI scale rule', () => {
     expect(DESKTOP_UI).toEqual({ hit: 9, gap: 0, label: 8, body: 10 });
   });
 
-  it('meets the CSS minimums at any scale', () => {
+  it('caps the pitch at 44 logical px on a screen too short for 48 and 8 CSS px', () => {
+    expect(MAX_CONTROL_PITCH).toBe(44);
+    // 711x273, the phone with the browser's bars showing: 44.5 CSS px targets, touching.
+    expect(uiMetrics(cssPerLogical(711, 273), true)).toEqual({
+      hit: 44,
+      gap: 0,
+      label: 14,
+      body: 14,
+    });
+  });
+
+  it('meets the CSS minimums at any scale the canvas holds them, and caps the pitch below that', () => {
     for (const scale of [0.5, 1, 1.42, 2, 2.67, 4]) {
       for (const touch of [false, true]) {
         const ui = uiMetrics(scale, touch);
-        expect(ui.hit * scale).toBeGreaterThanOrEqual(touch ? 48 : 24);
-        expect(ui.gap * scale).toBeGreaterThanOrEqual(touch ? 8 : 0);
+        const target = Math.ceil((touch ? 48 : 24) / scale);
+        const full = target + (touch ? Math.ceil(8 / scale) : 0);
+        if (full <= MAX_CONTROL_PITCH) {
+          expect(ui.hit * scale).toBeGreaterThanOrEqual(touch ? 48 : 24);
+          expect(ui.gap * scale).toBeGreaterThanOrEqual(touch ? 8 : 0);
+        } else {
+          // Too short a canvas for the whole rule: the pitch the layouts hold, the target before the gap.
+          expect(ui.hit).toBe(Math.min(target, MAX_CONTROL_PITCH));
+          expect(ui.hit + ui.gap).toBe(MAX_CONTROL_PITCH);
+        }
         expect(ui.label * scale).toBeGreaterThanOrEqual(14);
         expect(ui.label).toBeGreaterThanOrEqual(8);
         expect(ui.body).toBeGreaterThanOrEqual(Math.max(ui.label, 10));
