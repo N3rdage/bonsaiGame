@@ -534,9 +534,9 @@ test.describe('the 3D world', () => {
       await skipTutorial(page, true);
       await page.waitForFunction(() => window.__bonsai?.tutorialStep === -1);
 
-      // The workbench footprint is x 105..145, y 80..100 (shedRoom.ts); walk up to it from its middle.
-      const front = 100 + BODY_HALF;
-      await walkToColumn(page, 125);
+      // The workbench footprint is x 96..152, y 64..84 (shedRoom.ts); walk up to it from its middle.
+      const front = 84 + BODY_HALF;
+      await walkToColumn(page, 124);
       await page.keyboard.down('ArrowUp');
       await expect.poll(async () => (await playerPx(page)).y).toBeLessThanOrEqual(front + 1.5);
       const { frames } = await hook(page);

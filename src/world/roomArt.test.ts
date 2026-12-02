@@ -8,7 +8,6 @@ import { HALLWAY_BLOCK, HALLWAY_BLOCK_CAPS, LOUNGE_ROOM } from './loungeRoom';
 import {
   BACK_WALL_FACE,
   ROOM_STYLES,
-  SHED_RUG,
   TILE,
   WALL_CAP,
   floorTiles,
@@ -80,23 +79,6 @@ describe('floor', () => {
     });
     const shed = floorTiles(SHED_ROOM);
     expect(shed.sheet.frameWidth / 4).toBe(TILE);
-  });
-
-  it("lays the shed's Inked rug over the prototype's (360, 220)..(600, 360), halved, and no other room's", () => {
-    expect([SHED_RUG.x, SHED_RUG.y, SHED_RUG.w, SHED_RUG.h]).toEqual([180, 110, 120, 70]);
-    expect(ROOM_STYLES.shed.rug).toEqual({ sheet: SHEETS.shedRug, ...SHED_RUG });
-    // The sheet is the rect at 4 sheet px per logical px.
-    expect([SHEETS.shedRug.frameWidth / 4, SHEETS.shedRug.frameHeight / 4]).toEqual([120, 70]);
-    for (const key of [
-      'garden',
-      'frontGarden',
-      'lounge',
-      'hallway',
-      'study',
-      'greenhouse',
-    ] as const) {
-      expect(ROOM_STYLES[key].rug).toBeUndefined();
-    }
   });
 });
 
@@ -497,13 +479,22 @@ describe('walls', () => {
         );
         const onCanvas =
           r.x >= 0 && r.y >= 0 && r.x + r.w <= room.width && r.y + r.h <= room.height;
+        // The shed's shelf stands against the back wall, its frame's top face over the wall.
+        const inBounds =
+          r.x >= f.x && r.x + r.w <= f.x + f.w && r.y >= room.bounds.y && r.y + r.h <= f.y + f.h;
         const placed =
-          room === GARDEN_ROOM ? onSolid : room === FRONT_GARDEN_ROOM ? onCanvas : onFloor;
+          room === GARDEN_ROOM
+            ? onSolid
+            : room === FRONT_GARDEN_ROOM
+              ? onCanvas
+              : room === SHED_ROOM
+                ? inBounds
+                : onFloor;
         expect(placed, `${room.key} ${r.sheet.key}`).toBe(true);
       }
     }
     // The shed's floor clutter is sorted against the player; only the shelf is a run.
-    expect(furniture(SHED_ROOM)).toEqual([['spr_shelf', 208, 67, 24, 20]]);
+    expect(furniture(SHED_ROOM)).toEqual([['spr_shelf', 268, 52, 24, 20]]);
     // The garden's eleven pieces, cut into their tiles but the one-frame kitchen window.
     expect(GARDEN_ROOM.furniture).toHaveLength(11);
     expect(furniture(GARDEN_ROOM)).toHaveLength(234 + 16 + 9 + 1 + 70 + 10 + 70 + 10 + 8 + 10);

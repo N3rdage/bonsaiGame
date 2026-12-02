@@ -28,10 +28,11 @@ describe('interactables', () => {
   });
 
   it('picks the nearest when two props are in range', () => {
-    // Workbench (125, 90) and planting table (165, 90) are 40 apart: both in range at x 145.
+    // Workbench (124, 74) and planting table (180, 74) are 56 apart: each reaches 20 px from its middle.
     const y = prop('workbench').y;
-    expect(nearestInteractable({ x: 144, y }, SHED_ROOM.props)?.key).toBe('workbench');
-    expect(nearestInteractable({ x: 146, y }, SHED_ROOM.props)?.key).toBe('planting_table');
+    expect(nearestInteractable({ x: 140, y }, SHED_ROOM.props)?.key).toBe('workbench');
+    expect(nearestInteractable({ x: 164, y }, SHED_ROOM.props)?.key).toBe('planting_table');
+    expect(nearestInteractable({ x: 152, y }, SHED_ROOM.props)).toBeUndefined();
   });
 
   it("prompts with the prototype objects' prompt strings", () => {

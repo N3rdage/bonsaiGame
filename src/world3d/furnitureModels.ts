@@ -174,9 +174,14 @@ const FLOOR_SHELF_LOWER = 0.1;
 /** The shed's wall shelf: 0.75 m wide, 0.25 m deep and 0.5625 m tall (12 px), three planks between two uprights. */
 const SHELF_SIZE = { w: 0.75, d: 0.25, h: 0.5625 } as const;
 
-/** The spade and rake: 0.375 m wide and 0.125 m deep, 1.3125 m tall (28 px), two poles, a blade and a head. */
-const TOOLS_SIZE = { w: 0.375, d: 0.125, h: 1.3125 } as const;
-const TOOLS_RAKE_HEIGHT = 1.2;
+/**
+ * The tool rack: 1 m wide and 0.125 m deep, 1.5 m tall (32 px), a board on the wall with pegs, a
+ * spade and a rake hung on it by the head, and a hand fork, a trowel and a pair of shears.
+ */
+const TOOLS_SIZE = { w: 1, d: 0.125, h: 1.5 } as const;
+const RACK_BOARD = { z: 0.7, h: 0.6, d: 0.03 } as const;
+/** The depth a hung tool's middle is at: in front of the board and the pegs. */
+const RACK_TOOL_Y = 0.03;
 
 /** The watering can: 0.5 m wide and 0.1875 m deep, 0.28125 m tall (6 px), a body, a spout and a handle. */
 const CAN_SIZE = { w: 0.5, d: 0.1875, h: 0.28125 } as const;
@@ -194,14 +199,29 @@ const SACK_SIZE = { w: 0.5, d: 0.25, h: 0.5625 } as const;
  */
 export const TABLE_HEIGHT = 0.65;
 
-/** The workbench: 1.25 m by 0.625 m and `TABLE_HEIGHT` tall, a top, four legs and a lower shelf. */
-const BENCH_SIZE = { w: 1.25, d: 0.625, h: TABLE_HEIGHT } as const;
+/**
+ * The workbench: 1.75 m by 0.625 m, its top `TABLE_HEIGHT` up on four legs with a lower shelf,
+ * a vice at the left end, a mallet and a stack of three pots on it; the stack is the tallest.
+ */
+const BENCH_ITEMS = 0.21;
+export const WORKBENCH_HEIGHT = TABLE_HEIGHT + BENCH_ITEMS;
+const BENCH_SIZE = { w: 1.75, d: 0.625, h: WORKBENCH_HEIGHT } as const;
 const TABLE_TOP = 0.06;
 const LEG = 0.06;
 
-/** The planting table: 1 m by 0.625 m and `TABLE_HEIGHT` tall, a top with a soil tray on it, on four legs. */
-const TABLE_SIZE = { w: 1, d: 0.625, h: TABLE_HEIGHT } as const;
+/**
+ * The planting table: 1.5 m by 0.625 m, its top and a soil tray in a wooden frame reaching
+ * `TABLE_HEIGHT` on four legs, and on it three small pots and a trowel; the pots are the tallest.
+ */
 const TRAY_RAISE = 0.05;
+const POT_HEIGHT = 0.12;
+export const PLANTING_TABLE_HEIGHT = TABLE_HEIGHT - TRAY_RAISE + POT_HEIGHT;
+const TABLE_SIZE = { w: 1.5, d: 0.625, h: PLANTING_TABLE_HEIGHT } as const;
+const TABLE_POTS: readonly (readonly [number, number])[] = [
+  [0.2, -0.12],
+  [0.38, 0.1],
+  [0.56, -0.1],
+];
 
 /**
  * How much of its footprint and frame the bicycle is drawn at, length, width and height together.
@@ -320,6 +340,12 @@ function books(n: number): FurniturePart[] {
   });
 }
 
+/** A bar `width` wide on the tool rack's board at `x`, its top at `z`, standing out in front of the board for tools to hang on. */
+function rackPeg(x: number, width: number, z: number): FurniturePart {
+  const face = -TOOLS_SIZE.d / 2 + RACK_BOARD.d;
+  return block('woodDark', [width, 0.05, 0.03], [x, face + 0.025, z - 0.03]);
+}
+
 /** The four legs of a table `w` by `d` tall `h`, one at each corner. */
 function legs(w: number, d: number, h: number): FurniturePart[] {
   const [x, y] = [(w - LEG) / 2, (d - LEG) / 2];
@@ -426,10 +452,32 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
   tools: {
     size: TOOLS_SIZE,
     parts: [
-      block('wood', [PLANK, PLANK, TOOLS_SIZE.h], [-0.1, 0, 0]),
-      block('soot', [0.12, 0.02, 0.25], [-0.1, 0, 0]),
-      block('wood', [PLANK, PLANK, TOOLS_RAKE_HEIGHT], [0.1, 0, 0]),
-      block('soot', [0.14, 0.06, 0.03], [0.1, 0, TOOLS_RAKE_HEIGHT - 0.03]),
+      block(
+        'woodDark',
+        [TOOLS_SIZE.w, RACK_BOARD.d, RACK_BOARD.h],
+        [0, -(TOOLS_SIZE.d - RACK_BOARD.d) / 2, RACK_BOARD.z],
+      ),
+      rackPeg(-0.265, 0.3, 1),
+      rackPeg(0.265, 0.4, 1.1),
+      // The spade: a pole with a grip across its top and a blade at the foot.
+      block('wood', [0.035, 0.03, 1.3], [-0.36, RACK_TOOL_Y, 0.2]),
+      block('wood', [0.14, 0.03, 0.035], [-0.36, RACK_TOOL_Y, 1.465]),
+      block('soot', [0.15, 0.02, 0.24], [-0.36, RACK_TOOL_Y, 0]),
+      // The rake: a pole and a toothed bar across its foot.
+      block('wood', [0.03, 0.03, 1.2], [-0.17, RACK_TOOL_Y, 0.25]),
+      block('soot', [0.26, 0.03, 0.1], [-0.17, RACK_TOOL_Y, 0.15]),
+      // The hand fork: a handle, a neck and a head with its tines.
+      block('wood', [0.03, 0.03, 0.18], [0.1, RACK_TOOL_Y, 0.98]),
+      block('soot', [0.015, 0.02, 0.1], [0.1, RACK_TOOL_Y, 0.88]),
+      block('soot', [0.09, 0.02, 0.1], [0.1, RACK_TOOL_Y, 0.78]),
+      // The trowel: a handle over a pointed blade.
+      block('wood', [0.03, 0.03, 0.14], [0.27, RACK_TOOL_Y, 1]),
+      block('soot', [0.07, 0.015, 0.15], [0.27, RACK_TOOL_Y, 0.85]),
+      // The shears: two blades with red handles.
+      ...[0.405, 0.445].flatMap((x) => [
+        block('soot', [0.02, 0.015, 0.16], [x, RACK_TOOL_Y, 0.82]),
+        block('terracotta', [0.025, 0.025, 0.12], [x, RACK_TOOL_Y, 0.98]),
+      ]),
     ],
   },
   watering_can: {
@@ -458,25 +506,39 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
   workbench: {
     size: BENCH_SIZE,
     parts: [
-      ...legs(BENCH_SIZE.w, BENCH_SIZE.d, BENCH_SIZE.h - TABLE_TOP),
-      block('wood', [BENCH_SIZE.w, BENCH_SIZE.d, TABLE_TOP], [0, 0, BENCH_SIZE.h - TABLE_TOP]),
+      ...legs(BENCH_SIZE.w, BENCH_SIZE.d, TABLE_HEIGHT - TABLE_TOP),
+      block('wood', [BENCH_SIZE.w, BENCH_SIZE.d, TABLE_TOP], [0, 0, TABLE_HEIGHT - TABLE_TOP]),
       block('wood', [BENCH_SIZE.w - 2 * LEG, BENCH_SIZE.d - 2 * LEG, PLANK], [0, 0, 0.2]),
+      // The vice at the left end: a base, its body, a front jaw and the handle through it.
+      block('soot', [0.16, 0.2, 0.05], [-0.7, 0.02, TABLE_HEIGHT]),
+      block('soot', [0.12, 0.14, 0.1], [-0.7, 0.02, TABLE_HEIGHT + 0.05]),
+      block('soot', [0.12, 0.04, 0.1], [-0.7, 0.11, TABLE_HEIGHT + 0.05]),
+      block('woodDark', [0.02, 0.16, 0.02], [-0.7, 0.17, TABLE_HEIGHT + 0.08]),
+      // The mallet lying on its side, and the stack of three pots.
+      block('woodDark', [0.07, 0.07, 0.07], [-0.35, 0.12, TABLE_HEIGHT]),
+      block('wood', [0.22, 0.03, 0.03], [-0.2, 0.12, TABLE_HEIGHT + 0.02]),
+      column('terracotta', [0.22, 0.07], [0.55, -0.08, TABLE_HEIGHT]),
+      column('terracotta', [0.18, 0.07], [0.55, -0.08, TABLE_HEIGHT + 0.07]),
+      column('terracotta', [0.14, BENCH_ITEMS - 0.14], [0.55, -0.08, TABLE_HEIGHT + 0.14]),
     ],
   },
   planting_table: {
     size: TABLE_SIZE,
     parts: [
-      ...legs(TABLE_SIZE.w, TABLE_SIZE.d, TABLE_SIZE.h - TRAY_RAISE - TABLE_TOP),
+      ...legs(TABLE_SIZE.w, TABLE_SIZE.d, TABLE_HEIGHT - TRAY_RAISE - TABLE_TOP),
       block(
         'wood',
         [TABLE_SIZE.w, TABLE_SIZE.d, TABLE_TOP],
-        [0, 0, TABLE_SIZE.h - TRAY_RAISE - TABLE_TOP],
+        [0, 0, TABLE_HEIGHT - TRAY_RAISE - TABLE_TOP],
       ),
-      block(
-        'soil',
-        [TABLE_SIZE.w - 0.2, TABLE_SIZE.d - 0.2, TRAY_RAISE],
-        [0, 0, TABLE_SIZE.h - TRAY_RAISE],
+      // The soil tray in its low frame, then three small pots and a trowel lying on the top.
+      block('woodDark', [0.68, 0.46, 0.03], [-0.38, 0, TABLE_HEIGHT - TRAY_RAISE]),
+      block('soil', [0.6, 0.38, TRAY_RAISE], [-0.38, 0, TABLE_HEIGHT - TRAY_RAISE]),
+      ...TABLE_POTS.map(([x, y]) =>
+        column('terracotta', [0.14, POT_HEIGHT], [x, y, TABLE_HEIGHT - TRAY_RAISE]),
       ),
+      block('wood', [0.1, 0.03, 0.025], [0.62, 0.22, TABLE_HEIGHT - TRAY_RAISE]),
+      block('soot', [0.1, 0.06, 0.012], [0.52, 0.22, TABLE_HEIGHT - TRAY_RAISE]),
     ],
   },
   bookcase: {

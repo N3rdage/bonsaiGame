@@ -28,7 +28,8 @@ import {
 import {
   BICYCLE_SCALE,
   MODELLED_SHEETS,
-  TABLE_HEIGHT,
+  PLANTING_TABLE_HEIGHT,
+  WORKBENCH_HEIGHT,
   type FurnitureKind,
 } from './furnitureModels';
 import { COUNTER_TOP } from './packModels';
@@ -138,7 +139,6 @@ const FURNITURE_WASHES: Readonly<Record<string, WashKey>> = {
   spr_greenhouse_roof: 'paint',
   spr_greenhouse_cap: 'paint',
   spr_greenhouse_cap_v: 'paint',
-  spr_shed_rug: 'tile',
 };
 
 /**
@@ -206,8 +206,12 @@ const PROP_MODELS: Readonly<
     }
   >
 > = {
-  workbench: { sheet: SHEETS.workbench, model: 'workbench', height: TABLE_HEIGHT },
-  planting_table: { sheet: SHEETS.plantingTable, model: 'planting_table', height: TABLE_HEIGHT },
+  workbench: { sheet: SHEETS.workbench, model: 'workbench', height: WORKBENCH_HEIGHT },
+  planting_table: {
+    sheet: SHEETS.plantingTable,
+    model: 'planting_table',
+    height: PLANTING_TABLE_HEIGHT,
+  },
   shop_bicycle: { sheet: SHEETS.bicycle, model: 'bicycle', scale: BICYCLE_SCALE },
 };
 
@@ -647,20 +651,6 @@ export function roomPlan3d(room: Room): RoomPlan3d {
     }
   });
   furniture.push(...room.props.flatMap((prop) => propBox(prop) ?? []));
-  const { rug } = ROOM_STYLES[key];
-  if (rug !== undefined) {
-    const name = `furniture.rug.${rug.sheet.key}`;
-    furniture.push(
-      box(
-        name,
-        FURNITURE_WASHES[rug.sheet.key] ?? 'wood',
-        footprint(rug),
-        0,
-        FLAT_THICKNESS,
-        false,
-      ),
-    );
-  }
 
   return {
     key,

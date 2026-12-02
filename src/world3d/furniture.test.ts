@@ -50,10 +50,10 @@ describe('furniturePieces', () => {
       'workbench',
       'planting_table',
     ]);
-    // spr_shelf: (208, 67, 24, 20) px, 12 px tall on the bottom 8 px of its frame.
+    // spr_shelf: (268, 52, 24, 20) px, 12 px tall on the bottom 8 px of its frame, against the back wall.
     expect(pieces[0]).toMatchObject({
-      x: (6.5 + 7.25) / 2,
-      y: (79 / 32 + 87 / 32) / 2,
+      x: (268 / 32 + 292 / 32) / 2,
+      y: (64 / 32 + 72 / 32) / 2,
       w: 0.75,
       d: 0.25,
       h: heightMetres(12),
@@ -152,7 +152,7 @@ describe('furniturePieces', () => {
       meshSpecs(plan)
         .map((spec) => spec.name)
         .filter((name) => name.startsWith('furniture.')),
-    ).toEqual(['furniture.rug.spr_shed_rug']);
+    ).toEqual([]);
   });
 
   it('puts every placed item at its footprint, at the height its sheet stands', () => {
@@ -217,7 +217,7 @@ describe('the furniture vertex budget', () => {
     expect(furnitureVertices(SHED_ROOM)).toBe(
       kinds.reduce((sum, kind) => sum + modelVertices(kind), 0),
     );
-    expect(furnitureVertices(SHED_ROOM)).toBe(6480);
+    expect(furnitureVertices(SHED_ROOM)).toBe(11364);
   });
 
   it("counts the lounge's ten pieces: 11,117 vertices, inside the budget", () => {

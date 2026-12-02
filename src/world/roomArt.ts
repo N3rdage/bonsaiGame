@@ -22,14 +22,6 @@ export interface FloorTiles {
   readonly frames: readonly (readonly number[])[];
 }
 
-/** Draw_0's central rug: prototype (360, 220)..(600, 360), halved, where the shed lays spr_shed_rug. */
-export const SHED_RUG: Rect = {
-  x: fromPrototype(360),
-  y: fromPrototype(220),
-  w: fromPrototype(600 - 360),
-  h: fromPrototype(360 - 220),
-};
-
 /** The scale rule's back wall, 2.4 m high: a 48 px face (art/inked/README.md). */
 export const BACK_WALL_FACE = 48;
 /** The scale rule's 0.25 m wall cap: an 8 px band. */
@@ -88,8 +80,6 @@ export interface RoomStyle {
   readonly inset: boolean;
   /** The ring's four corner tiles drawn as this sheet's frames NW, NE, SW, SE (a fence's corner posts); none for corners of the row's sheet. */
   readonly corner?: Sheet;
-  /** A sheet laid over its rect on the floor. */
-  readonly rug?: WallRun;
 }
 
 /**
@@ -104,7 +94,7 @@ export interface RoomStyle {
  */
 export const ROOM_STYLES: Record<RoomKey, RoomStyle> = {
   // The shed in Inked: its back wall's face, its caps, its window on the face (its sill 20 px,
-  // 0.94 m, above the floor) and its rug.
+  // 0.94 m, above the floor).
   shed: {
     floor: SHEETS.floorShed,
     wallRow: SHEETS.shedCap,
@@ -113,7 +103,6 @@ export const ROOM_STYLES: Record<RoomKey, RoomStyle> = {
     wallHeight: FULL_HEIGHT,
     window: { sheet: SHEETS.shedWindow, top: 44 },
     inset: true,
-    rug: { sheet: SHEETS.shedRug, ...SHED_RUG },
   },
   // The back garden in Inked: its lawn, its fence ring with corner posts, its buildings in
   // EXTERIORS.

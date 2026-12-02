@@ -102,10 +102,9 @@ export const SHEETS = {
   shedWindow: inked('spr_shed_window', 1, 32, 24),
   shedDoor: inked('spr_shed_door', 1, 24, 40),
   shedDoorS: inked('spr_shed_door_s', 1, 24, 16),
-  // The shed's furniture at the scale rule's heights and its rug.
-  workbench: inked('spr_workbench', 1, 48, 40),
-  plantingTable: inked('spr_planting_table', 1, 32, 40),
-  shedRug: inked('spr_shed_rug', 1, 120, 70),
+  // The shed's furniture at the scale rule's heights.
+  workbench: inked('spr_workbench', 1, 56, 40),
+  plantingTable: inked('spr_planting_table', 1, 48, 40),
   // The lounge-kitchen: 3 variants each of its carpet and the
   // kitchen's quarry tiles (16 px), its back wall's 2.4 m face (16 x 48) and its 8 px caps (16 x 8,
   // 8 x 16), and, cut out, its window on the face between curtains, the fireplace (1.0 x 0.75 x
@@ -158,7 +157,7 @@ export const SHEETS = {
   greenhouseWall: inked('spr_greenhouse_wall', 3, 16, 48),
   // The shed's decor (obj_game_controller Draw_0).
   shelf: inked('spr_shelf', 1, 24, 20),
-  tools: inked('spr_tools', 1, 12, 32),
+  tools: inked('spr_tools', 1, 32, 36),
   wateringCan: inked('spr_watering_can', 1, 16, 12),
   potStack: inked('spr_pot_stack', 1, 12, 20),
   sack: inked('spr_sack', 1, 16, 20),

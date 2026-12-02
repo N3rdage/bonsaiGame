@@ -3,7 +3,13 @@ import { ROOMS } from '../world/gardenRoom';
 import { BACK_WALL_FACE, FENCE_HEIGHT, LOW_FENCE_HEIGHT } from '../world/roomArt';
 import { furnitureWalls, type RoomKey } from '../world/shedRoom';
 import { AVATAR_SCALE } from './character';
-import { BICYCLE_SCALE, TABLE_HEIGHT } from './furnitureModels';
+import {
+  BICYCLE_SCALE,
+  FURNITURE_MODELS,
+  PLANTING_TABLE_HEIGHT,
+  TABLE_HEIGHT,
+  WORKBENCH_HEIGHT,
+} from './furnitureModels';
 import { PLAYER_HEIGHT } from './meshes';
 import {
   ANCHOR_HEIGHT,
@@ -314,9 +320,9 @@ describe('roomPlan3d furniture', () => {
   });
 
   it('puts the shed clutter on its foot, not the whole frame', () => {
-    // spr_shelf: (208, 67, 24, 20), 12 px tall on the bottom 8 px.
+    // spr_shelf: (268, 52, 24, 20), 12 px tall on the bottom 8 px, against the back wall.
     const shelf = roomPlan3d(ROOMS.shed).furniture[0];
-    expect(shelf).toMatchObject({ x0: 6.5, x1: 7.25, y0: 79 / 32, y1: 87 / 32, solid: false });
+    expect(shelf).toMatchObject({ x0: 268 / 32, x1: 292 / 32, y0: 2, y1: 72 / 32, solid: false });
     expect(shelf?.z1).toBe(heightMetres(12));
   });
 });
@@ -335,20 +341,27 @@ describe('roomPlan3d shed furniture props', () => {
     roomPlan3d(ROOMS.shed).furniture.find((b) => b.name === `prop.${key}`);
 
   it.each([
-    ['workbench', 40, 20],
-    ['planting_table', 32, 20],
-  ])('%s: stands on its %i x %i px footprint at the waist of the player', (key, w, d) => {
-    const prop = ROOMS.shed.props.find((p) => p.key === key);
-    const box = standing(key);
-    expect(prop).toBeDefined();
-    expect(TABLE_HEIGHT).toBe(0.65);
-    expect(box).toMatchObject({ z0: 0, z1: TABLE_HEIGHT, solid: false });
-    expect(TABLE_HEIGHT).toBeLessThan(PLAYER_HEIGHT * AVATAR_SCALE);
-    expect((box?.x1 ?? 0) - (box?.x0 ?? 0)).toBeCloseTo(metres(w), 9);
-    expect((box?.y1 ?? 0) - (box?.y0 ?? 0)).toBeCloseTo(metres(d), 9);
-    expect(((box?.x0 ?? 0) + (box?.x1 ?? 0)) / 2).toBeCloseTo(metres(prop?.x ?? 0), 9);
-    expect(((box?.y0 ?? 0) + (box?.y1 ?? 0)) / 2).toBeCloseTo(metres(prop?.y ?? 0), 9);
-  });
+    ['workbench', 56, 20, WORKBENCH_HEIGHT],
+    ['planting_table', 48, 20, PLANTING_TABLE_HEIGHT],
+  ] as const)(
+    '%s: stands on its %i x %i px footprint, its top at the waist of the player',
+    (key, w, d, height) => {
+      const prop = ROOMS.shed.props.find((p) => p.key === key);
+      const box = standing(key);
+      expect(prop).toBeDefined();
+      expect(TABLE_HEIGHT).toBe(0.65);
+      // The box is as tall as the model: the tabletop and what stands on it.
+      expect(box).toMatchObject({ z0: 0, z1: height, solid: false });
+      expect(height).toBe(FURNITURE_MODELS[key].size.h);
+      expect(height).toBeGreaterThan(TABLE_HEIGHT - 0.05);
+      expect(height).toBeLessThan(TABLE_HEIGHT + 0.25);
+      expect(TABLE_HEIGHT).toBeLessThan(PLAYER_HEIGHT * AVATAR_SCALE);
+      expect((box?.x1 ?? 0) - (box?.x0 ?? 0)).toBeCloseTo(metres(w), 9);
+      expect((box?.y1 ?? 0) - (box?.y0 ?? 0)).toBeCloseTo(metres(d), 9);
+      expect(((box?.x0 ?? 0) + (box?.x1 ?? 0)) / 2).toBeCloseTo(metres(prop?.x ?? 0), 9);
+      expect(((box?.y0 ?? 0) + (box?.y1 ?? 0)) / 2).toBeCloseTo(metres(prop?.y ?? 0), 9);
+    },
+  );
 
   it('stands the bicycle at 70% of its 54 x 8 px footprint and 22 px frame, about the footprint middle', () => {
     const box = roomPlan3d(ROOMS.frontGarden).furniture.find((b) => b.name === 'prop.shop_bicycle');
@@ -364,11 +377,8 @@ describe('roomPlan3d shed furniture props', () => {
     expect(roomPlan3d(ROOMS.shed).furniture.some((b) => b.name === 'prop.shop_kiosk')).toBe(false);
   });
 
-  it("lays the rug flat on the floor over the rug's 120 x 70 px rect", () => {
-    const rug = roomPlan3d(ROOMS.shed).furniture.find((b) => b.name.endsWith('spr_shed_rug'));
-    expect(rug).toMatchObject({ z0: 0, z1: 0.01, solid: false });
-    expect((rug?.x1 ?? 0) - (rug?.x0 ?? 0)).toBeCloseTo(3.75, 9);
-    expect((rug?.y1 ?? 0) - (rug?.y0 ?? 0)).toBeCloseTo(70 / 32, 9);
+  it('lays no rug on the shed floor', () => {
+    expect(roomPlan3d(ROOMS.shed).furniture.filter((b) => b.name.includes('rug'))).toEqual([]);
   });
 });
 
