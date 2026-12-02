@@ -27,6 +27,7 @@ import {
   isPapered,
   metres,
 } from './plan';
+import { MASS_LIFT } from './wallTiles';
 
 export type DetailKind = 'door' | 'window' | 'hedge' | 'planting';
 
@@ -255,7 +256,9 @@ function faceFixtures(room: Room, plan: RoomPlan3d): Detail[] {
       if (mass === undefined) return [];
       const box = furnitureBox(mass.f, mass.index, room.key);
       const plane = { E: box.x0, W: box.x1, N: box.y1, S: box.y0 }[prop.wall ?? 'N'];
-      return [faceDoor(prop, box, [plane - FACE_RELIEF, plane + FACE_RELIEF])];
+      // The mass's paper lies MASS_LIFT off its face, so the door stands proud of the paper.
+      const relief = MASS_LIFT + FACE_RELIEF;
+      return [faceDoor(prop, box, [plane - relief, plane + relief])];
     });
   const fixtures = room.furniture.flatMap((f, index): Detail[] => {
     if (!isFaceFixture(f)) return [];
@@ -283,8 +286,9 @@ function faceFixtures(room: Room, plan: RoomPlan3d): Detail[] {
  * A door prop against a face, a building's or a papered mass's: a wood frame
  * standing `FACE_RELIEF` proud of the face on either side, its leaf set back
  * to half that. `across` is the frame's extent through the face: a building
- * face's depth with the relief either side, a mass's one plane with the relief
- * either side. The door runs along x on a north or south wall and along y on
+ * face's depth with the relief either side, a mass's one plane with its
+ * paper's lift (`MASS_LIFT`) and the relief either side, so the leaf stands in
+ * front of the paper. The door runs along x on a north or south wall and along y on
  * any other, as wide as the plan's cut for the same prop (`doorWidth`) and
  * `DOOR_HEIGHT` tall, centred on the prop. A glazed door is glass in a frame
  * (`isGlazedDoor`), any other's leaf planks. It hangs from `face`.

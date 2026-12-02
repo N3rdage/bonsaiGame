@@ -13,6 +13,7 @@ import {
   metres,
   roomPlan3d,
 } from './plan';
+import { MASS_LIFT, paperedMasses } from './wallTiles';
 
 /** Every door of every room: [room, key, width along its wall (m), glazed]. */
 const DOORS: readonly (readonly [keyof typeof ROOMS, string, number, boolean])[] = [
@@ -130,7 +131,47 @@ describe('a door in a papered mass', () => {
     const y1 = Math.max(...parts.map((p) => p.y1));
     expect((y0 + y1) / 2).toBeCloseTo(metres(prop.y), 9);
     expect(y1 - y0).toBeCloseTo(doorWidth(prop, false), 9);
-    expect(Math.min(...parts.map((p) => p.x0))).toBeCloseTo(metres(336) - FACE_RELIEF, 9);
-    expect(Math.max(...parts.map((p) => p.x1))).toBeCloseTo(metres(336) + FACE_RELIEF, 9);
+    const relief = MASS_LIFT + FACE_RELIEF;
+    expect(Math.min(...parts.map((p) => p.x0))).toBeCloseTo(metres(336) - relief, 9);
+    expect(Math.max(...parts.map((p) => p.x1))).toBeCloseTo(metres(336) + relief, 9);
+  });
+
+  it("stands its frame FACE_RELIEF and its leaf half that in front of the block's paper", () => {
+    const room = ROOMS.lounge;
+    const detail = roomDetails(room, roomPlan3d(room)).find((d) => d.name === 'door_hallway');
+    const paper = metres(336) - MASS_LIFT;
+    const parts = detail?.parts ?? [];
+    const leaf = parts.find((p) => p.wash === 'floor');
+    expect(leaf?.x0).toBeCloseTo(paper - FACE_RELIEF / 2, 9);
+    expect(Math.min(...parts.map((p) => p.x0))).toBeCloseTo(paper - FACE_RELIEF, 9);
+  });
+});
+
+describe('every door draws a leaf', () => {
+  it.each(DOORS)('%s %s fills its frame with a leaf in front of any paper', (room, key) => {
+    const detail = roomDetails(ROOMS[room], roomPlan3d(ROOMS[room])).find(
+      (d) => d.kind === 'door' && d.name === key,
+    );
+    if (detail === undefined) throw new Error(`${room}.${key} has no door detail`);
+    const leaf = detail.parts.find((p) => p.glass === true || p.wash === 'floor');
+    if (leaf === undefined) throw new Error(`${room}.${key} is a frame with no leaf`);
+    const prop = propOf(room, key);
+    const alongX = Math.abs(leaf.x1 - leaf.x0) >= Math.abs(leaf.y1 - leaf.y0);
+    const along = alongX ? leaf.x1 - leaf.x0 : leaf.y1 - leaf.y0;
+    expect(along).toBeGreaterThan(doorWidth(prop, alongXOf(prop)) / 2);
+    const top = Math.max(...detail.parts.map((p) => p.z1));
+    expect(leaf.z1 - leaf.z0).toBeGreaterThan(top / 2);
+    // A leaf on a papered mass must clear the paper on the mass's visible faces.
+    for (const mass of paperedMasses(ROOMS[room])) {
+      if (detail.host !== mass.name) continue;
+      const faces = {
+        E: [mass.x0, leaf.x0],
+        W: [mass.x1, leaf.x1],
+        N: [mass.y1, leaf.y1],
+        S: [mass.y0, leaf.y0],
+      } as const;
+      const [face, near] = faces[prop.wall ?? 'N'];
+      expect(Math.abs(near - face)).toBeGreaterThan(MASS_LIFT + 1e-9);
+    }
   });
 });
