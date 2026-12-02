@@ -495,8 +495,8 @@ describe('walls', () => {
     }
     // The shed's floor clutter is sorted against the player; only the shelf is a run.
     expect(furniture(SHED_ROOM)).toEqual([['spr_shelf', 268, 52, 24, 20]]);
-    // The garden's eleven pieces, cut into their tiles but the one-frame kitchen window.
-    expect(GARDEN_ROOM.furniture).toHaveLength(11);
+    // The garden's eleven buildings' pieces and four of dressing, cut into their tiles but the one-frame kitchen window (the dressing is sorted, so no run).
+    expect(GARDEN_ROOM.furniture).toHaveLength(15);
     expect(furniture(GARDEN_ROOM)).toHaveLength(234 + 16 + 9 + 1 + 70 + 10 + 70 + 10 + 8 + 10);
   });
 });

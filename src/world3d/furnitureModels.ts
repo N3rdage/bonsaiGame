@@ -51,6 +51,10 @@ export type FurnitureKind =
   | 'can_and_hose'
   | 'hanging_basket'
   | 'thermometer'
+  | 'water_butt'
+  | 'garden_bench'
+  | 'bird_bath'
+  | 'terracotta_pots'
   | PackKind;
 
 /** A box of a model: its corners relative to the middle of the footprint at the floor, and its wash. */
@@ -131,6 +135,10 @@ export const MODELLED_SHEETS: Readonly<Record<string, FurnitureKind>> = {
   spr_can_and_hose: 'can_and_hose',
   spr_hanging_basket: 'hanging_basket',
   spr_thermometer: 'thermometer',
+  spr_water_butt: 'water_butt',
+  spr_garden_bench: 'garden_bench',
+  spr_bird_bath: 'bird_bath',
+  spr_terracotta_pots: 'terracotta_pots',
 };
 
 /** The most a furniture box's edges are rounded: a few cm on a big slab; a thin plank or pole rounds to a third of its thickness. */
@@ -529,6 +537,18 @@ const HANGING_BASKET_SIZE = { w: 0.25, d: 0.5, h: 2.015625 } as const;
 /** The thermometer on the east band's frame: 0.5 m wide (the band), 0.125 m deep, its plate's top at 1.78125 m. */
 const THERMOMETER_SIZE = { w: 0.5, d: 0.125, h: 1.78125 } as const;
 
+/** The rain butt: 0.4375 x 0.375 m and 0.9375 m tall (14 x 12 px, 20 tall), a green barrel on a stone stand with a lid, a tap and a downpipe. */
+const WATER_BUTT_SIZE = { w: 0.4375, d: 0.375, h: 0.9375 } as const;
+
+/** The garden bench: 1.25 x 0.375 m and 0.84375 m tall (40 x 12 px, 18 tall), a slatted seat and back on two end frames. */
+const GARDEN_BENCH_SIZE = { w: 1.25, d: 0.375, h: 0.84375 } as const;
+
+/** The birdbath: 0.4375 m across and 0.84375 m tall (14 px, 18 tall), a stone bowl of water on a stem and foot. */
+const BIRD_BATH_SIZE = { w: 0.4375, d: 0.4375, h: 0.84375 } as const;
+
+/** The pots: 0.875 x 0.4375 m and 0.5625 m tall (28 x 14 px, 12 tall), three terracotta pots, the large one and the small one planted. */
+const TERRACOTTA_POTS_SIZE = { w: 0.875, d: 0.4375, h: 0.5625 } as const;
+
 /** One boot of the tray's pair: a leg standing on the mat and a toe pointing south, the way the room faces. */
 function boot(x: number): FurniturePart[] {
   return [
@@ -710,6 +730,48 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
       slat('cream', [0.03, 0.125, 0.4], [-0.265, 0, 1.38125]),
       slat('ink', [0.012, 0.02, 0.3], [-0.2855, 0, 1.46]),
       ball('terracotta', 0.07, [-0.2855, 0, 1.4]),
+    ],
+  },
+  water_butt: {
+    size: WATER_BUTT_SIZE,
+    parts: [
+      block('stone', [0.4, 0.34, 0.12]),
+      column('waterButt', [0.37, 0.72], [0, 0, 0.12]),
+      column('zinc', [0.3, 0.0975], [0, 0, 0.84]),
+      slat('zinc', [0.04, 0.06, 0.04], [0, 0.15, 0.25]),
+      slat('zinc', [0.05, 0.04, 0.7375], [0.14, -0.15, 0.2]),
+    ],
+  },
+  garden_bench: {
+    size: GARDEN_BENCH_SIZE,
+    parts: [
+      slat('woodDark', [0.045, 0.33, 0.42], [-0.55, 0, 0]),
+      slat('woodDark', [0.045, 0.33, 0.42], [0.55, 0, 0]),
+      slat('woodDark', [0.045, 0.04, 0.42375], [-0.55, -0.16, 0.42]),
+      slat('woodDark', [0.045, 0.04, 0.42375], [0.55, -0.16, 0.42]),
+      slat('wood', [1.25, 0.36, 0.04], [0, 0, 0.42]),
+      slat('wood', [1.2, 0.03, 0.1], [0, -0.16, 0.56]),
+      slat('wood', [1.2, 0.03, 0.12375], [0, -0.16, 0.72]),
+    ],
+  },
+  bird_bath: {
+    size: BIRD_BATH_SIZE,
+    parts: [
+      column('stone', [0.3, 0.08], [0, 0, 0]),
+      column('stone', [0.12, 0.62], [0, 0, 0.08]),
+      column('stone', [0.43, 0.14375], [0, 0, 0.7]),
+      column('sky', [0.36, 0.01], [0, 0, 0.8337]),
+    ],
+  },
+  terracotta_pots: {
+    size: TERRACOTTA_POTS_SIZE,
+    parts: [
+      column('terracotta', [0.34, 0.28], [-0.26, 0, 0]),
+      column('terracotta', [0.35, 0.04], [-0.26, 0, 0.26]),
+      ball('leaf', 0.2625, [-0.26, 0, 0.3]),
+      column('terracotta', [0.28, 0.24], [0.05, 0, 0]),
+      column('terracotta', [0.24, 0.2], [0.31, 0, 0]),
+      ball('flower', 0.14, [0.31, 0, 0.2]),
     ],
   },
   pedestal: {

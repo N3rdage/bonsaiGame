@@ -126,6 +126,7 @@ export const OBJECTS = {
   zinc: 0x9aa6a8,
   hoseGreen: 0x3e7a4a,
   compostBag: 0x4a3a2c,
+  waterButt: 0x3a5a46,
 } as const;
 
 /** A name in the object palette. */
