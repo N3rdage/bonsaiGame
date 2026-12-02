@@ -546,7 +546,7 @@ const GARDEN_BENCH_SIZE = { w: 1.25, d: 0.375, h: 0.84375 } as const;
 /** The birdbath: 0.4375 m across and 0.84375 m tall (14 px, 18 tall), a stone bowl of water on a stem and foot. */
 const BIRD_BATH_SIZE = { w: 0.4375, d: 0.4375, h: 0.84375 } as const;
 
-/** The pots: 0.875 x 0.4375 m and 0.5625 m tall (28 x 14 px, 12 tall), three terracotta pots, the large one and the small one planted. */
+/** The pots: 0.875 x 0.4375 m and 0.5625 m tall (28 x 14 px, 12 tall), three terracotta pots, the large one with a leafy plant and the small one in flower. */
 const TERRACOTTA_POTS_SIZE = { w: 0.875, d: 0.4375, h: 0.5625 } as const;
 
 /** One boot of the tray's pair: a leg standing on the mat and a toe pointing south, the way the room faces. */

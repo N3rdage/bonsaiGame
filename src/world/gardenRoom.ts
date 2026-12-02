@@ -144,7 +144,7 @@ export const GARDEN_BENCH: Furniture = dressing(SHEETS.gardenBench, 204, 146, 40
 /** A stone birdbath on the lawn's east edge, by the fence, below the greenhouse's east end. */
 export const BIRD_BATH: Furniture = dressing(SHEETS.birdBath, 424, 440, 14, 14, 18);
 
-/** Three terracotta pots, two planted, on the lawn's west edge by the fence. */
+/** Three terracotta pots, the large one with a leafy plant and the small one in flower, on the lawn's west edge by the fence. */
 export const TERRACOTTA_POTS: Furniture = dressing(SHEETS.terracottaPots, 20, 360, 28, 14, 12);
 
 /** The lawn's dressing, drawn with the buildings' faces and the player. */
