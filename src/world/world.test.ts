@@ -23,7 +23,9 @@ import {
 import { SHEETS } from './assets';
 import { landing, wallDoor, type Landing } from './doors';
 import {
+  DRESSING as FRONT_DRESSING,
   DRIVE,
+  FRONT_GARDEN_FURNITURE,
   FRONT_GARDEN_ROOM,
   GARAGE_FACE,
   HOUSE_FACE,
@@ -220,6 +222,7 @@ describe('shed room', () => {
       BEDROOM_ROOM,
       GREENHOUSE_ROOM,
       GARDEN_ROOM,
+      FRONT_GARDEN_ROOM,
     ];
     for (const room of Object.values(ROOMS).filter((r) => r !== SHED_ROOM)) {
       expect(
@@ -986,7 +989,7 @@ describe('front garden room', () => {
   });
 
   it('draws the road, the paving, the beds, the faces with the roller door and windows, and the roofs', () => {
-    expect(room.furniture.map(({ sheet, x, y, w, h }) => [sheet.key, x, y, w, h])).toEqual([
+    expect(FRONT_GARDEN_FURNITURE.map(({ sheet, x, y, w, h }) => [sheet.key, x, y, w, h])).toEqual([
       ['spr_road', 0, 0, 576, 96],
       ['spr_drive', 16, 96, 96, 112],
       ['spr_path', 320, 96, 32, 112],
@@ -1005,6 +1008,23 @@ describe('front garden room', () => {
       ['spr_house_roof', 0, 224, 528, 48],
       // The house's east wall, edge-on beside the passage: its cap from the face's top to the canvas's foot.
       ['spr_house_cap_v', 520, 176, 8, 96],
+    ]);
+    // The dressing stands sorted on the lawn: two planters, a wheelie bin and a letterbox, each a footprint with the sheet's extra height above it.
+    expect(
+      FRONT_DRESSING.map(({ sheet, x, y, w, h, solid, sorted }) => [
+        sheet.key,
+        x,
+        y,
+        w,
+        h,
+        solid,
+        sorted,
+      ]),
+    ).toEqual([
+      ['spr_front_planter', 364, 194, 16, 14, false, true],
+      ['spr_front_planter', 416, 194, 16, 14, false, true],
+      ['spr_wheelie_bin', 496, 192, 14, 16, false, true],
+      ['spr_letterbox', 360, 114, 10, 8, false, true],
     ]);
     // The windows clear the front door's 24 px leaf, x 324..348, and stay inside the house's face.
     const windows = room.furniture.filter((f) => f.sheet === SHEETS.houseWindow);

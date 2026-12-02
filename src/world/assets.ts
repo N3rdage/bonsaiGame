@@ -166,6 +166,10 @@ export const SHEETS = {
   gardenBench: inked('spr_garden_bench', 1, 40, 30),
   birdBath: inked('spr_bird_bath', 1, 14, 32),
   terracottaPots: inked('spr_terracotta_pots', 1, 28, 26),
+  // The front garden's dressing: a shrub in a planter, a wheelie bin and a letterbox on its post.
+  frontPlanter: inked('spr_front_planter', 1, 16, 30),
+  wheelieBin: inked('spr_wheelie_bin', 1, 14, 36),
+  letterbox: inked('spr_letterbox', 1, 10, 32),
   // The house's doors cut out: the study's glazed double door
   // front-on (two leaves, 1.5 x 2.0 m), and the doors between rooms seen side-on, each an 8 x 40
   // frame on its wall's cap with the leaf ajar into the room, in a left (W) wall and, mirrored, a

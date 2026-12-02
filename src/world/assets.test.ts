@@ -98,6 +98,9 @@ describe('sprite sheets', () => {
       ['spr_garden_bench', 160, 120, 1],
       ['spr_bird_bath', 56, 128, 1],
       ['spr_terracotta_pots', 112, 104, 1],
+      ['spr_front_planter', 64, 120, 1],
+      ['spr_wheelie_bin', 56, 144, 1],
+      ['spr_letterbox', 40, 128, 1],
       ['spr_door_glass', 192, 160, 1],
       ['spr_door_side_w', 32, 160, 1],
       ['spr_door_side_e', 32, 160, 1],
@@ -205,6 +208,9 @@ describe('sprite sheets', () => {
       SHEETS.gardenBench,
       SHEETS.birdBath,
       SHEETS.terracottaPots,
+      SHEETS.frontPlanter,
+      SHEETS.wheelieBin,
+      SHEETS.letterbox,
       SHEETS.doorGlass,
       SHEETS.doorSideW,
       SHEETS.doorSideE,
@@ -473,6 +479,9 @@ describe('sprite sheets', () => {
         SHEETS.gardenBench,
         SHEETS.birdBath,
         SHEETS.terracottaPots,
+        SHEETS.frontPlanter,
+        SHEETS.wheelieBin,
+        SHEETS.letterbox,
       ].map(logical),
     ).toEqual([
       // The windows on the face, as the shed's.
@@ -520,6 +529,10 @@ describe('sprite sheets', () => {
       [40, 30],
       [14, 32],
       [28, 26],
+      // The front garden's 0.75 m planter on 16, 0.94 m wheelie bin on 14 and 1.125 m letterbox on 10.
+      [16, 30],
+      [14, 36],
+      [10, 32],
     ]);
   });
 

@@ -142,6 +142,22 @@ export interface Room {
   readonly floor: number;
 }
 
+/**
+ * A piece of an outdoor room's dressing: its rect is its footprint on the
+ * ground, its sheet's frame `height` px taller. Not solid, so a saved player
+ * is never stranded in it.
+ */
+export function dressing(
+  sheet: Furniture['sheet'],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  height: number,
+): Furniture {
+  return { sheet, x, y, w, h, solid: false, sorted: true, stands: { height } };
+}
+
 /** Other_4's ring is one row of 32 px tiles (`_tw`): each wall is a band that deep, so the player stops at the drawn tile. */
 export const WALL_BAND = fromPrototype(32);
 
