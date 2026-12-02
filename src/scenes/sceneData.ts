@@ -46,6 +46,7 @@ export const IDLE_HOOK = {
   near: '',
   carrying: '',
   treeLocations: [],
+  treeScores: [],
   inventory: {
     clay: 0,
     pot: 0,

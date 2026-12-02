@@ -364,12 +364,14 @@ test.describe('the playthrough', () => {
       await until(page, 'the next day', (d) => window.__bonsai?.day === d + 1, before.day);
       await untilAwake(page);
       const h = await hook(page);
-      // The night's tick grows the tree before it pays, and the branches it
-      // grows are random, so the pay is $7 or $8: check it against the rule.
-      const pay = roundHalfToEven(h.starterScore * DISPLAY_REVENUE_RATE);
+      // The night grows the tree, then pays on the grown tree's score; the
+      // branches it grows are random, so the pay is not the same every game.
+      // Granny's is the only tree displayed, in a plain pot (no fancy-pot bonus).
+      const score = h.treeScores[0] ?? NaN;
+      const pay = roundHalfToEven(score * DISPLAY_REVENUE_RATE);
       expect(
         h.money - before.money,
-        `the mantel pays a tenth of the score ${String(h.starterScore)}`,
+        `the mantel pays a tenth of Granny's score after the night, ${String(score)}`,
       ).toBe(pay);
     });
 
