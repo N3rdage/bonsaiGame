@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { WAKE_SPOT } from '../src/world/bedroomRoom';
 import { menuPanel } from '../src/world/menu';
 import { cssPerLogical, uiMetrics } from '../src/world/uiScale';
 import {
@@ -10,6 +11,8 @@ import {
   hook,
   openMenu,
   openViewer,
+  skipTutorial,
+  sleepOneNight,
   tapControl,
   test,
 } from './drive';
@@ -153,6 +156,27 @@ test.describe('world menu', () => {
     h = await hook(page);
     expect(ids(h)).not.toContain('menu-sleep');
     expect(h.day).toBe(day);
+    expect(errors).toEqual([]);
+  });
+
+  test('Sleep fades out, wakes the player in the bedroom beside the bed and fades in', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await bootWorld(page);
+    await skipTutorial(page, true);
+    const day = (await hook(page)).day;
+    await sleepOneNight(page);
+    await page.waitForFunction(() => window.__bonsai?.fade != null);
+    await page.waitForFunction(
+      () => window.__bonsai?.fade === null && window.__bonsai.room === 'bedroom',
+      undefined,
+      { timeout: 30_000 },
+    );
+    const h = await hook(page);
+    expect(h.day).toBe(day + 1);
+    expect(h.playerRoomPx).toEqual({ x: WAKE_SPOT.x, y: WAKE_SPOT.y });
+    expect(h.timeOfDay).toBeLessThan(0.01);
     expect(errors).toEqual([]);
   });
 
