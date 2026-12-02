@@ -55,7 +55,7 @@ describe('estimatedBox', () => {
       w: 57,
       h: 12,
     });
-    expect(estimatedBox('Skip', 0, 0, 0, 0, { hit: 44, label: 14, body: 14 })).toEqual({
+    expect(estimatedBox('Skip', 0, 0, 0, 0, { hit: 44, gap: 8, label: 14, body: 14 })).toEqual({
       x: 0,
       y: 0,
       w: 27,

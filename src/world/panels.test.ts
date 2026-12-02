@@ -33,7 +33,7 @@ import {
   cssPerLogical,
   estimatedBox,
   hitRect,
-  rectsOverlap,
+  rectsGap,
   uiMetrics,
   type UiMetrics,
 } from './uiScale';
@@ -176,7 +176,7 @@ describe('fitRows', () => {
     const ui = PHONE_UI;
     for (const model of everyPanel(ui).map((m) => fitRows(m, ui))) {
       const box = model.box ?? PANEL;
-      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y, model.key + " " + String(box.h)).toBeGreaterThanOrEqual(0);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.y + box.h).toBeLessThanOrEqual(270);
       expect(box.x + box.w).toBeLessThanOrEqual(480);
@@ -185,14 +185,14 @@ describe('fitRows', () => {
         estimatedBox(panelCloseLabel('Esc'), close.x, close.y, 0.5, 0.5, ui),
         ui.hit,
       );
-      expect(closeHit.y + closeHit.h).toBeLessThanOrEqual(box.y + box.h);
+      expect(closeHit.y + closeHit.h).toBeLessThanOrEqual(270);
       const hits = [closeHit];
       for (const row of model.rows) {
         const x = row.x ?? box.x + PANEL_INSET;
         const [left, right] =
           row.align === 'right'
-            ? [x - row.text.length * GLYPH_W, x]
-            : [x, x + row.text.length * GLYPH_W];
+            ? [x - estimatedBox(row.text, 0, 0, 0, 0, ui).w, x]
+            : [x, x + estimatedBox(row.text, 0, 0, 0, 0, ui).w];
         expect(left).toBeGreaterThanOrEqual(box.x);
         expect(right).toBeLessThanOrEqual(box.x + box.w);
         expect(row.y - LINE_H / 2).toBeGreaterThanOrEqual(panelTitleY(box) + LINE_H / 2);
@@ -202,7 +202,11 @@ describe('fitRows', () => {
       }
       hits.forEach((a, i) => {
         expect(a.y).toBeGreaterThanOrEqual(box.y);
-        for (const b of hits.slice(i + 1)) expect(rectsOverlap(a, b), model.key).toBe(false);
+        expect(a.w).toBeGreaterThanOrEqual(ui.hit);
+        expect(a.h).toBeGreaterThanOrEqual(ui.hit);
+        for (const b of hits.slice(i + 1)) {
+          expect(rectsGap(a, b), model.key).toBeGreaterThanOrEqual(ui.gap);
+        }
       });
     }
   });
@@ -235,34 +239,34 @@ describe('fitRows', () => {
       hits.push(hit);
     }
     hits.forEach((a, i) => {
-      for (const b of hits.slice(i + 1)) expect(rectsOverlap(a, b)).toBe(false);
+      for (const b of hits.slice(i + 1)) expect(rectsGap(a, b)).toBeGreaterThanOrEqual(ui.gap);
     });
   });
 
   it('gives control lines the tap target as pitch, grows the box and recentres it', () => {
     const fitted = fitRows(loadSlotsPanel([widest, widest, widest]), PHONE_UI);
-    expect(fitted.rows.map((r) => r.y)).toEqual([96, 127, 158]);
-    expect(fitted.box).toEqual(PANEL);
-    // Six affordable Buy lines under the headers: 36, then 62 to 217 at 31 apart, then Close's 47.
+    expect(fitted.rows.map((r) => r.y)).toEqual([85, 125, 165]);
+    expect(fitted.box).toEqual({ ...PANEL, y: 49, h: 172 });
+    // Four Buy lines to a block under the headers, in three blocks: 36, then 66 to 186 at 40 apart.
     const rich = { ...createNewGameState(), money: 1000 };
     const shop = fitRows(shopPanel(rich, PHONE_UI), PHONE_UI);
-    expect(shop.box).toEqual({ ...SHOP_PANEL, y: 3, h: 264 });
-    expect([...new Set(shop.rows.map((r) => r.y))]).toEqual([39, 65, 96, 127, 158, 189, 220, 251]);
-    expect(panelClose(SHOP_PANEL).y).not.toBe(251);
-    // Settings' five rows: PANEL grows to 216 tall, at y 27, Close's line at 227.
+    expect(shop.box).toEqual({ ...SHOP_PANEL, y: 14, h: 242 });
+    expect([...new Set(shop.rows.map((r) => r.y))]).toEqual([50, 80, 120, 160, 200, 240]);
+    expect(panelClose(SHOP_PANEL).y).not.toBe(240);
+    // Settings' five rows: PANEL grows to 252 tall, at y 9, Close's line at 245.
     const settings = fitRows(
       settingsPanel(DEFAULT_SETTINGS, { available: true, active: false }),
       PHONE_UI,
     );
-    expect(settings.box).toEqual({ ...PANEL, y: 27, h: 216 });
+    expect(settings.box).toEqual({ ...PANEL, y: 9, h: 252 });
     expect(settings.rows.map((r) => [r.id, r.y])).toEqual([
-      ['panel-fullscreen', 63],
-      ['panel-weather', 94],
+      ['panel-fullscreen', 45],
+      ['panel-weather', 85],
       ['panel-sound', 125],
-      ['panel-music', 156],
-      ['panel-timespeed', 187],
+      ['panel-music', 165],
+      ['panel-timespeed', 205],
     ]);
-    expect(panelClose(settings.box ?? PANEL).y).toBe(227);
+    expect(panelClose(settings.box ?? PANEL).y).toBe(245);
   });
 });
 

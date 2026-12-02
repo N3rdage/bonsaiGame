@@ -128,7 +128,7 @@ describe('the UI font', () => {
     expect(bodyStyle(DESKTOP_UI)).toEqual(style(10));
     expect(labelStyle(PHONE_UI)).toEqual(style(10));
     expect(bodyStyle(PHONE_UI)).toEqual(style(10));
-    expect(labelStyle({ hit: 44, label: 14, body: 14 }).fontSize).toBe('14px');
+    expect(labelStyle({ hit: 44, gap: 8, label: 14, body: 14 }).fontSize).toBe('14px');
   });
 
   it('backs the HUD rows and the world labels with a paper plate, 2 px across and 1 px down', () => {
