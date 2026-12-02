@@ -13,7 +13,15 @@ import { SEED_KEYS } from '../sim/planting';
 import { CUTTING_KEYS } from '../sim/sourcePlant';
 import { SPECIES_KEYS, getSpecies } from '../sim/species';
 import type { GameState, InventoryKey, Origin, SpeciesKey } from '../sim/types';
-import { PANEL_INSET, TALL_PANEL, needsFit, rowY, type PanelModel, type PanelRow } from './panels';
+import {
+  PANEL_INSET,
+  TALL_PANEL,
+  needsFit,
+  panelClose,
+  rowY,
+  type PanelModel,
+  type PanelRow,
+} from './panels';
 import { DESKTOP_UI, type UiMetrics } from './uiScale';
 
 /** The prop whose interaction opens the panel. */
@@ -27,10 +35,13 @@ export const HINT_COLOR = PANEL_STYLE.soft;
 const TEXT_COLOR: string = PANEL_STYLE.text;
 /** The Select column, near the box's right edge as the prototype's button was. */
 const SELECT_X = TALL_PANEL.x + TALL_PANEL.w - 80;
-/** The hint's left edge beside Plant Cutting: past the button's 13 characters at the layouts' 6 px a character (4.6 em, 46 px, in Caveat), and a gap. */
-const HINT_BESIDE_X = TALL_PANEL.x + PANEL_INSET + 'Plant Cutting'.length * 6 + 12;
-/** The seeds' column beside the cuttings, and the akadama count's where the rows need a taller pitch: the box's right half. */
+/** The seeds' column beside the cuttings: the box's right half. */
 const SEED_COLUMN_X = TALL_PANEL.x + TALL_PANEL.w / 2;
+/** The seeds' column where the rows need a taller pitch: a little right of the half, clear of the widest toggle in the left column. */
+const FIT_RIGHT_X = SEED_COLUMN_X + 10;
+/** On the line of counts at a taller pitch: the pots' text's room, then the akadama count's, the hint after both. */
+const POTS_WIDTH = 145;
+const AKADAMA_WIDTH = 85;
 /** A column's Select, past `Japanese Maple  x999` (20 characters at the layouts' 6 px; 7.4 em, 74 px, in Caveat) and a gap. */
 const COLUMN_SELECT_DX = 130;
 
@@ -86,10 +97,9 @@ type Row = Omit<PanelRow, 'y'>;
  * The planting table's panel over `state` with `selection` (flags cleared at
  * 0 stock first). With both cuttings and seeds in stock the seeds run down
  * the box's right half beside the cuttings. Where the rows need a taller
- * pitch (`needsFit`), the hint shares the Plant line, right of it, and
- * `Akadama mix: N` shares the pots' line in the right half (or, with three
- * species listed and both toggles shown, the counts sit beside the toggles),
- * so the box still fits the canvas.
+ * pitch (`needsFit`), the cuttings and the seeds always take a column each,
+ * the toggles stack under the cuttings, the counts and the hint share one
+ * line and Plant takes Close's line, so the box still fits the canvas.
  */
 export function plantPanel(
   state: Pick<GameState, 'inventory'>,
@@ -115,22 +125,6 @@ export function plantPanel(
     ];
   };
   const left = TALL_PANEL.x + PANEL_INSET;
-  // TALL_PANEL holds ten lines at the desktop pitch: with both in stock the seeds take the right half.
-  const columns = inStock(state, 'cutting').length > 0 && inStock(state, 'seed').length > 0;
-  const cuttings = section('cutting', left, columns ? left + COLUMN_SELECT_DX : SELECT_X);
-  const seeds = columns
-    ? section('seed', SEED_COLUMN_X, SEED_COLUMN_X + COLUMN_SELECT_DX)
-    : section('seed', left, SELECT_X);
-  const lines: Row[][] = columns
-    ? Array.from({ length: Math.max(cuttings.length, seeds.length) }, (_, i) => [
-        ...(cuttings[i] ?? []),
-        ...(seeds[i] ?? []),
-      ])
-    : [...cuttings, ...seeds];
-  if (lines.length === 0) {
-    lines.push(plain('No cuttings or seeds available.', NONE_COLOR));
-    lines.push(plain('Take some from plants in the garden.', NONE_COLOR));
-  }
   const pots = plain(`Pots: ${String(count('pot'))}  |  Fancy pots: ${String(count('fancy_pot'))}`);
   const akadama = plain(`Akadama mix: ${String(count('soil_premium'))}`);
   const fancy: Row[] =
@@ -146,35 +140,70 @@ export function plantPanel(
           },
         ]
       : [];
-  // Three species in stock (the pine seed) leave no room on the phone for a line of counts
-  // between them and both toggles: the counts move beside the toggles instead.
-  const beside = fit && lines.length > 3 && fancy.length > 0 && soil.length > 0;
-  if (beside) {
-    lines.push([...fancy, ...pots.map((row) => ({ ...row, x: SEED_COLUMN_X + 10 }))]);
-    lines.push([...soil, ...akadama.map((row) => ({ ...row, x: SEED_COLUMN_X + 60 }))]);
-  } else if (fit) {
-    lines.push([...pots, ...akadama.map((row) => ({ ...row, x: SEED_COLUMN_X }))]);
-    lines.push(...[fancy, soil].filter((line) => line.length > 0));
-  } else {
-    lines.push(...[pots, fancy, akadama, soil].filter((line) => line.length > 0));
-  }
   const potHave = count(sel.useFancyPot ? 'fancy_pot' : 'pot');
   const canPlant = sel.species !== undefined && potHave > 0;
   const label = sel.species !== undefined && sel.kind === 'seed' ? 'Plant Seed' : 'Plant Cutting';
   const plant = { text: label, id: 'panel-plant', enabled: canPlant };
   // The prototype's `You need a fancy pot.` never shows: the fancy flag clears at 0 stock first.
-  const hint = canPlant
-    ? []
-    : plain(
-        sel.species === undefined ? 'Select a cutting or seed first.' : 'You need a pot.',
-        HINT_COLOR,
-      );
+  const hintText = canPlant
+    ? undefined
+    : sel.species === undefined
+      ? 'Select a cutting or seed first.'
+      : 'You need a pot.';
+  const hint = hintText === undefined ? [] : plain(hintText, HINT_COLOR);
+  const none = [
+    plain('No cuttings or seeds available.', NONE_COLOR),
+    plain('Take some from plants in the garden.', NONE_COLOR),
+  ];
   if (fit) {
-    lines.push([plant, ...hint.map((row) => ({ ...row, x: HINT_BESIDE_X }))]);
-  } else {
-    if (hint.length > 0) lines.push(hint);
-    lines.push([plant]);
+    // Every control gets a line of its own: the cuttings down the left column, the seeds down the
+    // right, the toggles under the cuttings, then one plain line of counts and the hint, and
+    // Plant on Close's line, left of it.
+    const cuttings = section('cutting', left, left + COLUMN_SELECT_DX);
+    const seeds = section('seed', FIT_RIGHT_X, FIT_RIGHT_X + COLUMN_SELECT_DX);
+    const toggles = [fancy, soil].filter((toggleRow) => toggleRow.length > 0);
+    const lines: Row[][] = [];
+    if (cuttings.length + seeds.length === 0) {
+      lines.push(...none, ...toggles);
+    } else {
+      for (const toggleRow of toggles) cuttings.push(toggleRow);
+      for (let i = 0; i < Math.max(cuttings.length, seeds.length); i++) {
+        lines.push([...(cuttings[i] ?? []), ...(seeds[i] ?? [])]);
+      }
+    }
+    lines.push([
+      ...pots,
+      ...akadama.map((row) => ({ ...row, x: left + POTS_WIDTH })),
+      ...hint.map((row) => ({ ...row, x: left + POTS_WIDTH + AKADAMA_WIDTH })),
+    ]);
+    return {
+      key: 'plant',
+      title: 'Plant',
+      box: TALL_PANEL,
+      rows: [
+        ...lines.flatMap((line, i) =>
+          line.map((row) => ({ x: left, ...row, y: rowY(TALL_PANEL, i) })),
+        ),
+        { x: left, ...plant, y: panelClose(TALL_PANEL).y },
+      ],
+    };
   }
+  // TALL_PANEL holds ten lines at the desktop pitch: with both in stock the seeds take the right half.
+  const columns = inStock(state, 'cutting').length > 0 && inStock(state, 'seed').length > 0;
+  const cuttings = section('cutting', left, columns ? left + COLUMN_SELECT_DX : SELECT_X);
+  const seeds = columns
+    ? section('seed', SEED_COLUMN_X, SEED_COLUMN_X + COLUMN_SELECT_DX)
+    : section('seed', left, SELECT_X);
+  const lines: Row[][] = columns
+    ? Array.from({ length: Math.max(cuttings.length, seeds.length) }, (_, i) => [
+        ...(cuttings[i] ?? []),
+        ...(seeds[i] ?? []),
+      ])
+    : [...cuttings, ...seeds];
+  if (lines.length === 0) lines.push(...none);
+  lines.push(...[pots, fancy, akadama, soil].filter((line) => line.length > 0));
+  if (hint.length > 0) lines.push(hint);
+  lines.push([plant]);
   return {
     key: 'plant',
     title: 'Plant',

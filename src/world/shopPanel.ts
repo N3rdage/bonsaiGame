@@ -10,7 +10,8 @@ import { inventoryCount } from '../sim/inventory';
 import { SHOP_CATALOGUE, type ShopItem } from '../sim/shop';
 import type { GameState } from '../sim/types';
 import { PANEL_INSET, needsFit, panelClose, rowY, type PanelModel, type PanelRow } from './panels';
-import { DESKTOP_UI, type UiMetrics } from './uiScale';
+import { GAME_HEIGHT } from './resolution';
+import { DESKTOP_UI, controlPitch, type UiMetrics } from './uiScale';
 
 /**
  * The shop's box, centred on the canvas: two blocks side by side, each with
@@ -19,20 +20,48 @@ import { DESKTOP_UI, type UiMetrics } from './uiScale';
 export const SHOP_PANEL = { x: 10, y: 25, w: 460, h: 220, rowSpacing: 20 } as const;
 
 /**
- * Items per block: six lines of Buy buttons is what the box holds at a
- * phone's tap pitch, so the catalogue's seed packets start a second block
- * and the furniture follows them there.
+ * Items per block with a mouse: six lines, so the catalogue's seed packets
+ * start a second block and the furniture follows them there.
  */
 export const SHOP_ROWS_PER_BLOCK = 6;
 
-/** Left edges of block `block`'s columns (obj_ui_shop's item, price, owned and buy columns, scaled to half the box). */
-export function shopColumns(block: number): {
+/** The box height the shop's title, headers and Close take, and what `fitRows` adds for each Buy line (see shopRowsPerBlock). */
+const SHOP_FIXED_H = 62;
+
+/**
+ * Items per block at `ui`: SHOP_ROWS_PER_BLOCK with a mouse; with a finger as
+ * many Buy lines of `controlPitch` as the canvas holds under the headers and
+ * above Close, the catalogue spread over more blocks.
+ */
+export function shopRowsPerBlock(ui: UiMetrics): number {
+  if (!needsFit(SHOP_PANEL, ui)) return SHOP_ROWS_PER_BLOCK;
+  const room = (GAME_HEIGHT - SHOP_FIXED_H) / controlPitch(ui) - 0.5;
+  return Math.min(SHOP_ROWS_PER_BLOCK, Math.max(1, Math.floor(room)));
+}
+
+/** The number of blocks the catalogue takes at `ui`. */
+export function shopBlocks(ui: UiMetrics): number {
+  return Math.ceil(SHOP_CATALOGUE.length / shopRowsPerBlock(ui));
+}
+
+/**
+ * Left edges of block `block`'s columns (obj_ui_shop's item, price, owned and
+ * buy columns) among `blocks` blocks: the prototype's spacing for two, a
+ * tighter one that keeps the Buy button inside its block for more.
+ */
+export function shopColumns(
+  block: number,
+  blocks = 2,
+): {
   item: number;
   price: number;
   owned: number;
   buy: number;
 } {
-  const left = SHOP_PANEL.x + (block * SHOP_PANEL.w) / 2;
+  const left = SHOP_PANEL.x + (block * SHOP_PANEL.w) / blocks;
+  if (blocks > 2) {
+    return { item: left + 6, price: left + 66, owned: left + 92, buy: left + 112 };
+  }
   return { item: left + PANEL_INSET, price: left + 100, owned: left + 140, buy: left + 185 };
 }
 
@@ -67,15 +96,18 @@ export function shopPanel(
     y: rowY(SHOP_PANEL, line),
     color,
   });
-  const blocks = Math.ceil(SHOP_CATALOGUE.length / SHOP_ROWS_PER_BLOCK);
-  const header = Array.from({ length: blocks }, (_, b) => shopColumns(b)).flatMap((cols) => [
-    cell(0, cols.item, 'Item', SHOP_HEADER_COLOR),
-    cell(0, cols.price, 'Price', SHOP_HEADER_COLOR),
-    cell(0, cols.owned, 'Owned', SHOP_HEADER_COLOR),
-  ]);
+  const perBlock = shopRowsPerBlock(ui);
+  const blocks = shopBlocks(ui);
+  const header = Array.from({ length: blocks }, (_, b) => shopColumns(b, blocks)).flatMap(
+    (cols) => [
+      cell(0, cols.item, 'Item', SHOP_HEADER_COLOR),
+      cell(0, cols.price, 'Price', SHOP_HEADER_COLOR),
+      cell(0, cols.owned, 'Owned', SHOP_HEADER_COLOR),
+    ],
+  );
   const items = SHOP_CATALOGUE.flatMap((item, i) => {
-    const cols = shopColumns(Math.floor(i / SHOP_ROWS_PER_BLOCK));
-    const line = (i % SHOP_ROWS_PER_BLOCK) + 1;
+    const cols = shopColumns(Math.floor(i / perBlock), blocks);
+    const line = (i % perBlock) + 1;
     return [
       cell(line, cols.item, item.label),
       cell(line, cols.price, `$${String(item.price)}`),

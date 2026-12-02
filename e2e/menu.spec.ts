@@ -114,8 +114,8 @@ test.describe('world menu', () => {
     expect(before).toBeTruthy();
     // Inside the panel's background, above its first row (menuPanel() and
     // menuItems() in src/world/menu.ts at this screen's UI metrics: on the
-    // desktop the panel starts at y 16, Inventory at 35; on the phone at 28, its
-    // first row's tap target at 31).
+    // desktop the panel starts at y 16, Inventory at 35; on the phone at 34, its
+    // first row's tap target 6 px under the Menu button's).
     const box = await page.locator('#game canvas').boundingBox();
     if (!box) throw new Error('no canvas');
     const ui = uiMetrics(

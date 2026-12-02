@@ -1,14 +1,15 @@
 /**
  * The benchmark's result and the room-change times on screen: a DOM panel over
  * the game, big enough to read and photograph on a phone, with a Close button
- * at least 44 CSS px tall. Styled through `element.style`, which the page's CSP
+ * at least MIN_TAP_CSS_TOUCH (48 CSS px) tall. Styled through `element.style`, which the page's CSP
  * allows.
  */
 
+import { MIN_TAP_CSS_TOUCH } from '../world/uiScale';
 import type { BenchResult } from './bench';
 
-/** The smallest tap target, CSS px. */
-const TAP = 44;
+/** The smallest tap target, CSS px: the UI scale rule's touch minimum. */
+const TAP = MIN_TAP_CSS_TOUCH;
 
 /** The lines the panel shows. */
 export function benchLines(result: BenchResult): string[] {
