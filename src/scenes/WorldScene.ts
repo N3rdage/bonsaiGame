@@ -2103,6 +2103,7 @@ export class WorldScene extends Phaser.Scene {
         name: treeLabel(t),
         location: t.location,
       })),
+      treeScores: state.trees.map((t) => scoreTree(t).total),
       controls: this.controls(),
       ready: true,
       scene: this.scene.key,

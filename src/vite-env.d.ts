@@ -263,6 +263,8 @@ interface BonsaiTestHook {
     readonly name: string;
     readonly location: string;
   }[];
+  /** World: `scoreTree(t).total` for every tree in the state, in `treeLocations` order, derived at each publish. Title: empty. */
+  readonly treeScores: readonly number[];
   /** World: the game state's inventory counts by InventoryKey ('fertilizer', 'wire', ...). Title: every count 0. */
   readonly inventory: Readonly<Record<string, number>>;
   /** World: `state.tutorialStep` (0 Water, 1 Skip a week, ..., -1 done). Title: -1. */

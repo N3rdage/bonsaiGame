@@ -36,6 +36,7 @@ import {
   walkToRow,
 } from './drive';
 import { WATER_POUR } from '../src/sim/growth';
+import { DISPLAY_REVENUE_RATE, roundHalfToEven } from '../src/sim/world';
 import { explore, exploreSeed } from './explore';
 import {
   bedroomToLounge,
@@ -363,7 +364,15 @@ test.describe('the playthrough', () => {
       await until(page, 'the next day', (d) => window.__bonsai?.day === d + 1, before.day);
       await untilAwake(page);
       const h = await hook(page);
-      expect(h.money - before.money, 'the mantel pays $7 a night, the same every game').toBe(7);
+      // The night grows the tree, then pays on the grown tree's score; the
+      // branches it grows are random, so the pay is not the same every game.
+      // Granny's is the only tree displayed, in a plain pot (no fancy-pot bonus).
+      const score = h.treeScores[0] ?? NaN;
+      const pay = roundHalfToEven(score * DISPLAY_REVENUE_RATE);
+      expect(
+        h.money - before.money,
+        `the mantel pays a tenth of Granny's score after the night, ${String(score)}`,
+      ).toBe(pay);
     });
 
     // Leaves: a day of the next season, awake in the bedroom, the menu closed.
