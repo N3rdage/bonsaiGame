@@ -37,6 +37,7 @@ import {
 } from './drive';
 import { explore, exploreSeed } from './explore';
 import {
+  bedroomToLounge,
   bicycleToLounge,
   bicycleToShed,
   gardenToGreenhouse,
@@ -47,7 +48,6 @@ import {
   loungeToShed,
   openShop,
   shedToGarden,
-  shedToLounge,
   studyToHallway,
   toLoungePedestal,
 } from './rooms';
@@ -333,21 +333,29 @@ test.describe('the playthrough', () => {
       expect(loaded.activeSlot, 'slot after Continue').toBe(1);
     });
 
-    // Leaves: the next morning, the menu closed, the mantel's pay in the purse.
+    // A sleep advances the day at once, then fades to black and back in on the
+    // player waking in the bedroom; the HUD's buttons are hidden and the room's
+    // keys dead until the fade is over (the hook's `fade` back to null).
+    // Leaves: the next morning, awake in the bedroom at the wake spot, the menu
+    // closed, the mantel's pay in the purse.
     await test.step("sleep a night: the mantel's display pays", async () => {
       const before = await hook(page);
       await sleepOneNight(page);
       await until(
         page,
-        'the next day with the menu closed',
-        (d) => window.__bonsai?.day === d + 1 && window.__bonsai.panel === '',
+        'the next day, awake in the bedroom, with the menu closed',
+        (d) =>
+          window.__bonsai?.day === d + 1 &&
+          window.__bonsai.panel === '' &&
+          window.__bonsai.room === 'bedroom' &&
+          (window.__bonsai.fade ?? null) === null,
         before.day,
       );
       const h = await hook(page);
       expect(h.money - before.money, 'the mantel pays $7 a night, the same every game').toBe(7);
     });
 
-    // Leaves: a day of the next season, the menu closed.
+    // Leaves: a day of the next season, awake in the bedroom, the menu closed.
     await test.step('sleep weeks until the season turns', async () => {
       const start = await hook(page);
       let h = start;
@@ -356,7 +364,14 @@ test.describe('the playthrough', () => {
         await openMenu(page);
         await tapControl(page, 'menu-sleep-week');
         await until(page, 'a week slept', (d) => window.__bonsai?.day !== d, day);
-        await until(page, 'the menu closed', () => window.__bonsai?.panel === '');
+        await until(
+          page,
+          'awake in the bedroom with the menu closed',
+          () =>
+            window.__bonsai?.panel === '' &&
+            window.__bonsai.room === 'bedroom' &&
+            (window.__bonsai.fade ?? null) === null,
+        );
         h = await hook(page);
       }
       expect(h.season, 'a different season').not.toBe(start.season);
@@ -376,9 +391,9 @@ test.describe('the playthrough', () => {
     });
 
     // Leaves: in the lounge at the hallway door's landing (318, 96).
-    await test.step("walk the house's rooms through their doors: lounge, hallway, study, and back", async () => {
+    await test.step("walk the house's rooms through their doors: bedroom, lounge, hallway, study, and back", async () => {
       const legs: [() => Promise<unknown>, string][] = [
-        [() => shedToLounge(page), 'lounge'],
+        [() => bedroomToLounge(page), 'lounge'],
         [() => loungeToHallway(page), 'hallway'],
         [() => hallwayToStudy(page), 'study'],
         [() => studyToHallway(page), 'hallway'],
@@ -405,10 +420,18 @@ test.describe('the playthrough', () => {
         await openMenu(page);
         await tapControl(page, 'menu-sleep-week');
         await until(page, 'a week slept', (d) => window.__bonsai?.day !== d, day);
-        await until(page, 'the menu closed', () => window.__bonsai?.panel === '');
+        await until(
+          page,
+          'awake in the bedroom with the menu closed',
+          () =>
+            window.__bonsai?.panel === '' &&
+            window.__bonsai.room === 'bedroom' &&
+            (window.__bonsai.fade ?? null) === null,
+        );
         h = await hook(page);
       }
       expect(h.season, 'slept on into winter').toBe('winter');
+      await bedroomToLounge(page);
       await loungeToShed(page);
       await walkTo(page, 160, 'left', 'tree:1');
       await openInspector(page);

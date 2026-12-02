@@ -37,6 +37,11 @@ import {
 // centre of its bottom wall, leads to the garden at (336, 434); the garden's
 // door_greenhouse lands in the greenhouse at (240, 174).
 //
+// The bedroom (bedroomRoom.ts, 3D only) is where every sleep wakes, at
+// (228, 104) east of the bed; its floor is x 160..272, y 64..208, and its
+// door_lounge (280, 192), in its east wall, leads to the lounge at (114, 192),
+// below the lounge's floor lamp (x 114..128, y 162..176).
+//
 // The garden is plan B2's back garden (gardenRoom.ts), 464x512: the house
 // (x 0..416, y 0..144) and the shed (x 0..160, y 144..256) are solid, the
 // greenhouse stands in the lawn (x 256..416, y 304..416), and every garden
@@ -152,14 +157,35 @@ export async function shedToLounge(page: Page): Promise<Crossing> {
   return throughDoor(page, 'lounge');
 }
 
+/** The lounge's shed door column, open floor from the bottom wall up to the fireplace. */
+const LOUNGE_SHED_DOOR_X = 240;
+/** Below this row the lounge's west end has the floor lamp (to y 176) and the sofa above its bedroom door's landing. */
+const LOUNGE_LAMP_BOTTOM = 176;
+
 /**
- * From a lounge landing, the shed door's (240, 190) or the hallway door's
- * (318, 96): a walkTo leg up to the hallway door's row y 96 (the fireplace
- * stops it at y 88.75 at the latest), then east until the door (344, 96) is in
- * reach, the block's west face stopping the leg at x 335 however late, and
- * through it.
+ * From the lounge's bedroom door landing (114, 192), under the floor lamp: in the
+ * 3D world, east along the open row to the shed door's column, clear of the lamp,
+ * the sofa, the coffee table and the armchair above. Elsewhere in the lounge it
+ * does nothing.
+ */
+async function clearOfLoungeLamp(page: Page): Promise<void> {
+  if ((await bodyHalf(page)) === 0) return;
+  const { x, y } = await playerPx(page);
+  if (y > LOUNGE_LAMP_BOTTOM && x < LOUNGE_SHED_DOOR_X) {
+    await walkToColumn(page, LOUNGE_SHED_DOOR_X);
+  }
+}
+
+/**
+ * From a lounge landing, the shed door's (240, 190), the hallway door's
+ * (318, 96) or the bedroom door's (114, 192, first east along its row to the
+ * shed door's column): a walkTo leg up to the hallway door's row y 96 (the
+ * fireplace stops it at y 88.75 at the latest), then east until the door
+ * (344, 96) is in reach, the block's west face stopping the leg at x 335
+ * however late, and through it.
  */
 export async function loungeToHallway(page: Page): Promise<Crossing> {
+  await clearOfLoungeLamp(page);
   // The 3D world's body stops under the fireplace at y 100, never reaching row 96.
   await walkTo(page, (await bodyHalf(page)) > 0 ? 101.25 : 96, 'right', 'door_hallway');
   return throughDoor(page, 'hallway');
@@ -225,14 +251,32 @@ export async function hallwayToLounge(page: Page): Promise<Crossing> {
   return throughDoor(page, 'lounge');
 }
 
+/** The row of the bedroom's lounge door (280, 192), in its east wall, and of its landing. */
+const BEDROOM_DOOR_ROW = 192;
+
 /**
- * From the lounge's hallway landing (318, 96): a walkTo leg down to the row
- * y 200 (stopped by the bottom wall at y 207.5 at the latest), then west
- * along it until the shed door (240, 216) is in reach, and into the shed. In the
- * 3D world: down to the row y 180, along it to the door's column and down into
- * the doorway.
+ * From the bedroom's wake spot (228, 104), where every sleep ends, or its
+ * lounge door's landing (254, 192): down the open floor east of the bed and the
+ * chest of drawers to the door's row, then east into the east wall, the door
+ * (280, 192) in reach, and into the lounge at its bedroom door's landing
+ * (114, 192). The bedroom is 3D only. Moving gets the body up out of the bed.
+ */
+export async function bedroomToLounge(page: Page): Promise<Crossing> {
+  await walkToRow(page, BEDROOM_DOOR_ROW);
+  await holdUntilNear(page, 'ArrowRight', 'door_lounge');
+  return throughDoor(page, 'lounge');
+}
+
+/**
+ * From the lounge's hallway landing (318, 96) or its bedroom door's (114, 192):
+ * a walkTo leg down to the row y 200 (stopped by the bottom wall at y 207.5 at
+ * the latest), then west along it until the shed door (240, 216) is in reach,
+ * and into the shed. In the 3D world: down (or from the bedroom door, first
+ * east) to the row y 180, along it to the door's column and down into the
+ * doorway.
  */
 export async function loungeToShed(page: Page): Promise<Crossing> {
+  await clearOfLoungeLamp(page);
   if ((await bodyHalf(page)) > 0) {
     // The 3D world's body stops over the bottom wall at y 197.14, never reaching row 200, and
     // barely inside the door's reach: down the door's column into its doorway, which takes it.
