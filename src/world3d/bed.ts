@@ -15,8 +15,14 @@ export const BED_TOP = PACK_MODELS.bed.size.h;
 export const HIPS_ALONG = 0.6;
 /** The way the sleeper faces lying down, a plan heading (0 east, pi/2 south): feet to the south, head to the pillow on the north wall. */
 export const LIE_HEADING = Math.PI / 2;
-/** How far the lie clips move the hips forward of the body's origin, model units: `Lie_Idle`'s `hips` in z. */
-export const LIE_HIPS_FORWARD = 0.12;
+/**
+ * Where the lying body's hips are drawn along its heading from the body's origin, model units;
+ * negative is behind the origin, toward the pillow. Fitted on the drawn wake (head on the pillow,
+ * feet short of the foot of the bed), not read from the clip: `Lie_Idle` keys `hips` at z +0.119
+ * and turns it to lie with the head toward -z, yet the drawn hips sit about two model units
+ * behind that.
+ */
+export const LIE_HIPS_FORWARD = -1.85;
 
 /** `to` seen from `from` as the shorter turn, radians. */
 function turn(from: number, to: number): number {

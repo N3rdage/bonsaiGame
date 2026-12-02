@@ -31,12 +31,23 @@ describe('the body in the bed', () => {
     expect(half.heading).toBeCloseTo(Math.PI / 4, 9);
   });
 
-  it('puts the hips where Lie_Idle keys them forward of the origin', () => {
+  it('lays the hips between 0.45 and 0.7 of the bed, the head toward the north wall', () => {
+    const scale = 0.556;
+    const lying = bedPlace(standing, 1, scale);
+    const hipsY = lying.y + Math.sin(lying.heading) * LIE_HIPS_FORWARD * scale;
+    const along = (hipsY - metres(BED.y)) / metres(BED.h);
+    expect(along).toBeGreaterThan(0.45);
+    expect(along).toBeLessThan(0.7);
+    // Facing south, the head is behind the hips: north.
+    expect(Math.sin(lying.heading)).toBeGreaterThan(0);
+  });
+
+  it('reads Lie_Idle as keying the hips at z +0.119', () => {
     const bytes = readFileSync(new URL('./player/animations.glb', import.meta.url));
     const clips = readClips(
       readGlb(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)),
     );
     const hips = clips.get('Lie_Idle')?.nodes.get('hips')?.translation;
-    expect(hips?.values[2]).toBeCloseTo(LIE_HIPS_FORWARD, 2);
+    expect(hips?.values[2]).toBeCloseTo(0.119, 2);
   });
 });
