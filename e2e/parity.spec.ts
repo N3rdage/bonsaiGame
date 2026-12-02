@@ -36,6 +36,7 @@ import {
   walkToRow,
 } from './drive';
 import { WATER_POUR } from '../src/sim/growth';
+import { DISPLAY_REVENUE_RATE, roundHalfToEven } from '../src/sim/world';
 import { explore, exploreSeed } from './explore';
 import {
   bedroomToLounge,
@@ -363,7 +364,13 @@ test.describe('the playthrough', () => {
       await until(page, 'the next day', (d) => window.__bonsai?.day === d + 1, before.day);
       await untilAwake(page);
       const h = await hook(page);
-      expect(h.money - before.money, 'the mantel pays $7 a night, the same every game').toBe(7);
+      // The night's tick grows the tree before it pays, and the branches it
+      // grows are random, so the pay is $7 or $8: check it against the rule.
+      const pay = roundHalfToEven(h.starterScore * DISPLAY_REVENUE_RATE);
+      expect(
+        h.money - before.money,
+        `the mantel pays a tenth of the score ${String(h.starterScore)}`,
+      ).toBe(pay);
     });
 
     // Leaves: a day of the next season, awake in the bedroom, the menu closed.
