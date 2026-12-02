@@ -12,7 +12,7 @@
  * south glass either side of the door, with a galvanised can beside a coiled
  * hose west of it, two hanging baskets hang from the north
  * frame and a thermometer from the east frame. Each footprint is a band rect,
- * and a hung piece reaches at most 0.16 m out of the band at 1.4 m or more
+ * and a hung piece reaches at most 0.16 m out of the band at 1.35 m or more
  * above the floor.
  */
 

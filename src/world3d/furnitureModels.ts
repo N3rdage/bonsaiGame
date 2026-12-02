@@ -511,7 +511,7 @@ const CATALOGUE_BOX_SIZE = { w: 0.4375, d: 0.3125, h: 0.234375 } as const;
  * The greenhouse's dressing stands in or hangs on its glass band, the 0.5 m ring inside the
  * floor's edge, never on the floor. The band is a wall in 3D, so a standing piece is seen above
  * the wall's skirting where the wall is cut away, and a hung piece reaches at most 0.16 m
- * out of the band's inner face, 1.4 m or more above the floor, clear of the pedestals and trees below.
+ * out of the band's inner face, 1.35 m or more above the floor, clear of the pedestals and trees below.
  */
 
 /** The compost bag: 0.5 x 0.375 m and 0.5625 m tall (16 x 12 px, 12 tall), a sack with a folded top and a cream label. */
