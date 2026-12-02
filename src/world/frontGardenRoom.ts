@@ -14,6 +14,13 @@
  * over the lawn's southern 32 px, which the player still walks, drawn in front
  * of them.
  *
+ * The lawn's dressing, none of it solid (`DRESSING`): a planter with a shrub
+ * by the front door, east of its clearance, and another under the study's
+ * window, a wheelie bin on the house's face west of the side gate, and a
+ * letterbox on its post in the bed by the front fence beside the path. Each
+ * stands on the ground, never hung on a face, clear of the doors and their
+ * landings, the path, the walks between them, the drive and the bicycle.
+ *
  * The canvas is taller than `bounds`: the road, x −3.5..14.5 m and y
  * −7..−4 m, fills the 96 px above the fence, and the roofs of the garage and
  * the house the strip below the faces. Both are furniture outside `bounds`,
@@ -25,6 +32,7 @@ import { BACK_WALL_FACE, FENCE_HEIGHT, WALL_CAP } from './roomArt';
 import {
   SHED_ROOM,
   WALL_BAND,
+  dressing,
   ringWalls,
   type Furniture,
   type Prop,
@@ -162,6 +170,26 @@ export const FRONT_GARDEN_FURNITURE: readonly Furniture[] = [
   }),
 ];
 
+/** A 0.5 m planter with a flowering shrub on the house's face, east of the front door's clearance. */
+export const DOOR_PLANTER: Furniture = dressing(SHEETS.frontPlanter, 364, 194, 16, 14, 16);
+
+/** The same planter under the study's west window. */
+export const WINDOW_PLANTER: Furniture = dressing(SHEETS.frontPlanter, 416, 194, 16, 14, 16);
+
+/** A wheelie bin on the house's face, west of the passage gate's clearance. */
+export const WHEELIE_BIN: Furniture = dressing(SHEETS.wheelieBin, 496, 192, 14, 16, 20);
+
+/** A letterbox on its post in the bed by the front fence, east of the path. */
+export const LETTERBOX: Furniture = dressing(SHEETS.letterbox, 360, 114, 10, 8, 24);
+
+/** The lawn's dressing, drawn with the faces and the player. */
+export const DRESSING: readonly Furniture[] = [
+  DOOR_PLANTER,
+  WINDOW_PLANTER,
+  WHEELIE_BIN,
+  LETTERBOX,
+];
+
 /** A 16 px door or gate centred on room x `x` in the south band. */
 function southDoor(key: string, label: string, prompt: string, x: number): Prop {
   return { key, label, prompt, x, y: DOOR_Y, w: WALL_BAND, h: WALL_BAND, wall: 'S' };
@@ -180,7 +208,7 @@ export const FRONT_GARDEN_ROOM: Room = {
   // The front garden is only entered through a door, which sets the spot; this is the front door's landing.
   playerStart: { x: 336, y: 190 },
   walls: ringWalls(FRONT_GARDEN_BOUNDS),
-  furniture: FRONT_GARDEN_FURNITURE,
+  furniture: [...FRONT_GARDEN_FURNITURE, ...DRESSING],
   props: [
     // The bicycle leaning on the lawn west of the path, its 54 x 8 footprint centred on (284, 196):
     // 9 px from the path's paving, between the lounge window and the front door, clear of the front

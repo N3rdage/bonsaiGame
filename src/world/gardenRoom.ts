@@ -31,6 +31,7 @@ import { BACK_WALL_FACE, WALL_CAP } from './roomArt';
 import {
   SHED_ROOM,
   WALL_BAND,
+  dressing,
   fromPrototype,
   furnitureWalls,
   ringWalls,
@@ -118,22 +119,6 @@ export const EXTERIORS: readonly Furniture[] = [
   ),
   face(SHEETS.greenhouseFace, GREENHOUSE, GREENHOUSE.x, GREENHOUSE.x + GREENHOUSE.w),
 ];
-
-/**
- * A piece of the lawn's dressing: its rect is its footprint on the ground,
- * its sheet's frame `height` px taller. Not solid, so a saved player is never
- * stranded in it.
- */
-function dressing(
-  sheet: Furniture['sheet'],
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  height: number,
-): Furniture {
-  return { sheet, x, y, w, h, solid: false, sorted: true, stands: { height } };
-}
 
 /** A 0.4375 x 0.375 m rain butt on a stand against the shed's south face, by its west end. */
 export const WATER_BUTT: Furniture = dressing(SHEETS.waterButt, 24, 256, 14, 12, 20);

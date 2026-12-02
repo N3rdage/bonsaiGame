@@ -3,6 +3,7 @@ import { createNewGameState } from '../sim/state';
 import { createTree } from '../sim/tree';
 import type { GameState } from '../sim/types';
 import { DRESSING, GARDEN_ROOM, ROOMS } from '../world/gardenRoom';
+import { DRESSING as FRONT_DRESSING, FRONT_GARDEN_ROOM } from '../world/frontGardenRoom';
 import { GREENHOUSE_ROOM } from '../world/greenhouseRoom';
 import {
   BOOT_TRAY,
@@ -511,5 +512,30 @@ describe("the back garden's dressing models", () => {
     }
     expect(furniturePieces(GARDEN_ROOM)).toHaveLength(4);
     for (const f of DRESSING) expect(f.solid).toBe(false);
+  });
+});
+
+describe("the front garden's dressing models", () => {
+  it('draws a planter, a wheelie bin and a letterbox, well inside the budget', () => {
+    expect(modelVertices('front_planter')).toBe(300);
+    expect(modelVertices('wheelie_bin')).toBe(504);
+    expect(modelVertices('letterbox')).toBe(262);
+    expect(furnitureVertices(FRONT_GARDEN_ROOM)).toBe(6382);
+    expect(furnitureVertices(FRONT_GARDEN_ROOM)).toBeLessThanOrEqual(FURNITURE_VERTEX_BUDGET);
+  });
+
+  it('stands the pieces at the heights of their sprites, none solid', () => {
+    const sizes: Record<string, [number, number, number]> = {
+      front_planter: [0.5, 0.4375, 0.75],
+      wheelie_bin: [0.4375, 0.5, 0.9375],
+      letterbox: [0.3125, 0.25, 1.125],
+    };
+    for (const [kind, [w, d, h]] of Object.entries(sizes)) {
+      const [piece] = furniturePieces(FRONT_GARDEN_ROOM).filter((p) => p.kind === kind);
+      expect([piece?.w, piece?.d, piece?.h], kind).toEqual([w, d, h]);
+    }
+    // The four of dressing and the shop's bicycle.
+    expect(furniturePieces(FRONT_GARDEN_ROOM)).toHaveLength(5);
+    for (const f of FRONT_DRESSING) expect(f.solid).toBe(false);
   });
 });

@@ -55,6 +55,9 @@ export type FurnitureKind =
   | 'garden_bench'
   | 'bird_bath'
   | 'terracotta_pots'
+  | 'front_planter'
+  | 'wheelie_bin'
+  | 'letterbox'
   | PackKind;
 
 /** A box of a model: its corners relative to the middle of the footprint at the floor, and its wash. */
@@ -139,6 +142,9 @@ export const MODELLED_SHEETS: Readonly<Record<string, FurnitureKind>> = {
   spr_garden_bench: 'garden_bench',
   spr_bird_bath: 'bird_bath',
   spr_terracotta_pots: 'terracotta_pots',
+  spr_front_planter: 'front_planter',
+  spr_wheelie_bin: 'wheelie_bin',
+  spr_letterbox: 'letterbox',
 };
 
 /** The most a furniture box's edges are rounded: a few cm on a big slab; a thin plank or pole rounds to a third of its thickness. */
@@ -549,6 +555,15 @@ const BIRD_BATH_SIZE = { w: 0.4375, d: 0.4375, h: 0.84375 } as const;
 /** The pots: 0.875 x 0.4375 m and 0.5625 m tall (28 x 14 px, 12 tall), three terracotta pots, the large one with a leafy plant and the small one in flower. */
 const TERRACOTTA_POTS_SIZE = { w: 0.875, d: 0.4375, h: 0.5625 } as const;
 
+/** The front garden's planter: 0.5 x 0.4375 m and 0.75 m tall (16 x 14 px, 16 tall), a terracotta trough with a round shrub in flower. */
+const FRONT_PLANTER_SIZE = { w: 0.5, d: 0.4375, h: 0.75 } as const;
+
+/** The wheelie bin: 0.4375 x 0.5 m and 0.9375 m tall (14 x 16 px, 20 tall), a green bin on two wheels with a lid and a handle. */
+const WHEELIE_BIN_SIZE = { w: 0.4375, d: 0.5, h: 0.9375 } as const;
+
+/** The letterbox: 0.3125 x 0.25 m and 1.125 m tall (10 x 8 px, 24 tall), a red box with a zinc lid on a wooden post. */
+const LETTERBOX_SIZE = { w: 0.3125, d: 0.25, h: 1.125 } as const;
+
 /** One boot of the tray's pair: a leg standing on the mat and a toe pointing south, the way the room faces. */
 function boot(x: number): FurniturePart[] {
   return [
@@ -772,6 +787,32 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
       column('terracotta', [0.28, 0.24], [0.05, 0, 0]),
       column('terracotta', [0.24, 0.2], [0.31, 0, 0]),
       ball('flower', 0.14, [0.31, 0, 0.2]),
+    ],
+  },
+  front_planter: {
+    size: FRONT_PLANTER_SIZE,
+    parts: [
+      block('terracotta', [0.5, 0.4, 0.3]),
+      ball('leaf', 0.42, [0, 0, 0.33]),
+      ball('flower', 0.12, [0.12, -0.1, 0.6]),
+    ],
+  },
+  wheelie_bin: {
+    size: WHEELIE_BIN_SIZE,
+    parts: [
+      block('hoseGreen', [0.42, 0.48, 0.805], [0, 0, 0.07]),
+      block('waterButt', [0.4375, 0.5, 0.0625], [0, 0, 0.875]),
+      slat('woodDark', [0.3, 0.04, 0.04], [0, -0.22, 0.83]),
+      slat('woodDark', [0.05, 0.08, 0.07], [-0.17, 0.2, 0]),
+      slat('woodDark', [0.05, 0.08, 0.07], [0.17, 0.2, 0]),
+    ],
+  },
+  letterbox: {
+    size: LETTERBOX_SIZE,
+    parts: [
+      column('woodDark', [0.08, 0.92], [0, 0, 0]),
+      block('coat', [0.3, 0.22, 0.19], [0, 0, 0.905]),
+      slat('zinc', [0.3125, 0.25, 0.03], [0, 0, 1.095]),
     ],
   },
   pedestal: {
