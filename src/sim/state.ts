@@ -18,10 +18,14 @@ import { addBranch, spawnTree } from './tree';
 import { TUTORIAL_WATER, tutorialInitForNewGame } from './tutorial';
 import type { GameState } from './types';
 
+/** The room key a new game starts in, and every save from before version 8 loads in: the shed. */
+export const START_ROOM = 'shed';
+
 export function createNewGameState(): GameState {
   const state: GameState = {
     day: 0,
     timeOfDayS: 0,
+    room: START_ROOM,
     money: 100,
     inventory: createInventory(),
     trees: [],

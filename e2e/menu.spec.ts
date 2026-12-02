@@ -9,8 +9,10 @@ import {
   dragLogical,
   expect,
   hook,
+  loadGame,
   openMenu,
   openViewer,
+  saveGame,
   skipTutorial,
   sleepOneNight,
   tapControl,
@@ -177,6 +179,38 @@ test.describe('world menu', () => {
     expect(h.day).toBe(day + 1);
     expect(h.playerRoomPx).toEqual({ x: WAKE_SPOT.x, y: WAKE_SPOT.y });
     expect(h.timeOfDay).toBeLessThan(0.01);
+    expect(errors).toEqual([]);
+  });
+
+  test('a save made in the bedroom loads there, at the wake spot', async ({ page }) => {
+    const errors = collectErrors(page);
+    await bootWorld(page);
+    await skipTutorial(page, true);
+    await sleepOneNight(page);
+    await page.waitForFunction(
+      () => window.__bonsai?.fade === null && window.__bonsai.room === 'bedroom',
+      undefined,
+      { timeout: 30_000 },
+    );
+    await saveGame(page);
+    await page.waitForFunction(() => window.__bonsai?.toast.startsWith('Saved to slot') === true);
+    // Off the wake spot, so the load is seen to put the player back on it.
+    await page.keyboard.down('ArrowDown');
+    await page.waitForFunction(({ x, y }) => {
+      const p = window.__bonsai?.playerRoomPx;
+      return p !== undefined && (p.x !== x || p.y !== y);
+    }, WAKE_SPOT);
+    await page.keyboard.up('ArrowDown');
+    await loadGame(page);
+    await page.waitForFunction(({ x, y }) => {
+      const h = window.__bonsai;
+      return (
+        h?.ready === true &&
+        h.room === 'bedroom' &&
+        h.playerRoomPx?.x === x &&
+        h.playerRoomPx.y === y
+      );
+    }, WAKE_SPOT);
     expect(errors).toEqual([]);
   });
 
