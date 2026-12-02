@@ -159,8 +159,11 @@ export const SHEETS = {
   shelf: inked('spr_shelf', 1, 24, 20),
   tools: inked('spr_tools', 1, 32, 36),
   wateringCan: inked('spr_watering_can', 1, 16, 12),
-  potStack: inked('spr_pot_stack', 1, 12, 20),
-  sack: inked('spr_sack', 1, 16, 20),
+  storage: inked('spr_storage', 1, 12, 48),
+  lawnmower: inked('spr_lawnmower', 1, 28, 36),
+  wheelbarrow: inked('spr_wheelbarrow', 1, 40, 28),
+  hoseReel: inked('spr_hose_reel', 1, 20, 28),
+  bucket: inked('spr_bucket', 1, 12, 20),
   // The front garden's own sheets: 3 variants each of a 32 x 96
   // slice of the 3 m road (its centre-line dash and kerb), the low front fence (16 px, cut out),
   // the drive's block paving, the path's flags and a bed (16 px), and, cut out, the front door

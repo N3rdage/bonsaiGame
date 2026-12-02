@@ -44,9 +44,12 @@ describe('furniturePieces', () => {
     expect(pieces.map((p) => p.kind)).toEqual([
       'shelf',
       'tools',
+      'hose_reel',
       'watering_can',
-      'pot_stack',
-      'sack',
+      'bucket',
+      'storage',
+      'lawnmower',
+      'wheelbarrow',
       'workbench',
       'planting_table',
     ]);
@@ -147,7 +150,7 @@ describe('furniturePieces', () => {
 
   it('leaves the modelled pieces out of the plan boxes the renderer draws', () => {
     const plan = roomPlan3d(SHED_ROOM);
-    expect(plan.furniture.filter((b) => b.model !== undefined)).toHaveLength(7);
+    expect(plan.furniture.filter((b) => b.model !== undefined)).toHaveLength(10);
     expect(
       meshSpecs(plan)
         .map((spec) => spec.name)
@@ -217,7 +220,7 @@ describe('the furniture vertex budget', () => {
     expect(furnitureVertices(SHED_ROOM)).toBe(
       kinds.reduce((sum, kind) => sum + modelVertices(kind), 0),
     );
-    expect(furnitureVertices(SHED_ROOM)).toBe(11364);
+    expect(furnitureVertices(SHED_ROOM)).toBe(13026);
   });
 
   it("counts the lounge's ten pieces: 11,117 vertices, inside the budget", () => {
@@ -323,10 +326,14 @@ describe('furniture models', () => {
           // A pack kind's box is the sharp wood one the plan drew, over the model's extent.
           expect(part.radius).toBeUndefined();
         } else if (part.shape === undefined) {
-          expect(part.radius).toBeGreaterThan(0);
-          expect(part.radius).toBeLessThanOrEqual(
-            Math.min(part.x1 - part.x0, part.y1 - part.y0, part.z1 - part.z0) / 2,
-          );
+          const thinnest = Math.min(part.x1 - part.x0, part.y1 - part.y0, part.z1 - part.z0);
+          if (part.radius === undefined) {
+            // Only a plank, pole or bar (furnitureModels.ts's `slat`) is a sharp box: too slim to show a rounded edge.
+            expect(thinnest).toBeLessThanOrEqual(0.05);
+          } else {
+            expect(part.radius).toBeGreaterThan(0);
+            expect(part.radius).toBeLessThanOrEqual(thinnest / 2);
+          }
         } else {
           expect(part.radius).toBeUndefined();
         }

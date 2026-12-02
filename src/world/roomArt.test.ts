@@ -479,7 +479,7 @@ describe('walls', () => {
         );
         const onCanvas =
           r.x >= 0 && r.y >= 0 && r.x + r.w <= room.width && r.y + r.h <= room.height;
-        // The shed's shelf stands against the back wall, its frame's top face over the wall.
+        // The shed's wall shelf, the one run there, stands against the back wall, its frame's top face over the wall.
         const inBounds =
           r.x >= f.x && r.x + r.w <= f.x + f.w && r.y >= room.bounds.y && r.y + r.h <= f.y + f.h;
         const placed =
@@ -487,7 +487,7 @@ describe('walls', () => {
             ? onSolid
             : room === FRONT_GARDEN_ROOM
               ? onCanvas
-              : room === SHED_ROOM
+              : r.sheet === SHEETS.shelf && room === SHED_ROOM
                 ? inBounds
                 : onFloor;
         expect(placed, `${room.key} ${r.sheet.key}`).toBe(true);

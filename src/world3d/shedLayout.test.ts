@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYER_HALF, landing, wallDoor } from '../world/doors';
 import { INTERACT_RANGE, nearestInteractable } from '../world/interactables';
-import { SHED_ROOM, hitsWall, type Furniture, type Rect } from '../world/shedRoom';
+import { SHED_ROOM, hitsWall, insideWalls, type Furniture, type Rect } from '../world/shedRoom';
 import { BODY_HALF } from './move';
 import { bodyRoom, bodyTargets } from './solids';
 import { crowded, standingSpot } from './tap';
@@ -56,7 +56,7 @@ describe("the shed's layout", () => {
 
   it('puts every piece of decor against a wall or in a corner, the middle of the floor open', () => {
     const middle = { x: 120, y: 96, w: 240, h: 96 };
-    expect(SHED_ROOM.furniture).toHaveLength(5);
+    expect(SHED_ROOM.furniture).toHaveLength(8);
     for (const piece of SHED_ROOM.furniture) {
       const foot = footprint(piece);
       const touching = SHED_ROOM.walls.some((wall) =>
@@ -91,6 +91,56 @@ describe("the shed's layout", () => {
         shelf.w / 2 + door.w / 2 + PLAYER_HALF,
       );
     }
+  });
+
+  it('stands every piece of decor on the floor, none of them over a door, its landing or the benches', () => {
+    const floor = insideWalls(SHED_ROOM);
+    const benches = SHED_ROOM.props.filter(
+      (p) => p.key === 'workbench' || p.key === 'planting_table',
+    );
+    expect(benches).toHaveLength(2);
+    for (const piece of SHED_ROOM.furniture) {
+      const foot = footprint(piece);
+      const key = piece.sheet.key;
+      expect(foot.x >= floor.x && foot.x + foot.w <= floor.x + floor.w, key).toBe(true);
+      expect(foot.y >= floor.y && foot.y + foot.h <= floor.y + floor.h, key).toBe(true);
+      for (const door of doors) {
+        const spot = landing(SHED_ROOM, wallDoor(SHED_ROOM, door));
+        expect(distance(spot, foot), `${key} at the ${door}`).toBeGreaterThan(PLAYER_HALF);
+        const column = { x: spot.x - BODY_HALF, y: 64, w: 2 * BODY_HALF, h: 144 };
+        expect(overlaps(foot, column), `${key} in the ${door}'s column`).toBe(false);
+      }
+      for (const bench of benches) {
+        const rect = { x: bench.x - bench.w / 2, y: bench.y - bench.h / 2, w: bench.w, h: bench.h };
+        expect(overlaps(foot, rect), `${key} on the ${bench.key}`).toBe(false);
+      }
+    }
+  });
+
+  it('stands the storage unit on the west wall, solid exactly where it is drawn, with the lawnmower, wheelbarrow, hose reel and bucket against the other walls', () => {
+    const wall = (key: string): Furniture | undefined =>
+      SHED_ROOM.furniture.find((f) => f.sheet.key === key);
+    const storage = wall('spr_storage');
+    expect(storage?.solid).toBe(true);
+    if (storage === undefined) return;
+    expect(footprint(storage)).toEqual({ x: storage.x, y: storage.y, w: storage.w, h: storage.h });
+    expect(storage.x).toBe(insideWalls(SHED_ROOM).x);
+    expect(storage.h).toBeGreaterThanOrEqual(48);
+    expect(SHED_ROOM.walls).toContainEqual({
+      x: storage.x,
+      y: storage.y,
+      w: storage.w,
+      h: storage.h,
+    });
+    const floor = insideWalls(SHED_ROOM);
+    const south = floor.y + floor.h;
+    for (const key of ['spr_lawnmower', 'spr_wheelbarrow']) {
+      const piece = wall(key);
+      expect(piece?.solid, key).toBe(false);
+      expect(piece && piece.y + piece.h, key).toBe(south);
+    }
+    expect(wall('spr_hose_reel')?.solid).toBe(false);
+    expect(wall('spr_bucket')?.solid).toBe(false);
   });
 
   it.each([
