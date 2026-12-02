@@ -155,6 +155,12 @@ export const SHEETS = {
   readingLamp: inked('spr_reading_lamp', 1, 8, 38),
   wasteBasket: inked('spr_waste_basket', 1, 8, 15),
   catalogueBox: inked('spr_catalogue_box', 1, 14, 15),
+  // The greenhouse's dressing: a bag of compost, a stack of clay pots, a wall shelf with a can and a coiled hose, a hanging basket and a thermometer.
+  compostBag: inked('spr_compost_bag', 1, 16, 24),
+  clayPotStack: inked('spr_clay_pot_stack', 1, 10, 24),
+  toolShelf: inked('spr_tool_shelf', 1, 20, 52),
+  hangingBasket: inked('spr_hanging_basket', 1, 8, 59),
+  thermometer: inked('spr_thermometer', 1, 16, 42),
   // The house's doors cut out: the study's glazed double door
   // front-on (two leaves, 1.5 x 2.0 m), and the doors between rooms seen side-on, each an 8 x 40
   // frame on its wall's cap with the leaf ajar into the room, in a left (W) wall and, mirrored, a

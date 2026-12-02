@@ -41,12 +41,12 @@ import { MANTEL_HEIGHT, heightMetres, metres, roomPlan3d } from './plan';
 import { meshSpecs } from './meshes';
 import { treeStands } from './trees';
 
-/** The greenhouse as the world scene shows it: the room with the state's placed items in it. */
+/** The greenhouse as the world scene shows it, less its dressing: the room with the state's placed items in it. */
 function live(state: GameState): Room {
   return {
     ...GREENHOUSE_ROOM,
     props: [...GREENHOUSE_ROOM.props, ...placedProps(state, GREENHOUSE_ROOM, false)],
-    furniture: [...GREENHOUSE_ROOM.furniture, ...placedFurniture(state, GREENHOUSE_ROOM)],
+    furniture: placedFurniture(state, GREENHOUSE_ROOM),
   };
 }
 
@@ -306,6 +306,8 @@ describe('the fireplace model', () => {
   });
 });
 
+const HUNG_KINDS: readonly FurnitureKind[] = ['tool_shelf', 'hanging_basket', 'thermometer'];
+
 describe('furniture models', () => {
   const kinds = Object.keys(FURNITURE_MODELS) as FurnitureKind[];
 
@@ -328,7 +330,8 @@ describe('furniture models', () => {
     (kind) => {
       const { size, parts } = FURNITURE_MODELS[kind];
       expect(parts.length).toBeGreaterThan(0);
-      const eps = 1e-9;
+      // A piece hung on the glass frame reaches out of its footprint, the band, by up to 0.16 m.
+      const eps = 1e-9 + (HUNG_KINDS.includes(kind) ? 0.16 : 0);
       for (const part of parts) {
         expect(part.z0).toBeGreaterThanOrEqual(0);
         expect(part.z1).toBeGreaterThan(part.z0);
@@ -358,7 +361,9 @@ describe('furniture models', () => {
           expect(part.taper).toBeUndefined();
         }
       }
-      expect(Math.min(...parts.map((p) => p.z0))).toBe(0);
+      const lowest = Math.min(...parts.map((p) => p.z0));
+      if (HUNG_KINDS.includes(kind)) expect(lowest).toBeGreaterThanOrEqual(1.35);
+      else expect(lowest).toBe(0);
       expect(Math.max(...parts.map((p) => p.z1))).toBeCloseTo(size.h, 9);
     },
   );
@@ -452,5 +457,33 @@ describe("the study's dressing models", () => {
         expect(lounge.has(object), `${kind}: ${object}`).toBe(false);
       }
     }
+  });
+});
+
+describe("the greenhouse's dressing models", () => {
+  it('draws a bag, a stack of pots, a shelf, two baskets and a thermometer, well inside the budget', () => {
+    expect(modelVertices('compost_bag')).toBe(456);
+    expect(modelVertices('clay_pot_stack')).toBe(176);
+    expect(modelVertices('tool_shelf')).toBe(402);
+    expect(modelVertices('hanging_basket')).toBe(136);
+    expect(modelVertices('thermometer')).toBe(90);
+    expect(furnitureVertices(GREENHOUSE_ROOM)).toBe(1396);
+    expect(furnitureVertices(GREENHOUSE_ROOM)).toBeLessThanOrEqual(FURNITURE_VERTEX_BUDGET);
+  });
+
+  it('stands the pieces at the heights of their sprites, none solid', () => {
+    const sizes: Record<string, [number, number, number]> = {
+      compost_bag: [0.5, 0.375, 0.5625],
+      clay_pot_stack: [0.3125, 0.3125, 0.65625],
+      tool_shelf: [0.625, 0.5, 1.6875],
+      hanging_basket: [0.25, 0.5, 2.015625],
+      thermometer: [0.5, 0.125, 1.78125],
+    };
+    for (const [kind, [w, d, h]] of Object.entries(sizes)) {
+      const [piece] = furniturePieces(GREENHOUSE_ROOM).filter((p) => p.kind === kind);
+      expect([piece?.w, piece?.d, piece?.h], kind).toEqual([w, d, h]);
+    }
+    expect(furniturePieces(GREENHOUSE_ROOM)).toHaveLength(6);
+    for (const f of GREENHOUSE_ROOM.furniture) expect(f.solid).toBe(false);
   });
 });

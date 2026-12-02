@@ -173,6 +173,9 @@ describe('OBJECTS', () => {
       rugCream: 0xe8d8b0,
       lampShade: 0xf0d89a,
       cardboard: 0xb89a6a,
+      zinc: 0x9aa6a8,
+      hoseGreen: 0x3e7a4a,
+      compostBag: 0x4a3a2c,
     });
   });
 });

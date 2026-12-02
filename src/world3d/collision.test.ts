@@ -75,11 +75,16 @@ function rectOf(room: Room, piece: FurniturePiece): Rect | undefined {
   );
 }
 
+/** The greenhouse's pieces hung on its glass frame, 1.35 m or more up: no body meets them, so no wall holds them. */
+const HUNG = new Set(['tool_shelf', 'hanging_basket', 'thermometer']);
+
 const SOLIDS = Object.values(ROOMS).flatMap((room) =>
-  furniturePieces(room).flatMap((piece) => {
-    const rect = rectOf(room, piece);
-    return rect === undefined ? [] : [{ room, piece, rect, name: `${room.key} ${piece.kind}` }];
-  }),
+  furniturePieces(room)
+    .filter((piece) => !HUNG.has(piece.kind))
+    .flatMap((piece) => {
+      const rect = rectOf(room, piece);
+      return rect === undefined ? [] : [{ room, piece, rect, name: `${room.key} ${piece.kind}` }];
+    }),
 );
 
 describe('the drawn solid furniture and its collision rects', () => {
