@@ -728,7 +728,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** On a resize, after the cameras are refitted: the new tap target size on the HUD's buttons, then a publish. */
   private readonly onResize = (): void => {
-    this.ui = { ...this.ui, hit: sceneUi(this).hit };
+    this.ui = { ...this.ui, hit: sceneUi(this).hit, gap: sceneUi(this).gap };
     const buttons = [this.viewButton, this.notebookButton, this.menuButton, this.interactButton];
     for (const button of [...buttons, this.tutorialButton?.text, this.tutorialToggle?.text]) {
       if (button) setHitArea(button, this.ui.hit);

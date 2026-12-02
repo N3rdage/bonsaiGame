@@ -29,7 +29,7 @@ import {
   panelTitleY,
 } from '../world/panels';
 import { SETTINGS_KEY, settingsPanel } from '../world/settingsPanel';
-import type { UiMetrics } from '../world/uiScale';
+import { controlPitch, type UiMetrics } from '../world/uiScale';
 import { SoundPlayer } from './audio';
 import { crispText, fitCamera, hitArea, sceneUi, setHitArea } from './crisp';
 import { fullscreenState, onFullscreenChange, toggleSetting } from './settings';
@@ -107,7 +107,7 @@ export class TitleScene extends Phaser.Scene {
     this.ui = sceneUi(this);
     // A resize gives the buttons the new tap target size; the layout and text sizes stay until the next view or restart.
     fitCamera(this, () => {
-      this.ui = { ...this.ui, hit: sceneUi(this).hit };
+      this.ui = { ...this.ui, hit: sceneUi(this).hit, gap: sceneUi(this).gap };
       for (const { text } of this.buttons) setHitArea(text, this.ui.hit);
       setHitArea(this.versionLink, this.ui.hit);
       this.publishHook();
@@ -298,8 +298,8 @@ export class TitleScene extends Phaser.Scene {
     this.layer.add(this.versionLink);
 
     const view = this.view;
-    // Rows one tap target apart where that is more than the layout's own pitch.
-    const pitch = (base: number): number => Math.max(base, this.ui.hit);
+    // Rows a tap target and its gap apart where that is more than the layout's own pitch.
+    const pitch = (base: number): number => Math.max(base, controlPitch(this.ui));
     if (view.kind === 'menu') {
       const anySave = this.rows.some((r) => r.status !== 'empty');
       const y = (i: number): number => MENU_TOP + i * pitch(MENU_PITCH);

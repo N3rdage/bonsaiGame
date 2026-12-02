@@ -319,7 +319,7 @@ describe('plant panel', () => {
             expect(a.w).toBeGreaterThanOrEqual(ui.hit);
             expect(a.h).toBeGreaterThanOrEqual(ui.hit);
             for (const b of hits.slice(i + 1)) {
-              expect(rectsGap(a, b), `${sel.species ?? 'none'}`).toBeGreaterThanOrEqual(ui.gap);
+              expect(rectsGap(a, b), sel.species ?? 'none').toBeGreaterThanOrEqual(ui.gap);
             }
           });
         }

@@ -49,7 +49,7 @@ export function tutorialWrap(ui: UiMetrics): number {
 }
 
 /**
- * The lowest the box's bottom can sit for Skip's tap target to clear
+ * The lowest the box's bottom can sit for Skip's tap target to stay a gap clear of
  * `Interact (E)`'s: TUTORIAL_BOX.bottom while the targets are small, higher
  * where they are taller.
  */
@@ -62,7 +62,7 @@ function boxBottom(ui: UiMetrics): number {
   // gives (`textHeight`); its target reaches half a target below its centre.
   const skipH = estimatedBox('Skip', 0, 0, 0, 0, ui).h;
   const below = skipH / 2 + Math.max(ui.hit, skipH) / 2;
-  const skipY = Math.floor(interact.y - below);
+  const skipY = Math.floor(interact.y - below - ui.gap);
   return Math.min(TUTORIAL_BOX.bottom, skipY + SKIP_LINE_H + GAP);
 }
 

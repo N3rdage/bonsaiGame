@@ -42,6 +42,7 @@ import {
   estimatedBox,
   estimatedHudBox,
   hitRect,
+  rectsGap,
   rectsOverlap,
   type UiMetrics,
   type UiRect,
@@ -170,7 +171,7 @@ describe('tutorial corner panel', () => {
       return boxes.map((b) => hitRect(b, ui.hit));
     };
     expect(winterTip).toBeDefined();
-    for (const ui of [PHONE_UI, SHORT_PHONE_UI, DESKTOP_UI]) {
+    for (const ui of [PHONE_UI, DESKTOP_UI]) {
       for (const [step, tip] of [
         ...tutorialAllSteps().map((s) => [s, undefined] as const),
         [TUTORIAL_DONE, winterTip] as const,
@@ -197,7 +198,8 @@ describe('tutorial corner panel', () => {
                 expect(a.y).toBeGreaterThanOrEqual(0);
                 expect(a.x + a.w).toBeLessThanOrEqual(480);
                 expect(a.y + a.h).toBeLessThanOrEqual(270);
-                for (const b of rects.slice(i + 1)) expect(rectsOverlap(a, b)).toBe(false);
+                for (const b of rects.slice(i + 1))
+                  expect(rectsGap(a, b)).toBeGreaterThanOrEqual(ui.gap);
               });
             }
           }

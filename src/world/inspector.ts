@@ -30,7 +30,7 @@ import { TUTORIAL_SKIP_WEEK, TUTORIAL_WATER, tutorialAdvanceIf } from '../sim/tu
 import type { BonsaiTree, GameState, Rng } from '../sim/types';
 import type { CloseKey } from './closeKey';
 import { treeLabel } from './treeSprites';
-import type { UiMetrics } from './uiScale';
+import { controlPitch, type UiMetrics } from './uiScale';
 
 /** Days the Skip button fast-forwards. */
 export const SKIP_DAYS = 7;
@@ -95,11 +95,11 @@ const hitHalf = (ui: UiMetrics): number => Math.max(ui.hit, ui.body) / 2;
 /**
  * Centres of the two button rows (care and carrying, then the sub-panels):
  * the second as close over the footer as its tap targets allow, at least
- * 18 px; the first `max(14, hit)` above it, so the rows' targets never overlap.
+ * 18 px; the first `max(14, hit + gap)` above it, so the rows' targets are a gap apart.
  */
 export function inspectorButtonRows(ui: UiMetrics): readonly [number, number] {
   const second = INSPECTOR_FOOTER_Y - Math.max(18, Math.ceil(ui.label / 2 + hitHalf(ui)));
-  return [second - Math.max(14, ui.hit), second];
+  return [second - Math.max(14, controlPitch(ui)), second];
 }
 
 /**
