@@ -46,6 +46,11 @@ export type FurnitureKind =
   | 'reading_lamp'
   | 'waste_basket'
   | 'catalogue_box'
+  | 'compost_bag'
+  | 'clay_pot_stack'
+  | 'can_and_hose'
+  | 'hanging_basket'
+  | 'thermometer'
   | PackKind;
 
 /** A box of a model: its corners relative to the middle of the footprint at the floor, and its wash. */
@@ -121,6 +126,11 @@ export const MODELLED_SHEETS: Readonly<Record<string, FurnitureKind>> = {
   spr_reading_lamp: 'reading_lamp',
   spr_waste_basket: 'waste_basket',
   spr_catalogue_box: 'catalogue_box',
+  spr_compost_bag: 'compost_bag',
+  spr_clay_pot_stack: 'clay_pot_stack',
+  spr_can_and_hose: 'can_and_hose',
+  spr_hanging_basket: 'hanging_basket',
+  spr_thermometer: 'thermometer',
 };
 
 /** The most a furniture box's edges are rounded: a few cm on a big slab; a thin plank or pole rounds to a third of its thickness. */
@@ -497,6 +507,28 @@ const WASTE_BASKET_SIZE = { w: 0.25, d: 0.25, h: 0.328125 } as const;
 /** The catalogue box: 0.4375 x 0.3125 m and 0.234375 m tall (14 x 10 px, 5 tall), a cardboard box with a stack of three catalogues on it. */
 const CATALOGUE_BOX_SIZE = { w: 0.4375, d: 0.3125, h: 0.234375 } as const;
 
+/**
+ * The greenhouse's dressing stands in or hangs on its glass band, the 0.5 m ring inside the
+ * floor's edge, never on the floor. The band is a wall in 3D, so a standing piece is seen above
+ * the wall's skirting where the wall is cut away, and a hung piece reaches at most 0.16 m
+ * out of the band's inner face, 1.35 m or more above the floor, clear of the pedestals and trees below.
+ */
+
+/** The compost bag: 0.5 x 0.375 m and 0.5625 m tall (16 x 12 px, 12 tall), a sack with a folded top and a cream label. */
+const COMPOST_BAG_SIZE = { w: 0.5, d: 0.375, h: 0.5625 } as const;
+
+/** The stack of clay pots: 0.3125 m across and 0.65625 m tall (10 px, 14 tall), four terracotta pots nested. */
+const POT_STACK_SIZE = { w: 0.3125, d: 0.3125, h: 0.65625 } as const;
+
+/** The can and hose of the south band: 0.625 x 0.5 m (the band's depth) and 0.375 m tall (20 x 16 px, 8 tall), a galvanised can with its handle and a coiled green hose, both on the floor. */
+const CAN_AND_HOSE_SIZE = { w: 0.625, d: 0.5, h: 0.375 } as const;
+
+/** The hanging basket of the north band: 0.25 m wide, 0.5 m deep (the band), its bracket's top at 2.015625 m. */
+const HANGING_BASKET_SIZE = { w: 0.25, d: 0.5, h: 2.015625 } as const;
+
+/** The thermometer on the east band's frame: 0.5 m wide (the band), 0.125 m deep, its plate's top at 1.78125 m. */
+const THERMOMETER_SIZE = { w: 0.5, d: 0.125, h: 1.78125 } as const;
+
 /** One boot of the tray's pair: a leg standing on the mat and a toe pointing south, the way the room faces. */
 function boot(x: number): FurniturePart[] {
   return [
@@ -629,6 +661,55 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
       slat('book1', [0.3, 0.22, 0.04], [0, 0, 0.12]),
       slat('book2', [0.28, 0.2, 0.04], [0.01, 0, 0.16]),
       slat('book3', [0.3, 0.2, 0.034375], [-0.01, 0, 0.2]),
+    ],
+  },
+  compost_bag: {
+    size: COMPOST_BAG_SIZE,
+    parts: [
+      block('compostBag', [0.5, 0.375, 0.46]),
+      block('compostBag', [0.4, 0.28, 0.1025], [0, 0, 0.46]),
+      slat('cream', [0.26, 0.01, 0.2], [0, 0.18, 0.12]),
+    ],
+  },
+  clay_pot_stack: {
+    size: POT_STACK_SIZE,
+    parts: [0, 1, 2, 3].flatMap((i) => [
+      column('terracotta', [0.25, i === 3 ? 0.20625 : 0.2], [0, 0, i * 0.15]),
+      column('terracotta', [0.3125, 0.04], [0, 0, i * 0.15 + 0.16]),
+    ]),
+  },
+  can_and_hose: {
+    size: CAN_AND_HOSE_SIZE,
+    parts: [
+      // The galvanised can on the west half, its spout towards the east and its handle arching over its west side.
+      block('zinc', [0.2, 0.2, 0.3], [-0.15, 0, 0]),
+      slat('zinc', [0.12, 0.03, 0.03], [-0.01, 0, 0.2]),
+      slat('zinc', [0.03, 0.03, 0.375], [-0.27, 0, 0]),
+      slat('zinc', [0.14, 0.03, 0.03], [-0.18, 0, 0.345]),
+      // The hose coiled on the east half, three turns.
+      column('hoseGreen', [0.15, 0.05], [0.18, 0, 0]),
+      column('hoseGreen', [0.15, 0.05], [0.18, 0, 0.05]),
+      column('hoseGreen', [0.15, 0.0575], [0.18, 0, 0.1]),
+    ],
+  },
+  hanging_basket: {
+    size: HANGING_BASKET_SIZE,
+    parts: [
+      // A bracket out of the north band's inner face, the south side, with the basket on a chain from its end.
+      slat('zinc', [0.03, 0.04, 0.2], [0, 0.27, 1.78]),
+      slat('zinc', [0.03, 0.16, 0.03], [0, 0.31, 1.985625]),
+      slat('ink', [0.01, 0.01, 0.2], [0, 0.31, 1.785]),
+      column('wicker', [0.22, 0.12], [0, 0.26, 1.665]),
+      { object: 'leaf', shape: 'ball', x0: -0.12, x1: 0.12, y0: 0.14, y1: 0.38, z0: 1.7, z1: 1.94 },
+    ],
+  },
+  thermometer: {
+    size: THERMOMETER_SIZE,
+    parts: [
+      // A plate on the east band's inner face, the west side, a glass tube and a red bulb on it.
+      slat('cream', [0.03, 0.125, 0.4], [-0.265, 0, 1.38125]),
+      slat('ink', [0.012, 0.02, 0.3], [-0.2855, 0, 1.46]),
+      ball('terracotta', 0.07, [-0.2855, 0, 1.4]),
     ],
   },
   pedestal: {

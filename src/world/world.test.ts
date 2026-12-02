@@ -202,7 +202,7 @@ describe('shed room', () => {
       [12, 16],
     ]);
     // The floor clutter sorts against the player; the wall-mounted shelf is baked. Of the other
-    // rooms only the house rooms sort theirs, the pieces that stand up off the floor.
+    // rooms only the house rooms sort theirs, the pieces that stand up off the floor, and the glass house's dressing in its band.
     expect(SHED_ROOM.furniture.map((f) => f.sorted)).toEqual([
       false,
       true,
@@ -213,7 +213,13 @@ describe('shed room', () => {
       true,
       true,
     ]);
-    const house: readonly Room[] = [LOUNGE_ROOM, HALLWAY_ROOM, STUDY_ROOM, BEDROOM_ROOM];
+    const house: readonly Room[] = [
+      LOUNGE_ROOM,
+      HALLWAY_ROOM,
+      STUDY_ROOM,
+      BEDROOM_ROOM,
+      GREENHOUSE_ROOM,
+    ];
     for (const room of Object.values(ROOMS).filter((r) => r !== SHED_ROOM)) {
       expect(
         room.furniture.some((f) => f.sorted),
@@ -1120,7 +1126,7 @@ describe('greenhouse room', () => {
     return at.x > f.x && at.x < f.x + f.w && at.y > f.y && at.y < f.y + f.h;
   };
 
-  it("is an inset glass house on the shed's canvas, walled solid all round, its floor 10x7 tiles and empty", () => {
+  it("is an inset glass house on the shed's canvas, walled solid all round, its floor 10x7 tiles and clear", () => {
     expect([GREENHOUSE_ROOM.key, GREENHOUSE_ROOM.width, GREENHOUSE_ROOM.height]).toEqual([
       'greenhouse',
       480,
@@ -1137,7 +1143,8 @@ describe('greenhouse room', () => {
     // 160x112 inside the ring: 10x7 tiles of 16 px, 5 x 3.5 m at 50 cm a tile.
     expect(insideWalls(GREENHOUSE_ROOM)).toEqual({ x: 160, y: 80, w: 160, h: 112 });
     expect(GREENHOUSE_ROOM.windows).toEqual([]);
-    expect(GREENHOUSE_ROOM.furniture).toEqual([]);
+    // Its dressing is in the glass band and not solid (greenhouseLayout.test.ts).
+    expect(GREENHOUSE_ROOM.furniture.every((f) => !f.solid)).toBe(true);
     expect(GREENHOUSE_ROOM.playerStart).toEqual({ x: 240, y: 174 });
     expect(GREENHOUSE_ROOM.floor).toBe(0x1c2420);
     // The floor-tree grid keeps its first row only (y 200 is in the bottom wall's band): five spots.

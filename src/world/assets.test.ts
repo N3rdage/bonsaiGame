@@ -89,6 +89,11 @@ describe('sprite sheets', () => {
       ['spr_reading_lamp', 32, 152, 1],
       ['spr_waste_basket', 32, 60, 1],
       ['spr_catalogue_box', 56, 60, 1],
+      ['spr_compost_bag', 64, 96, 1],
+      ['spr_clay_pot_stack', 40, 96, 1],
+      ['spr_can_and_hose', 80, 64, 1],
+      ['spr_hanging_basket', 32, 236, 1],
+      ['spr_thermometer', 64, 168, 1],
       ['spr_door_glass', 192, 160, 1],
       ['spr_door_side_w', 32, 160, 1],
       ['spr_door_side_e', 32, 160, 1],
@@ -187,6 +192,11 @@ describe('sprite sheets', () => {
       SHEETS.readingLamp,
       SHEETS.wasteBasket,
       SHEETS.catalogueBox,
+      SHEETS.compostBag,
+      SHEETS.clayPotStack,
+      SHEETS.canAndHose,
+      SHEETS.hangingBasket,
+      SHEETS.thermometer,
       SHEETS.doorGlass,
       SHEETS.doorSideW,
       SHEETS.doorSideE,
@@ -446,6 +456,11 @@ describe('sprite sheets', () => {
         SHEETS.readingLamp,
         SHEETS.wasteBasket,
         SHEETS.catalogueBox,
+        SHEETS.compostBag,
+        SHEETS.clayPotStack,
+        SHEETS.canAndHose,
+        SHEETS.hangingBasket,
+        SHEETS.thermometer,
       ].map(logical),
     ).toEqual([
       // The windows on the face, as the shed's.
@@ -482,6 +497,12 @@ describe('sprite sheets', () => {
       [8, 38],
       [8, 15],
       [14, 15],
+      // The greenhouse's 0.5625 m compost bag on 12, 0.656 m pot stack on 10, 0.375 m can and hose on 8, 2.02 m hanging basket on 16 and 1.78 m thermometer on 4.
+      [16, 24],
+      [10, 24],
+      [20, 16],
+      [8, 59],
+      [16, 42],
     ]);
   });
 

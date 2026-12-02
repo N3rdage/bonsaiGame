@@ -4,19 +4,27 @@
  * its 10x7-tile paved floor (`GREENHOUSE_FLOOR`, shared with the save's
  * version 6 migration), drawn in Inked as the house rooms are (roomArt's
  * ROOM_STYLES): its back wall's glass face and its frame rails as caps. No
- * windows (the walls are the glass), no furniture of its own (the player
- * places pedestals and floor shelves, placement.ts), and one door in the
- * bottom wall's centre back out to the garden, the garden's glazed leaf.
+ * windows (the walls are the glass), and one door in the bottom wall's centre
+ * back out to the garden, the garden's glazed leaf. The paved floor is the
+ * player's alone (pedestals and floor shelves, placement.ts), so the house's
+ * dressing as a working glass house, none of it solid, keeps to the 16 px glass
+ * band round it: a bag of compost and a stack of clay pots stand against the
+ * south glass either side of the door, with a galvanised can beside a coiled
+ * hose west of it, two hanging baskets hang from the north
+ * frame and a thermometer from the east frame. Each footprint is a band rect,
+ * and a hung piece reaches at most 0.16 m out of the band at 1.35 m or more
+ * above the floor.
  */
 
 import { GREENHOUSE_FLOOR } from '../sim/greenhouseFloor';
-import { SHEETS } from './assets';
+import { SHEETS, type Sheet } from './assets';
 import {
   SHED_ROOM,
   WALL_BAND,
   fromPrototype,
   prop,
   ringWalls,
+  type Furniture,
   type Rect,
   type Room,
 } from './shedRoom';
@@ -29,6 +37,46 @@ export const GREENHOUSE_BOUNDS: Rect = {
   h: GREENHOUSE_FLOOR.h + 2 * WALL_BAND,
 };
 
+/**
+ * A piece of the greenhouse's dressing in the glass band: its rect is its footprint in the band,
+ * its sheet's frame `height` px taller. Not solid, so a saved player is never stranded in it.
+ */
+function dressing(
+  sheet: Sheet,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  height: number,
+): Furniture {
+  return { sheet, x, y, w, h, solid: false, sorted: true, stands: { height } };
+}
+
+/** A 0.5 x 0.375 m bag of compost against the south glass, west of the door. */
+export const COMPOST_BAG: Furniture = dressing(SHEETS.compostBag, 164, 194, 16, 12, 12);
+
+/** A stack of four clay pots, 0.3125 m across, against the south glass, east of the door. */
+export const CLAY_POT_STACK: Furniture = dressing(SHEETS.clayPotStack, 270, 196, 10, 10, 14);
+
+/** A galvanised can beside a coiled hose, 0.625 m wide, against the south glass just west of the door's clearance ring. */
+export const CAN_AND_HOSE: Furniture = dressing(SHEETS.canAndHose, 196, 192, 20, 16, 8);
+
+/** Two hanging baskets on brackets from the north frame. */
+export const BASKET_WEST: Furniture = dressing(SHEETS.hangingBasket, 196, 64, 8, 16, 43);
+export const BASKET_EAST: Furniture = dressing(SHEETS.hangingBasket, 276, 64, 8, 16, 43);
+
+/** A thermometer on the east frame, half way down the glass. */
+export const THERMOMETER: Furniture = dressing(SHEETS.thermometer, 320, 124, 16, 4, 38);
+
+export const DRESSING: readonly Furniture[] = [
+  COMPOST_BAG,
+  CLAY_POT_STACK,
+  CAN_AND_HOSE,
+  BASKET_WEST,
+  BASKET_EAST,
+  THERMOMETER,
+];
+
 export const GREENHOUSE_ROOM: Room = {
   key: 'greenhouse',
   width: fromPrototype(960),
@@ -39,7 +87,7 @@ export const GREENHOUSE_ROOM: Room = {
   // Where the garden's greenhouse door lands, 26 px above this room's door.
   playerStart: { x: 240, y: 174 },
   walls: ringWalls(GREENHOUSE_BOUNDS),
-  furniture: [],
+  furniture: DRESSING,
   props: [
     // The bottom wall's band at its centre, 2.5 m along, prototype top-left (464, 384), back to
     // below the garden's greenhouse door. A walk straight down from the landing stops against the
