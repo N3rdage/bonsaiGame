@@ -109,8 +109,9 @@ describe("the bedroom's wake spot and bed", () => {
     const body: Rect = { x: x - BODY_HALF, y: y - BODY_HALF, w: 2 * BODY_HALF, h: 2 * BODY_HALF };
     expect(solidsOf(BEDROOM_ROOM).some((rect) => overlaps(rect, body))).toBe(false);
     expect(x - BODY_HALF).toBeGreaterThanOrEqual(BED.x + BED.w);
+    // Beside the bed's pillow half, never level with its foot.
     expect(y).toBeGreaterThan(BED.y);
-    expect(y).toBeLessThan(BED.y + BED.h);
+    expect(y).toBeLessThan(BED.y + BED.h / 2);
     expect(facing).toBe('right');
   });
 
