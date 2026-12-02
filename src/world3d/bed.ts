@@ -11,8 +11,11 @@ import type { BodyPlace } from './seats';
 
 /** The mattress's top over the floor, metres: the bed model's height. */
 export const BED_TOP = PACK_MODELS.bed.size.h;
-/** Where along the bed the hips lie, from its head on the top wall, as a share of its length: on the pillow's far side. */
-export const HIPS_ALONG = 0.6;
+/**
+ * Where along the bed the hips lie, from its head on the top wall, as a share of its length:
+ * high enough that the head rests on the pillows and the feet end well short of the foot.
+ */
+export const HIPS_ALONG = 0.4;
 /** The way the sleeper faces lying down, a plan heading (0 east, pi/2 south): feet to the south, head to the pillow on the north wall. */
 export const LIE_HEADING = Math.PI / 2;
 /**

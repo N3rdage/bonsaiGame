@@ -31,13 +31,16 @@ describe('the body in the bed', () => {
     expect(half.heading).toBeCloseTo(Math.PI / 4, 9);
   });
 
-  it('lays the hips between 0.45 and 0.7 of the bed, the head toward the north wall', () => {
+  it('lays the hips in the pillow half of the bed, on its centre line, the head toward the north wall', () => {
     const scale = 0.556;
     const lying = bedPlace(standing, 1, scale);
+    const hipsX = lying.x + Math.cos(lying.heading) * LIE_HIPS_FORWARD * scale;
     const hipsY = lying.y + Math.sin(lying.heading) * LIE_HIPS_FORWARD * scale;
+    expect(hipsX).toBeGreaterThan(metres(BED.x));
+    expect(hipsX).toBeLessThan(metres(BED.x + BED.w));
     const along = (hipsY - metres(BED.y)) / metres(BED.h);
-    expect(along).toBeGreaterThan(0.45);
-    expect(along).toBeLessThan(0.7);
+    expect(along).toBeGreaterThan(0.3);
+    expect(along).toBeLessThan(0.5);
     // Facing south, the head is behind the hips: north.
     expect(Math.sin(lying.heading)).toBeGreaterThan(0);
   });

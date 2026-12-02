@@ -78,12 +78,12 @@ export const CHEST_OF_DRAWERS: Furniture = {
 
 /**
  * Where the sleeper wakes: beside the bed on its open east side, 20 px from the bed's edge,
- * half way along its length, clear of the bedside table above and the lamp, facing east, out
- * into the room. Every sleep ends here.
+ * at its pillow end, just clear of the bedside table above, facing east, out into the room.
+ * Every sleep ends here.
  */
 export const WAKE_SPOT: { readonly x: number; readonly y: number; readonly facing: Facing } = {
   x: 228,
-  y: 104,
+  y: 92,
   facing: 'right',
 };
 

@@ -38,7 +38,7 @@ import {
 // door_greenhouse lands in the greenhouse at (240, 174).
 //
 // The bedroom (bedroomRoom.ts, 3D only) is where every sleep wakes, at
-// (228, 104) east of the bed; its floor is x 160..272, y 64..208, and its
+// (228, 92) east of the bed; its floor is x 160..272, y 64..208, and its
 // door_lounge (280, 192), in its east wall, leads to the lounge at (114, 192),
 // below the lounge's floor lamp (x 114..128, y 162..176).
 //
@@ -255,7 +255,7 @@ export async function hallwayToLounge(page: Page): Promise<Crossing> {
 const BEDROOM_DOOR_ROW = 192;
 
 /**
- * From the bedroom's wake spot (228, 104), where every sleep ends, or its
+ * From the bedroom's wake spot (228, 92), where every sleep ends, or its
  * lounge door's landing (254, 192): down the open floor east of the bed and the
  * chest of drawers to the door's row, then east into the east wall, the door
  * (280, 192) in reach, and into the lounge at its bedroom door's landing
