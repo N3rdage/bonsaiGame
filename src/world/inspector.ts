@@ -220,7 +220,6 @@ export function inspectorPanel(tree: BonsaiTree, state: GameState, ui: UiMetrics
     max: 100 as const,
     text: `${String(Math.floor(value))}/100`,
     color,
-    /** Tick positions in bar units: Water shows its dry and soaking lines. */
     marks,
     x: LEFT,
     y: barsTop + i * line,
