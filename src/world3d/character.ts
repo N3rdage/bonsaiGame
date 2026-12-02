@@ -313,8 +313,8 @@ export function poseOf(clips: PlayerClips, layers: readonly Layer[]): Map<string
   return pose;
 }
 
-/** The clips that play once, started by something the player does: a prop used, a tree picked up, a sleep, a seat taken. */
-export type OneShotKind = 'interact' | 'pickUp' | 'sleep' | 'sit';
+/** The clips that play once, started by something the player does: a prop used, a tree picked up, a sleep, a seat taken; and the waking in the bed, which starts already lying. */
+export type OneShotKind = 'interact' | 'pickUp' | 'sleep' | 'sit' | 'wake';
 
 /** The clips each one-shot plays in turn. */
 export const ONE_SHOT_CLIPS: Readonly<Record<OneShotKind, readonly ClipName[]>> = {
@@ -322,6 +322,7 @@ export const ONE_SHOT_CLIPS: Readonly<Record<OneShotKind, readonly ClipName[]>> 
   pickUp: ['pickUp'],
   sleep: ['lieDown', 'lieIdle', 'lieStandUp'],
   sit: ['sitDown', 'sitIdle', 'sitStandUp'],
+  wake: ['lieIdle', 'lieStandUp'],
 };
 
 /** Seconds the sleep lies still between lying down and standing up. */
@@ -362,7 +363,8 @@ export function startOver(
   lieSeconds = LIE_IDLE_SECONDS,
 ): OneShot {
   const reach = kind === 'interact' || kind === 'pickUp';
-  return current?.kind === 'sleep' && reach ? current : startShot(kind, lieSeconds);
+  const lying = current?.kind === 'sleep' || current?.kind === 'wake';
+  return lying && reach ? current : startShot(kind, lieSeconds);
 }
 
 /** True once a sit has been told to end: its stand-up is coming or under way. */
@@ -434,6 +436,19 @@ export function seatBlend(shot: OneShot, clips: PlayerClips): number {
   const t = clamp(playing.time / clips[playing.clip].duration, 1);
   const eased = t * t * (3 - 2 * t);
   return playing.clip === 'sitDown' ? eased : 1 - eased;
+}
+
+/**
+ * How far a wake has lifted the body onto the bed, 0 to 1: 1 while `Lie_Idle` is held, eased
+ * out to the floor beside the bed over `Lie_StandUp`. 0 for any other shot and once the wake
+ * is over.
+ */
+export function bedBlend(shot: OneShot, clips: PlayerClips): number {
+  const playing = shot.kind === 'wake' ? shotAt(shot, clips) : undefined;
+  if (!playing) return 0;
+  if (playing.clip === 'lieIdle') return 1;
+  const t = clamp(playing.time / clips.lieStandUp.duration, 1);
+  return 1 - t * t * (3 - 2 * t);
 }
 
 /** The clocks of the idle and carry clips, each seconds into its clip; the walk and run share `Motion.gait`. */

@@ -62,8 +62,8 @@ The game has sound effects and quiet ambient music, each with its own switch in 
 | View tree button or V | Open the 3D viewer on the first tree |
 | Notebook button or J | Open or close Granny's notebook: a contents page of sections (Tutorial, Seasons, A tree's numbers, Care, Scoring, Styles, Wiring), Prev, Next and Contents to turn; it opens on the active tutorial step |
 | Menu button → Inventory, or I | Open or close the inventory: resources, seeds and cuttings with their counts |
-| Menu button → Sleep, or Z | Sleep until the next morning: the whole world advances one day, as if the clock had run |
-| Menu button → Sleep a week | Sleep through seven days, waking on the seventh morning |
+| Menu button → Sleep, or Z; Interact at the bedroom's bed | Sleep until the next morning: the whole world advances one day, as if the clock had run. The screen fades out and you wake in the bedroom beside the bed |
+| Menu button → Sleep a week | Sleep through seven days, waking in the bedroom on the seventh morning |
 | Tutorial panel → Skip | Skip the tutorial (asks first) |
 | Tutorial panel → More / Less | On a short touch screen, open the compact box out to its full text, or fold it back |
 | Menu button → Save, or F5 | Save game |
@@ -104,7 +104,7 @@ Each tree has a **species** (juniper, maple, pine), an **age** in simulated days
 
 ### Time
 
-Time passes in **game days**. One game day passes every fifteen real minutes (Settings, Time speed, runs the clock at 2x or 4x, and a small line under the status box names the phase of the day), and the clock stops while the 3D viewer is open. Each day runs from morning through dawn, day, dusk and night, and the time of day is saved with the game; it changes nothing about growth, watering or revenue, which happen once a day as the day turns over at morning. Trees simulate silently in the background — their water level drops, their vitality responds, they sometimes sprout new branches. **Sleep** (Z, or Menu → Sleep; Menu → Sleep a week for seven) sleeps until the next morning, moving the whole world on a day at a time exactly as the clock would: every tree drinks, grows and ages, displayed trees earn their revenue, and nothing is charged for the sleep itself. You can also spend fertilizer to skip time for a specific tree, letting you grow one tree quickly without fast-forwarding the rest of the world.
+Time passes in **game days**. One game day passes every fifteen real minutes (Settings, Time speed, runs the clock at 2x or 4x, and a small line under the status box names the phase of the day), and the clock stops while the 3D viewer is open. Each day runs from morning through dawn, day, dusk and night, and the time of day is saved with the game; it changes nothing about growth, watering or revenue, which happen once a day as the day turns over at morning. Trees simulate silently in the background — their water level drops, their vitality responds, they sometimes sprout new branches. **Sleep** (Z, or Menu → Sleep; Menu → Sleep a week for seven) sleeps until the next morning, moving the whole world on a day at a time exactly as the clock would: every tree drinks, grows and ages, displayed trees earn their revenue, and nothing is charged for the sleep itself. Wherever you sleep, the screen fades to black and you wake in the bedroom, lying in the bed and then standing up beside it; a tree you carry comes with you. You can also spend fertilizer to skip time for a specific tree, letting you grow one tree quickly without fast-forwarding the rest of the world.
 
 ### The growth loop
 

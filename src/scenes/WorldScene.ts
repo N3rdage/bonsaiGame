@@ -164,6 +164,9 @@ import { CameraGesture, WHEEL_ZOOM_PER_UNIT, cameraRig, pressRoute } from '../wo
 import { DOOR_RULES, doorWalkedInto } from '../world3d/doorWalk';
 import { BODY_HALF, cameraRelative } from '../world3d/move';
 import { seatOf, seatTargets } from '../world3d/seats';
+import { BED_PROP, BEDROOM_ROOM, WAKE_SPOT, bedTargets } from '../world/bedroomRoom';
+import { fadeAlpha, fadeMs, type FadePhase } from './sleepFade';
+import type { Facing } from '../world/player';
 import { TapTracker, routeInput, standingSpot } from '../world3d/tap';
 import { bodyRoom, bodyTargets } from '../world3d/solids';
 import { spotMats, treeStands } from '../world3d/trees';
@@ -181,6 +184,8 @@ import {
   labelStyle,
 } from './textStyle';
 
+/** The plan heading the sleeper wakes facing (east, out into the room): the wake spot's facing as the 3D body turns. */
+const WAKE_HEADING = 0;
 const TOAST_MS = 2000;
 const HUD_DEPTH = 10_000;
 /** Modal panels and their dimmer sit above the HUD, so a press on the HUD under them hits the dimmer. */
@@ -302,6 +307,11 @@ export class WorldScene extends Phaser.Scene {
   private slots: BonsaiTestHook['slots'] = [];
   private toast!: Phaser.GameObjects.Text;
   private toastTimer: Phaser.Time.TimerEvent | undefined;
+  /** The black over the room while a sleep fades out and in; under the HUD and the toast, so the day's toast reads throughout. */
+  private fadeRect!: Phaser.GameObjects.Rectangle;
+  /** The half of the sleep's fade under way, null when none is: the room's input is not live meanwhile. */
+  private fade: FadePhase | null = null;
+  private fadeTween: Phaser.Tweens.Tween | undefined;
   /** performance.now() of the last viewer close, so the Escape that closed it never leaves the room. */
   private viewerClosedAt = -1;
   private keys!: MoveKeys;
@@ -370,6 +380,8 @@ export class WorldScene extends Phaser.Scene {
     };
     this.slots = occupiedSlots(readSlotRows(data.storage));
     this.toastTimer = undefined;
+    this.fade = null;
+    this.fadeTween = undefined;
     this.viewerClosedAt = -1;
     this.accumulatorMs = 0;
     this.frames = 0;
@@ -395,6 +407,13 @@ export class WorldScene extends Phaser.Scene {
     fitCamera(this, this.onResize);
 
     this.buildWeather();
+
+    this.fadeRect = this.add
+      .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000)
+      .setOrigin(0)
+      .setDepth(HUD_DEPTH - 1)
+      .setAlpha(0)
+      .setVisible(false);
 
     const hud = hudStyle(this.ui);
     this.hud = this.text(HUD_BADGE.right, HUD_BADGE.top, hudText(data.state), hud)
@@ -633,6 +652,9 @@ export class WorldScene extends Phaser.Scene {
       this.save();
     });
     this.events.once('shutdown', () => {
+      this.fadeTween?.remove();
+      this.fadeTween = undefined;
+      this.fade = null;
       unregisterSave();
       this.game.events.off(Phaser.Core.Events.PAUSE, pauseMusic);
       this.game.events.off(Phaser.Core.Events.RESUME, resumeMusic);
@@ -706,9 +728,9 @@ export class WorldScene extends Phaser.Scene {
     this.publishHook();
   };
 
-  /** No viewer and no modal panel: the room's own keys and buttons act. */
+  /** No viewer, no modal panel and no sleep's fade under way: the room's own keys and buttons act. */
   private roomKeysLive(): boolean {
-    return !this.viewer.isOpen && !this.panel?.modal;
+    return !this.viewer.isOpen && !this.panel?.modal && this.fade === null;
   }
 
   /**
@@ -1392,6 +1414,10 @@ export class WorldScene extends Phaser.Scene {
       this.world3d.sit(seat);
       return;
     }
+    if (near.key === BED_PROP.key) {
+      this.goToSleep(1);
+      return;
+    }
     const { pedestalKey, target, speciesKey, placedId } = near;
     if (placedId !== undefined && near.prompt === PICK_UP_PROMPT) {
       this.pickUpPlaced(placedId, near.label);
@@ -1463,9 +1489,19 @@ export class WorldScene extends Phaser.Scene {
   private enterRoom(target: DoorTarget): void {
     this.stopPlacing();
     this.sfx.play('door');
-    this.room = ROOMS[target.room];
-    this.arrivedBeside = target.door;
-    const { x, y, facing } = landing(this.room, wallDoor(this.room, target.door));
+    const room = ROOMS[target.room];
+    this.moveToRoom(room, target.door, landing(room, wallDoor(room, target.door)));
+  }
+
+  /** The player in `room` at `spot`, `beside` the door it came through (none when it did not come by one): the room, its music and weather drawn afresh, the plants and any tap's walk started over. */
+  private moveToRoom(
+    room: Room,
+    beside: string,
+    { x, y, facing }: { readonly x: number; readonly y: number; readonly facing: Facing },
+  ): void {
+    this.room = room;
+    this.arrivedBeside = beside;
+    this.goal = undefined;
     this.music.play(trackFor(this.room.key));
     this.plants.clear();
     this.joystick = undefined;
@@ -1707,7 +1743,8 @@ export class WorldScene extends Phaser.Scene {
   override update(_time: number, delta: number): void {
     this.music.update(delta);
     const viewerOpen = this.viewer.isOpen;
-    const modal = this.panel?.modal === true;
+    // A sleep's fade holds the room as a modal panel does: nothing moves or acts until it is over.
+    const modal = this.panel?.modal === true || this.fade !== null;
     // A panel or the menu opening gets the body up.
     if (this.panel) this.world3d.standUp();
     const showInteract =
@@ -1734,7 +1771,8 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
 
-    this.runClock(delta);
+    // The world sleeps through the fade: the wake is at time of day 0.
+    if (this.fade === null) this.runClock(delta);
     const { steps, accumulatorMs } = fixedSteps(
       this.accumulatorMs,
       frameMs(delta, this.game.loop.rawDelta),
@@ -1827,13 +1865,61 @@ export class WorldScene extends Phaser.Scene {
     if (this.timeLine.text !== line) this.timeLine.setText(line);
   }
 
-  /** Sleep and Sleep a week (src/world/sleep.ts), from the room only: the world advances `days` and toasts the new day. */
+  /**
+   * Sleep, Sleep a week and the bed (src/world/sleep.ts), from the room only: the world advances
+   * `days` at once and toasts the new day; then the screen fades to black while the body lies down
+   * where it stands, the player wakes in the bedroom beside the bed at the fade's black, and the
+   * screen fades back in on the body lying in the bed. A sleep refused (the game is paused) does
+   * nothing. A carried tree stays carried and comes along: it is game state, not the room's.
+   */
   private goToSleep(days: number): void {
     if (!this.roomKeysLive()) return;
     this.closePanel();
-    this.world3d.play('sleep');
     const slept = sleep(this.ctx.state, days);
+    if (slept.days === 0) return;
+    this.stopPlacing();
+    this.joystick = undefined;
+    this.goal = undefined;
+    // Replaces a sit, so a seated body is standing again where it lies down.
+    this.world3d.play('sleep');
     this.daysPassed(slept.days, slept.revenue, true);
+    this.fadeTo('out', () => {
+      this.wakeInBedroom();
+      this.fadeTo('in', () => undefined);
+    });
+  }
+
+  /** One half of the sleep's fade: the black rectangle's opacity tweened over `fadeMs`, then `done`; the phase is `this.fade` until then, and none after the last. */
+  private fadeTo(phase: FadePhase, done: () => void): void {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ms = fadeMs(phase, reduced);
+    const finish = (): void => {
+      this.fadeTween = undefined;
+      this.fadeRect.setAlpha(fadeAlpha(phase, ms, reduced)).setVisible(phase === 'out');
+      done();
+      if (phase === 'in') this.fade = null;
+      this.publishHook();
+    };
+    this.fadeTween?.remove();
+    this.fade = phase;
+    this.fadeRect.setAlpha(fadeAlpha(phase, 0, reduced)).setVisible(true);
+    if (ms === 0) {
+      finish();
+      return;
+    }
+    this.fadeTween = this.tweens.add({
+      targets: this.fadeRect,
+      alpha: fadeAlpha(phase, ms, reduced),
+      duration: ms,
+      onComplete: finish,
+    });
+    this.publishHook();
+  }
+
+  /** The sleeper's waking, at the fade's black: in the bedroom at its wake spot at morning, the body lying in the bed. */
+  private wakeInBedroom(): void {
+    this.moveToRoom(BEDROOM_ROOM, '', WAKE_SPOT);
+    this.world3d.wakeInBed(WAKE_HEADING);
   }
 
   /**
@@ -1886,6 +1972,7 @@ export class WorldScene extends Phaser.Scene {
           this.reachable([
             ...this.targets,
             ...seatTargets(this.room.key, this.world3d.active && this.world3d.bodyLoaded),
+            ...bedTargets(this.room.key),
           ]),
           this.bodyHalf(),
         );
@@ -2006,6 +2093,8 @@ export class WorldScene extends Phaser.Scene {
       paused: state.paused,
       viewer: this.viewer.snapshot(),
       room: this.room.key,
+      playerRoomPx: { x: this.player.x, y: this.player.y },
+      fade: this.fade,
       world3d: this.world3d.snapshot(),
       roomBounds: { ...this.room.bounds },
       doors: this.room.props.flatMap(({ key, x, y, wall }) =>

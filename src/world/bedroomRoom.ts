@@ -8,12 +8,15 @@
  */
 
 import { SHEETS } from './assets';
+import type { Facing } from './player';
 import {
   SHED_ROOM,
   fromPrototype,
   furnitureWalls,
   ringWalls,
   type Furniture,
+  type Prop,
+  type RoomKey,
   type Rect,
   type Room,
 } from './shedRoom';
@@ -72,6 +75,41 @@ export const CHEST_OF_DRAWERS: Furniture = {
   sorted: true,
   stands: { height: 17 },
 };
+
+/**
+ * Where the sleeper wakes: beside the bed on its open east side, 20 px from the bed's edge,
+ * half way along its length, clear of the bedside table above and the lamp, facing east, out
+ * into the room. Every sleep ends here.
+ */
+export const WAKE_SPOT: { readonly x: number; readonly y: number; readonly facing: Facing } = {
+  x: 228,
+  y: 104,
+  facing: 'right',
+};
+
+/** The prompt the Interact button shows at the bed. */
+export const BED_PROMPT = 'Sleep';
+
+/**
+ * The bed as an interactable at its centre, reached from its edge (the way a seat is,
+ * world3d/seats.ts): Interact sleeps as Menu's Sleep does. A target beside the room's props, as the
+ * seats are, so no door or placement rule sees it.
+ */
+export const BED_PROP: Prop = {
+  key: 'bed_sleep',
+  label: 'Bed',
+  prompt: BED_PROMPT,
+  x: BED.x + BED.w / 2,
+  y: BED.y + BED.h / 2,
+  w: BED.w,
+  h: BED.h,
+  edge: BED,
+};
+
+/** The bed's target in the bedroom; none in any other room. */
+export function bedTargets(room: RoomKey): readonly Prop[] {
+  return room === 'bedroom' ? [BED_PROP] : [];
+}
 
 const FURNITURE = [BED, BEDSIDE_TABLE, BEDROOM_LAMP, CHEST_OF_DRAWERS];
 
