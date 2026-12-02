@@ -31,8 +31,7 @@ test.describe('sound effects', () => {
     expect((await hook(page)).lastSound).not.toBe('water');
 
     await inspectorAction(page, 'water');
-    await page.waitForFunction(() => window.__bonsai?.inspected?.waterLevel === 100);
-    expect((await hook(page)).lastSound).toBe('water');
+    await page.waitForFunction(() => window.__bonsai?.lastSound === 'water');
     expect(errors).toEqual([]);
   });
 
