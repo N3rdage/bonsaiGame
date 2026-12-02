@@ -161,6 +161,11 @@ export const SHEETS = {
   canAndHose: inked('spr_can_and_hose', 1, 20, 16),
   hangingBasket: inked('spr_hanging_basket', 1, 8, 59),
   thermometer: inked('spr_thermometer', 1, 16, 42),
+  // The back garden's dressing: a rain butt, a bench, a birdbath and a trio of terracotta pots.
+  waterButt: inked('spr_water_butt', 1, 14, 32),
+  gardenBench: inked('spr_garden_bench', 1, 40, 30),
+  birdBath: inked('spr_bird_bath', 1, 14, 32),
+  terracottaPots: inked('spr_terracotta_pots', 1, 28, 26),
   // The house's doors cut out: the study's glazed double door
   // front-on (two leaves, 1.5 x 2.0 m), and the doors between rooms seen side-on, each an 8 x 40
   // frame on its wall's cap with the leaf ajar into the room, in a left (W) wall and, mirrored, a

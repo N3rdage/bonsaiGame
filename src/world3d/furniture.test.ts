@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNewGameState } from '../sim/state';
 import { createTree } from '../sim/tree';
 import type { GameState } from '../sim/types';
-import { ROOMS } from '../world/gardenRoom';
+import { DRESSING, GARDEN_ROOM, ROOMS } from '../world/gardenRoom';
 import { GREENHOUSE_ROOM } from '../world/greenhouseRoom';
 import {
   BOOT_TRAY,
@@ -485,5 +485,31 @@ describe("the greenhouse's dressing models", () => {
     }
     expect(furniturePieces(GREENHOUSE_ROOM)).toHaveLength(6);
     for (const f of GREENHOUSE_ROOM.furniture) expect(f.solid).toBe(false);
+  });
+});
+
+describe("the back garden's dressing models", () => {
+  it('draws a rain butt, a bench, a birdbath and a trio of pots, well inside the budget', () => {
+    expect(modelVertices('water_butt')).toBe(308);
+    expect(modelVertices('garden_bench')).toBe(168);
+    expect(modelVertices('bird_bath')).toBe(88);
+    expect(modelVertices('terracotta_pots')).toBe(172);
+    expect(furnitureVertices(GARDEN_ROOM)).toBe(736);
+    expect(furnitureVertices(GARDEN_ROOM)).toBeLessThanOrEqual(FURNITURE_VERTEX_BUDGET);
+  });
+
+  it('stands the pieces at the heights of their sprites, none solid', () => {
+    const sizes: Record<string, [number, number, number]> = {
+      water_butt: [0.4375, 0.375, 0.9375],
+      garden_bench: [1.25, 0.375, 0.84375],
+      bird_bath: [0.4375, 0.4375, 0.84375],
+      terracotta_pots: [0.875, 0.4375, 0.5625],
+    };
+    for (const [kind, [w, d, h]] of Object.entries(sizes)) {
+      const [piece] = furniturePieces(GARDEN_ROOM).filter((p) => p.kind === kind);
+      expect([piece?.w, piece?.d, piece?.h], kind).toEqual([w, d, h]);
+    }
+    expect(furniturePieces(GARDEN_ROOM)).toHaveLength(4);
+    for (const f of DRESSING) expect(f.solid).toBe(false);
   });
 });

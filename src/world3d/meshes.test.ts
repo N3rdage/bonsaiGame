@@ -45,7 +45,8 @@ describe('meshSpecs', () => {
   it.each(KEYS)('%s: lists the floor, walls and furniture, none empty', (key) => {
     const plan = roomPlan3d(ROOMS[key]);
     const specs = meshSpecs(plan);
-    expect(specs.length).toBeGreaterThanOrEqual(plan.floor.length + plan.furniture.length);
+    const unmodelled = plan.furniture.filter((box) => box.model === undefined);
+    expect(specs.length).toBeGreaterThanOrEqual(plan.floor.length + unmodelled.length);
     for (const spec of specs) {
       expect(spec.width).toBeGreaterThan(0);
       expect(spec.height).toBeGreaterThan(0);

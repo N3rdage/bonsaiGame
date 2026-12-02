@@ -8,6 +8,13 @@
  * the freestanding greenhouse stands in the lawn. Everything a door leads to
  * in the house and the outbuildings is a room of its own.
  *
+ * The lawn's dressing, none of it solid (`DRESSING`): a rain butt on the
+ * shed's south face by its west corner, a bench under the kitchen window on
+ * the house's face, a birdbath by the east fence and a trio of terracotta
+ * pots by the west fence. Each stands on the ground against a face the camera
+ * sees whole or in the open lawn, clear of the doors and their landings, the
+ * walks between them and the source plants' reach.
+ *
  * Kept from archive/gamemaker/rooms/rm_garden_back: the fence ring the
  * controller built on entry (obj_game_controller/Other_4.gml), its tiles 16
  * logical px deep, the three source plants and the green background.
@@ -113,6 +120,42 @@ export const EXTERIORS: readonly Furniture[] = [
 ];
 
 /**
+ * A piece of the lawn's dressing: its rect is its footprint on the ground,
+ * its sheet's frame `height` px taller. Not solid, so a saved player is never
+ * stranded in it.
+ */
+function dressing(
+  sheet: Furniture['sheet'],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  height: number,
+): Furniture {
+  return { sheet, x, y, w, h, solid: false, sorted: true, stands: { height } };
+}
+
+/** A 0.4375 x 0.375 m rain butt on a stand against the shed's south face, by its west end. */
+export const WATER_BUTT: Furniture = dressing(SHEETS.waterButt, 24, 256, 14, 12, 20);
+
+/** A 1.25 m bench against the house's face, under the kitchen window. */
+export const GARDEN_BENCH: Furniture = dressing(SHEETS.gardenBench, 204, 146, 40, 12, 18);
+
+/** A stone birdbath on the lawn's east edge, by the fence, below the greenhouse's east end. */
+export const BIRD_BATH: Furniture = dressing(SHEETS.birdBath, 424, 440, 14, 14, 18);
+
+/** Three terracotta pots, the large one with a leafy plant and the small one in flower, on the lawn's west edge by the fence. */
+export const TERRACOTTA_POTS: Furniture = dressing(SHEETS.terracottaPots, 20, 360, 28, 14, 12);
+
+/** The lawn's dressing, drawn with the buildings' faces and the player. */
+export const DRESSING: readonly Furniture[] = [
+  WATER_BUTT,
+  GARDEN_BENCH,
+  BIRD_BATH,
+  TERRACOTTA_POTS,
+];
+
+/**
  * obj_source_plant: its 48 px sprite's square, halved, centred at (x, y)
  * logical px, where the Inked plant (24 x 32) stands on its bottom edge;
  * prompt `Take Cutting`, labelled with the species. WorldScene shows
@@ -155,7 +198,7 @@ export const GARDEN_ROOM: Room = {
   // The garden is only entered through a door, which sets the spot; this is the shed door's landing.
   playerStart: { x: 80, y: 274 },
   walls: [...ringWalls(BOUNDS), HOUSE, SHED, ...furnitureWalls(EXTERIORS)],
-  furniture: EXTERIORS,
+  furniture: [...EXTERIORS, ...DRESSING],
   props: [
     // B3's bed along the south fence below the shed, one plant a metre from x 2.5 m.
     sourcePlant('juniper', 2.5 * METRE, BED_Y),

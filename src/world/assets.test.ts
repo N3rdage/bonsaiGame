@@ -94,6 +94,10 @@ describe('sprite sheets', () => {
       ['spr_can_and_hose', 80, 64, 1],
       ['spr_hanging_basket', 32, 236, 1],
       ['spr_thermometer', 64, 168, 1],
+      ['spr_water_butt', 56, 128, 1],
+      ['spr_garden_bench', 160, 120, 1],
+      ['spr_bird_bath', 56, 128, 1],
+      ['spr_terracotta_pots', 112, 104, 1],
       ['spr_door_glass', 192, 160, 1],
       ['spr_door_side_w', 32, 160, 1],
       ['spr_door_side_e', 32, 160, 1],
@@ -197,6 +201,10 @@ describe('sprite sheets', () => {
       SHEETS.canAndHose,
       SHEETS.hangingBasket,
       SHEETS.thermometer,
+      SHEETS.waterButt,
+      SHEETS.gardenBench,
+      SHEETS.birdBath,
+      SHEETS.terracottaPots,
       SHEETS.doorGlass,
       SHEETS.doorSideW,
       SHEETS.doorSideE,
@@ -461,6 +469,10 @@ describe('sprite sheets', () => {
         SHEETS.canAndHose,
         SHEETS.hangingBasket,
         SHEETS.thermometer,
+        SHEETS.waterButt,
+        SHEETS.gardenBench,
+        SHEETS.birdBath,
+        SHEETS.terracottaPots,
       ].map(logical),
     ).toEqual([
       // The windows on the face, as the shed's.
@@ -503,6 +515,11 @@ describe('sprite sheets', () => {
       [20, 16],
       [8, 59],
       [16, 42],
+      // The garden's 0.9375 m rain butt on 14, 0.84 m bench on 40, 0.84 m birdbath on 14 and 0.5625 m pots on 28.
+      [14, 32],
+      [40, 30],
+      [14, 32],
+      [28, 26],
     ]);
   });
 

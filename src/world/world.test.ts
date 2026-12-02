@@ -32,7 +32,7 @@ import {
   ROAD,
   ROLLER_DOOR,
 } from './frontGardenRoom';
-import { EXTERIORS, GARDEN_ROOM, GREENHOUSE, HOUSE, ROOMS, SHED } from './gardenRoom';
+import { DRESSING, EXTERIORS, GARDEN_ROOM, GREENHOUSE, HOUSE, ROOMS, SHED } from './gardenRoom';
 import { GREENHOUSE_ROOM } from './greenhouseRoom';
 import { INTERACT_RANGE, nearestInteractable } from './interactables';
 import { HALLWAY_BOUNDS, HALLWAY_ROOM } from './hallwayRoom';
@@ -202,7 +202,7 @@ describe('shed room', () => {
       [12, 16],
     ]);
     // The floor clutter sorts against the player; the wall-mounted shelf is baked. Of the other
-    // rooms only the house rooms sort theirs, the pieces that stand up off the floor, and the glass house's dressing in its band.
+    // rooms only the house rooms sort theirs, the pieces that stand up off the floor, the glass house's dressing in its band and the lawn's dressing.
     expect(SHED_ROOM.furniture.map((f) => f.sorted)).toEqual([
       false,
       true,
@@ -219,6 +219,7 @@ describe('shed room', () => {
       STUDY_ROOM,
       BEDROOM_ROOM,
       GREENHOUSE_ROOM,
+      GARDEN_ROOM,
     ];
     for (const room of Object.values(ROOMS).filter((r) => r !== SHED_ROOM)) {
       expect(
@@ -447,7 +448,7 @@ describe('garden room', () => {
   });
 
   it('draws the buildings over their footprints: roofs, each 2.4 m face where the garden sees it, the caps of the walls it sees edge-on, a glass box', () => {
-    expect(GARDEN_ROOM.furniture).toBe(EXTERIORS);
+    expect(GARDEN_ROOM.furniture).toEqual([...EXTERIORS, ...DRESSING]);
     expect(EXTERIORS.map(({ sheet, x, y, w, h, solid }) => [sheet, x, y, w, h, solid])).toEqual([
       [SHEETS.houseRoof, 0, 0, 416, 144, false],
       [SHEETS.houseFace, 160, 96, 248, 48, false],
