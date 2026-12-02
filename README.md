@@ -108,7 +108,7 @@ Time passes in **game days**. One game day passes every fifteen real minutes (Se
 
 ### The growth loop
 
-1. **Water** trees regularly. Dry trees lose vitality. Overwatered trees lose less but still suffer mild damage.
+1. **Water** trees regularly. Dry trees lose vitality. Overwatered trees (water over 90) lose less but still suffer mild damage.
 2. A healthy, well-watered tree will slowly sprout new branches and gain height and trunk girth over time.
 3. **Vigor** accelerates growth. It starts at 50 and slowly falls as the pot ages (more slowly in premium soil); repotting resets it to 50.
 4. **Vitality** governs everything — a weak tree grows slower and is more fragile to aggressive training.
@@ -123,7 +123,7 @@ Time passes in **game days**. One game day passes every fifteen real minutes (Se
 Training is what separates a growing plant from a *bonsai*. The art of bonsai is directing growth through careful, gradual manipulation. Each of these operations mutates the tree's morphology and is recorded in its training history — over time you build up a trained tree whose shape reflects your choices.
 
 #### Water
-Tops up the tree's water level to 100. Simple, cheap, no consequences.
+Pours in 40 water, capped at 100. One pour on a thirsty tree (under 30) lands it in the healthy band of 10 to 90; a second pour on a tree that is still wet pushes it over 90 and waterlogs it. The Water bar in the inspector marks the dry (10) and soaking (90) lines.
 
 #### Clip
 **Shorten a branch by a small amount.** Clipping controls the length and density of a branch. Repeated clipping encourages the branch to thicken and sprout secondary growth near the cut — this is how the bushy, dense canopy of a mature bonsai is formed. Cost: nothing. Clipping removes a little foliage density each time.

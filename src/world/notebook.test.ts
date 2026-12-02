@@ -25,6 +25,7 @@ import {
   VITALITY_LOSS_WET,
   VITALITY_RECOVERY_PER_DAY,
   WATER_DRY_BELOW,
+  WATER_POUR,
   WATER_WET_ABOVE,
 } from '../sim/growth';
 import {
@@ -40,6 +41,7 @@ import { PRUNE_SEASONS, WIRE_SET_DAYS } from '../sim/training';
 import { PANEL_STYLE } from '../scenes/textStyle';
 import { scoringNotes, styleNotes, wiringNotes } from '../sim/grannyNotes';
 import { getStyle } from '../sim/styles';
+import { WATER_NEEDS_BELOW } from '../sim/tree';
 import { PANEL_INSET, panelClose, panelTitleY, rowY, type PanelModel } from './panels';
 import {
   CHAR_PX,
@@ -165,7 +167,7 @@ describe("Granny's notebook", () => {
         VITALITY_LOSS_WET,
         Math.round((1 - PREMIUM_SOIL_STRESS_MULT) * 100),
       ],
-      "A tree's numbers: Water": [WATER_DRY_BELOW, WATER_WET_ABOVE],
+      "A tree's numbers: Water": [WATER_POUR, WATER_NEEDS_BELOW, WATER_WET_ABOVE],
       "A tree's numbers: Vigor": [
         VIGOR_DRIFT_PER_DAY,
         VIGOR_FLOOR,

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { textWidthEm } from '../scenes/caveatMetrics';
 import { inkPadding } from '../scenes/textStyle';
 import { describe, expect, it } from 'vitest';
+import { WATER_DRY_BELOW, WATER_POUR, WATER_WET_ABOVE } from '../sim/growth';
 import { deserializeSave } from '../sim/save';
 import { createNewGameState } from '../sim/state';
 import { TUTORIAL_DONE, TUTORIAL_SKIP_WEEK, TUTORIAL_TRAIN, TUTORIAL_WATER } from '../sim/tutorial';
@@ -87,6 +88,11 @@ describe('inspector panel model', () => {
       ['Vitality', '100/100'],
       ['Water', '50/100'],
       ['Vigor', '50/100'],
+    ]);
+    expect(m.bars.map((b) => [b.label, [...b.marks]])).toEqual([
+      ['Vitality', []],
+      ['Water', [WATER_DRY_BELOW, WATER_WET_ABOVE]],
+      ['Vigor', []],
     ]);
     expect(m.buttons.map((b) => b.label)).toEqual([
       'Water',
@@ -509,11 +515,11 @@ describe('inspector layout', () => {
 });
 
 describe('inspector actions', () => {
-  it('waters to 100 and advances the Water tutorial step', () => {
+  it('pours one measure and advances the Water tutorial step', () => {
     const { state, tree } = starter();
     expect(state.tutorialStep).toBe(TUTORIAL_WATER);
     expect(inspectorAction(state, tree, 'water')).toBe(true);
-    expect(tree.waterLevel).toBe(100);
+    expect(tree.waterLevel).toBe(50 + WATER_POUR);
     expect(state.tutorialStep).toBe(TUTORIAL_SKIP_WEEK);
   });
 

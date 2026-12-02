@@ -1302,6 +1302,15 @@ export class WorldScene extends Phaser.Scene {
           .rectangle(b.trackX, b.y, b.trackW, BAR_H)
           .setOrigin(0, 0.5)
           .setStrokeStyle(PANEL_STYLE.rule, PANEL_STYLE.ink),
+        ...b.marks.map((mark) =>
+          this.add.rectangle(
+            b.trackX + (b.trackW * mark) / b.max,
+            b.y,
+            2,
+            BAR_H + 4,
+            PANEL_STYLE.ink,
+          ),
+        ),
         line({ text: b.text, x: b.textX, y: b.y }),
       ]),
       line(m.footer, FOOTER_COLOR),
