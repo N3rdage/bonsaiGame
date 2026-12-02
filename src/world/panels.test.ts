@@ -176,7 +176,7 @@ describe('fitRows', () => {
     const ui = PHONE_UI;
     for (const model of everyPanel(ui).map((m) => fitRows(m, ui))) {
       const box = model.box ?? PANEL;
-      expect(box.y, model.key + " " + String(box.h)).toBeGreaterThanOrEqual(0);
+      expect(box.y, model.key + ' ' + String(box.h)).toBeGreaterThanOrEqual(0);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.y + box.h).toBeLessThanOrEqual(270);
       expect(box.x + box.w).toBeLessThanOrEqual(480);

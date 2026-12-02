@@ -3,12 +3,14 @@ import {
   DESKTOP_UI,
   MIN_TAP_CSS_POINTER,
   MIN_TAP_CSS_TOUCH,
+  MIN_TAP_GAP_CSS_TOUCH,
   MIN_TEXT_CSS,
   PHONE_UI,
   cssPerLogical,
   estimatedBox,
   estimatedHudBox,
   hitRect,
+  rectsGap,
   rectsOverlap,
   uiMetrics,
 } from './uiScale';
@@ -22,16 +24,18 @@ describe('UI scale rule', () => {
   });
 
   it('pins the phone and desktop metrics', () => {
-    expect([MIN_TAP_CSS_TOUCH, MIN_TAP_CSS_POINTER, MIN_TEXT_CSS]).toEqual([44, 24, 14]);
-    expect(PHONE_UI).toEqual({ hit: 31, label: 10, body: 10 });
-    expect(DESKTOP_UI).toEqual({ hit: 9, label: 8, body: 10 });
+    expect([MIN_TAP_CSS_TOUCH, MIN_TAP_CSS_POINTER, MIN_TEXT_CSS]).toEqual([48, 24, 14]);
+    expect(MIN_TAP_GAP_CSS_TOUCH).toBe(8);
+    expect(PHONE_UI).toEqual({ hit: 34, gap: 6, label: 10, body: 10 });
+    expect(DESKTOP_UI).toEqual({ hit: 9, gap: 0, label: 8, body: 10 });
   });
 
   it('meets the CSS minimums at any scale', () => {
     for (const scale of [0.5, 1, 1.42, 2, 2.67, 4]) {
       for (const touch of [false, true]) {
         const ui = uiMetrics(scale, touch);
-        expect(ui.hit * scale).toBeGreaterThanOrEqual(touch ? 44 : 24);
+        expect(ui.hit * scale).toBeGreaterThanOrEqual(touch ? 48 : 24);
+        expect(ui.gap * scale).toBeGreaterThanOrEqual(touch ? 8 : 0);
         expect(ui.label * scale).toBeGreaterThanOrEqual(14);
         expect(ui.label).toBeGreaterThanOrEqual(8);
         expect(ui.body).toBeGreaterThanOrEqual(Math.max(ui.label, 10));
@@ -87,6 +91,16 @@ describe('hitRect', () => {
   it('grows inward at the canvas edges', () => {
     expect(hitRect({ x: 6, y: 2, w: 16, h: 10 }, 31)).toEqual({ x: 0, y: 0, w: 31, h: 31 });
     expect(hitRect({ x: 426, y: 254, w: 48, h: 10 }, 31)).toEqual({ x: 426, y: 239, w: 48, h: 31 });
+  });
+});
+
+describe('rectsGap', () => {
+  it('is the larger axis gap, and 0 where the rects touch or overlap', () => {
+    const a = { x: 0, y: 0, w: 10, h: 10 };
+    expect(rectsGap(a, { x: 16, y: 0, w: 5, h: 5 })).toBe(6);
+    expect(rectsGap(a, { x: 0, y: 18, w: 5, h: 5 })).toBe(8);
+    expect(rectsGap(a, { x: 10, y: 0, w: 5, h: 5 })).toBe(0);
+    expect(rectsGap(a, { x: 9, y: 9, w: 5, h: 5 })).toBe(0);
   });
 });
 

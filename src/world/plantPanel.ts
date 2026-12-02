@@ -40,7 +40,7 @@ const SEED_COLUMN_X = TALL_PANEL.x + TALL_PANEL.w / 2;
 /** The seeds' column where the rows need a taller pitch: a little right of the half, clear of the widest toggle in the left column. */
 const FIT_RIGHT_X = SEED_COLUMN_X + 10;
 /** On the line of counts at a taller pitch: the pots' text's room, then the akadama count's, the hint after both. */
-const POTS_WIDTH = 135;
+const POTS_WIDTH = 145;
 const AKADAMA_WIDTH = 85;
 /** A column's Select, past `Japanese Maple  x999` (20 characters at the layouts' 6 px; 7.4 em, 74 px, in Caveat) and a gap. */
 const COLUMN_SELECT_DX = 130;
@@ -98,7 +98,7 @@ type Row = Omit<PanelRow, 'y'>;
  * 0 stock first). With both cuttings and seeds in stock the seeds run down
  * the box's right half beside the cuttings. Where the rows need a taller
  * pitch (`needsFit`), the cuttings and the seeds always take a column each,
- * each toggle sits in the shorter column, the counts and the hint share one
+ * the toggles stack under the cuttings, the counts and the hint share one
  * line and Plant takes Close's line, so the box still fits the canvas.
  */
 export function plantPanel(
@@ -157,7 +157,7 @@ export function plantPanel(
   ];
   if (fit) {
     // Every control gets a line of its own: the cuttings down the left column, the seeds down the
-    // right, each toggle in the shorter column, then one plain line of counts and the hint, and
+    // right, the toggles under the cuttings, then one plain line of counts and the hint, and
     // Plant on Close's line, left of it.
     const cuttings = section('cutting', left, left + COLUMN_SELECT_DX);
     const seeds = section('seed', FIT_RIGHT_X, FIT_RIGHT_X + COLUMN_SELECT_DX);
@@ -166,12 +166,7 @@ export function plantPanel(
     if (cuttings.length + seeds.length === 0) {
       lines.push(...none, ...toggles);
     } else {
-      for (const toggleRow of toggles) {
-        const column = cuttings.length <= seeds.length ? cuttings : seeds;
-        column.push(
-          toggleRow.map((row) => ({ ...row, x: column === cuttings ? left : FIT_RIGHT_X })),
-        );
-      }
+      for (const toggleRow of toggles) cuttings.push(toggleRow);
       for (let i = 0; i < Math.max(cuttings.length, seeds.length); i++) {
         lines.push([...(cuttings[i] ?? []), ...(seeds[i] ?? [])]);
       }

@@ -13,7 +13,7 @@ import {
   type PlantSelection,
 } from './plantPanel';
 import { SHED_ROOM } from './shedRoom';
-import { DESKTOP_UI, PHONE_UI, type UiMetrics } from './uiScale';
+import { DESKTOP_UI, PHONE_UI, estimatedBox, hitRect, rectsGap, type UiMetrics } from './uiScale';
 
 // At 10 px, the layouts' bound of 0.6 em a character (Caveat's lines average 0.35 to 0.37 em and its digits 0.45, the sans-serif fallback's lowercase 0.49) and the 1.2 em line (Phaser draws Caveat 12 px tall): generous upper bounds of a glyph's width and a line's height.
 const GLYPH_W = 6;
@@ -235,16 +235,16 @@ describe('plant panel', () => {
     expect(lines(state, sel).slice(-2)).toEqual([['You need a pot.'], ['Plant Cutting']]);
   });
 
-  it('sets the seeds beside the cuttings, akadama beside the pots and the hint beside Plant on the phone', () => {
+  it('gives the cuttings and the seeds a column each, the toggles under the cuttings, Plant on Close line on the phone', () => {
     const state = stocked();
     expect(lines(state, NO_SELECTION, PHONE_UI)).toEqual([
       ['Available cuttings:', 'Seeds:'],
       ['Juniper  x2', 'Select', 'Juniper  x1', 'Select'],
       ['Japanese Maple  x1', 'Select', 'Japanese Maple  x1', 'Select'],
-      ['Pots: 2  |  Fancy pots: 1', 'Akadama mix: 3'],
       ['[ ] Use fancy pot (+25% display)'],
       ['[ ] Use premium soil (slower vigor loss)'],
-      ['Plant Cutting', 'Select a cutting or seed first.'],
+      ['Pots: 2  |  Fancy pots: 1', 'Akadama mix: 3', 'Select a cutting or seed first.'],
+      ['Plant Cutting'],
     ]);
     expect(controls(state, NO_SELECTION, PHONE_UI)).toEqual([
       'panel-select-juniper',
@@ -254,15 +254,11 @@ describe('plant panel', () => {
       'panel-fancy',
       'panel-soil',
     ]);
-    // A third species (the pine seed) and both toggles: the counts sit beside the toggles.
-    state.inventory.seed_pine = 4;
-    expect(lines(state, NO_SELECTION, PHONE_UI).slice(3)).toEqual([
-      ['Pine  x4', 'Select'],
-      ['[ ] Use fancy pot (+25% display)', 'Pots: 2  |  Fancy pots: 1'],
-      ['[ ] Use premium soil (slower vigor loss)', 'Akadama mix: 3'],
-      ['Plant Cutting', 'Select a cutting or seed first.'],
-    ]);
-    // Only seeds: one column, at the left.
+    const plant = plantPanel(state, NO_SELECTION, PHONE_UI).rows.find(
+      (r) => r.id === 'panel-plant',
+    );
+    expect(plant?.y).toBe(panelClose(TALL_PANEL).y);
+    // Only seeds: the cuttings' column holds the toggles.
     expect(lines(createNewGameState(), seed('maple'), PHONE_UI).slice(0, 3)).toEqual([
       ['Seeds:'],
       ['Juniper  x1', 'Select'],
@@ -295,17 +291,38 @@ describe('plant panel', () => {
           const left = row.x ?? NaN;
           const others = rows.filter((r) => r.y === row.y && (r.x ?? NaN) > left);
           const limit = Math.min(box.x + box.w - 10, ...others.map((r) => (r.x ?? NaN) - GLYPH_W));
-          expect(left + row.text.length * GLYPH_W).toBeLessThanOrEqual(limit);
+          const width =
+            ui === PHONE_UI ? estimatedBox(row.text, 0, 0, 0, 0, ui).w : row.text.length * GLYPH_W;
+          expect(left + width).toBeLessThanOrEqual(limit);
         }
         let above = panelTitleY(box);
         expect(above - LINE_H / 2).toBeGreaterThanOrEqual(box.y);
-        for (const y of [...new Set(rows.map((r) => r.y))]) {
+        const close = panelClose(box);
+        for (const y of [...new Set(rows.map((r) => r.y))].filter((y) => y < close.y)) {
           expect(y - above).toBeGreaterThanOrEqual(LINE_H);
           above = y;
         }
-        const close = panelClose(box);
         expect(close.y - above).toBeGreaterThanOrEqual(LINE_H);
         expect(close.y + LINE_H / 2).toBeLessThanOrEqual(box.y + box.h);
+        if (ui === PHONE_UI) {
+          const closeHit = hitRect(
+            estimatedBox('Close (Esc)', close.x, close.y, 0.5, 0.5, ui),
+            ui.hit,
+          );
+          const hits = [
+            closeHit,
+            ...rows
+              .filter((r) => r.id !== '' && r.enabled !== false)
+              .map((r) => hitRect(estimatedBox(r.text, r.x ?? NaN, r.y, 0, 0.5, ui), ui.hit)),
+          ];
+          hits.forEach((a, i) => {
+            expect(a.w).toBeGreaterThanOrEqual(ui.hit);
+            expect(a.h).toBeGreaterThanOrEqual(ui.hit);
+            for (const b of hits.slice(i + 1)) {
+              expect(rectsGap(a, b), `${sel.species ?? 'none'}`).toBeGreaterThanOrEqual(ui.gap);
+            }
+          });
+        }
       }
     }
   });
