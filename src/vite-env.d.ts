@@ -39,6 +39,10 @@ interface BonsaiTestHook {
   readonly viewer?: BonsaiViewerHook;
   /** Key of the room the world is showing, 'shed', 'garden', 'frontGarden', 'lounge', 'hallway', 'study', 'bedroom' or 'greenhouse'; '' on the title. */
   readonly room: string;
+  /** World only: the 2D player's position in the room, room px (the game state's own, not the drawn body's). */
+  readonly playerRoomPx?: { readonly x: number; readonly y: number };
+  /** World only: the half of a sleep's fade under way, 'out' (going to black) or 'in' (coming back); null when no fade is under way or it has finished. */
+  readonly fade?: 'out' | 'in' | null;
   /** World only: the 3D world: `on` once Babylon is drawing, its `room` (null while off), the scene's mesh count and the player's feet in plan metres (x east, y south, z up). */
   readonly world3d?: {
     readonly on: boolean;

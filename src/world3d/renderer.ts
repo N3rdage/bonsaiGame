@@ -96,7 +96,11 @@ import {
   seatBlend,
   shotAt,
   startOver,
+  startShot,
+  bedBlend,
+  FADE_SECONDS,
 } from './character';
+import { bedPlace } from './bed';
 import { bodyPlace, type BodyPlace, type Seat, type SeatKey } from './seats';
 import { readClips, readGlb } from './glb';
 import { facingOf } from './move';
@@ -632,6 +636,22 @@ export class Renderer {
     this.play('sit');
   }
 
+  /**
+   * Wakes the body in the bed from now: it lies on the mattress holding `Lie_Idle`, then stands up
+   * to the floor beside it, `facing` the way it stands (a plan heading). It replaces a one-shot under
+   * way and starts past the pose's fade-in, so it is lying from its first frame. Nothing before the
+   * body loads.
+   */
+  wakeInBed(facing: number): void {
+    if (!this.body) return;
+    this.facing = facing;
+    this.seat = undefined;
+    this.motion = {
+      ...this.motion,
+      shot: { ...startShot('wake', this.lieSeconds), elapsed: FADE_SECONDS },
+    };
+  }
+
   /** Ends a sit under way: the body stands up from the seat once its sit-down has finished. */
   standUp(): void {
     if (this.motion.shot) this.motion = { ...this.motion, shot: release(this.motion.shot) };
@@ -988,8 +1008,10 @@ export class Renderer {
   private placeBody(plan: Vec3): BodyPlace {
     const { seat, body } = this;
     const shot = this.motion.shot;
-    const blend = seat && body && shot ? seatBlend(shot, body.clips) : 0;
     const standing = { x: plan.x, y: plan.y, heading: this.facing };
+    const lying = body && shot ? bedBlend(shot, body.clips) : 0;
+    if (lying > 0) return bedPlace(standing, lying, this.bodyScale());
+    const blend = seat && body && shot ? seatBlend(shot, body.clips) : 0;
     return seat && blend > 0
       ? bodyPlace(standing, seat, blend, this.bodyScale())
       : { ...standing, z: plan.z };

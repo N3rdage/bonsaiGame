@@ -126,6 +126,11 @@ export class World3d {
     this.renderer?.play(kind);
   }
 
+  /** The player's body wakes in the bed, lying on it and then standing up beside it, facing `facing` (a plan heading); nothing while the renderer or the body is not up. */
+  wakeInBed(facing: number): void {
+    this.renderer?.wakeInBed(facing);
+  }
+
   /** The player's body sits at `seat`; nothing while the renderer or the body is not up. */
   sit(seat: Seat): void {
     this.renderer?.sit(seat);

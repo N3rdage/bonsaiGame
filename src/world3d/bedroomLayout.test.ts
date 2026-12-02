@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYER_HALF, landing, wallDoor } from '../world/doors';
-import { BED, BEDROOM_ROOM } from '../world/bedroomRoom';
+import { BED, BEDROOM_ROOM, WAKE_SPOT, bedTargets } from '../world/bedroomRoom';
+import { nearestInteractable } from '../world/interactables';
 import { LOUNGE_ROOM } from '../world/loungeRoom';
 import { hitsWall, insideWalls, type Furniture, type Rect, type Room } from '../world/shedRoom';
 import { BODY_HALF } from './move';
-import { bodyRoom } from './solids';
+import { bodyRoom, bodyTargets } from './solids';
 import { crowded } from './tap';
 import { PACK_MODELS } from './packModels';
 import { furniturePieces } from './furniture';
@@ -98,5 +99,30 @@ describe("the bedroom's layout", () => {
       expect(others.some((f) => overlaps(f, open))).toBe(false);
     }
     expect(beside.x + beside.w).toBeLessThanOrEqual(floor.x + floor.w);
+  });
+});
+
+describe("the bedroom's wake spot and bed", () => {
+  it('is on open floor for the body, beside the bed on its east side, facing east', () => {
+    const { x, y, facing } = WAKE_SPOT;
+    expect(crowded(bodyRoom(BEDROOM_ROOM), x, y, BODY_HALF)).toBe(false);
+    const body: Rect = { x: x - BODY_HALF, y: y - BODY_HALF, w: 2 * BODY_HALF, h: 2 * BODY_HALF };
+    expect(solidsOf(BEDROOM_ROOM).some((rect) => overlaps(rect, body))).toBe(false);
+    expect(x - BODY_HALF).toBeGreaterThanOrEqual(BED.x + BED.w);
+    expect(y).toBeGreaterThan(BED.y);
+    expect(y).toBeLessThan(BED.y + BED.h);
+    expect(facing).toBe('right');
+  });
+
+  it('offers the bed as a Sleep target reached from its edge', () => {
+    expect(bedTargets('lounge')).toEqual([]);
+    const targets = bedTargets('bedroom');
+    expect(targets.map((t) => [t.key, t.prompt, t.edge])).toEqual([['bed_sleep', 'Sleep', BED]]);
+    const near = nearestInteractable(
+      { x: WAKE_SPOT.x, y: WAKE_SPOT.y },
+      bodyTargets(BEDROOM_ROOM, [...BEDROOM_ROOM.props, ...targets]),
+      BODY_HALF,
+    );
+    expect(near?.key).toBe('bed_sleep');
   });
 });

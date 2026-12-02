@@ -19,6 +19,7 @@ import {
   UPPER_BODY,
   WALK_FULL_SPEED,
   advance,
+  bedBlend,
   clipRate,
   fadeWeights,
   gaitRate,
@@ -641,6 +642,22 @@ describe('which clip plays', () => {
     expect(into(clip('Lie_Down').duration)?.amount).toBe(1);
     expect(into(clip('Lie_Down').duration + 1)?.time).toBeCloseTo(1);
     expect(into(shotLength(sleep, clips))).toBeUndefined();
+  });
+
+  it('wakes lying, holds Lie_Idle, stands up, and lies in the bed only until it has', () => {
+    const clips = playerClips();
+    const wake = startShot('wake', 3);
+    expect(shotLength(wake, clips)).toBeCloseTo(3 + clip('Lie_StandUp').duration);
+    const at = (elapsed: number) => shotAt({ ...wake, elapsed }, clips)?.clip;
+    expect(at(0)).toBe('lieIdle');
+    expect(at(3.01)).toBe('lieStandUp');
+    const blend = (elapsed: number): number => bedBlend({ ...wake, elapsed }, clips);
+    expect(blend(1)).toBe(1);
+    expect(blend(3 + clip('Lie_StandUp').duration / 2)).toBeCloseTo(0.5, 6);
+    expect(blend(3 + clip('Lie_StandUp').duration + 0.1)).toBe(0);
+    expect(bedBlend(startShot('sleep'), clips)).toBe(0);
+    // A reach does not cut into the wake.
+    expect(startOver(wake, 'interact')).toBe(wake);
   });
 
   it('takes the held lie from the page address, 1.5 s unless it is a number up to an hour', () => {
