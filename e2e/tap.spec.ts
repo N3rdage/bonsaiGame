@@ -27,14 +27,16 @@ const PROTOTYPE_SAVE = readFileSync(
 
 /**
  * The UI scale rule on screen (src/world/uiScale.ts): every control the hook
- * lists has a tap target at least 44 CSS px square on a touch screen and 24
- * with a mouse, inside the canvas, and no two of one screen overlap.
+ * lists has a tap target at least 48 CSS px square on a touch screen and 24
+ * with a mouse, inside the canvas, and on a touch screen no two of one screen
+ * are less than 8 CSS px apart.
  */
 async function expectTapTargets(page: Page, screen: string): Promise<void> {
   const box = await page.locator('#game canvas').boundingBox();
   if (!box) throw new Error('no canvas');
   const scale = box.width / 480;
-  const min = test.info().project.use.hasTouch ? 44 : 24;
+  const min = test.info().project.use.hasTouch ? 48 : 24;
+  const minGap = test.info().project.use.hasTouch ? 8 : 0;
   const { controls } = await hook(page);
   expect(controls.length, screen).toBeGreaterThan(0);
   // Float slack only: 9 logical px at 1280 / 480 is 24 CSS px give or take 1e-12.
@@ -50,12 +52,15 @@ async function expectTapTargets(page: Page, screen: string): Promise<void> {
   }
   controls.forEach((a, i) => {
     for (const b of controls.slice(i + 1)) {
-      const overlap =
-        a.hit.x < b.hit.x + b.hit.w - slack &&
-        b.hit.x < a.hit.x + a.hit.w - slack &&
-        a.hit.y < b.hit.y + b.hit.h - slack &&
-        b.hit.y < a.hit.y + a.hit.h - slack;
-      expect(overlap, `${screen}: ${a.id} overlaps ${b.id}`).toBe(false);
+      const apart = Math.max(
+        a.hit.x - (b.hit.x + b.hit.w),
+        b.hit.x - (a.hit.x + a.hit.w),
+        a.hit.y - (b.hit.y + b.hit.h),
+        b.hit.y - (a.hit.y + a.hit.h),
+      );
+      expect(apart * scale, `${screen}: ${a.id} and ${b.id} are too close`).toBeGreaterThanOrEqual(
+        minGap - slack,
+      );
     }
   });
 }

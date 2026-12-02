@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { SHOP_CATALOGUE, shopBuy } from '../sim/shop';
 import { createNewGameState } from '../sim/state';
-import { panelCloseLabel, PANEL_INSET, panelClose, panelTitleY } from './panels';
+import { fitRows, panelCloseLabel, PANEL_INSET, panelClose, panelTitleY } from './panels';
 import { FRONT_GARDEN_ROOM, SHOP_VEHICLE_KEY } from './frontGardenRoom';
 import { SHED_ROOM } from './shedRoom';
-import { SHOP_PANEL, SHOP_ROWS_PER_BLOCK, shopColumns, shopItemFor, shopPanel } from './shopPanel';
+import {
+  SHOP_PANEL,
+  SHOP_ROWS_PER_BLOCK,
+  shopBlocks,
+  shopColumns,
+  shopItemFor,
+  shopPanel,
+} from './shopPanel';
+import { PHONE_UI, estimatedBox } from './uiScale';
 
 // At 10 px, the layouts' bound of 0.6 em a character (Caveat's lines average 0.35 to 0.37 em and its digits 0.45, the sans-serif fallback's lowercase 0.49) and the 1.2 em line (Phaser draws Caveat 12 px tall): 6 px a glyph and a 12 px line. Generous upper bounds.
 const GLYPH_W = 6;
@@ -151,5 +159,31 @@ describe('shop panel', () => {
     expect(above + LINE_H / 2).toBeLessThanOrEqual(close.y - LINE_H / 2);
     expect(close.y + LINE_H / 2).toBeLessThanOrEqual(SHOP_PANEL.y + SHOP_PANEL.h);
     expect((panelCloseLabel('Esc').length * GLYPH_W) / 2).toBeLessThan(SHOP_PANEL.w / 2);
+  });
+
+  it('on the phone, ends the text of every column short of the next column, in every block', () => {
+    const state = createNewGameState();
+    state.money = 9_999_999;
+    for (const key of ['clay', 'seed_juniper', 'seed_pine', 'floor_shelf'] as const) {
+      state.inventory[key] = 999;
+    }
+    const blocks = shopBlocks(PHONE_UI);
+    expect(blocks).toBe(3);
+    const edges = Array.from({ length: blocks }, (_, b) => shopColumns(b, blocks)).flatMap(
+      (cols) => [cols.item, cols.price, cols.owned, cols.buy],
+    );
+    expect(edges).toEqual([...edges].sort((a, b) => a - b));
+    const end = SHOP_PANEL.x + SHOP_PANEL.w - PANEL_INSET;
+    const rows = fitRows(shopPanel(state, PHONE_UI), PHONE_UI).rows;
+    for (const row of rows) {
+      if (row.text.startsWith('Money')) continue;
+      const left = row.x ?? NaN;
+      // The next text on the line (the headers have no Buy), or the panel's inset.
+      const next =
+        edges.find((e) => e > left && rows.some((r) => r.y === row.y && r.x === e)) ?? end;
+      // Caveat at the phone's body size, by the layouts' own estimate, and 2 px clear.
+      const right = left + estimatedBox(row.text, 0, 0, 0, 0, PHONE_UI).w;
+      expect(right, row.text).toBeLessThanOrEqual(next - 2);
+    }
   });
 });

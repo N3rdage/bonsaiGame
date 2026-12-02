@@ -35,6 +35,7 @@ import {
   textHeight,
   estimatedBox,
   hitRect,
+  rectsGap,
   rectsOverlap,
   type UiMetrics,
   type UiRect,
@@ -352,7 +353,7 @@ describe('inspector layout', () => {
       [30, 160, 78, 100, 184],
     ]);
     expect([m.score.x, m.score.y]).toEqual([240, INSPECTOR_TOP]);
-    expect(inspectorButtonRows(PHONE_UI)).toEqual([202, 233]);
+    expect(inspectorButtonRows(PHONE_UI)).toEqual([192, 232]);
     expect([m.footer.x, m.footer.y]).toEqual([30, 254]);
     expect(INSPECTOR_LEFT_COLUMN).toEqual({ x: 30, w: 200 });
     expect(INSPECTOR_SCORE_COLUMN).toEqual({ x: 240, w: 210 });
@@ -426,7 +427,7 @@ describe('inspector layout', () => {
       for (const m of models) {
         const hits = [...m.buttons.map(buttonHit), closeHit];
         hits.forEach((a, i) => {
-          for (const b of hits.slice(i + 1)) expect(rectsOverlap(a, b)).toBe(false);
+          for (const b of hits.slice(i + 1)) expect(rectsGap(a, b)).toBeGreaterThanOrEqual(ui.gap);
           for (const l of lines(m)) expect(rectsOverlap(a, lineBox(l))).toBe(false);
         });
       }
@@ -434,7 +435,7 @@ describe('inspector layout', () => {
 
     it('stacks the rows: stats, notes, the bars under them, then the buttons and the footer', () => {
       const [button, second] = inspectorButtonRows(ui);
-      expect(second - button).toBe(Math.max(14, ui.hit));
+      expect(second - button).toBe(Math.max(14, ui.hit + ui.gap));
       for (const m of models) {
         const top = [...m.stats, ...m.notes].map((l) => l.y);
         for (let i = 1; i < top.length; i++) {
