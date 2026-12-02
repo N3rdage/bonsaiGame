@@ -27,6 +27,7 @@ import {
 } from '../world/shedRoom';
 import {
   BICYCLE_SCALE,
+  HALL_TABLE_DRAWN_HEIGHT,
   MODELLED_SHEETS,
   PLANTING_TABLE_HEIGHT,
   WORKBENCH_HEIGHT,
@@ -157,6 +158,7 @@ export const DESK_HEIGHT = 0.65;
 const DRAWN_HEIGHTS: Readonly<Record<string, number>> = {
   spr_fireplace: MANTEL_HEIGHT,
   spr_desk: DESK_HEIGHT,
+  spr_hall_table: HALL_TABLE_DRAWN_HEIGHT,
   spr_counter: COUNTER_TOP,
   spr_counter_v: COUNTER_TOP,
 };

@@ -781,16 +781,19 @@ describe('hallway room', () => {
     expect(HALLWAY_ROOM.floor).toBe(0x261c16);
   });
 
-  it('has a runner and a console table along the bottom wall between the side doors, neither solid', () => {
+  it('has a runner and a console table along the bottom wall and a coat rack, a boot tray and an umbrella stand along the top wall, none solid', () => {
     expect(
       HALLWAY_ROOM.furniture.map(({ sheet, x, y, w, h, solid }) => [sheet.key, x, y, w, h, solid]),
     ).toEqual([
       ['spr_runner', 200, 184, 60, 24, false],
       ['spr_hall_table', 266, 196, 16, 12, false],
+      ['spr_coat_rack', 194, 144, 12, 10, false],
+      ['spr_boot_tray', 212, 144, 16, 8, false],
+      ['spr_umbrella_stand', 256, 144, 10, 10, false],
     ]);
     const floor = insideWalls(HALLWAY_ROOM);
     for (const f of HALLWAY_ROOM.furniture) {
-      expect(f.y + f.h).toBe(floor.y + floor.h);
+      expect(f.y === floor.y || f.y + f.h === floor.y + floor.h, f.sheet.key).toBe(true);
       expect(f.x > floor.x && f.x + f.w < floor.x + floor.w).toBe(true);
     }
   });

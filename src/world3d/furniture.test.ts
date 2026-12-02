@@ -4,7 +4,13 @@ import { createTree } from '../sim/tree';
 import type { GameState } from '../sim/types';
 import { ROOMS } from '../world/gardenRoom';
 import { GREENHOUSE_ROOM } from '../world/greenhouseRoom';
-import { HALLWAY_ROOM, HALL_TABLE } from '../world/hallwayRoom';
+import {
+  BOOT_TRAY,
+  COAT_RACK,
+  HALLWAY_ROOM,
+  HALL_TABLE,
+  UMBRELLA_STAND,
+} from '../world/hallwayRoom';
 import { LOUNGE_ROOM } from '../world/loungeRoom';
 import {
   PLACEABLES,
@@ -353,27 +359,50 @@ describe('furniture models', () => {
 describe("the hallway's console table model", () => {
   const { size, parts } = FURNITURE_MODELS.hall_table;
 
-  it('is the piece: 0.5 x 0.375 m and 0.75 m high, in the object palette', () => {
+  it('is the piece: 0.5 x 0.375 m, its top 0.75 m high and a bonsai on it to 1.09 m, in the object palette', () => {
     expect(MODELLED_SHEETS.spr_hall_table).toBe('hall_table');
-    expect(size).toEqual({ w: 0.5, d: 0.375, h: 0.75 });
+    expect(size).toEqual({ w: 0.5, d: 0.375, h: 1.09 });
     const [piece] = furniturePieces(HALLWAY_ROOM).filter((p) => p.kind === 'hall_table');
     expect([piece?.w, piece?.d, piece?.h]).toEqual([size.w, size.d, size.h]);
     expect(HALL_TABLE.solid).toBe(false);
   });
 
-  it('is a top on four legs with a drawer front and a knob: seven parts', () => {
-    expect(parts).toHaveLength(7);
+  it('is a top on four legs with a drawer front and a knob, and a bonsai in a glazed pot on the top: twelve parts', () => {
+    expect(parts).toHaveLength(12);
     expect(parts.filter((p) => p.z0 === 0)).toHaveLength(4);
-    const top = parts.reduce((best, p) => (p.z1 > best.z1 ? p : best));
-    expect(top).toMatchObject({ object: 'wood', z1: 0.75, x0: -0.25, x1: 0.25 });
-    expect(parts.map((p) => p.object).sort()).toEqual(
-      ['brass', 'wood', 'wood', 'wood', 'wood', 'wood', 'woodDark'].sort(),
+    const top = parts.find((p) => p.object === 'wood' && p.z1 === 0.75);
+    expect(top).toMatchObject({ x0: -0.25, x1: 0.25 });
+    const bonsai = parts.filter((p) => p.z0 >= 0.75);
+    expect(bonsai.map((p) => p.object).sort()).toEqual(
+      ['bark', 'glaze', 'leaf', 'leafDark', 'soil'].sort(),
     );
+    expect(Math.max(...bonsai.map((p) => p.z1))).toBeCloseTo(1.09, 9);
   });
 
-  it('draws a rug and a table in the hallway, well inside the budget', () => {
+  it('draws a rug, a table with its bonsai, a coat rack, a boot tray and an umbrella stand in the hallway, well inside the budget', () => {
     expect(modelVertices('runner_rug')).toBe(48);
-    expect(furnitureVertices(HALLWAY_ROOM)).toBe(48 + modelVertices('hall_table'));
+    expect(modelVertices('hall_table')).toBe(1662);
+    expect(furnitureVertices(HALLWAY_ROOM)).toBe(
+      48 +
+        modelVertices('hall_table') +
+        modelVertices('coat_rack') +
+        modelVertices('boot_tray') +
+        modelVertices('umbrella_stand'),
+    );
+    expect(furnitureVertices(HALLWAY_ROOM)).toBe(2188);
     expect(furnitureVertices(HALLWAY_ROOM)).toBeLessThanOrEqual(FURNITURE_VERTEX_BUDGET);
+  });
+
+  it('stands the coat rack, boot tray and umbrella stand at the heights of their sprites, none solid', () => {
+    const heights: Record<string, [number, number, number]> = {
+      coat_rack: [0.375, 0.3125, 1.6875],
+      boot_tray: [0.5, 0.25, 0.28125],
+      umbrella_stand: [0.3125, 0.3125, 0.5625],
+    };
+    for (const [kind, [w, d, h]] of Object.entries(heights)) {
+      const [piece] = furniturePieces(HALLWAY_ROOM).filter((p) => p.kind === kind);
+      expect([piece?.w, piece?.d, piece?.h], kind).toEqual([w, d, h]);
+    }
+    for (const f of [COAT_RACK, BOOT_TRAY, UMBRELLA_STAND]) expect(f.solid).toBe(false);
   });
 });
