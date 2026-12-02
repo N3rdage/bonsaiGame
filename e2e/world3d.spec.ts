@@ -337,7 +337,7 @@ test.describe('the 3D world', () => {
     }
     await settle();
 
-    // The S22's tap target is 31 game px (44 CSS px at 1.42 CSS px each). A tap 26 px (37 CSS px)
+    // The S22's tap target is 34 game px (48 CSS px at 1.42 CSS px each). A tap 26 px (37 CSS px)
     // from the middle of the tree's pedestal, outside every prop's box and nearer that middle
     // than any other, is inside its target: not the floor but the tree, whose inspector opens
     // once the player has walked up.
