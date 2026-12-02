@@ -41,6 +41,11 @@ export type FurnitureKind =
   | 'coat_rack'
   | 'boot_tray'
   | 'umbrella_stand'
+  | 'study_rug'
+  | 'desk_chair'
+  | 'reading_lamp'
+  | 'waste_basket'
+  | 'catalogue_box'
   | PackKind;
 
 /** A box of a model: its corners relative to the middle of the footprint at the floor, and its wash. */
@@ -111,6 +116,11 @@ export const MODELLED_SHEETS: Readonly<Record<string, FurnitureKind>> = {
   spr_coat_rack: 'coat_rack',
   spr_boot_tray: 'boot_tray',
   spr_umbrella_stand: 'umbrella_stand',
+  spr_study_rug: 'study_rug',
+  spr_desk_chair: 'desk_chair',
+  spr_reading_lamp: 'reading_lamp',
+  spr_waste_basket: 'waste_basket',
+  spr_catalogue_box: 'catalogue_box',
 };
 
 /** The most a furniture box's edges are rounded: a few cm on a big slab; a thin plank or pole rounds to a third of its thickness. */
@@ -470,6 +480,23 @@ const BOOT_TRAY_SIZE = { w: 0.5, d: 0.25, h: 0.28125 } as const;
 /** The umbrella stand: 0.3125 m across and 0.5625 m tall (10 px, 12 tall), a glazed pot with two furled umbrellas. */
 const UMBRELLA_STAND_SIZE = { w: 0.3125, d: 0.3125, h: 0.5625 } as const;
 
+/** The study's rug: 1.625 x 1.125 m and as thick as a flat piece (0.01 m), a wine field in a cream border round a wine centre. */
+const STUDY_RUG_SIZE = { w: 1.625, d: 1.125, h: 0.01 } as const;
+
+/** The desk chair: 0.375 m square and 0.890625 m tall (12 px, 19 tall), a seat on four legs with a back at the east, so it faces the desk to its west. */
+const CHAIR_SEAT = 0.45;
+const CHAIR_TOP = 0.890625;
+const DESK_CHAIR_SIZE = { w: 0.375, d: 0.375, h: CHAIR_TOP } as const;
+
+/** The reading lamp: 0.25 m across and 1.40625 m tall (8 px, 30 tall), a round foot, a brass pole and a shade. */
+const READING_LAMP_SIZE = { w: 0.25, d: 0.25, h: 1.40625 } as const;
+
+/** The waste-paper basket: 0.25 m across and 0.328125 m tall (8 px, 7 tall), a wicker pot with a dark mouth and a crumpled sheet in it. */
+const WASTE_BASKET_SIZE = { w: 0.25, d: 0.25, h: 0.328125 } as const;
+
+/** The catalogue box: 0.4375 x 0.3125 m and 0.234375 m tall (14 x 10 px, 5 tall), a cardboard box with a stack of three catalogues on it. */
+const CATALOGUE_BOX_SIZE = { w: 0.4375, d: 0.3125, h: 0.234375 } as const;
+
 /** One boot of the tray's pair: a leg standing on the mat and a toe pointing south, the way the room faces. */
 function boot(x: number): FurniturePart[] {
   return [
@@ -523,8 +550,8 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
       slat('woodDark', [0.34, 0.03, 0.03], [0, 0, 1.5]),
       slat('woodDark', [0.03, 0.28, 0.03], [0, 0, 1.56]),
       // The coat hangs from the west peg, the hat sits on the east one.
-      slat('chair', [0.14, 0.05, 0.72], [-0.1, 0, 0.8]),
-      slat('chairLight', [0.14, 0.05, 0.04], [-0.1, 0, 1.46]),
+      slat('coatCloth', [0.14, 0.05, 0.72], [-0.1, 0, 0.8]),
+      slat('coatClothLight', [0.14, 0.05, 0.04], [-0.1, 0, 1.46]),
       column('ink', [0.2, 0.02], [0.085, 0, 1.53]),
       column('ink', [0.11, 0.09], [0.085, 0, 1.55]),
     ],
@@ -539,9 +566,69 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
       column('glaze', [0.3, 0.4], [0, 0, 0]),
       column('ink', [0.31, 0.03], [0, 0, 0.37]),
       slat('woodDark', [0.03, 0.03, 0.52], [-0.06, -0.03, 0.0425]),
-      column('cushionB', [0.1, 0.3], [-0.06, -0.03, 0.24], 0.1),
+      column('umbrellaBlue', [0.1, 0.3], [-0.06, -0.03, 0.24], 0.1),
       slat('woodDark', [0.03, 0.03, 0.4], [0.06, 0.04, 0.04]),
-      column('sofa', [0.1, 0.24], [0.06, 0.04, 0.2], 0.1),
+      column('umbrellaRed', [0.1, 0.24], [0.06, 0.04, 0.2], 0.1),
+    ],
+  },
+  study_rug: {
+    size: STUDY_RUG_SIZE,
+    parts: [
+      slat('rugWine', [1.625, 1.125, 0.004]),
+      slat('rugCream', [1.5, 1, 0.003], [0, 0, 0.004]),
+      slat('rugWine', [1.3, 0.8, 0.003], [0, 0, 0.007]),
+    ],
+  },
+  desk_chair: {
+    size: DESK_CHAIR_SIZE,
+    parts: [
+      ...[-1, 1].flatMap((sx) =>
+        [-1, 1].map((sy) =>
+          slat('woodDark', [0.04, 0.04, CHAIR_SEAT], [sx * 0.155, sy * 0.155, 0]),
+        ),
+      ),
+      block('leather', [0.36, 0.36, 0.07], [0, 0, CHAIR_SEAT]),
+      block(
+        'leatherLight',
+        [0.05, 0.34, CHAIR_TOP - CHAIR_SEAT - 0.07],
+        [0.155, 0, CHAIR_SEAT + 0.07],
+      ),
+      slat(
+        'woodDark',
+        [0.04, 0.04, CHAIR_TOP - CHAIR_SEAT - 0.07],
+        [0.155, -0.155, CHAIR_SEAT + 0.07],
+      ),
+      slat(
+        'woodDark',
+        [0.04, 0.04, CHAIR_TOP - CHAIR_SEAT - 0.07],
+        [0.155, 0.155, CHAIR_SEAT + 0.07],
+      ),
+    ],
+  },
+  reading_lamp: {
+    size: READING_LAMP_SIZE,
+    parts: [
+      column('woodDark', [0.22, 0.03], [0, 0, 0]),
+      column('brass', [0.03, 1.17], [0, 0, 0.03]),
+      column('lampShade', [0.25, 0.20625], [0, 0, 1.2], 0.6),
+    ],
+  },
+  waste_basket: {
+    size: WASTE_BASKET_SIZE,
+    parts: [
+      column('wicker', [0.24, 0.328125], [0, 0, 0]),
+      column('ink', [0.2, 0.01], [0, 0, 0.318125]),
+      ball('cream', 0.09, [0.02, 0, 0.23]),
+    ],
+  },
+  catalogue_box: {
+    size: CATALOGUE_BOX_SIZE,
+    parts: [
+      block('cardboard', [0.4375, 0.3125, 0.12]),
+      slat('cream', [0.2, 0.01, 0.06], [0, 0.15, 0.03]),
+      slat('book1', [0.3, 0.22, 0.04], [0, 0, 0.12]),
+      slat('book2', [0.28, 0.2, 0.04], [0.01, 0, 0.16]),
+      slat('book3', [0.3, 0.2, 0.034375], [-0.01, 0, 0.2]),
     ],
   },
   pedestal: {

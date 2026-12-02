@@ -5,10 +5,11 @@
  * a 9 x 9 tile floor, one window in its top wall, a door to the hallway in the
  * left wall 1 m from its north end, glazed double doors out to the garden in
  * the bottom wall, and a desk and a low bookcase against the top wall, each
- * carrying a display spot.
+ * carrying a display spot, dressed with a rug, a desk chair, a reading lamp, a
+ * waste-paper basket and a box of seed catalogues, none of which stops the player.
  */
 
-import { SHEETS } from './assets';
+import { SHEETS, type Sheet } from './assets';
 import {
   SHED_ROOM,
   displaySpot,
@@ -53,7 +54,55 @@ export const BOOKSHELF: Furniture = {
   stands: { height: 12 },
 };
 
+/**
+ * A piece of the study's dressing standing on the floor: its rect is its footprint, its
+ * sheet's frame `height` px taller. Not solid, so a saved player or tree is never stranded in it.
+ */
+function dressing(
+  sheet: Sheet,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  height: number,
+): Furniture {
+  return { sheet, x, y, w, h, solid: false, sorted: true, stands: { height } };
+}
+
+/**
+ * The rug, 1.6 x 1.1 m, flat on the parquet in the room's east half, between the
+ * bookcase and the walk from the hallway door to the garden doors: its sheet is its rect.
+ */
+export const STUDY_RUG: Furniture = {
+  sheet: SHEETS.studyRug,
+  x: 240,
+  y: 104,
+  w: 52,
+  h: 36,
+  solid: false,
+  flat: true,
+};
+
+/** The desk chair, 0.375 m square and 0.89 m tall, pulled out beside the desk's east end, clear of the desk's display spot's reach. */
+export const DESK_CHAIR: Furniture = dressing(SHEETS.deskChair, 208, 66, 12, 12, 19);
+
+/** The waste-paper basket, 0.25 m across and 0.33 m tall, against the top wall under the window. */
+export const WASTE_BASKET: Furniture = dressing(SHEETS.wasteBasket, 226, 64, 8, 8, 7);
+
+/** The reading lamp, 0.25 m across and 1.41 m tall, against the top wall between the window and the bookcase. */
+export const READING_LAMP: Furniture = dressing(SHEETS.readingLamp, 244, 64, 8, 8, 30);
+
+/** A box of seed catalogues with a stack of them on top, 0.44 x 0.31 m and 0.23 m tall, against the left wall in the south-west corner. */
+export const CATALOGUE_BOX: Furniture = dressing(SHEETS.catalogueBox, 160, 190, 14, 10, 5);
+
 const FURNITURE = [DESK, BOOKSHELF];
+export const DRESSING: readonly Furniture[] = [
+  STUDY_RUG,
+  DESK_CHAIR,
+  WASTE_BASKET,
+  READING_LAMP,
+  CATALOGUE_BOX,
+];
 
 export const STUDY_ROOM: Room = {
   key: 'study',
@@ -66,7 +115,7 @@ export const STUDY_ROOM: Room = {
   // Where the hallway's study door lands, 26 px right of this room's door.
   playerStart: { x: 178, y: 96 },
   walls: [...ringWalls(STUDY_BOUNDS), ...furnitureWalls(FURNITURE)],
-  furniture: FURNITURE,
+  furniture: [...FURNITURE, ...DRESSING],
   props: [
     // On the desk top, y 48..64, near its front edge: a walk straight up from
     // the hallway door's landing stops against the desk at (178, 81) on the
