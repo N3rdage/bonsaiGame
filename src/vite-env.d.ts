@@ -37,13 +37,21 @@ interface BonsaiTestHook {
   readonly paused: boolean;
   /** The 3D tree viewer, once the scene has created it. */
   readonly viewer?: BonsaiViewerHook;
-  /** Key of the room the world is showing, 'shed', 'garden', 'frontGarden', 'lounge', 'hallway', 'study' or 'greenhouse'; '' on the title. */
+  /** Key of the room the world is showing, 'shed', 'garden', 'frontGarden', 'lounge', 'hallway', 'study', 'bedroom' or 'greenhouse'; '' on the title. */
   readonly room: string;
   /** World only: the 3D world: `on` once Babylon is drawing, its `room` (null while off), the scene's mesh count and the player's feet in plan metres (x east, y south, z up). */
   readonly world3d?: {
     readonly on: boolean;
     readonly room:
-      'shed' | 'garden' | 'frontGarden' | 'lounge' | 'hallway' | 'study' | 'greenhouse' | null;
+      | 'shed'
+      | 'garden'
+      | 'frontGarden'
+      | 'lounge'
+      | 'hallway'
+      | 'study'
+      | 'bedroom'
+      | 'greenhouse'
+      | null;
     readonly meshes: number;
     /** The trees standing in the room (each a pot, a trunk and, in season, foliage meshes), as many as the 2D world draws there; 0 while off. */
     readonly trees: number;
@@ -235,7 +243,7 @@ interface BonsaiTestHook {
   readonly lastSound: string;
   /** World only: the last 16 sound effect keys played after the Sound gate, footsteps left out, oldest first; it lets a test see a sound a later footstep has overwritten in `lastSound`. */
   readonly recentSounds?: readonly string[];
-  /** World only: the ambient loop the world's MusicPlayer is playing after the Music gate ('shed', 'garden', 'house' for the lounge, hallway and study, 'viewer' while the 3D viewer is open), or '' with Music off; absent on the title, which plays no music. Like `lastSound`, it does not prove audio came out. */
+  /** World only: the ambient loop the world's MusicPlayer is playing after the Music gate ('shed', 'garden', 'house' for the lounge, hallway, study and bedroom, 'viewer' while the 3D viewer is open), or '' with Music off; absent on the title, which plays no music. Like `lastSound`, it does not prove audio came out. */
   readonly track?: string;
   /** World only: whether the world's MusicPlayer holds its loops paused (the game paused under the rotate prompt, or the page hidden); absent on the title. */
   readonly musicPaused?: boolean;

@@ -27,7 +27,7 @@ export interface Rect {
 
 /** The rooms the world can show; also the `location` of a tree on that room's floor. */
 export type RoomKey =
-  'shed' | 'garden' | 'frontGarden' | 'lounge' | 'hallway' | 'study' | 'greenhouse';
+  'shed' | 'garden' | 'frontGarden' | 'lounge' | 'hallway' | 'study' | 'bedroom' | 'greenhouse';
 
 /**
  * The wall a door sits in, named for the side of the player it is on: N is

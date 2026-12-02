@@ -49,6 +49,7 @@ import {
   POTTED_PLANT,
   SOFA,
 } from './loungeRoom';
+import { BEDROOM_ROOM } from './bedroomRoom';
 import { STUDY_ROOM } from './studyRoom';
 import { FLOOR_GRID, floorRows, floorSpot } from './treeSprites';
 import {
@@ -212,7 +213,7 @@ describe('shed room', () => {
       true,
       true,
     ]);
-    const house: readonly Room[] = [LOUNGE_ROOM, HALLWAY_ROOM, STUDY_ROOM];
+    const house: readonly Room[] = [LOUNGE_ROOM, HALLWAY_ROOM, STUDY_ROOM, BEDROOM_ROOM];
     for (const room of Object.values(ROOMS).filter((r) => r !== SHED_ROOM)) {
       expect(
         room.furniture.some((f) => f.sorted),
@@ -567,6 +568,7 @@ describe('lounge room', () => {
       ['pedestal_2', 'Pedestal', 'Use Pedestal', 104, 74, 16, 12, 'lounge_side_table'],
       ['door', 'Door', 'Back to Shed', 240, 216, 16, 16, undefined],
       ['door_hallway', 'Door', 'To Hallway', 344, 96, 16, 16, undefined],
+      ['door_bedroom', 'Door', 'To Bedroom', 88, 192, 16, 16, undefined],
     ]);
     // Plan B3 row 3: the bottom wall is the shed's row, so the shed door's square stays at x 240,
     // 4.5 m along the floor.
@@ -1281,6 +1283,7 @@ describe('rooms', () => {
       lounge: LOUNGE_ROOM,
       hallway: HALLWAY_ROOM,
       study: STUDY_ROOM,
+      bedroom: BEDROOM_ROOM,
       greenhouse: GREENHOUSE_ROOM,
     });
     for (const [key, room] of Object.entries(ROOMS)) {
@@ -1295,7 +1298,7 @@ describe('rooms', () => {
     const doors = Object.values(ROOMS).flatMap((from) =>
       from.props.flatMap((d) => (d.target ? [{ from, d, target: d.target }] : [])),
     );
-    expect(doors).toHaveLength(16);
+    expect(doors).toHaveLength(18);
     for (const { from, d, target } of doors) {
       const to = ROOMS[target.room];
       const back = to.props.filter((p) => p.target?.room === from.key);

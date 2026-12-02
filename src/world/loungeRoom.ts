@@ -290,6 +290,21 @@ export const LOUNGE_ROOM: Room = {
       target: { room: 'hallway', door: 'door_lounge' },
       sheet: SHEETS.doorSideE,
     },
+    // Plan B3's lounge W / bedroom E pair: in the west wall's band 4 m from its north end, seen
+    // from the side, to beside the bedroom's door. Its landing (114, 192) is south of the floor
+    // lamp (to y 176), and the walk east along y 192 is open floor.
+    {
+      key: 'door_bedroom',
+      label: 'Door',
+      prompt: 'To Bedroom',
+      x: 88,
+      y: 192,
+      w: 16,
+      h: 16,
+      wall: 'W',
+      target: { room: 'bedroom', door: 'door_lounge' },
+      sheet: SHEETS.doorSideW,
+    },
   ],
   // A warm dark plum-brown behind the ring, a shade redder than the shed's 0x241e18 to suit the carpet.
   floor: 0x2a1c1a,

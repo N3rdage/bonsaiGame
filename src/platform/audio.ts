@@ -38,6 +38,7 @@ const TRACKS: Record<MusicPlace, MusicKey> = {
   lounge: 'house',
   hallway: 'house',
   study: 'house',
+  bedroom: 'house',
   greenhouse: 'garden',
   viewer: 'viewer',
 };

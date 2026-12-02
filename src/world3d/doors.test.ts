@@ -26,11 +26,13 @@ const DOORS: readonly (readonly [keyof typeof ROOMS, string, number, boolean])[]
   ['frontGarden', 'gate', 1, false],
   ['lounge', 'door', 1, false],
   ['lounge', 'door_hallway', 1, false],
+  ['lounge', 'door_bedroom', 1, false],
   ['hallway', 'door_lounge', 1, false],
   ['hallway', 'door_front', 1, false],
   ['hallway', 'door_study', 1, false],
   ['study', 'door_hallway', 1, false],
   ['study', 'door_garden', 1.5, true],
+  ['bedroom', 'door_lounge', 1, false],
   ['greenhouse', 'door_garden', 1, true],
 ];
 

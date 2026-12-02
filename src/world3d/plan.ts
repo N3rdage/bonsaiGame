@@ -104,6 +104,7 @@ const SURFACES: Record<RoomKey, { readonly floor: WashKey; readonly wall: WashKe
   lounge: { floor: 'carpet', wall: 'wallpaper' },
   hallway: { floor: 'floor', wall: 'wall' },
   study: { floor: 'parquet', wall: 'studyPaper' },
+  bedroom: { floor: 'carpet', wall: 'wallpaper' },
   greenhouse: { floor: 'stone', wall: 'paint' },
 };
 

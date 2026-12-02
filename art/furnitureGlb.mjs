@@ -30,6 +30,8 @@ const PACKS = {
       'table_low',
       'lamp_standing',
       'rug_rectangle_A',
+      'bed_double_A',
+      'cabinet_small',
     ],
   },
   restaurant: {

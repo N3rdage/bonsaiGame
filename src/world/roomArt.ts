@@ -152,6 +152,16 @@ export const ROOM_STYLES: Record<RoomKey, RoomStyle> = {
     window: { sheet: SHEETS.studyWindow, top: 44 },
     inset: true,
   },
+  // The bedroom (3D only) is dressed as the lounge is: its carpet, face, caps and window.
+  bedroom: {
+    floor: SHEETS.floorLounge,
+    wallRow: SHEETS.loungeCap,
+    wallColumn: SHEETS.loungeCapV,
+    face: { sheet: SHEETS.wallLounge, height: BACK_WALL_FACE, cap: WALL_CAP },
+    wallHeight: FULL_HEIGHT,
+    window: { sheet: SHEETS.loungeWindow, top: 44 },
+    inset: true,
+  },
   // The greenhouse in Inked, drawn as the house rooms are: its paved floor, its back wall's face
   // the glass house seen from inside, and its side and south walls the garden's white frame rails
   // as caps. No window: the face is glass.
