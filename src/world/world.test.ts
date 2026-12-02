@@ -108,6 +108,7 @@ describe('shed room', () => {
       { x: 80, y: 208, w: 320, h: 16 },
       { x: 80, y: 48, w: 16, h: 176 },
       { x: 384, y: 48, w: 16, h: 176 },
+      { x: 96, y: 144, w: 12, h: 48 },
     ]);
     expect(hitsWall(SHED_ROOM, 95.9, 135)).toBe(true);
     expect(hitsWall(SHED_ROOM, 96, 135)).toBe(false);
@@ -147,40 +148,70 @@ describe('shed room', () => {
     expect(door(SHED_ROOM).y - y).toBeGreaterThan(INTERACT_RANGE);
   });
 
-  it("stands Draw_0's five decor pieces on their prototype foot points, halved, at their Inked frames' sizes, none of them solid", () => {
+  it("stands the shed's decor on foot points, at their Inked frames' sizes, only the storage unit solid", () => {
     expect(SHED_ROOM.furniture.map(({ sheet, x, y, w, h }) => [sheet.key, x, y, w, h])).toEqual([
-      // Feet at prototype (560, 144), (732, 136), (752, 256), (748, 416) and (216, 416), halved:
-      // (280, 72), (366, 68), (376, 128), (374, 208), (108, 208). The Inked frames: the shelf
-      // 24 x 20, the tool rack 32 x 36, the watering can 16 x 12, the pot stack 12 x 20, the sack 16 x 20.
+      // Draw_0's shelf, tool rack and watering can stand on prototype (560, 144), (732, 136) and
+      // (752, 256), halved: (280, 72), (366, 68), (376, 128). The hose reel, bucket, lawnmower and
+      // wheelbarrow are new content on (310, 76), (378, 152), (126, 208) and (356, 208). The Inked
+      // frames: the shelf 24 x 20, the tool rack 32 x 36, the reel 20 x 28, the can 16 x 12, the
+      // bucket 12 x 20, the storage unit 12 x 48, the mower 28 x 36 and the barrow 40 x 28.
       ['spr_shelf', 268, 52, 24, 20],
       ['spr_tools', 350, 32, 32, 36],
+      ['spr_hose_reel', 300, 48, 20, 28],
       ['spr_watering_can', 368, 116, 16, 12],
-      ['spr_pot_stack', 368, 188, 12, 20],
-      ['spr_sack', 100, 188, 16, 20],
+      ['spr_bucket', 372, 132, 12, 20],
+      ['spr_storage', 96, 144, 12, 48],
+      ['spr_lawnmower', 112, 172, 28, 36],
+      ['spr_wheelbarrow', 336, 180, 40, 28],
     ]);
-    // Each rect's bottom-centre is its prototype foot point, halved.
+    // Each decor rect's bottom-centre is its foot point, halved.
     expect(SHED_ROOM.furniture.map(({ x, y, w, h }) => [x + w / 2, y + h])).toEqual([
       [fromPrototype(560), fromPrototype(144)],
       [fromPrototype(732), fromPrototype(136)],
+      [fromPrototype(620), fromPrototype(152)],
       [fromPrototype(752), fromPrototype(256)],
-      [fromPrototype(748), fromPrototype(416)],
-      [fromPrototype(216), fromPrototype(416)],
+      [fromPrototype(756), fromPrototype(304)],
+      [fromPrototype(204), fromPrototype(384)],
+      [fromPrototype(252), fromPrototype(416)],
+      [fromPrototype(712), fromPrototype(416)],
     ]);
     for (const f of SHED_ROOM.furniture) {
       expect([f.w, f.h]).toEqual([f.sheet.frameWidth / 4, f.sheet.frameHeight / 4]);
     }
-    expect(SHED_ROOM.furniture.every((f) => !f.solid)).toBe(true);
+    // The storage unit's rect is its footprint, so only it is solid and it blocks only where it stands.
+    expect(SHED_ROOM.furniture.map((f) => f.solid)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+    ]);
     // Each stands its real height (art/inked/shed.mjs) at 21.33 px/m on the rest of its frame.
     expect(SHED_ROOM.furniture.map((f) => [f.stands?.height, f.stands?.foot])).toEqual([
       [12, 8],
       [32, 4],
+      [16, 12],
       [6, 6],
-      [12, 8],
-      [12, 8],
+      [8, 12],
+      [30, undefined],
+      [20, 16],
+      [12, 16],
     ]);
     // The floor clutter sorts against the player; the wall-mounted shelf is baked. Of the other
     // rooms only the house rooms sort theirs, the pieces that stand up off the floor.
-    expect(SHED_ROOM.furniture.map((f) => f.sorted)).toEqual([false, true, true, true, true]);
+    expect(SHED_ROOM.furniture.map((f) => f.sorted)).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
     const house: readonly Room[] = [LOUNGE_ROOM, HALLWAY_ROOM, STUDY_ROOM];
     for (const room of Object.values(ROOMS).filter((r) => r !== SHED_ROOM)) {
       expect(
@@ -188,9 +219,12 @@ describe('shed room', () => {
         room.key,
       ).toBe(house.includes(room));
     }
-    // Draw-only, so the walls are still just the ring.
-    expect(furnitureWalls(SHED_ROOM.furniture)).toEqual([]);
-    expect(SHED_ROOM.walls).toEqual(ringWalls(SHED_ROOM.bounds));
+    // Only the storage unit is a wall, past the ring.
+    expect(furnitureWalls(SHED_ROOM.furniture)).toEqual([{ x: 96, y: 144, w: 12, h: 48 }]);
+    expect(SHED_ROOM.walls).toEqual([
+      ...ringWalls(SHED_ROOM.bounds),
+      { x: 96, y: 144, w: 12, h: 48 },
+    ]);
   });
 
   it("sets Draw_73's window, 56 px centred on prototype x 560, as two house panes centred on 280", () => {

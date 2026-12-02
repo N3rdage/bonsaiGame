@@ -59,7 +59,7 @@ interface BonsaiTestHook {
           readonly ok: boolean;
         }
       | undefined;
-    /** The room's furniture drawn with thin instances: each model kind ('pedestal', 'floor_shelf', 'shelf', 'tools', 'watering_can', 'pot_stack', 'sack') and how many pieces of it stand; a kind with none is absent, and the record is empty while off. */
+    /** The room's furniture drawn with thin instances: each model kind ('pedestal', 'floor_shelf', 'shelf', 'tools', 'watering_can', 'storage', 'lawnmower') and how many pieces of it stand; a kind with none is absent, and the record is empty while off. */
     readonly instances: Readonly<Record<string, number>>;
     /** The furniture kinds drawn from a pack model ('side_table', 'desk', 'low_bookcase') whose file has loaded, sorted; a kind not yet loaded is drawn as a plain box. */
     readonly packed: readonly string[];

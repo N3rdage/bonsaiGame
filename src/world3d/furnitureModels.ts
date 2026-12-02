@@ -26,8 +26,11 @@ export type FurnitureKind =
   | 'shelf'
   | 'tools'
   | 'watering_can'
-  | 'pot_stack'
-  | 'sack'
+  | 'storage'
+  | 'lawnmower'
+  | 'wheelbarrow'
+  | 'hose_reel'
+  | 'bucket'
   | 'workbench'
   | 'planting_table'
   | 'bicycle'
@@ -80,8 +83,11 @@ export const MODELLED_SHEETS: Readonly<Record<string, FurnitureKind>> = {
   spr_shelf: 'shelf',
   spr_tools: 'tools',
   spr_watering_can: 'watering_can',
-  spr_pot_stack: 'pot_stack',
-  spr_sack: 'sack',
+  spr_storage: 'storage',
+  spr_lawnmower: 'lawnmower',
+  spr_wheelbarrow: 'wheelbarrow',
+  spr_hose_reel: 'hose_reel',
+  spr_bucket: 'bucket',
   spr_sofa: 'sofa',
   spr_armchair: 'armchair',
   spr_coffee_table: 'coffee_table',
@@ -117,6 +123,18 @@ function block(
     z1: z + h,
     radius: Math.min(ROUNDING, Math.min(w, d, h) / 3),
   };
+}
+
+/**
+ * A thin plank, pole or bar of a garden piece: a sharp box (24 vertices, where a rounded one is
+ * up to 216), for parts too slim to show a rounded edge.
+ */
+function slat(
+  object: ObjectKey,
+  [w, d, h]: readonly [number, number, number],
+  [x, y, z]: readonly [number, number, number] = [0, 0, 0],
+): FurniturePart {
+  return { object, x0: x - w / 2, x1: x + w / 2, y0: y - d / 2, y1: y + d / 2, z0: z, z1: z + h };
 }
 
 /** A cylinder, or a cone narrowing to `taper` of its base at the top, `diameter` wide and `h` tall, its axis over (`x`, `y`) and its bottom at `z`. */
@@ -176,7 +194,8 @@ const SHELF_SIZE = { w: 0.75, d: 0.25, h: 0.5625 } as const;
 
 /**
  * The tool rack: 1 m wide and 0.125 m deep, 1.5 m tall (32 px), a board on the wall with pegs, a
- * spade and a rake hung on it by the head, and a hand fork, a trowel and a pair of shears.
+ * spade and a rake standing on their heads against it, and a hand fork, a trowel and a pair of
+ * shears hung on the pegs.
  */
 const TOOLS_SIZE = { w: 1, d: 0.125, h: 1.5 } as const;
 const RACK_BOARD = { z: 0.7, h: 0.6, d: 0.03 } as const;
@@ -186,11 +205,27 @@ const RACK_TOOL_Y = 0.03;
 /** The watering can: 0.5 m wide and 0.1875 m deep, 0.28125 m tall (6 px), a body, a spout and a handle. */
 const CAN_SIZE = { w: 0.5, d: 0.1875, h: 0.28125 } as const;
 
-/** The stack of pots: 0.375 m wide and 0.25 m deep, 0.5625 m tall (12 px), three, each smaller than the last. */
-const POTS_SIZE = { w: 0.375, d: 0.25, h: 0.5625 } as const;
+/**
+ * The storage unit: 0.375 m deep and 1.5 m long, 1.40625 m tall (30 px), open shelves on a back
+ * panel with bags on the lowest, stacks of pots on the next and small pots and a bag on the third.
+ * It stands on the west wall, so its back is the west (-x) edge and its front faces east.
+ */
+const STORAGE_SIZE = { w: 0.375, d: 1.5, h: 1.40625 } as const;
+const STORAGE_BACK = 0.03;
+/** The bottom of each of the unit's three shelves above its floor; its top plank closes the frame. */
+const STORAGE_SHELVES = { low: 0.1, mid: 0.5, high: 0.9 } as const;
 
-/** The sack: 0.5 m wide and 0.25 m deep, 0.5625 m tall (12 px), a body and a tied neck. */
-const SACK_SIZE = { w: 0.5, d: 0.25, h: 0.5625 } as const;
+/** The lawnmower: 0.875 m long, 0.5 m across and 0.9375 m tall (28 x 16 px, 20 tall), its handle at the west end. */
+const MOWER_SIZE = { w: 0.875, d: 0.5, h: 0.9375 } as const;
+
+/** The wheelbarrow: 1.25 m long, 0.5 m across and 0.5625 m tall (40 x 16 px, 12 tall), its wheel at the east end and its handles at the west. */
+const BARROW_SIZE = { w: 1.25, d: 0.5, h: 0.5625 } as const;
+
+/** The hose reel: 0.625 m wide, 0.375 m deep and 0.75 m tall (20 x 12 px, 16 tall), a coiled hose on a frame, facing south. */
+const REEL_SIZE = { w: 0.625, d: 0.375, h: 0.75 } as const;
+
+/** The bucket: 0.375 m across and tall (12 px, 8 tall). */
+const BUCKET_SIZE = { w: 0.375, d: 0.375, h: 0.375 } as const;
 
 /**
  * How tall the shed's two tables stand, metres. A feel number (backlog #506, #516), not the scale
@@ -357,6 +392,31 @@ function legs(w: number, d: number, h: number): FurniturePart[] {
   ];
 }
 
+/** The storage unit's frame and what it holds: the back panel, two ends, the shelves and the top, then bags, stacks of pots and small pots. */
+function storageParts(): FurniturePart[] {
+  const { w, d, h } = STORAGE_SIZE;
+  const low = STORAGE_SHELVES.low + PLANK;
+  const mid = STORAGE_SHELVES.mid + PLANK;
+  const high = STORAGE_SHELVES.high + PLANK;
+  const row = [-0.45, 0, 0.45] as const;
+  return [
+    slat('woodDark', [STORAGE_BACK, d, h], [-(w - STORAGE_BACK) / 2, 0, 0]),
+    ...[-1, 1].map((side) => slat('wood', [w, PLANK, h], [0, (side * (d - PLANK)) / 2, 0])),
+    ...[...Object.values(STORAGE_SHELVES), h - PLANK].map((z) =>
+      slat('wood', [w, d - 2 * PLANK, PLANK], [0, 0, z]),
+    ),
+    block('wicker', [0.22, 0.38, 0.3], [-0.04, -0.5, low]),
+    block('cream', [0.22, 0.36, 0.26], [-0.04, 0, low]),
+    block('wicker', [0.22, 0.38, 0.3], [-0.04, 0.5, low]),
+    ...row.flatMap((y) => [
+      column('terracotta', [0.22, 0.15], [0.02, y, mid]),
+      column('terracotta', [0.18, 0.15], [0.02, y, mid + 0.15]),
+    ]),
+    ...[-0.6, -0.4, -0.2, 0].map((y) => column('terracotta', [0.14, 0.1], [0.02, y, high])),
+    block('wicker', [0.22, 0.38, 0.3], [-0.04, 0.5, high]),
+  ];
+}
+
 /**
  * The hallway's console table: 0.5 m wide, 0.375 m deep and 0.75 m tall (16 x 12 px, the
  * sprite's 16 px height): a wooden top on four thin legs, with a dark drawer front under the
@@ -459,13 +519,13 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
       ),
       rackPeg(-0.265, 0.3, 1),
       rackPeg(0.265, 0.4, 1.1),
-      // The spade: a pole with a grip across its top and a blade at the foot.
+      // The spade: a pole with a grip across its top and a blade at the foot, on the floor.
       block('wood', [0.035, 0.03, 1.3], [-0.36, RACK_TOOL_Y, 0.2]),
       block('wood', [0.14, 0.03, 0.035], [-0.36, RACK_TOOL_Y, 1.465]),
       block('soot', [0.15, 0.02, 0.24], [-0.36, RACK_TOOL_Y, 0]),
-      // The rake: a pole and a toothed bar across its foot.
-      block('wood', [0.03, 0.03, 1.2], [-0.17, RACK_TOOL_Y, 0.25]),
-      block('soot', [0.26, 0.03, 0.1], [-0.17, RACK_TOOL_Y, 0.15]),
+      // The rake: a pole and a toothed bar across its foot, on the floor.
+      block('wood', [0.03, 0.03, 1.2], [-0.17, RACK_TOOL_Y, 0.1]),
+      block('soot', [0.26, 0.03, 0.1], [-0.17, RACK_TOOL_Y, 0]),
       // The hand fork: a handle, a neck and a head with its tines.
       block('wood', [0.03, 0.03, 0.18], [0.1, RACK_TOOL_Y, 0.98]),
       block('soot', [0.015, 0.02, 0.1], [0.1, RACK_TOOL_Y, 0.88]),
@@ -488,19 +548,49 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
       block('glaze', [0.04, 0.05, CAN_SIZE.h - 0.2], [-0.05, 0, 0.2]),
     ],
   },
-  pot_stack: {
-    size: POTS_SIZE,
+  storage: { size: STORAGE_SIZE, parts: storageParts() },
+  lawnmower: {
+    size: MOWER_SIZE,
     parts: [
-      block('terracotta', [POTS_SIZE.w, POTS_SIZE.d, 0.19]),
-      block('terracotta', [0.32, 0.22, 0.19], [0, 0, 0.19]),
-      block('terracotta', [0.26, 0.18, POTS_SIZE.h - 0.38], [0, 0, 0.38]),
+      block('terracotta', [0.46, 0.42, 0.1], [0.19, 0, 0.08]),
+      block('soot', [0.28, 0.3, 0.12], [0.19, 0, 0.18]),
+      block('leaf', [0.2, 0.3, 0.2], [-0.17, 0, 0.12]),
+      ...[-0.04, 0.32].flatMap((x) =>
+        [-0.23, 0.23].map((y) => slat('ink', [0.12, 0.04, 0.12], [x, y, 0])),
+      ),
+      ...[-0.17, 0.17].map((y) => slat('ink', [0.03, 0.03, 0.8375], [-0.4, y, 0.1])),
+      slat('ink', [0.04, 0.4, 0.03], [-0.4, 0, MOWER_SIZE.h - 0.03]),
     ],
   },
-  sack: {
-    size: SACK_SIZE,
+  wheelbarrow: {
+    size: BARROW_SIZE,
     parts: [
-      block('wicker', [SACK_SIZE.w, SACK_SIZE.d, 0.4]),
-      block('wicker', [0.26, 0.16, SACK_SIZE.h - 0.4], [0, 0, 0.4]),
+      block('leafDark', [0.62, 0.44, 0.2], [0, 0, 0.27]),
+      slat('soil', [0.54, 0.36, 0.03], [0, 0, 0.46]),
+      ...[-0.23, 0.23].flatMap((y) => [
+        slat('wood', [0.69, 0.04, 0.04], [-0.28, y, BARROW_SIZE.h - 0.04]),
+        slat('woodDark', [0.04, 0.04, 0.35], [-0.34, y, 0.17]),
+        slat('ink', [0.04, 0.04, 0.17], [-0.5, y, 0]),
+      ]),
+      { object: 'ink', shape: 'ball', x0: 0.27, x1: 0.61, y0: -0.04, y1: 0.04, z0: 0, z1: 0.34 },
+      slat('ink', [0.14, 0.12, 0.03], [0.44, 0, 0.34]),
+    ],
+  },
+  hose_reel: {
+    size: REEL_SIZE,
+    parts: [
+      slat('ink', [0.6, 0.3, 0.04]),
+      ...[-0.2875, 0.2875].map((x) => slat('ink', [0.025, 0.04, 0.5], [x, 0, 0.04])),
+      { object: 'leaf', shape: 'ball', x0: -0.3, x1: 0.3, y0: -0.07, y1: 0.07, z0: 0.15, z1: 0.75 },
+      ball('brass', 0.1, [0, 0.07, 0.4]),
+    ],
+  },
+  bucket: {
+    size: BUCKET_SIZE,
+    parts: [
+      column('stone', [0.33, 0.3], [0, 0, 0]),
+      column('stone', [0.36, 0.03], [0, 0, 0.27]),
+      slat('ink', [0.37, 0.02, 0.02], [0, 0, BUCKET_SIZE.h - 0.02]),
     ],
   },
   workbench: {

@@ -257,6 +257,34 @@ function decor(sheet: Sheet, px: number, py: number, sorted: boolean, height: nu
   };
 }
 
+const SHED_FURNITURE: readonly Furniture[] = [
+  // Each against a wall or in a corner, the middle of the floor left open: the 0.6 m shelf on
+  // the back wall under the window, the 1.5 m tool rack in its north-east corner, the hose reel
+  // beside them, the 0.3 m can and the bucket on the east wall, the storage unit on the west
+  // wall, and the lawnmower and the wheelbarrow along the south wall either side of the door.
+  decor(SHEETS.shelf, 560, 144, false, 12),
+  decor(SHEETS.tools, 732, 136, true, 32),
+  decor(SHEETS.hoseReel, 620, 152, true, 16),
+  decor(SHEETS.wateringCan, 752, 256, true, 6),
+  decor(SHEETS.bucket, 756, 304, true, 8),
+  // Pots and bags on open shelves, 0.375 m deep and 1.5 m long along the west wall. The only
+  // solid decor: its rect is its footprint, not a frame with a top face above it, so the body
+  // stops where the shelves are drawn. The lawnmower and the wheelbarrow are `decor` frames with
+  // their top faces, which a solid rect would wall off to three times their floor.
+  {
+    sheet: SHEETS.storage,
+    x: 96,
+    y: 144,
+    w: 12,
+    h: 48,
+    solid: true,
+    stands: { height: 30 },
+    sorted: true,
+  },
+  decor(SHEETS.lawnmower, 252, 416, true, 20),
+  decor(SHEETS.wheelbarrow, 712, 416, true, 12),
+];
+
 export const SHED_ROOM: Room = {
   key: 'shed',
   width: WIDTH,
@@ -269,18 +297,9 @@ export const SHED_ROOM: Room = {
   edgeMargin: fromPrototype(8),
   playerStart: { x: fromPrototype(480), y: fromPrototype(270) },
   // Other_4: solid all round; the door is drawn on the bottom wall, not cut into it.
-  walls: ringWalls(SHED_BOUNDS),
-  // The workshop's working furniture is its props; this is Draw_0's clutter.
-  furniture: [
-    // Each against a wall or in a corner, the middle of the floor left open: the 0.6 m shelf on
-    // the back wall under the window, the 1.5 m tool rack in its north-east corner, the 0.3 m can
-    // on the east wall, the 0.6 m pots in the south-east corner and the sack in the south-west.
-    decor(SHEETS.shelf, 560, 144, false, 12),
-    decor(SHEETS.tools, 732, 136, true, 32),
-    decor(SHEETS.wateringCan, 752, 256, true, 6),
-    decor(SHEETS.potStack, 748, 416, true, 12),
-    decor(SHEETS.sack, 216, 416, true, 12),
-  ],
+  walls: [...ringWalls(SHED_BOUNDS), ...furnitureWalls(SHED_FURNITURE)],
+  // The workshop's working furniture is its props; this is Draw_0's clutter and the storage and tools.
+  furniture: SHED_FURNITURE,
   props: [
     // The two benches stand against the back wall from the north-west corner: 1.75 m and 1.5 m
     // long, 0.625 m deep.
