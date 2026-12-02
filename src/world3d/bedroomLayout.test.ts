@@ -26,9 +26,9 @@ function rowFrom(room: Room, key: string, x: number): Rect {
 describe("the bedroom's layout", () => {
   const floor = insideWalls(BEDROOM_ROOM);
 
-  it('is 3.5 x 4.5 m of floor with one window in the top wall and one door, in the east wall', () => {
+  it('is 3.5 x 4.5 m of floor with one window in the west wall and one door, in the east wall', () => {
     expect([floor.w / 32, floor.h / 32]).toEqual([3.5, 4.5]);
-    expect(BEDROOM_ROOM.windows).toHaveLength(1);
+    expect(BEDROOM_ROOM.windows).toEqual([{ wall: 'W', x: 144, w: 32 }]);
     const doors = BEDROOM_ROOM.props.filter((p) => p.wall !== undefined);
     expect(doors.map((d) => [d.key, d.wall])).toEqual([['door_lounge', 'E']]);
   });

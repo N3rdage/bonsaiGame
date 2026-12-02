@@ -599,23 +599,28 @@ export function roomPlan3d(room: Room): RoomPlan3d {
     open(host.index, host.rect, 'door', prop.key, cut, isGlazedDoor(prop));
   }
 
-  const topWall = walls.find(
-    ({ rect }) => isBand(rect) && rect.w >= rect.h && near(rect.y, bounds.y),
-  );
-  if (topWall !== undefined) {
-    const f = footprint(topWall.rect);
-    room.windows.forEach((window, n) => {
-      const name = `window.${String(n)}`;
-      const cut: Cut = {
-        a0: Math.max(metres(window.x), f.x0),
-        a1: Math.min(metres(window.x + window.w), f.x1),
-        z0: WINDOW_SILL,
-        z1: WINDOW_HEAD,
-        key: name,
-      };
-      open(topWall.index, topWall.rect, 'window', name, cut);
+  room.windows.forEach((window, n) => {
+    const side = window.wall ?? 'N';
+    const host = walls.find(({ rect }) => {
+      if (!isBand(rect)) return false;
+      if (side === 'N') return rect.w >= rect.h && near(rect.y, bounds.y);
+      if (side === 'S') return rect.w >= rect.h && near(rect.y + rect.h, bounds.y + bounds.h);
+      if (side === 'W') return rect.h > rect.w && near(rect.x, bounds.x);
+      return rect.h > rect.w && near(rect.x + rect.w, bounds.x + bounds.w);
     });
-  }
+    if (host === undefined) return;
+    const alongX = side === 'N' || side === 'S';
+    const f = footprint(host.rect);
+    const name = `window.${String(n)}`;
+    const cut: Cut = {
+      a0: Math.max(metres(window.x), alongX ? f.x0 : f.y0),
+      a1: Math.min(metres(window.x + window.w), alongX ? f.x1 : f.y1),
+      z0: WINDOW_SILL,
+      z1: WINDOW_HEAD,
+      key: name,
+    };
+    open(host.index, host.rect, 'window', name, cut);
+  });
 
   const wallBoxes = walls.flatMap(({ rect, index }) => {
     const height = wallHeightOf(room, rect);

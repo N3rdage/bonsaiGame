@@ -2,7 +2,7 @@
  * The bedroom, as pure data and 3D only: new content, plan B3's garage converted in its front
  * half, 3.5 x 4.5 m (docs/site-plan/README.md), a private room west of the lounge. The study's
  * conventions: an inset ring of solid walls on the shed's canvas round a 7 x 9 tile floor, one
- * window in its top wall over the bed's head, and a side door in its east wall back to the
+ * window in its west wall, and a side door in its east wall back to the
  * lounge. A double bed with its head on the top wall and its long east side open, a bedside
  * table, a floor lamp and a chest of drawers stand against the walls, the foot of the bed open.
  */
@@ -80,8 +80,9 @@ export const BEDROOM_ROOM: Room = {
   width: fromPrototype(960),
   height: fromPrototype(540),
   bounds: BEDROOM_BOUNDS,
-  // Over the bed's head.
-  windows: [{ x: 168, w: 32 }],
+  // In the west wall, 1 m wide at y 144..176, clear of the bed and the chest of drawers; the top
+  // wall is, outside, the garage face with its closed roller door.
+  windows: [{ wall: 'W', x: 144, w: 32 }],
   edgeMargin: SHED_ROOM.edgeMargin,
   // Where the lounge's bedroom door lands, 26 px left of this room's door.
   playerStart: { x: 254, y: 192 },

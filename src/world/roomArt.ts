@@ -320,5 +320,8 @@ export function windowRuns(room: Room): WallRun[] {
   const { sheet, top } = style;
   const y = room.bounds.y + TILE - top;
   const h = sheet.frameHeight / sheetPxPerLogical(sheet);
-  return room.windows.map(({ x, w }) => ({ sheet, x, y, w, h }));
+  // The face layer is the back (top) wall's face only: a window in another wall has no face here.
+  return room.windows
+    .filter(({ wall }) => (wall ?? 'N') === 'N')
+    .map(({ x, w }) => ({ sheet, x, y, w, h }));
 }
