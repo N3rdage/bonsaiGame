@@ -35,6 +35,7 @@ import {
   walkToColumn,
   walkToRow,
 } from './drive';
+import { WATER_POUR } from '../src/sim/growth';
 import { explore, exploreSeed } from './explore';
 import {
   bedroomToLounge,
@@ -98,6 +99,22 @@ async function stuck(page: Page, expected: string): Promise<Error> {
   const h = await hook(page);
   return new Error(
     `Expected ${expected}; the game shows room '${h.room}', panel '${h.panel}', toast '${h.toast}'.`,
+  );
+}
+
+/**
+ * After a sleep: waits until the player is awake in the bedroom, the wake's
+ * fade over (the hook's `fade` back to null) and no panel open, so the HUD's
+ * buttons are shown and a tap on Menu lands.
+ */
+async function untilAwake(page: Page): Promise<void> {
+  await until(
+    page,
+    'awake in the bedroom with the menu closed',
+    () =>
+      window.__bonsai?.panel === '' &&
+      window.__bonsai.room === 'bedroom' &&
+      (window.__bonsai.fade ?? null) === null,
   );
 }
 
@@ -178,11 +195,13 @@ test.describe('the playthrough', () => {
     await test.step("water Granny's juniper and skip a week in its inspector", async () => {
       await walkTo(page, 160, 'left', 'tree:0');
       await openInspector(page);
+      const poured = Math.min(((await hook(page)).inspected?.waterLevel ?? NaN) + WATER_POUR, 100);
       await inspectorAction(page, 'water');
       await until(
         page,
-        'the tree watered to 100',
-        () => window.__bonsai?.inspected?.waterLevel === 100,
+        `the tree watered by one pour, to ${String(poured)}`,
+        (level) => window.__bonsai?.inspected?.waterLevel === level,
+        poured,
       );
       const young = (await hook(page)).inspected;
       await inspectorAction(page, 'skip');
@@ -341,16 +360,8 @@ test.describe('the playthrough', () => {
     await test.step("sleep a night: the mantel's display pays", async () => {
       const before = await hook(page);
       await sleepOneNight(page);
-      await until(
-        page,
-        'the next day, awake in the bedroom, with the menu closed',
-        (d) =>
-          window.__bonsai?.day === d + 1 &&
-          window.__bonsai.panel === '' &&
-          window.__bonsai.room === 'bedroom' &&
-          (window.__bonsai.fade ?? null) === null,
-        before.day,
-      );
+      await until(page, 'the next day', (d) => window.__bonsai?.day === d + 1, before.day);
+      await untilAwake(page);
       const h = await hook(page);
       expect(h.money - before.money, 'the mantel pays $7 a night, the same every game').toBe(7);
     });
@@ -364,14 +375,7 @@ test.describe('the playthrough', () => {
         await openMenu(page);
         await tapControl(page, 'menu-sleep-week');
         await until(page, 'a week slept', (d) => window.__bonsai?.day !== d, day);
-        await until(
-          page,
-          'awake in the bedroom with the menu closed',
-          () =>
-            window.__bonsai?.panel === '' &&
-            window.__bonsai.room === 'bedroom' &&
-            (window.__bonsai.fade ?? null) === null,
-        );
+        await untilAwake(page);
         h = await hook(page);
       }
       expect(h.season, 'a different season').not.toBe(start.season);
@@ -420,14 +424,7 @@ test.describe('the playthrough', () => {
         await openMenu(page);
         await tapControl(page, 'menu-sleep-week');
         await until(page, 'a week slept', (d) => window.__bonsai?.day !== d, day);
-        await until(
-          page,
-          'awake in the bedroom with the menu closed',
-          () =>
-            window.__bonsai?.panel === '' &&
-            window.__bonsai.room === 'bedroom' &&
-            (window.__bonsai.fade ?? null) === null,
-        );
+        await untilAwake(page);
         h = await hook(page);
       }
       expect(h.season, 'slept on into winter').toBe('winter');
