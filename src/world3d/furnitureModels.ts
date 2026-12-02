@@ -38,6 +38,9 @@ export type FurnitureKind =
   | 'potted_plant'
   | 'fireplace'
   | 'hall_table'
+  | 'coat_rack'
+  | 'boot_tray'
+  | 'umbrella_stand'
   | PackKind;
 
 /** A box of a model: its corners relative to the middle of the footprint at the floor, and its wash. */
@@ -105,6 +108,9 @@ export const MODELLED_SHEETS: Readonly<Record<string, FurnitureKind>> = {
   spr_counter_v: 'counter_v',
   spr_runner: 'runner_rug',
   spr_hall_table: 'hall_table',
+  spr_coat_rack: 'coat_rack',
+  spr_boot_tray: 'boot_tray',
+  spr_umbrella_stand: 'umbrella_stand',
 };
 
 /** The most a furniture box's edges are rounded: a few cm on a big slab; a thin plank or pole rounds to a third of its thickness. */
@@ -421,20 +427,23 @@ function storageParts(): FurniturePart[] {
 }
 
 /**
- * The hallway's console table: 0.5 m wide, 0.375 m deep and 0.75 m tall (16 x 12 px, the
- * sprite's 16 px height): a wooden top on four thin legs, with a dark drawer front under the
- * top and a brass knob on it, both on the south face, the way the room faces.
+ * The hallway's console table: 0.5 m wide and 0.375 m deep (16 x 12 px), its top 0.75 m high
+ * (the sprite's 16 px height): a wooden top on four thin legs, with a dark drawer front under
+ * the top and a brass knob on it, both on the south face, the way the room faces. A small
+ * bonsai in a glazed pot stands on the top, so the piece is drawn 1.09 m tall.
  */
-const HALL_TABLE_SIZE = { w: 0.5, d: 0.375, h: 0.75 } as const;
+const HALL_TABLE_TOP = 0.75;
+export const HALL_TABLE_DRAWN_HEIGHT = 1.09;
+const HALL_TABLE_SIZE = { w: 0.5, d: 0.375, h: HALL_TABLE_DRAWN_HEIGHT } as const;
 const HALL_TOP = 0.04;
 const HALL_LEG = 0.04;
 const HALL_DRAWER = 0.1;
 
-/** The console's four legs, its drawer front, its top and the drawer's knob. */
+/** The console's four legs, its drawer front, its top, the drawer's knob, and the bonsai on the top. */
 function hallTableParts(): FurniturePart[] {
-  const { w, d, h } = HALL_TABLE_SIZE;
+  const { w, d } = HALL_TABLE_SIZE;
   const [x, y] = [(w - HALL_LEG) / 2 - 0.01, (d - HALL_LEG) / 2 - 0.01];
-  const under = h - HALL_TOP;
+  const under = HALL_TABLE_TOP - HALL_TOP;
   const drawer = under - HALL_DRAWER;
   return [
     block('wood', [HALL_LEG, HALL_LEG, under], [-x, -y, 0]),
@@ -444,6 +453,28 @@ function hallTableParts(): FurniturePart[] {
     block('woodDark', [w - 2 * HALL_LEG, d - 0.04, HALL_DRAWER], [0, 0, drawer]),
     block('wood', [w, d, HALL_TOP], [0, 0, under]),
     block('brass', [0.04, 0.02, 0.03], [0, d / 2 - 0.03, drawer + 0.035]),
+    column('glaze', [0.16, 0.09], [0, 0, HALL_TABLE_TOP]),
+    column('soil', [0.14, 0.02], [0, 0, HALL_TABLE_TOP + 0.08]),
+    column('bark', [0.025, 0.1], [0, 0, HALL_TABLE_TOP + 0.1]),
+    ball('leafDark', 0.14, [0, 0, HALL_TABLE_TOP + 0.16]),
+    ball('leaf', 0.12, [0.03, 0.01, HALL_TABLE_DRAWN_HEIGHT - 0.12]),
+  ];
+}
+
+/** The coat rack: 0.375 m across, 0.3125 m deep and 1.6875 m tall (12 x 10 px, 36 tall), a pole on a round foot with crossed pegs near the top, a coat on one and a hat on another. */
+const COAT_RACK_SIZE = { w: 0.375, d: 0.3125, h: 1.6875 } as const;
+
+/** The boot tray: 0.5 m by 0.25 m and 0.28125 m tall (16 x 8 px, 6 tall), a low mat holding a pair of boots. */
+const BOOT_TRAY_SIZE = { w: 0.5, d: 0.25, h: 0.28125 } as const;
+
+/** The umbrella stand: 0.3125 m across and 0.5625 m tall (10 px, 12 tall), a glazed pot with two furled umbrellas. */
+const UMBRELLA_STAND_SIZE = { w: 0.3125, d: 0.3125, h: 0.5625 } as const;
+
+/** One boot of the tray's pair: a leg standing on the mat and a toe pointing south, the way the room faces. */
+function boot(x: number): FurniturePart[] {
+  return [
+    column('bark', [0.1, BOOT_TRAY_SIZE.h - 0.03], [x, -0.03, 0.03]),
+    slat('bark', [0.1, 0.09, 0.05], [x, 0.03, 0.03]),
   ];
 }
 
@@ -483,6 +514,36 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
   counter_v: packFallback('counter_v'),
   runner_rug: packFallback('runner_rug'),
   hall_table: { size: HALL_TABLE_SIZE, parts: hallTableParts() },
+  coat_rack: {
+    size: COAT_RACK_SIZE,
+    parts: [
+      column('woodDark', [0.3, 0.04], [0, 0, 0]),
+      column('wood', [0.04, 1.6], [0, 0, 0.04]),
+      ball('brass', 0.05, [0, 0, COAT_RACK_SIZE.h - 0.05]),
+      slat('woodDark', [0.34, 0.03, 0.03], [0, 0, 1.5]),
+      slat('woodDark', [0.03, 0.28, 0.03], [0, 0, 1.56]),
+      // The coat hangs from the west peg, the hat sits on the east one.
+      slat('chair', [0.14, 0.05, 0.72], [-0.1, 0, 0.8]),
+      slat('chairLight', [0.14, 0.05, 0.04], [-0.1, 0, 1.46]),
+      column('ink', [0.2, 0.02], [0.085, 0, 1.53]),
+      column('ink', [0.11, 0.09], [0.085, 0, 1.55]),
+    ],
+  },
+  boot_tray: {
+    size: BOOT_TRAY_SIZE,
+    parts: [slat('soot', [0.5, 0.25, 0.03]), ...boot(-0.13), ...boot(0.13)],
+  },
+  umbrella_stand: {
+    size: UMBRELLA_STAND_SIZE,
+    parts: [
+      column('glaze', [0.3, 0.4], [0, 0, 0]),
+      column('ink', [0.31, 0.03], [0, 0, 0.37]),
+      slat('woodDark', [0.03, 0.03, 0.52], [-0.06, -0.03, 0.0425]),
+      column('cushionB', [0.1, 0.3], [-0.06, -0.03, 0.24], 0.1),
+      slat('woodDark', [0.03, 0.03, 0.4], [0.06, 0.04, 0.04]),
+      column('sofa', [0.1, 0.24], [0.06, 0.04, 0.2], 0.1),
+    ],
+  },
   pedestal: {
     size: PEDESTAL_SIZE,
     parts: [

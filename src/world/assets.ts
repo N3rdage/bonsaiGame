@@ -137,6 +137,9 @@ export const SHEETS = {
   hallwayCapV: inked('spr_hallway_cap_v', 3, 8, 16),
   runner: inked('spr_runner', 1, 60, 24),
   hallTable: inked('spr_hall_table', 1, 16, 28),
+  coatRack: inked('spr_coat_rack', 1, 12, 46),
+  bootTray: inked('spr_boot_tray', 1, 16, 14),
+  umbrellaStand: inked('spr_umbrella_stand', 1, 10, 22),
   // The study: its parquet, face and caps, 3 variants each, and, cut
   // out, its window on the face under a blind, the 0.75 m desk and the 0.6 m low bookcase.
   floorStudy: inked('spr_floor_study', 3, 16),
