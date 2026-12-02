@@ -9,6 +9,7 @@ import { DOOR_SLACK, INTERACT_RANGE, nearestInteractable } from './interactables
 import type { Facing } from './player';
 import { SHED_ROOM, hitsWall, type Rect, type Room, type Wall } from './shedRoom';
 import { STUDY_ROOM } from './studyRoom';
+import { START_ROOM } from '../sim/state';
 
 const INWARD: Record<Wall, Facing> = { N: 'down', S: 'up', E: 'left', W: 'right' };
 
@@ -256,5 +257,11 @@ describe('the lounge', () => {
         }
       }
     }
+  });
+});
+
+describe('the saved room', () => {
+  it('is the shed in a new game and in every save from before version 8', () => {
+    expect(START_ROOM).toBe(SHED_ROOM.key);
   });
 });

@@ -390,7 +390,13 @@ export class WorldScene extends Phaser.Scene {
     this.panel = undefined;
     this.placing = undefined;
     this.ghost = undefined;
-    this.room = SHED_ROOM;
+    // A save made in the bedroom loads there, standing at the wake spot; any
+    // other room loads in the shed, as a new game starts. Other rooms have no
+    // arrival spot but their door landings, and arriving at one would look as
+    // if the player had just walked in; the bedroom has a natural one.
+    const resume = data.state.room === BEDROOM_ROOM.key;
+    this.room = resume ? BEDROOM_ROOM : SHED_ROOM;
+    data.state.room = this.room.key;
     this.arrivedBeside = '';
     this.surrounded = false;
     this.plants.clear();
@@ -400,7 +406,9 @@ export class WorldScene extends Phaser.Scene {
     this.tutorialToggle = undefined;
     this.tutorialExpandedFor = undefined;
     this.seasonTip = undefined;
-    this.player = createPlayer(SHED_ROOM);
+    this.player = resume
+      ? { ...createPlayer(BEDROOM_ROOM), ...WAKE_SPOT }
+      : createPlayer(SHED_ROOM);
     this.world3d = new World3d(this.game.canvas);
     this.plates = new PlateEdges(this);
     this.ui = sceneUi(this);
@@ -1500,6 +1508,7 @@ export class WorldScene extends Phaser.Scene {
     { x, y, facing }: { readonly x: number; readonly y: number; readonly facing: Facing },
   ): void {
     this.room = room;
+    this.ctx.state.room = room.key;
     this.arrivedBeside = beside;
     this.goal = undefined;
     this.music.play(trackFor(this.room.key));
