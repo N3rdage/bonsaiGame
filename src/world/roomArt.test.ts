@@ -452,8 +452,8 @@ describe('walls', () => {
     expect(extent(furnitureRuns(LOUNGE_ROOM).slice(0, 30))).toEqual([336, 128, 432, 208]);
     expect(lounge.slice(0, 30).every(([key]) => key === 'spr_floor_kitchen')).toBe(true);
     expect(lounge[30]).toEqual(['spr_paper', 336, 64, 96, 64]);
-    // The study's desk and bookcase are sorted; the hallway's runner is drawn as a run.
-    expect(furniture(STUDY_ROOM)).toEqual([]);
+    // The study's desk, bookcase and standing dressing are sorted; its rug and the hallway's runner are drawn as runs.
+    expect(furniture(STUDY_ROOM)).toEqual([['spr_study_rug', 240, 104, 52, 36]]);
     expect(furniture(HALLWAY_ROOM)).toEqual([['spr_runner', 200, 184, 60, 24]]);
     for (const room of Object.values(ROOMS)) {
       for (const r of furnitureRuns(room)) {

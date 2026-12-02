@@ -20,6 +20,14 @@ import {
   placedProps,
 } from '../world/placement';
 import { SHED_ROOM, type Room } from '../world/shedRoom';
+import {
+  CATALOGUE_BOX,
+  DESK_CHAIR,
+  READING_LAMP,
+  STUDY_ROOM,
+  STUDY_RUG,
+  WASTE_BASKET,
+} from '../world/studyRoom';
 import { FURNITURE_VERTEX_BUDGET, furniturePieces, furnitureVertices } from './furniture';
 import {
   FURNITURE_MODELS,
@@ -404,5 +412,45 @@ describe("the hallway's console table model", () => {
       expect([piece?.w, piece?.d, piece?.h], kind).toEqual([w, d, h]);
     }
     for (const f of [COAT_RACK, BOOT_TRAY, UMBRELLA_STAND]) expect(f.solid).toBe(false);
+  });
+});
+
+describe("the study's dressing models", () => {
+  it('draws a desk, a bookcase, a rug, a chair, a basket, a lamp and a catalogue box in the study, well inside the budget', () => {
+    expect(modelVertices('desk')).toBe(260);
+    expect(modelVertices('low_bookcase')).toBe(648);
+    expect(modelVertices('study_rug')).toBe(72);
+    expect(modelVertices('desk_chair')).toBe(576);
+    expect(modelVertices('waste_basket')).toBe(86);
+    expect(modelVertices('reading_lamp')).toBe(66);
+    expect(modelVertices('catalogue_box')).toBe(312);
+    expect(furnitureVertices(STUDY_ROOM)).toBe(2020);
+    expect(furnitureVertices(STUDY_ROOM)).toBeLessThanOrEqual(FURNITURE_VERTEX_BUDGET);
+  });
+
+  it('stands the pieces at the heights of their sprites, the rug a flat slab, none solid', () => {
+    const sizes: Record<string, [number, number, number]> = {
+      study_rug: [1.625, 1.125, 0.01],
+      desk_chair: [0.375, 0.375, 0.890625],
+      waste_basket: [0.25, 0.25, 0.328125],
+      reading_lamp: [0.25, 0.25, 1.40625],
+      catalogue_box: [0.4375, 0.3125, 0.234375],
+    };
+    for (const [kind, [w, d, h]] of Object.entries(sizes)) {
+      const [piece] = furniturePieces(STUDY_ROOM).filter((p) => p.kind === kind);
+      expect([piece?.w, piece?.d, piece?.h], kind).toEqual([w, d, h]);
+    }
+    for (const f of [STUDY_RUG, DESK_CHAIR, WASTE_BASKET, READING_LAMP, CATALOGUE_BOX]) {
+      expect(f.solid).toBe(false);
+    }
+  });
+
+  it("colours the decor from names of its own, not the sofa's, the cushions' or the lounge chair's", () => {
+    const lounge = new Set(['sofa', 'sofaLight', 'cushionA', 'cushionB', 'chair', 'chairLight']);
+    for (const kind of ['coat_rack', 'umbrella_stand', 'desk_chair'] as const) {
+      for (const { object } of FURNITURE_MODELS[kind].parts) {
+        expect(lounge.has(object), `${kind}: ${object}`).toBe(false);
+      }
+    }
   });
 });

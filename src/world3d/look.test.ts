@@ -163,6 +163,16 @@ describe('OBJECTS', () => {
       door: 0xe0d2b4,
       doorDark: 0xccbc98,
       coat: 0xa84a3a,
+      coatCloth: 0x5a8a6a,
+      coatClothLight: 0x6e9e7a,
+      umbrellaBlue: 0x4a7a8a,
+      umbrellaRed: 0xb85a48,
+      leather: 0x8a4a38,
+      leatherLight: 0xa05a44,
+      rugWine: 0x8a3a3e,
+      rugCream: 0xe8d8b0,
+      lampShade: 0xf0d89a,
+      cardboard: 0xb89a6a,
     });
   });
 });

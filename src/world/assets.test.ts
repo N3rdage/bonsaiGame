@@ -84,6 +84,11 @@ describe('sprite sheets', () => {
       ['spr_study_window', 128, 96, 1],
       ['spr_desk', 128, 128, 1],
       ['spr_bookshelf', 192, 112, 1],
+      ['spr_study_rug', 208, 144, 1],
+      ['spr_desk_chair', 48, 124, 1],
+      ['spr_reading_lamp', 32, 152, 1],
+      ['spr_waste_basket', 32, 60, 1],
+      ['spr_catalogue_box', 56, 60, 1],
       ['spr_door_glass', 192, 160, 1],
       ['spr_door_side_w', 32, 160, 1],
       ['spr_door_side_e', 32, 160, 1],
@@ -177,6 +182,11 @@ describe('sprite sheets', () => {
       SHEETS.studyWindow,
       SHEETS.desk,
       SHEETS.bookshelf,
+      SHEETS.studyRug,
+      SHEETS.deskChair,
+      SHEETS.readingLamp,
+      SHEETS.wasteBasket,
+      SHEETS.catalogueBox,
       SHEETS.doorGlass,
       SHEETS.doorSideW,
       SHEETS.doorSideE,
@@ -431,6 +441,11 @@ describe('sprite sheets', () => {
         SHEETS.umbrellaStand,
         SHEETS.desk,
         SHEETS.bookshelf,
+        SHEETS.studyRug,
+        SHEETS.deskChair,
+        SHEETS.readingLamp,
+        SHEETS.wasteBasket,
+        SHEETS.catalogueBox,
       ].map(logical),
     ).toEqual([
       // The windows on the face, as the shed's.
@@ -461,6 +476,12 @@ describe('sprite sheets', () => {
       [10, 22],
       [32, 32],
       [48, 28],
+      // The study's flat rug, its 0.89 m chair on 12, 1.41 m lamp on 8, 0.33 m basket on 8 and 0.23 m catalogue box on 10.
+      [52, 36],
+      [12, 31],
+      [8, 38],
+      [8, 15],
+      [14, 15],
     ]);
   });
 
