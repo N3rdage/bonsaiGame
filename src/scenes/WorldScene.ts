@@ -167,9 +167,6 @@ import { seatOf, seatTargets } from '../world3d/seats';
 import { BED_PROP, BEDROOM_ROOM, WAKE_SPOT, bedTargets } from '../world/bedroomRoom';
 import { fadeAlpha, fadeMs, type FadePhase } from './sleepFade';
 import type { Facing } from '../world/player';
-
-/** The plan heading the sleeper wakes facing (east, out into the room): the wake spot's facing as the 3D body turns. */
-const WAKE_HEADING = 0;
 import { TapTracker, routeInput, standingSpot } from '../world3d/tap';
 import { bodyRoom, bodyTargets } from '../world3d/solids';
 import { spotMats, treeStands } from '../world3d/trees';
@@ -187,6 +184,8 @@ import {
   labelStyle,
 } from './textStyle';
 
+/** The plan heading the sleeper wakes facing (east, out into the room): the wake spot's facing as the 3D body turns. */
+const WAKE_HEADING = 0;
 const TOAST_MS = 2000;
 const HUD_DEPTH = 10_000;
 /** Modal panels and their dimmer sit above the HUD, so a press on the HUD under them hits the dimmer. */
