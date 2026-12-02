@@ -20,6 +20,7 @@ import {
 } from './hotspots';
 import { withCloseKey, type CloseKey } from '../world/closeKey';
 import type { Rgb } from './potPalette';
+import { MIN_TAP_CSS, MIN_TAP_GAP_CSS } from './tapTarget';
 
 export const TOOLBAR_BG: Rgb = { r: 25, g: 30, b: 25 };
 export const TOOLBAR_BG_ALPHA = 0.85;
@@ -30,9 +31,9 @@ export const INFO_TOP = 10;
 export const INFO_LINE_HEIGHT = 22;
 
 export const BUTTON_TOP = 12;
-export const BUTTON_HEIGHT = 36;
+export const BUTTON_HEIGHT = MIN_TAP_CSS;
 export const MODE_BUTTON_WIDTH = 84;
-export const MODE_BUTTON_GAP = 8;
+export const MODE_BUTTON_GAP = MIN_TAP_GAP_CSS;
 export const EXIT_BUTTON_WIDTH = 100;
 /** The mode group ends this far before the Exit button. */
 export const EXIT_GAP = 16;
@@ -43,7 +44,7 @@ export const EXIT_RIGHT = 20;
  * centred: square buttons as tall as the toolbar's, in line with Exit.
  */
 export const CAMERA_BUTTON_SIZE = BUTTON_HEIGHT;
-export const CAMERA_BUTTON_GAP = 8;
+export const CAMERA_BUTTON_GAP = MIN_TAP_GAP_CSS;
 export const CAMERA_BUTTONS_RIGHT = EXIT_RIGHT;
 export const SELECTED_OUTLINE: Rgb = { r: 100, g: 140, b: 80 };
 export const SELECTED_OUTLINE_WIDTH = 2;
@@ -57,9 +58,10 @@ export const BUTTON_TEXT: Rgb = { r: 255, g: 255, b: 255 };
 export const TOGGLE_TEXT: Rgb = { r: 180, g: 200, b: 170 };
 export const TOGGLE_FILL_HOVER: Rgb = { r: 50, g: 70, b: 50 };
 
-export const SUBROW_TOP = 64;
-export const SUBROW_HEIGHT = 28;
-export const SUBROW_GAP = 8;
+/** The sub-row starts a tap gap below the toolbar buttons. */
+export const SUBROW_TOP = BUTTON_TOP + BUTTON_HEIGHT + MIN_TAP_GAP_CSS;
+export const SUBROW_HEIGHT = MIN_TAP_CSS;
+export const SUBROW_GAP = MIN_TAP_GAP_CSS;
 export const SUBROW_SEPARATOR = 24;
 export const SUBROW_LABEL_WIDTH = 50;
 export const ACTION_TOGGLE_WIDTH = 80;
@@ -121,9 +123,9 @@ export const PREVIEW_CAMERA_BUTTONS: readonly (readonly [PreviewCameraAction, st
   ['out', '−', 'Zoom out'],
   ['reset', 'R', 'Reset camera'],
 ];
-/** A preview camera button's side in CSS px: above the 36 px toolbar button, near a thumb's width. */
-export const PREVIEW_BUTTON_SIZE = 40;
-export const PREVIEW_BUTTON_GAP = 6;
+/** A preview camera button's side in CSS px. */
+export const PREVIEW_BUTTON_SIZE = MIN_TAP_CSS;
+export const PREVIEW_BUTTON_GAP = MIN_TAP_GAP_CSS;
 /** Space between the preview's bottom edge and its buttons, CSS px. */
 export const PREVIEW_BUTTONS_INSET = 4;
 /** Height of the preview's bottom strip, CSS px: the buttons and their inset, below the tree. */
@@ -300,8 +302,8 @@ export function toolbarCssVars(): Record<string, string> {
     '--tb-text': rgb(BUTTON_TEXT),
     '--tb-toggle-text': rgb(TOGGLE_TEXT),
     '--tb-toggle-hover': rgb(TOGGLE_FILL_HOVER),
-    // The info block ends at INFO_TOP + 2 lines; the sub-row starts at SUBROW_TOP.
-    '--tb-subrow-offset': px(SUBROW_TOP - INFO_TOP - 2 * INFO_LINE_HEIGHT),
+    // The button row ends at BUTTON_TOP + BUTTON_HEIGHT; the sub-row starts at SUBROW_TOP.
+    '--tb-subrow-offset': px(SUBROW_TOP - BUTTON_TOP - BUTTON_HEIGHT),
     '--tb-subrow-height': px(SUBROW_HEIGHT),
     '--tb-subrow-gap': px(SUBROW_GAP),
     '--tb-subrow-separator': px(SUBROW_SEPARATOR),
