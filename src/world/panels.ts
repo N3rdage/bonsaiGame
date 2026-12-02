@@ -10,7 +10,7 @@ import { withCloseKey, type CloseKey } from './closeKey';
 import { GAME_HEIGHT } from './resolution';
 import { slotRowText, type SlotRow } from './saveSlots';
 import { treeLabel } from './treeSprites';
-import type { UiMetrics } from './uiScale';
+import { controlPitch, type UiMetrics } from './uiScale';
 
 /** A panel's box in logical px and the pitch of its rows. */
 export interface PanelBox {
@@ -89,7 +89,7 @@ export function isControl(row: PanelRow): boolean {
 
 /** Whether `fitRows` re-lays rows of `box` out at `ui`: its tap target is taller than the row pitch. */
 export function needsFit(box: PanelBox, ui: UiMetrics): boolean {
-  return ui.hit > box.rowSpacing;
+  return controlPitch(ui) > box.rowSpacing;
 }
 
 /**
@@ -145,7 +145,9 @@ function fitLines(model: PanelModel, ui: UiMetrics): PanelModel {
     .filter((y) => y !== closeY)
     .sort((a, b) => a - b);
   const band = (y: number): number =>
-    model.rows.some((r) => r.y === y && isControl(r)) ? Math.max(spacing, ui.hit) : spacing;
+    model.rows.some((r) => r.y === y && isControl(r))
+      ? Math.max(spacing, controlPitch(ui))
+      : spacing;
   const offsets = new Map<number, number>();
   let prev: number | undefined;
   for (const y of lineYs) {
@@ -156,7 +158,7 @@ function fitLines(model: PanelModel, ui: UiMetrics): PanelModel {
     offsets.set(y, Math.ceil(offset));
     prev = y;
   }
-  const closeBand = Math.max(spacing, ui.hit);
+  const closeBand = Math.max(spacing, controlPitch(ui));
   const last = prev === undefined ? 0 : (offsets.get(prev) ?? 0) + band(prev) / 2;
   const h = Math.max(box.h, Math.ceil(last + closeBand / 2 + (box.y + box.h - closeY)));
   const y = h === box.h ? box.y : Math.floor((GAME_HEIGHT - h) / 2);
