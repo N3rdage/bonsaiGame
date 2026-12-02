@@ -9,8 +9,8 @@
  * player's alone (pedestals and floor shelves, placement.ts), so the house's
  * dressing as a working glass house, none of it solid, keeps to the 16 px glass
  * band round it: a bag of compost and a stack of clay pots stand against the
- * south glass either side of the door, a wall shelf by the door holds a
- * galvanised can and a coiled hose, two hanging baskets hang from the north
+ * south glass either side of the door, with a galvanised can beside a coiled
+ * hose west of it, two hanging baskets hang from the north
  * frame and a thermometer from the east frame. Each footprint is a band rect,
  * and a hung piece reaches at most 0.16 m out of the band at 1.4 m or more
  * above the floor.
@@ -58,8 +58,8 @@ export const COMPOST_BAG: Furniture = dressing(SHEETS.compostBag, 164, 194, 16, 
 /** A stack of four clay pots, 0.3125 m across, against the south glass, east of the door. */
 export const CLAY_POT_STACK: Furniture = dressing(SHEETS.clayPotStack, 270, 196, 10, 10, 14);
 
-/** A wall shelf 1.5 m up the south glass beside the door, with a galvanised can and a coiled hose on it. */
-export const TOOL_SHELF: Furniture = dressing(SHEETS.toolShelf, 192, 192, 20, 16, 36);
+/** A galvanised can beside a coiled hose, 0.625 m wide, against the south glass just west of the door's clearance ring. */
+export const CAN_AND_HOSE: Furniture = dressing(SHEETS.canAndHose, 196, 192, 20, 16, 8);
 
 /** Two hanging baskets on brackets from the north frame. */
 export const BASKET_WEST: Furniture = dressing(SHEETS.hangingBasket, 196, 64, 8, 16, 43);
@@ -71,7 +71,7 @@ export const THERMOMETER: Furniture = dressing(SHEETS.thermometer, 320, 124, 16,
 export const DRESSING: readonly Furniture[] = [
   COMPOST_BAG,
   CLAY_POT_STACK,
-  TOOL_SHELF,
+  CAN_AND_HOSE,
   BASKET_WEST,
   BASKET_EAST,
   THERMOMETER,

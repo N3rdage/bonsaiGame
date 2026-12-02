@@ -11,7 +11,7 @@ import {
   GREENHOUSE_BOUNDS,
   GREENHOUSE_ROOM,
   THERMOMETER,
-  TOOL_SHELF,
+  CAN_AND_HOSE,
 } from '../world/greenhouseRoom';
 import { PLACEABLES, placementCheck } from '../world/placement';
 import type { Furniture, Rect, Room } from '../world/shedRoom';
@@ -63,8 +63,8 @@ function modelOf(piece: Furniture): FurnitureModel {
 }
 
 const BARE: Room = { ...GREENHOUSE_ROOM, furniture: [] };
-const HUNG = [TOOL_SHELF, BASKET_WEST, BASKET_EAST, THERMOMETER];
-const STANDING = [COMPOST_BAG, CLAY_POT_STACK];
+const HUNG = [BASKET_WEST, BASKET_EAST, THERMOMETER];
+const STANDING = [COMPOST_BAG, CLAY_POT_STACK, CAN_AND_HOSE];
 /** The most a hung piece reaches out of the glass band's inner face, metres. */
 const REACH = 0.16;
 
@@ -73,12 +73,12 @@ describe("the greenhouse's dressing", () => {
   const doorRect = { x: door.x - door.w / 2, y: door.y - door.h / 2, w: door.w, h: door.h };
   const ring = { x: doorRect.x - 16, y: doorRect.y - 16, w: doorRect.w + 32, h: doorRect.h + 32 };
 
-  it('is a bag, a stack of pots, a shelf, two baskets and a thermometer, and adds no wall', () => {
+  it('is a bag, a stack of pots, a can and hose, two baskets and a thermometer, and adds no wall', () => {
     expect(GREENHOUSE_ROOM.furniture).toEqual(DRESSING);
     expect(DRESSING).toEqual([
       COMPOST_BAG,
       CLAY_POT_STACK,
-      TOOL_SHELF,
+      CAN_AND_HOSE,
       BASKET_WEST,
       BASKET_EAST,
       THERMOMETER,
@@ -141,7 +141,7 @@ describe("the greenhouse's dressing", () => {
     }
   });
 
-  it('stands the bag and the pots on the floor within their footprints', () => {
+  it('stands the bag, the pots and the can and hose on the floor within their footprints', () => {
     for (const piece of STANDING) {
       const { size, parts } = modelOf(piece);
       expect(Math.min(...parts.map((p) => p.z0)), piece.sheet.key).toBe(0);
@@ -153,7 +153,7 @@ describe("the greenhouse's dressing", () => {
     }
   });
 
-  it('hangs the shelf, the baskets and the thermometer 1.35 m or more up, out of the band by at most 0.16 m', () => {
+  it('hangs the baskets and the thermometer 1.35 m or more up, out of the band by at most 0.16 m', () => {
     for (const piece of HUNG) {
       const { size, parts } = modelOf(piece);
       let reach = 0;

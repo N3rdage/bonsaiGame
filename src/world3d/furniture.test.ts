@@ -306,7 +306,7 @@ describe('the fireplace model', () => {
   });
 });
 
-const HUNG_KINDS: readonly FurnitureKind[] = ['tool_shelf', 'hanging_basket', 'thermometer'];
+const HUNG_KINDS: readonly FurnitureKind[] = ['hanging_basket', 'thermometer'];
 
 describe('furniture models', () => {
   const kinds = Object.keys(FURNITURE_MODELS) as FurnitureKind[];
@@ -461,13 +461,13 @@ describe("the study's dressing models", () => {
 });
 
 describe("the greenhouse's dressing models", () => {
-  it('draws a bag, a stack of pots, a shelf, two baskets and a thermometer, well inside the budget', () => {
+  it('draws a bag, a stack of pots, a can and hose, two baskets and a thermometer, well inside the budget', () => {
     expect(modelVertices('compost_bag')).toBe(456);
     expect(modelVertices('clay_pot_stack')).toBe(176);
-    expect(modelVertices('tool_shelf')).toBe(402);
+    expect(modelVertices('can_and_hose')).toBe(354);
     expect(modelVertices('hanging_basket')).toBe(136);
     expect(modelVertices('thermometer')).toBe(90);
-    expect(furnitureVertices(GREENHOUSE_ROOM)).toBe(1396);
+    expect(furnitureVertices(GREENHOUSE_ROOM)).toBe(1348);
     expect(furnitureVertices(GREENHOUSE_ROOM)).toBeLessThanOrEqual(FURNITURE_VERTEX_BUDGET);
   });
 
@@ -475,7 +475,7 @@ describe("the greenhouse's dressing models", () => {
     const sizes: Record<string, [number, number, number]> = {
       compost_bag: [0.5, 0.375, 0.5625],
       clay_pot_stack: [0.3125, 0.3125, 0.65625],
-      tool_shelf: [0.625, 0.5, 1.6875],
+      can_and_hose: [0.625, 0.5, 0.375],
       hanging_basket: [0.25, 0.5, 2.015625],
       thermometer: [0.5, 0.125, 1.78125],
     };

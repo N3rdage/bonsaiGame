@@ -48,7 +48,7 @@ export type FurnitureKind =
   | 'catalogue_box'
   | 'compost_bag'
   | 'clay_pot_stack'
-  | 'tool_shelf'
+  | 'can_and_hose'
   | 'hanging_basket'
   | 'thermometer'
   | PackKind;
@@ -128,7 +128,7 @@ export const MODELLED_SHEETS: Readonly<Record<string, FurnitureKind>> = {
   spr_catalogue_box: 'catalogue_box',
   spr_compost_bag: 'compost_bag',
   spr_clay_pot_stack: 'clay_pot_stack',
-  spr_tool_shelf: 'tool_shelf',
+  spr_can_and_hose: 'can_and_hose',
   spr_hanging_basket: 'hanging_basket',
   spr_thermometer: 'thermometer',
 };
@@ -510,10 +510,9 @@ const CATALOGUE_BOX_SIZE = { w: 0.4375, d: 0.3125, h: 0.234375 } as const;
 /**
  * The greenhouse's dressing stands in or hangs on its glass band, the 0.5 m ring inside the
  * floor's edge, never on the floor. The band is a wall in 3D, so a standing piece is seen above
- * the wall's skirting where the wall is cut away, and a hung piece reaches at most `HANG_REACH` (0.16 m)
+ * the wall's skirting where the wall is cut away, and a hung piece reaches at most 0.16 m
  * out of the band's inner face, 1.4 m or more above the floor, clear of the pedestals and trees below.
  */
-const HANG_REACH = 0.16;
 
 /** The compost bag: 0.5 x 0.375 m and 0.5625 m tall (16 x 12 px, 12 tall), a sack with a folded top and a cream label. */
 const COMPOST_BAG_SIZE = { w: 0.5, d: 0.375, h: 0.5625 } as const;
@@ -521,9 +520,8 @@ const COMPOST_BAG_SIZE = { w: 0.5, d: 0.375, h: 0.5625 } as const;
 /** The stack of clay pots: 0.3125 m across and 0.65625 m tall (10 px, 14 tall), four terracotta pots nested. */
 const POT_STACK_SIZE = { w: 0.3125, d: 0.3125, h: 0.65625 } as const;
 
-/** The wall shelf of the south band: 0.625 m wide, 0.5 m deep (the band), its plank 1.5 m up and 1.6875 m to the top of the can and the coiled hose on it. */
-const TOOL_SHELF_SIZE = { w: 0.625, d: 0.5, h: 1.6875 } as const;
-const SHELF_Z = 1.5;
+/** The can and hose of the south band: 0.625 x 0.5 m (the band's depth) and 0.375 m tall (20 x 16 px, 8 tall), a galvanised can with its handle and a coiled green hose, both on the floor. */
+const CAN_AND_HOSE_SIZE = { w: 0.625, d: 0.5, h: 0.375 } as const;
 
 /** The hanging basket of the north band: 0.25 m wide, 0.5 m deep (the band), its bracket's top at 2.015625 m. */
 const HANGING_BASKET_SIZE = { w: 0.25, d: 0.5, h: 2.015625 } as const;
@@ -680,21 +678,18 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
       column('terracotta', [0.3125, 0.04], [0, 0, i * 0.15 + 0.16]),
     ]),
   },
-  tool_shelf: {
-    size: TOOL_SHELF_SIZE,
+  can_and_hose: {
+    size: CAN_AND_HOSE_SIZE,
     parts: [
-      // The plank and its two brackets, standing 0.16 m out of the south band's inner face, the north side.
-      slat('woodDark', [0.625, HANG_REACH, 0.03], [0, -0.25 - HANG_REACH / 2, SHELF_Z]),
-      ...[-0.25, 0.25].map((x) =>
-        slat('zinc', [0.03, HANG_REACH, 0.1], [x, -0.25 - HANG_REACH / 2, SHELF_Z - 0.1]),
-      ),
-      // The galvanised can on the west half, its spout towards the east, and the hose coiled on the east half.
-      block('zinc', [0.2, 0.12, 0.14], [-0.15, -0.33, SHELF_Z + 0.03]),
-      slat('zinc', [0.12, 0.03, 0.03], [-0.01, -0.33, SHELF_Z + 0.12]),
-      slat('zinc', [0.03, 0.03, 0.12], [-0.27, -0.33, SHELF_Z + 0.04]),
-      column('hoseGreen', [0.15, 0.05], [0.18, -0.33, SHELF_Z + 0.03]),
-      column('hoseGreen', [0.15, 0.05], [0.18, -0.33, SHELF_Z + 0.08]),
-      column('hoseGreen', [0.15, 0.0575], [0.18, -0.33, SHELF_Z + 0.13]),
+      // The galvanised can on the west half, its spout towards the east and its handle arching over its west side.
+      block('zinc', [0.2, 0.2, 0.3], [-0.15, 0, 0]),
+      slat('zinc', [0.12, 0.03, 0.03], [-0.01, 0, 0.2]),
+      slat('zinc', [0.03, 0.03, 0.375], [-0.27, 0, 0]),
+      slat('zinc', [0.14, 0.03, 0.03], [-0.18, 0, 0.345]),
+      // The hose coiled on the east half, three turns.
+      column('hoseGreen', [0.15, 0.05], [0.18, 0, 0]),
+      column('hoseGreen', [0.15, 0.05], [0.18, 0, 0.05]),
+      column('hoseGreen', [0.15, 0.0575], [0.18, 0, 0.1]),
     ],
   },
   hanging_basket: {

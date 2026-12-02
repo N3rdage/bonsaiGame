@@ -76,7 +76,7 @@ function rectOf(room: Room, piece: FurniturePiece): Rect | undefined {
 }
 
 /** The greenhouse's pieces hung on its glass frame, 1.35 m or more up: no body meets them, so no wall holds them. */
-const HUNG = new Set(['tool_shelf', 'hanging_basket', 'thermometer']);
+const HUNG = new Set(['hanging_basket', 'thermometer']);
 
 const SOLIDS = Object.values(ROOMS).flatMap((room) =>
   furniturePieces(room)
