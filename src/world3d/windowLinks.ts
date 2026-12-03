@@ -19,9 +19,10 @@ export interface WindowLink {
   readonly neighbourCx: number;
 }
 
-/** The linked windows: the lounge's west window and the house face's window behind it in the front garden. */
+/** The linked windows: the lounge's west window and the study's window, each with the house face's window behind it in the front garden. */
 export const WINDOW_LINKS: readonly WindowLink[] = [
   { room: 'lounge', window: 0, neighbour: 'frontGarden', neighbourCx: 168 },
+  { room: 'study', window: 0, neighbour: 'frontGarden', neighbourCx: 424 },
 ];
 
 /** True when the plan opening `name` of `room` is a linked window, whose pane is glass so the neighbour shows through it. */

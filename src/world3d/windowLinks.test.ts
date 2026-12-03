@@ -69,6 +69,30 @@ describe('windowView', () => {
     expect(portalPlanes(portal, toBabylon({ x: 0.5, y: -1, z: 1.5 }), 3)).toBeUndefined();
   });
 
+  it('puts the front garden house window at x 424 behind the study window', () => {
+    const view = viewFrom('study', roomOf);
+    if (view === undefined) throw new Error('the study has no linked window');
+    expect(view.neighbour).toBe('frontGarden');
+    expect(view.portal).toMatchObject({
+      x0: metres(208),
+      x1: metres(240),
+      z0: WINDOW_SILL,
+      z1: WINDOW_HEAD,
+    });
+    expect(view.portal.y).toBe(metres(ROOMS.study.bounds.y));
+    // Centre on centre: the garden window's centre, 424 px, lands on the study window's, 224 px.
+    expect(metres(424) + view.offset.x).toBeCloseTo(metres(224));
+    expect(view.offset.z).toBe(0);
+    expect(view.pieceKey).toBe('window.0');
+    const face = ROOMS.frontGarden.furniture.find(
+      (f) => f.sheet.key === 'spr_house_face' && f.x <= 424 && f.x + f.w >= 424,
+    );
+    if (face === undefined) throw new Error('no house face holding the window');
+    expect(metres(face.y + face.h - WALL_BAND) + view.offset.y).toBeCloseTo(view.portal.y);
+    expect(isLinkedWindow('study', 'window.0')).toBe(true);
+    expect(isLinkedWindow('study', 'window.1')).toBe(false);
+  });
+
   it('gives nothing for a window or a neighbour window that is not there', () => {
     const [link] = WINDOW_LINKS;
     if (link === undefined) throw new Error('no links');
