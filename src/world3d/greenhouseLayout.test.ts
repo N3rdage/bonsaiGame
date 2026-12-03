@@ -103,6 +103,17 @@ describe("the greenhouse's dressing", () => {
     }
   });
 
+  it('keeps every piece inside the glass pane at the 3D band outer edge', () => {
+    const o = GREENHOUSE_BOUNDS;
+    for (const piece of DRESSING) {
+      const id = piece.sheet.key;
+      expect(piece.x, id).toBeGreaterThanOrEqual(o.x + GLASS_PANE);
+      expect(piece.y, id).toBeGreaterThanOrEqual(o.y + GLASS_PANE);
+      expect(piece.x + piece.w, id).toBeLessThanOrEqual(o.x + o.w - GLASS_PANE);
+      expect(piece.y + piece.h, id).toBeLessThanOrEqual(o.y + o.h - GLASS_PANE);
+    }
+  });
+
   it('leaves every placeable spot as an empty house has it, the band and the floor alike', () => {
     const state = createNewGameState();
     const player = { x: 240, y: 174 };
