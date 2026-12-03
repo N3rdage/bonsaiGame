@@ -27,7 +27,7 @@ import {
   walkToColumn,
   walkToRow,
 } from './drive';
-import { hallwayToStudy, loungeToHallway, shedToLounge } from './rooms';
+import { hallwayToFront, hallwayToStudy, loungeToHallway, shedToLounge } from './rooms';
 
 // The 3D world: Babylon draws the room under the Phaser canvas (src/world3d/),
 // which keeps the movement, the doors and the HUD. The settings (weather off) are
@@ -453,6 +453,39 @@ test.describe('the 3D world', () => {
       .poll(async () => (await world3d(page)).throughWindow)
       .toEqual({ room: 'study', neighbour: 'frontGarden' });
   });
+
+  test(
+    'shows the lounge and the study through the house face from the front garden',
+    {
+      tag: '@walk',
+    },
+    async ({ page }) => {
+      await bootWorld(page);
+      await waitForRoom(page, 'shed');
+      await skipTutorial(page, true);
+      await shedToLounge(page);
+      await loungeToHallway(page);
+      await hallwayToFront(page);
+      await waitForRoom(page, 'frontGarden');
+      await waitForAhead(page);
+      expect((await world3d(page)).built).toEqual(expect.arrayContaining(['lounge', 'study']));
+      // The default camera looks north with the house face behind it, cut away: four turns face the face.
+      for (let i = 0; i < 4; i++) await page.keyboard.press('e');
+      await expect
+        .poll(async () =>
+          (await world3d(page)).throughWindows.map((w) => ({
+            room: w.room,
+            neighbour: w.neighbour,
+            window: w.window,
+          })),
+        )
+        .toEqual([
+          { room: 'frontGarden', neighbour: 'lounge', window: 0 },
+          { room: 'frontGarden', neighbour: 'lounge', window: 1 },
+          { room: 'frontGarden', neighbour: 'study', window: 0 },
+        ]);
+    },
+  );
 
   test('sits on the lounge sofa and armchair, and stands up on a move or Interact', async ({
     page,
