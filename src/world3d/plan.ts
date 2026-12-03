@@ -11,6 +11,7 @@
  * up from the floor, the floor's top at z 0.
  */
 
+import { linkedFaceCentres } from './windowLinkTable';
 import { SHEETS, sheetPxPerLogical, type Sheet } from '../world/assets';
 import { GLASS_PANE } from '../world/greenhouseRoom';
 import type { PALETTE } from '../world/palette';
@@ -246,6 +247,8 @@ export interface Box {
   readonly solid: boolean;
   /** A piece of furniture drawn as this model (furnitureModels.ts) in place of the box. */
   readonly model?: FurnitureKind;
+  /** The name of the box this piece was cut from: the pieces of one building face, which the camera's cut takes together. */
+  readonly group?: string;
 }
 
 /** A piece of wall, which side of the room it bounds so a camera can cut away those that face it. */
@@ -399,34 +402,31 @@ function box(
 }
 
 /**
- * A wall's pieces, `height` tall, around the cuts along its length: full
+ * A box's pieces, `height` tall, around the cuts along its length: full
  * pieces between them, a sill piece under a cut that starts above the floor
  * and a lintel over one that ends below the top.
  */
-function cutWall(
+function cutBox(
   name: string,
   wash: WashKey,
   f: Footprint,
-  side: WallSide,
   height: number,
   cuts: readonly Cut[],
-): WallBox[] {
+): Box[] {
   const alongX = f.x1 - f.x0 >= f.y1 - f.y0;
   const start = alongX ? f.x0 : f.y0;
   const end = alongX ? f.x1 : f.y1;
-  const piece = (pieceName: string, a0: number, a1: number, z0: number, z1: number): WallBox => ({
-    ...box(
+  const piece = (pieceName: string, a0: number, a1: number, z0: number, z1: number): Box =>
+    box(
       pieceName,
       wash,
       alongX ? { ...f, x0: a0, x1: a1 } : { ...f, y0: a0, y1: a1 },
       z0,
       z1,
       true,
-    ),
-    side,
-  });
+    );
   if (cuts.length === 0) return [piece(name, start, end, 0, height)];
-  const pieces: WallBox[] = [];
+  const pieces: Box[] = [];
   let cursor = start;
   for (const cut of [...cuts].sort((a, b) => a.a0 - b.a0)) {
     if (cut.a0 > cursor)
@@ -439,6 +439,18 @@ function cutWall(
   }
   if (cursor < end) pieces.push(piece(`${name}.${String(pieces.length)}`, cursor, end, 0, height));
   return pieces;
+}
+
+/** A wall's pieces (`cutBox`), each marked with the room side the wall bounds. */
+function cutWall(
+  name: string,
+  wash: WashKey,
+  f: Footprint,
+  side: WallSide,
+  height: number,
+  cuts: readonly Cut[],
+): WallBox[] {
+  return cutBox(name, wash, f, height, cuts).map((piece) => ({ ...piece, side }));
 }
 
 /** How tall a wall stands: the room style's height for a ring band, a building's 2.4 m otherwise. */
@@ -524,6 +536,30 @@ export function furnitureBox(f: Furniture, index: number, room: RoomKey): Box {
     ...box(name, wash, footprint(rect), 0, height, f.solid),
     ...(model === undefined ? {} : { model }),
   };
+}
+
+/**
+ * The cuts that open a building face where another room looks through its
+ * window (`WINDOW_LINKS`): the span of each such window set in `face`, from
+ * the sill to the head, keyed `window.<room x of its centre>`.
+ */
+function faceOpenings(room: Room, face: Furniture): Cut[] {
+  if (!FACE_SHEETS.has(face.sheet.key)) return [];
+  const centres = linkedFaceCentres(room.key);
+  return room.furniture.flatMap((f) => {
+    const centre = f.x + f.w / 2;
+    if (f.sheet.key !== WINDOW_SHEET || !centres.includes(centre)) return [];
+    if (f.x < face.x || f.x + f.w > face.x + face.w) return [];
+    return [
+      {
+        a0: metres(f.x),
+        a1: metres(f.x + f.w),
+        z0: WINDOW_SILL,
+        z1: WINDOW_HEAD,
+        key: `window.${String(centre)}`,
+      },
+    ];
+  });
 }
 
 /**
@@ -680,6 +716,22 @@ export function roomPlan3d(room: Room): RoomPlan3d {
   room.furniture.forEach((piece, index) => {
     if (!isBoxed(piece)) return;
     const built = furnitureBox(piece, index, key);
+    const faceCuts = faceOpenings(room, piece);
+    if (faceCuts.length > 0) {
+      const parts = cutBox(
+        built.name,
+        built.wash,
+        { x0: built.x0, x1: built.x1, y0: built.y0, y1: built.y1 },
+        WALL_HEIGHT,
+        faceCuts,
+      ).map((part) => ({
+        ...part,
+        solid: built.solid,
+        group: built.name,
+      }));
+      furniture.push(...parts);
+      return;
+    }
     if (ROOF_SHEETS.has(piece.sheet.key)) {
       const strip = key === 'frontGarden';
       roofs.push(roofOf(`roof.${String(index)}.${piece.sheet.key}`, built, strip));

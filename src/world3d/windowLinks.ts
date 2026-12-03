@@ -9,22 +9,8 @@
 
 import { WINDOW_HEAD, WINDOW_SHEET, WINDOW_SILL, furnitureBox, metres, roomPlan3d } from './plan';
 import { fromBabylon, toBabylon, type Vec3 } from './meshes';
+import { WINDOW_LINKS, type WindowLink } from './windowLinkTable';
 import type { Room, RoomKey } from '../world/shedRoom';
-
-/** A room's window (`window`, its index in `room.windows`) that looks onto `neighbour`, whose face carries the same window centred on room x `neighbourCx`. */
-export interface WindowLink {
-  readonly room: RoomKey;
-  readonly window: number;
-  readonly neighbour: RoomKey;
-  readonly neighbourCx: number;
-}
-
-/** The linked windows: the lounge's two windows and the study's window, each with the house face's window behind it in the front garden. */
-export const WINDOW_LINKS: readonly WindowLink[] = [
-  { room: 'lounge', window: 0, neighbour: 'frontGarden', neighbourCx: 168 },
-  { room: 'lounge', window: 1, neighbour: 'frontGarden', neighbourCx: 232 },
-  { room: 'study', window: 0, neighbour: 'frontGarden', neighbourCx: 424 },
-];
 
 /** True when the plan opening `name` of `room` is a linked window, whose pane is glass so the neighbour shows through it. */
 export function isLinkedWindow(room: RoomKey, name: string): boolean {
@@ -44,7 +30,7 @@ export interface Portal {
 export interface WindowView {
   readonly room: RoomKey;
   readonly neighbour: RoomKey;
-  /** The window's index in its room's `windows`. */
+  /** The linked window's index in the room that owns it (`room.windows`), the same for the view from either side. */
   readonly window: number;
   readonly offset: { readonly x: number; readonly y: number; readonly z: number };
   readonly portal: Portal;
@@ -109,12 +95,43 @@ export function windowView(
   };
 }
 
-/** The views through every linked window of `room`, in `WINDOW_LINKS` order; none when it has no linked window. */
+/**
+ * The views through every linked window of `room`, in `WINDOW_LINKS` order:
+ * out through the room's own linked windows onto their neighbours and, for a
+ * room whose face carries a neighbour's windows (the front garden's house
+ * face), in through those onto the neighbours. None when it has no linked
+ * window.
+ */
 export function viewsFrom(room: RoomKey, roomOf: (key: RoomKey) => Room): WindowView[] {
-  return WINDOW_LINKS.filter((l) => l.room === room).flatMap((l) => {
-    const view = windowView(l, roomOf);
+  return WINDOW_LINKS.flatMap((l) => {
+    if (l.room !== room && l.neighbour !== room) return [];
+    const view = l.room === room ? windowView(l, roomOf) : inverseView(l, roomOf);
     return view === undefined ? [] : [view];
   });
+}
+
+/**
+ * The view from the neighbour's side of `link`: through the face window
+ * centred on `link.neighbourCx` into `link.room`. The room is placed by the
+ * inverse of the offset `windowView` gives, so its window opens behind the
+ * face's, and the portal is the face window on the face's garden side.
+ */
+export function inverseView(
+  link: WindowLink,
+  roomOf: (key: RoomKey) => Room,
+): WindowView | undefined {
+  const forward = windowView(link, roomOf);
+  const portal = facePortal(roomOf(link.neighbour), link.neighbourCx);
+  if (forward === undefined || portal === undefined) return undefined;
+  const { x, y, z } = forward.offset;
+  return {
+    room: link.neighbour,
+    neighbour: link.room,
+    window: link.window,
+    offset: { x: -x, y: -y, z: -z },
+    portal,
+    pieceKey: `window.${String(link.neighbourCx)}`,
+  };
 }
 
 /** A clip plane in Babylon's frame, (a, b, c, d): Babylon drops a fragment at p where a p.x + b p.y + c p.z + d > 0. */

@@ -45,7 +45,7 @@ const inside = (a: Extent, b: Extent): boolean =>
  * A building's roof and face and the front garden's fence are not furniture in a wall: they are walls themselves, which the
  * garden's fence runs behind and under by design (the house, the shed).
  */
-const BUILDING = /^furniture\.\d+\.spr_(\w+_(roof|face)|fence)$/;
+const BUILDING = /^furniture\.\d+\.spr_(\w+_(roof|face)|fence)(\.[\w.]+)?$/;
 
 /** Every piece of furniture of the plan that stands (a model or a box above the floor, not a slab laid on it) that is drawn into one of its walls, as "piece in wall". */
 function inWalls(plan: RoomPlan3d): string[] {

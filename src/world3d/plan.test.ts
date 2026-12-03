@@ -411,11 +411,16 @@ describe('roomPlan3d shed furniture props', () => {
 
 describe('roomPlan3d building faces', () => {
   it('draws the front garden faces WALL_HEIGHT tall over the south band', () => {
-    const faces = roomPlan3d(ROOMS.frontGarden).furniture.filter((b) => b.name.endsWith('_face'));
-    expect(faces).toHaveLength(2);
-    for (const face of faces) {
-      expect(face).toMatchObject({ wash: 'render', z0: 0, z1: WALL_HEIGHT, solid: false });
-      expect(face.y1 - face.y0).toBe(0.5);
+    const pieces = roomPlan3d(ROOMS.frontGarden).furniture.filter((b) => b.name.includes('_face'));
+    // The house's is in pieces round its linked windows, one face by `group`.
+    const faces = Map.groupBy(pieces, (b) => b.group ?? b.name);
+    expect(faces.size).toBe(2);
+    for (const parts of faces.values()) {
+      expect(Math.max(...parts.map((b) => b.z1))).toBe(WALL_HEIGHT);
+      for (const part of parts) {
+        expect(part).toMatchObject({ wash: 'render', solid: false });
+        expect(part.y1 - part.y0).toBe(0.5);
+      }
     }
   });
 });

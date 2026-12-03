@@ -13,6 +13,7 @@ import {
   DOOR_HEIGHT,
   DOOR_WIDTH,
   FACE_RELIEF,
+  type Box,
   WINDOW_HEAD,
   WINDOW_SILL,
   heightMetres,
@@ -209,7 +210,7 @@ describe('roomDetails', () => {
         expect(matches, label).toHaveLength(1);
         const door = matches[0] ?? { name: '', kind: 'door' as const, parts: [] };
         const face = plan.furniture.find((b) => b.name === door.host);
-        expect(face?.name, label).toBe(
+        expect(face?.group ?? face?.name, label).toBe(
           `furniture.${String(faceIndex)}.${room.furniture[faceIndex]?.sheet.key ?? ''}`,
         );
         const { y0, y1, z1 } = extent(door);
@@ -247,20 +248,23 @@ describe('roomDetails', () => {
       const plan = roomPlan3d(room);
       const windows = detailsOf(key).filter((d) => d.kind === 'window');
       expect(windows).toHaveLength(count);
-      const faces = plan.furniture.filter((b) => b.name.endsWith('_face'));
+      const faces = plan.furniture.filter((b) => b.name.includes('_face'));
       for (const window of windows) {
         const { x0, x1, y0, y1, z1 } = extent(window);
         const zs = window.parts.map((p) => p.z0);
         expect(Math.min(...zs)).toBe(WINDOW_SILL);
         expect(z1).toBe(WINDOW_HEAD);
-        // On a face, standing proud of it on both sides, and no taller than it.
-        const face = faces.find((f) => f.x0 <= x0 && f.x1 >= x1);
+        // On a face (where it is open for a window, over its lintel), standing proud of it on both sides, and no taller than it.
+        const face = faces
+          .filter((f) => f.x0 < x1 && f.x1 > x0)
+          .reduce<Box | undefined>((top, f) => (top && top.z1 >= f.z1 ? top : f), undefined);
         expect(face).toBeDefined();
         expect(y0).toBeCloseTo((face?.y0 ?? 0) - FACE_RELIEF, 9);
         expect(y1).toBeCloseTo((face?.y1 ?? 0) + FACE_RELIEF, 9);
         expect(z1).toBeLessThan(face?.z1 ?? 0);
         // It hangs from that face, so the camera's cut takes it away with the face.
-        expect(window.host).toBe(face?.name);
+        const host = faces.find((f) => f.name === window.host);
+        expect(host?.group ?? host?.name).toBe(face?.group ?? face?.name);
       }
     }
   });
