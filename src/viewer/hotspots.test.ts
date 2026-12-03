@@ -26,8 +26,10 @@ import {
   branchBendTarget,
   createViewerUiState,
   hotspotWorldPoints,
+  nearestHotspot,
   trunkBendWorldAngle,
   uiStripHeight,
+  type ScreenPoint,
   type ViewerUiState,
 } from './hotspots';
 import { VIEWER_FIXTURES, WIRED_BRANCH_ID } from './viewerFixtures';
@@ -284,5 +286,36 @@ describe('hotspot arc fractions', () => {
     [0.2, 0.4, 0.6, 0.8].forEach((t, i) => {
       expect(trunk[i]).toBeCloseTo(t, 12);
     });
+  });
+});
+
+describe('nearestHotspot', () => {
+  it('takes the nearer of two overlapping trunk dots', () => {
+    const a = { x: 100, y: 100 };
+    const b = { x: 100, y: 125 };
+    expect(nearestHotspot([a, b], { x: 100, y: 120 })).toBe(b);
+    expect(nearestHotspot([a, b], { x: 100, y: 105 })).toBe(a);
+  });
+
+  it('takes a nearer trunk dot over an overlapping branch dot', () => {
+    const branch = { x: 100, y: 100, kind: 'branch' };
+    const trunk = { x: 110, y: 100, kind: 'trunk' };
+    expect(nearestHotspot([trunk, branch], { x: 108, y: 100 })).toBe(trunk);
+  });
+
+  it('gives nothing outside the radius and takes the edge itself', () => {
+    const dot = { x: 0, y: 0 };
+    expect(nearestHotspot([dot], { x: HOTSPOT_HIT_RADIUS + 1, y: 0 })).toBeUndefined();
+    expect(nearestHotspot([dot], { x: HOTSPOT_HIT_RADIUS, y: 0 })).toBe(dot);
+  });
+
+  it('gives a tie to the earlier point', () => {
+    const first = { x: 0, y: 0 };
+    const second = { x: 20, y: 0 };
+    expect(nearestHotspot([first, second], { x: 10, y: 0 })).toBe(first);
+  });
+
+  it('gives nothing for an empty list', () => {
+    expect(nearestHotspot<ScreenPoint>([], { x: 0, y: 0 })).toBeUndefined();
   });
 });
