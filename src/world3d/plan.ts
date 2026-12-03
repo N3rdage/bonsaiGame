@@ -539,27 +539,32 @@ export function furnitureBox(f: Furniture, index: number, room: RoomKey): Box {
 }
 
 /**
- * The cuts that open a building face where another room looks through its
- * window (`WINDOW_LINKS`): the span of each such window set in `face`, from
- * the sill to the head, keyed `window.<room x of its centre>`.
+ * The cuts that open a building face (and the roof's box over the building) where another room looks through its
+ * window or glazed door (`WINDOW_LINKS`): the span of each such window set in
+ * `face`, from the sill to the head, keyed `window.<room x of its centre>`,
+ * and of each such door prop standing on it, from the floor to `DOOR_HEIGHT`,
+ * keyed `door.<room x of its centre>`.
  */
 function faceOpenings(room: Room, face: Furniture): Cut[] {
-  if (!FACE_SHEETS.has(face.sheet.key)) return [];
+  if (!FACE_SHEETS.has(face.sheet.key) && !ROOF_SHEETS.has(face.sheet.key)) return [];
   const centres = linkedFaceCentres(room.key);
-  return room.furniture.flatMap((f) => {
+  const windows = room.furniture.flatMap((f): Cut[] => {
     const centre = f.x + f.w / 2;
     if (f.sheet.key !== WINDOW_SHEET || !centres.includes(centre)) return [];
     if (f.x < face.x || f.x + f.w > face.x + face.w) return [];
-    return [
-      {
-        a0: metres(f.x),
-        a1: metres(f.x + f.w),
-        z0: WINDOW_SILL,
-        z1: WINDOW_HEAD,
-        key: `window.${String(centre)}`,
-      },
-    ];
+    const [a0, a1] = [metres(f.x), metres(f.x + f.w)];
+    return [{ a0, a1, z0: WINDOW_SILL, z1: WINDOW_HEAD, key: `window.${String(centre)}` }];
   });
+  const doors = room.props.flatMap((prop): Cut[] => {
+    if (prop.wall === undefined || !centres.includes(prop.x)) return [];
+    const half = doorWidth(prop, true) / 2;
+    const [x0, x1] = [prop.x - prop.w / 2, prop.x + prop.w / 2];
+    if (x0 < face.x || x1 > face.x + face.w) return [];
+    if (prop.y - prop.h / 2 < face.y || prop.y + prop.h / 2 > face.y + face.h) return [];
+    const [a0, a1] = [metres(prop.x) - half, metres(prop.x) + half];
+    return [{ a0, a1, z0: 0, z1: DOOR_HEIGHT, key: `door.${String(prop.x)}` }];
+  });
+  return [...windows, ...doors];
 }
 
 /**
@@ -655,7 +660,23 @@ export function roomPlan3d(room: Room): RoomPlan3d {
   for (const prop of room.props) {
     if (prop.wall === undefined) continue;
     const host = walls.find(({ rect }) => isBand(rect) && contains(rect, prop.x, prop.y));
-    if (host === undefined) continue;
+    if (host === undefined) {
+      // A building whose door another room looks through is cut clean through, with every wall behind it (north of it), so that room shows behind the door.
+      if (!linkedFaceCentres(key).includes(prop.x)) continue;
+      const half = doorWidth(prop, true) / 2;
+      for (const { rect, index } of walls) {
+        if (rect.x > prop.x || rect.x + rect.w <= prop.x || rect.y > prop.y) continue;
+        const cut: Cut = {
+          a0: metres(prop.x) - half,
+          a1: metres(prop.x) + half,
+          z0: 0,
+          z1: DOOR_HEIGHT,
+          key: `door.${String(prop.x)}`,
+        };
+        cuts.set(index, [...(cuts.get(index) ?? []), cut]);
+      }
+      continue;
+    }
     const alongX = host.rect.w >= host.rect.h;
     const centre = metres(alongX ? prop.x : prop.y);
     const half = doorWidth(prop, alongX) / 2;
@@ -716,13 +737,18 @@ export function roomPlan3d(room: Room): RoomPlan3d {
   room.furniture.forEach((piece, index) => {
     if (!isBoxed(piece)) return;
     const built = furnitureBox(piece, index, key);
+    if (ROOF_SHEETS.has(piece.sheet.key)) {
+      const strip = key === 'frontGarden';
+      roofs.push(roofOf(`roof.${String(index)}.${piece.sheet.key}`, built, strip));
+      if (strip) return;
+    }
     const faceCuts = faceOpenings(room, piece);
     if (faceCuts.length > 0) {
       const parts = cutBox(
         built.name,
         built.wash,
         { x0: built.x0, x1: built.x1, y0: built.y0, y1: built.y1 },
-        WALL_HEIGHT,
+        built.z1,
         faceCuts,
       ).map((part) => ({
         ...part,
@@ -731,11 +757,6 @@ export function roomPlan3d(room: Room): RoomPlan3d {
       }));
       furniture.push(...parts);
       return;
-    }
-    if (ROOF_SHEETS.has(piece.sheet.key)) {
-      const strip = key === 'frontGarden';
-      roofs.push(roofOf(`roof.${String(index)}.${piece.sheet.key}`, built, strip));
-      if (strip) return;
     }
     if (piece.flat === true && beyond(piece, bounds)) {
       floor.push({ ...built, z0: -FLOOR_THICKNESS, z1: 0 });

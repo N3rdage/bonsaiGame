@@ -170,8 +170,8 @@ describe('roomDetails', () => {
       const matches = details.filter((d) => d.name === prop.key);
       expect(matches).toHaveLength(1);
       const door = matches[0] ?? { name: '', kind: 'door' as const, parts: [] };
-      const face = plan.furniture.find((b) => b.name === door.host);
-      expect(face?.name).toMatch(/_face$/);
+      const face = plan.furniture.find((b) => (b.group ?? b.name) === door.host);
+      expect(door.host).toMatch(/_face$/);
       const { x0, x1, y0, y1, z1 } = extent(door);
       expect(x1 - x0).toBeCloseTo(DOOR_WIDTH, 9);
       expect((x0 + x1) / 2).toBeCloseTo(prop.x / 32, 9);

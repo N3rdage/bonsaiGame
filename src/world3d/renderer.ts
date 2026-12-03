@@ -231,7 +231,7 @@ export interface RendererSnapshot {
   readonly throughWindows: readonly {
     readonly room: string;
     readonly neighbour: string;
-    readonly window: number;
+    readonly opening: string;
   }[];
 }
 
@@ -799,7 +799,7 @@ export class Renderer {
     const { alpha, beta, radius } = this.camera;
     const drawn = this.views
       .filter((view) => this.through.get(view)?.root.isEnabled(false) === true)
-      .map(({ room, neighbour, window }) => ({ room, neighbour, window }));
+      .map(({ room, neighbour, opening }) => ({ room, neighbour, opening }));
     return {
       room: this.room,
       meshes: this.scene.meshes.filter((mesh) => mesh.isEnabled()).length,
@@ -1212,7 +1212,7 @@ export class Renderer {
       const set = this.sets.get(view.neighbour);
       if (!set || set === shown || this.through.has(view)) continue;
       standAll(set);
-      const node = new TransformNode(`throughWindow.${String(view.window)}`, this.scene);
+      const node = new TransformNode(`throughWindow.${view.opening}`, this.scene);
       const at = toBabylon(view.offset);
       node.position.set(at.x, at.y, at.z);
       // The set's own root serves the first window onto it; the others draw a copy, whose meshes share the set's geometry and materials. A copy casts no shadow into the room shown: only the set's own standing details do.

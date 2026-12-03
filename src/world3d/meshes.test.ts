@@ -46,7 +46,9 @@ describe('meshSpecs', () => {
   it.each(KEYS)('%s: lists the floor, walls and furniture, none empty', (key) => {
     const plan = roomPlan3d(ROOMS[key]);
     const specs = meshSpecs(plan);
-    const unmodelled = plan.furniture.filter((box) => box.model === undefined);
+    const unmodelled = plan.furniture.filter(
+      (box) => box.model === undefined && box.group === undefined,
+    );
     expect(specs.length).toBeGreaterThanOrEqual(plan.floor.length + unmodelled.length);
     for (const spec of specs) {
       expect(spec.width).toBeGreaterThan(0);
@@ -185,8 +187,8 @@ describe('meshSpecs surfaces', () => {
     const plan = roomPlan3d(ROOMS.garden);
     const drawn = new Set(meshSpecs(plan).map((spec) => spec.name));
     const owners = surfaceOwners(plan);
-    expect(owners.get('furniture.1.spr_house_face')).toBe('wall.4');
-    expect(owners.get('furniture.0.spr_house_roof')).toBe('wall.4');
+    expect(owners.get('furniture.1.spr_house_face.0')).toBe('wall.4.0');
+    expect(owners.get('furniture.0.spr_house_roof.0')).toBe('wall.4.0');
     expect(owners.get('furniture.5.spr_shed_face')).toBe('wall.5');
     for (const [left, owner] of owners) {
       expect(drawn.has(left)).toBe(false);

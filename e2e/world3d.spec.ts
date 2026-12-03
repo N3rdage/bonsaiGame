@@ -435,8 +435,8 @@ test.describe('the 3D world', () => {
       .poll(async () => (await world3d(page)).throughWindow)
       .toEqual({ room: 'lounge', neighbour: 'frontGarden' });
     await expect
-      .poll(async () => (await world3d(page)).throughWindows.map((w) => w.window))
-      .toEqual([0, 1]);
+      .poll(async () => (await world3d(page)).throughWindows.map((w) => w.opening))
+      .toEqual(['window.0', 'window.1']);
   });
 
   test("shows the front garden through the study's window", { tag: '@walk' }, async ({ page }) => {
@@ -476,13 +476,13 @@ test.describe('the 3D world', () => {
           (await world3d(page)).throughWindows.map((w) => ({
             room: w.room,
             neighbour: w.neighbour,
-            window: w.window,
+            opening: w.opening,
           })),
         )
         .toEqual([
-          { room: 'frontGarden', neighbour: 'lounge', window: 0 },
-          { room: 'frontGarden', neighbour: 'lounge', window: 1 },
-          { room: 'frontGarden', neighbour: 'study', window: 0 },
+          { room: 'frontGarden', neighbour: 'lounge', opening: 'window.0' },
+          { room: 'frontGarden', neighbour: 'lounge', opening: 'window.1' },
+          { room: 'frontGarden', neighbour: 'study', opening: 'window.0' },
         ]);
     },
   );
