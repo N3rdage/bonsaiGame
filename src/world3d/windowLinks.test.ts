@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { ROOMS } from '../world/gardenRoom';
+import { WALL_BAND, type RoomKey } from '../world/shedRoom';
+import { WINDOW_HEAD, WINDOW_SILL, metres } from './plan';
+import { toBabylon } from './meshes';
+import { WINDOW_LINKS, portalPlanes, viewFrom, windowView } from './windowLinks';
+
+const roomOf = (key: RoomKey) => ROOMS[key];
+
+describe('windowView', () => {
+  it('puts the front garden house window at x 168 behind the lounge west window', () => {
+    const view = viewFrom('lounge', roomOf);
+    if (view === undefined) throw new Error('the lounge has no linked window');
+    expect(view.neighbour).toBe('frontGarden');
+    // The lounge window spans room x 112..144 in its north wall, from sill to head.
+    expect(view.portal).toMatchObject({ x0: 3.5, x1: 4.5, z0: WINDOW_SILL, z1: WINDOW_HEAD });
+    expect(view.portal.y).toBe(metres(ROOMS.lounge.bounds.y));
+    // Centre on centre: the garden window's centre, 168 px, lands on the lounge window's, 128 px.
+    expect(metres(168) + view.offset.x).toBeCloseTo(metres(128));
+    // Sill on sill: both windows stand from WINDOW_SILL on floors at 0.
+    expect(view.offset.z).toBe(0);
+    expect(view.pieceKey).toBe('window.0');
+  });
+
+  it("lays the house face's garden side on the lounge wall's outer side", () => {
+    const view = viewFrom('lounge', roomOf);
+    if (view === undefined) throw new Error('the lounge has no linked window');
+    const face = ROOMS.frontGarden.furniture.find((f) => f.sheet.key === 'spr_house_face');
+    if (face === undefined) throw new Error('no house face');
+    // The face's box is its rect's bottom wall band (plan.ts furnitureBox).
+    const faceOuter = metres(face.y + face.h - WALL_BAND);
+    expect(faceOuter + view.offset.y).toBeCloseTo(view.portal.y);
+  });
+
+  it('clips the neighbour to what the eye sees through the window', () => {
+    const portal = { x0: 0, x1: 1, z0: 1, z1: 2, y: 0 };
+    // The eye in the room, south of the wall (plan y 3), 1.5 m up; in Babylon z is minus plan y.
+    const eye = toBabylon({ x: 0.5, y: 3, z: 1.5 });
+    const planes = portalPlanes(portal, eye, 3);
+    if (planes === undefined) throw new Error('no planes');
+    const kept = (p: { x: number; y: number; z: number }) =>
+      planes.every(([a, b, c, d]) => a * p.x + b * p.y + c * p.z + d <= 1e-9);
+    // Straight on through the window's middle, beyond the wall: kept.
+    expect(kept(toBabylon({ x: 0.5, y: -3, z: 1.5 }))).toBe(true);
+    // Beyond the wall but off to the side, behind the wall's solid part: dropped.
+    expect(kept(toBabylon({ x: 4, y: -3, z: 1.5 }))).toBe(false);
+    // On the room's side of the wall: dropped.
+    expect(kept(toBabylon({ x: 0.5, y: 1, z: 1.5 }))).toBe(false);
+    // An eye beyond the wall sees no view.
+    expect(portalPlanes(portal, toBabylon({ x: 0.5, y: -1, z: 1.5 }), 3)).toBeUndefined();
+  });
+
+  it('gives nothing for a window or a neighbour window that is not there', () => {
+    const [link] = WINDOW_LINKS;
+    if (link === undefined) throw new Error('no links');
+    expect(windowView({ ...link, window: 9 }, roomOf)).toBeUndefined();
+    expect(windowView({ ...link, neighbourCx: 100 }, roomOf)).toBeUndefined();
+    expect(viewFrom('shed', roomOf)).toBeUndefined();
+  });
+});
