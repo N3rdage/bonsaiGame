@@ -209,10 +209,10 @@ describe('roomDetails', () => {
         const matches = details.filter((d) => d.name === prop.key);
         expect(matches, label).toHaveLength(1);
         const door = matches[0] ?? { name: '', kind: 'door' as const, parts: [] };
-        const face = plan.furniture.find((b) => b.name === door.host);
-        expect(face?.group ?? face?.name, label).toBe(
+        expect(door.host, label).toBe(
           `furniture.${String(faceIndex)}.${room.furniture[faceIndex]?.sheet.key ?? ''}`,
         );
+        const face = plan.furniture.find((b) => (b.group ?? b.name) === door.host);
         const { y0, y1, z1 } = extent(door);
         expect(z1, label).toBe(DOOR_HEIGHT);
         expect(y0, label).toBeCloseTo((face?.y0 ?? 0) - FACE_RELIEF, 9);
@@ -263,8 +263,7 @@ describe('roomDetails', () => {
         expect(y1).toBeCloseTo((face?.y1 ?? 0) + FACE_RELIEF, 9);
         expect(z1).toBeLessThan(face?.z1 ?? 0);
         // It hangs from that face, so the camera's cut takes it away with the face.
-        const host = faces.find((f) => f.name === window.host);
-        expect(host?.group ?? host?.name).toBe(face?.group ?? face?.name);
+        expect(window.host).toBe(face?.group ?? face?.name);
       }
     }
   });

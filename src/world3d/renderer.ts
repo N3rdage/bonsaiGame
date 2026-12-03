@@ -1,6 +1,6 @@
 /**
  * The Babylon side of the 3D world: an engine on its own canvas laid under the
- * game's, a scene of boxes from `meshSpecs` and a loaded, skinned character for the player. The
+ * game's, a scene of boxes from `meshDraws` and a loaded, skinned character for the player. The
  * only module that imports Babylon, and only world3d.ts reaches it, through a
  * dynamic import, so a player with the setting off downloads none of it. The
  * game stays the 2D game's Phaser scene: this draws what it is told.
@@ -108,10 +108,11 @@ import { readClips, readGlb } from './glb';
 import { facingOf } from './move';
 import {
   PLAYER_HEIGHT,
+  type MeshDraw,
   type Vec3,
   drawnBoxes,
   hotspotSpecs,
-  meshSpecs,
+  meshDraws,
   playerFeet,
   roomPx,
   surfaceOwners,
@@ -1413,12 +1414,8 @@ export class Renderer {
     };
     // A building's wall box is inked as the furniture is: it stands where an inked face once did.
     const buildings = new Set(plan.walls.filter((w) => !onRing(room, w)).map((w) => w.name));
-    for (const spec of meshSpecs(plan)) {
-      const mesh = CreateBox(
-        spec.name,
-        { width: spec.width, height: spec.height, depth: spec.depth },
-        this.scene,
-      );
+    for (const spec of meshDraws(plan)) {
+      const mesh = this.drawnBox(spec);
       mesh.parent = set.root;
       mesh.position.set(spec.center.x, spec.center.y, spec.center.z);
       mesh.material = this.material(spec.wash);
@@ -1435,6 +1432,35 @@ export class Renderer {
     this.tile(set, room);
     this.clothe(set, room);
     return set;
+  }
+
+  /** The mesh of `draw`, centred on its centre: a box, or its parts merged into one so a building face is one surface with one outline. */
+  private drawnBox(draw: MeshDraw): Mesh {
+    const [only, ...rest] = draw.parts;
+    if (only !== undefined && rest.length === 0) {
+      return CreateBox(
+        draw.name,
+        { width: only.width, height: only.height, depth: only.depth },
+        this.scene,
+      );
+    }
+    const boxes = draw.parts.map((part, n) => {
+      const box = CreateBox(
+        `${draw.name}.${String(n)}`,
+        { width: part.width, height: part.height, depth: part.depth },
+        this.scene,
+      );
+      box.position.set(
+        part.center.x - draw.center.x,
+        part.center.y - draw.center.y,
+        part.center.z - draw.center.z,
+      );
+      return box;
+    });
+    const mesh = Mesh.MergeMeshes(boxes, true);
+    if (!mesh) throw new Error(`${draw.name} has no parts`);
+    mesh.name = draw.name;
+    return mesh;
   }
 
   /** Stands `roof` over its building: one inked prism, cut away with the other pieces. */

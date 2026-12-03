@@ -136,6 +136,9 @@ function withoutSharedSurfaces(boxes: readonly Box[]): Surfaces {
 const surfacesOf = (plan: RoomPlan3d): Surfaces =>
   withoutSharedSurfaces([...plan.floor, ...plan.walls, ...plan.furniture]);
 
+const unmodelled = (plan: RoomPlan3d): Box[] =>
+  surfacesOf(plan).drawn.filter((box) => box.model === undefined);
+
 /**
  * Every box of the plan: the floor, then the walls, then the furniture that
  * has no model (a modelled piece is drawn from furniture.ts's pieces). A box
@@ -144,9 +147,33 @@ const surfacesOf = (plan: RoomPlan3d): Surfaces =>
  * under a building's face), so two washes never share a surface.
  */
 export function meshSpecs(plan: RoomPlan3d): MeshSpec[] {
-  return surfacesOf(plan)
-    .drawn.filter((box) => box.model === undefined)
-    .map(specOf);
+  return unmodelled(plan).map(specOf);
+}
+
+/**
+ * A mesh to draw: its extents are those of `parts`, the boxes it is made of.
+ * A building face opened for windows is one draw of the pieces it was cut
+ * into, so it is inked and cut away as one; any other box is a draw of itself.
+ */
+export interface MeshDraw extends MeshSpec {
+  readonly parts: readonly MeshSpec[];
+}
+
+/** `meshSpecs` with the boxes of each group (plan.ts `Box.group`) gathered into one draw, named for the group, in the order the first of them comes. */
+export function meshDraws(plan: RoomPlan3d): MeshDraw[] {
+  const groups = Map.groupBy(unmodelled(plan), (box) => box.group ?? box.name);
+  return [...groups].map(([name, boxes]) => {
+    const around = boxes.reduce((all, box) => ({
+      ...all,
+      x0: Math.min(all.x0, box.x0),
+      x1: Math.max(all.x1, box.x1),
+      y0: Math.min(all.y0, box.y0),
+      y1: Math.max(all.y1, box.y1),
+      z0: Math.min(all.z0, box.z0),
+      z1: Math.max(all.z1, box.z1),
+    }));
+    return { ...specOf({ ...around, name }), parts: boxes.map(specOf) };
+  });
 }
 
 /** The boxes of the plan that survive the trim, by name, each as cut back (modelled furniture included, though `meshSpecs` leaves it to furniture.ts): what a surface laid on a box must stay within. */

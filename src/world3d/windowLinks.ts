@@ -34,7 +34,7 @@ export interface WindowView {
   readonly window: number;
   readonly offset: { readonly x: number; readonly y: number; readonly z: number };
   readonly portal: Portal;
-  /** The suffix of the names of the wall pieces round the window (`wall.N.sill.<key>`), so a cut of that wall can take the view away. */
+  /** The name of the building face the window is in, or the suffix of the names of the wall pieces round it (`wall.N.sill.<key>`), so a cut of that face or wall can take the view away. */
   readonly pieceKey: string;
 }
 
@@ -45,8 +45,8 @@ function roomPortal(room: Room, n: number): Portal | undefined {
   return { x0: opening.x0, x1: opening.x1, z0: opening.z0, z1: opening.z1, y: opening.y0 };
 }
 
-/** The face window centred on `cx` in `room`, with the side of its face toward the room's open ground. */
-function facePortal(room: Room, cx: number): Portal | undefined {
+/** The face window centred on `cx` in `room`, with the side of its face toward the room's open ground, and the name of the face it is in. */
+function facePortal(room: Room, cx: number): { portal: Portal; face: string } | undefined {
   const window = room.furniture.find((f) => f.sheet.key === WINDOW_SHEET && f.x + f.w / 2 === cx);
   if (window === undefined) return undefined;
   const index = room.furniture.findIndex(
@@ -61,11 +61,14 @@ function facePortal(room: Room, cx: number): Portal | undefined {
   if (face === undefined) return undefined;
   const box = furnitureBox(face, index, room.key);
   return {
-    x0: metres(window.x),
-    x1: metres(window.x + window.w),
-    z0: WINDOW_SILL,
-    z1: WINDOW_HEAD,
-    y: box.y0,
+    face: box.name,
+    portal: {
+      x0: metres(window.x),
+      x1: metres(window.x + window.w),
+      z0: WINDOW_SILL,
+      z1: WINDOW_HEAD,
+      y: box.y0,
+    },
   };
 }
 
@@ -79,7 +82,7 @@ export function windowView(
   roomOf: (key: RoomKey) => Room,
 ): WindowView | undefined {
   const portal = roomPortal(roomOf(link.room), link.window);
-  const behind = facePortal(roomOf(link.neighbour), link.neighbourCx);
+  const behind = facePortal(roomOf(link.neighbour), link.neighbourCx)?.portal;
   if (portal === undefined || behind === undefined) return undefined;
   return {
     room: link.room,
@@ -121,16 +124,16 @@ export function inverseView(
   roomOf: (key: RoomKey) => Room,
 ): WindowView | undefined {
   const forward = windowView(link, roomOf);
-  const portal = facePortal(roomOf(link.neighbour), link.neighbourCx);
-  if (forward === undefined || portal === undefined) return undefined;
+  const behind = facePortal(roomOf(link.neighbour), link.neighbourCx);
+  if (forward === undefined || behind === undefined) return undefined;
   const { x, y, z } = forward.offset;
   return {
     room: link.neighbour,
     neighbour: link.room,
     window: link.window,
     offset: { x: -x, y: -y, z: -z },
-    portal,
-    pieceKey: `window.${String(link.neighbourCx)}`,
+    portal: behind.portal,
+    pieceKey: behind.face,
   };
 }
 
@@ -192,7 +195,7 @@ export function outsidePlanes(planes: readonly ClipPlane[], lo: Vec3, hi: Vec3):
   );
 }
 
-/** Whether the camera's cut takes the wall piece `pieceKey`, which the window in it goes with. */
+/** Whether the camera's cut takes the face named `pieceKey`, or a wall piece ending in it, which the window in it goes with. */
 export function wallCut(cut: readonly string[], pieceKey: string): boolean {
-  return cut.some((name) => name.endsWith(`.${pieceKey}`));
+  return cut.some((name) => name === pieceKey || name.endsWith(`.${pieceKey}`));
 }

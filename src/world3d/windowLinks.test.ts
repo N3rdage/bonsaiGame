@@ -146,6 +146,7 @@ describe('wallCut', () => {
     expect(wallCut(['lounge.north'], 'west')).toBe(false);
     expect(wallCut(['lounge.westish'], 'west')).toBe(false);
     expect(wallCut([], 'west')).toBe(false);
+    expect(wallCut(['furniture.3.spr_house_face'], 'furniture.3.spr_house_face')).toBe(true);
   });
 });
 
@@ -153,17 +154,18 @@ describe('the views from the front garden', () => {
   const garden = viewsFrom('frontGarden', roomOf);
 
   it('has one view per linked face window, onto the room behind it', () => {
+    const face = roomPlan3d(ROOMS.frontGarden).furniture.find((b) => b.group !== undefined)?.group;
     expect(garden.map((v) => [v.neighbour, v.pieceKey])).toEqual([
-      ['lounge', 'window.168'],
-      ['lounge', 'window.232'],
-      ['study', 'window.424'],
+      ['lounge', face],
+      ['lounge', face],
+      ['study', face],
     ]);
     expect(garden.every((v) => v.room === 'frontGarden')).toBe(true);
   });
 
   it("places each room's window centre on the face window's, sill on sill", () => {
     for (const link of WINDOW_LINKS) {
-      const view = garden.find((v) => v.pieceKey === `window.${String(link.neighbourCx)}`);
+      const view = garden.find((v) => v.window === link.window && v.neighbour === link.room);
       const forward = windowView(link, roomOf);
       if (view === undefined || forward === undefined) throw new Error('no view');
       const centre = (view.portal.x0 + view.portal.x1) / 2;
@@ -211,10 +213,10 @@ describe('the house face', () => {
     expect(Math.max(...pieces.map((b) => b.x1))).toBeCloseTo(metres(HOUSE_FACE.x + HOUSE_FACE.w));
   });
 
-  it('glazes the linked windows set in it and hangs each from a face piece', () => {
+  it('glazes the linked windows set in it and hangs each from the face', () => {
     const windows = roomDetails(ROOMS.frontGarden, plan).filter((d) => d.kind === 'window');
     const glazed = windows.map((d) => d.parts.some((p) => p.glass === true));
     expect(glazed).toEqual([true, true, true, false]);
-    for (const d of windows) expect(pieces.map((b) => b.name)).toContain(d.host);
+    for (const d of windows) expect(d.host).toBe(faceName);
   });
 });

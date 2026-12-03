@@ -4,6 +4,7 @@ import type { RoomKey } from '../world/shedRoom';
 import {
   fromBabylon,
   hotspotSpecs,
+  meshDraws,
   meshSpecs,
   playerFeet,
   roomPx,
@@ -191,5 +192,28 @@ describe('meshSpecs surfaces', () => {
       expect(drawn.has(left)).toBe(false);
       expect(drawn.has(owner)).toBe(true);
     }
+  });
+});
+
+describe('meshDraws', () => {
+  it.each(KEYS)('%s: draws every box of meshSpecs once, each name once', (key) => {
+    const plan = roomPlan3d(ROOMS[key]);
+    const draws = meshDraws(plan);
+    expect(new Set(draws.map((d) => d.name)).size).toBe(draws.length);
+    expect(draws.flatMap((d) => d.parts.map((p) => p.name))).toEqual(
+      meshSpecs(plan).map((s) => s.name),
+    );
+  });
+
+  it('draws the house face as one mesh over all its pieces, and a lone box as itself', () => {
+    const plan = roomPlan3d(ROOMS.frontGarden);
+    const group = plan.furniture.find((b) => b.group !== undefined)?.group;
+    const face = meshDraws(plan).find((d) => d.name === group);
+    expect(face?.parts.length).toBeGreaterThan(1);
+    expect(face?.height).toBe(WALL_HEIGHT);
+    expect(face?.center.y).toBeCloseTo(WALL_HEIGHT / 2);
+    const [floor] = meshDraws(plan);
+    expect(floor?.parts).toHaveLength(1);
+    expect(floor?.parts[0]?.name).toBe(floor?.name);
   });
 });

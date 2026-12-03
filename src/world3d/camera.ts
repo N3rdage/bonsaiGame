@@ -265,7 +265,7 @@ function roofBuilding(roof: Roof): Box {
  * The names of the plan's pieces to cut away to the skirting for a camera in
  * `view` round the player standing at `player` (feet, plan metres). Indoors
  * that is each wall on the side the camera is on (`facesCamera`); outdoors,
- * each tall wall or building piece (a building face in pieces, all of them), and each roof (over its building's
+ * each tall wall or building piece (a building face opened for windows, by the one name of its group), and each roof (over its building's
  * footprint from the floor, its overhang left out), the line from the camera
  * to the player's middle (half of `height`, the body's drawn height) passes through. The camera is taken as centred on the player, which
  * it is once eased.
@@ -283,15 +283,12 @@ export function cutNames(
   const eye = cameraPosition(view, middle);
   const all = [...plan.walls, ...plan.furniture];
   const crossed = all.filter((piece) => segmentCrossesBox(eye, middle, piece));
-  // A building face opened for a window is in pieces, all cut when the line crosses any of them.
-  const faces = new Set(crossed.flatMap((piece) => piece.group ?? []));
-  const pieces = all
-    .filter(
-      (piece) =>
-        (crossed.includes(piece) && cuttable(plan, piece)) ||
-        (piece.group !== undefined && faces.has(piece.group)),
-    )
-    .map((piece) => piece.name);
+  // A building face opened for a window is drawn as one mesh named for its group, cut when the line crosses any piece of it.
+  const pieces = new Set(
+    crossed
+      .filter((piece) => piece.group !== undefined || cuttable(plan, piece))
+      .map((piece) => piece.group ?? piece.name),
+  );
   const roofs = plan.roofs
     .filter((roof) => segmentCrossesBox(eye, middle, roofBuilding(roof)))
     .map((roof) => roof.name);

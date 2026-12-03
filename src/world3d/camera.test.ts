@@ -397,12 +397,13 @@ describe('cutNames on the front garden', () => {
     expect(faces.length).toBeGreaterThan(0);
     for (const alpha of [HEADING.N, HEADING.N + TURN_STEP, HEADING.N - TURN_STEP]) {
       const cut = cutNames(plan, view(alpha), playerFeet(nearFace));
-      for (const piece of faces) expect(cut).not.toContain(piece.name);
+      for (const piece of faces) expect(cut).not.toContain(piece.group);
     }
   });
 
-  it('cuts every piece of the house face together when the camera is behind it', () => {
+  it('cuts the house face by its one name when the camera is behind it', () => {
     const cut = cutNames(plan, view(HEADING.S), playerFeet(nearFace));
-    for (const piece of faces) expect(cut).toContain(piece.name);
+    for (const piece of faces) expect(cut).toContain(piece.group);
+    for (const piece of faces) expect(cut).not.toContain(piece.name);
   });
 });
