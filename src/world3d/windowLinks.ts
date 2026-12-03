@@ -19,9 +19,10 @@ export interface WindowLink {
   readonly neighbourCx: number;
 }
 
-/** The linked windows: the lounge's west window and the study's window, each with the house face's window behind it in the front garden. */
+/** The linked windows: the lounge's two windows and the study's window, each with the house face's window behind it in the front garden. */
 export const WINDOW_LINKS: readonly WindowLink[] = [
   { room: 'lounge', window: 0, neighbour: 'frontGarden', neighbourCx: 168 },
+  { room: 'lounge', window: 1, neighbour: 'frontGarden', neighbourCx: 232 },
   { room: 'study', window: 0, neighbour: 'frontGarden', neighbourCx: 424 },
 ];
 
@@ -43,6 +44,8 @@ export interface Portal {
 export interface WindowView {
   readonly room: RoomKey;
   readonly neighbour: RoomKey;
+  /** The window's index in its room's `windows`. */
+  readonly window: number;
   readonly offset: { readonly x: number; readonly y: number; readonly z: number };
   readonly portal: Portal;
   /** The suffix of the names of the wall pieces round the window (`wall.N.sill.<key>`), so a cut of that wall can take the view away. */
@@ -95,6 +98,7 @@ export function windowView(
   return {
     room: link.room,
     neighbour: link.neighbour,
+    window: link.window,
     offset: {
       x: (portal.x0 + portal.x1) / 2 - (behind.x0 + behind.x1) / 2,
       y: portal.y - behind.y,
@@ -105,10 +109,12 @@ export function windowView(
   };
 }
 
-/** The view through the first linked window of `room`, if it has one. */
-export function viewFrom(room: RoomKey, roomOf: (key: RoomKey) => Room): WindowView | undefined {
-  const link = WINDOW_LINKS.find((l) => l.room === room);
-  return link === undefined ? undefined : windowView(link, roomOf);
+/** The views through every linked window of `room`, in `WINDOW_LINKS` order; none when it has no linked window. */
+export function viewsFrom(room: RoomKey, roomOf: (key: RoomKey) => Room): WindowView[] {
+  return WINDOW_LINKS.filter((l) => l.room === room).flatMap((l) => {
+    const view = windowView(l, roomOf);
+    return view === undefined ? [] : [view];
+  });
 }
 
 /** A clip plane in Babylon's frame, (a, b, c, d): Babylon drops a fragment at p where a p.x + b p.y + c p.z + d > 0. */

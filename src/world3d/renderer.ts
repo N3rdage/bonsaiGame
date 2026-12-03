@@ -78,7 +78,7 @@ import {
   type RoomChange,
 } from './roomCache';
 import { shadowFrustum } from './shadowFrustum';
-import { outsidePlanes, portalPlanes, viewFrom, wallCut, type WindowView } from './windowLinks';
+import { outsidePlanes, portalPlanes, viewsFrom, wallCut, type WindowView } from './windowLinks';
 import {
   AVATAR_SCALE,
   BODY_SCALE,
@@ -226,6 +226,12 @@ export interface RendererSnapshot {
   readonly bench: { readonly running: boolean; readonly result: BenchResult | null };
   /** The neighbour drawn through the room's linked window this frame (windowLinks.ts), null while none is. */
   readonly throughWindow: { readonly room: string; readonly neighbour: string } | null;
+  /** Every linked window drawn this frame, in the room's link order. */
+  readonly throughWindows: readonly {
+    readonly room: string;
+    readonly neighbour: string;
+    readonly window: number;
+  }[];
 }
 
 /** What the test hook reads of the shadow map. */
@@ -335,6 +341,18 @@ interface RoomSet {
   readonly started: number;
   change: RoomChange | undefined;
   laidAt: number | undefined;
+}
+
+/** One linked window drawing a neighbour: the view, the neighbour's set, the node that places it, the root drawn (the set's own, or a copy of it) and the planes that clip it. */
+interface Through {
+  readonly view: WindowView;
+  readonly set: RoomSet;
+  readonly node: TransformNode;
+  readonly root: TransformNode;
+  /** True when `root` is a copy of the set's, made when the set had `meshes` meshes. */
+  readonly copy: boolean;
+  readonly meshes: number;
+  readonly planes: Plane[];
 }
 
 /** Stands every piece of `set` at full height with the details hung from it, undoing the camera's cut. */
@@ -485,17 +503,17 @@ export class Renderer {
   private readonly instanced = new Map<FurnitureKind, Instanced>();
   private cut: string[] = [];
   /**
-   * The shown room's linked window (windowLinks.ts), the neighbour's set drawn
-   * through it under `viewNode`, which the link's offset places, and the clip
-   * planes that keep it to the window. Each of the neighbour's meshes sets the
-   * scene's clip planes just for its own draw, so the shared materials of the
-   * room shown stay unclipped.
+   * The shown room's linked windows (windowLinks.ts), and the neighbours drawn
+   * through them (`through`, one per window once its neighbour is built). Each
+   * is placed under its own node by its link's offset and clipped by its own
+   * planes. The first window to a neighbour draws the neighbour's real set; each
+   * further window draws a copy of it that shares its geometry and materials.
+   * Each of those meshes sets the scene's clip planes just for its own draw, so
+   * the shared materials of the room shown stay unclipped.
    */
-  private view: WindowView | undefined;
-  private viewSet: RoomSet | undefined;
-  private readonly viewPlanes: Plane[] = [];
-  private readonly viewNode: TransformNode;
-  private readonly clipped = new WeakSet<AbstractMesh>();
+  private views: WindowView[] = [];
+  private readonly through = new Map<WindowView, Through>();
+  private readonly clipped = new WeakMap<AbstractMesh, Through>();
   /** The weather's one plane, its particles' matrices and colours, and the particle array they were sized for. */
   private weatherMesh: Mesh | undefined;
   private weatherMatrices = new Float32Array(0);
@@ -577,7 +595,6 @@ export class Renderer {
       this.glassMaterial.alpha = GLASS_ALPHA;
       lookLit(this.glassMaterial, this.toLight);
       this.player = new TransformNode('player', this.scene);
-      this.viewNode = new TransformNode('throughWindow', this.scene);
       this.loadBody().catch((error: unknown) => {
         console.error('The player body did not load', error);
       });
@@ -779,6 +796,9 @@ export class Renderer {
   snapshot(): RendererSnapshot | undefined {
     if (this.room === undefined) return undefined;
     const { alpha, beta, radius } = this.camera;
+    const drawn = this.views
+      .filter((view) => this.through.get(view)?.root.isEnabled(false) === true)
+      .map(({ room, neighbour, window }) => ({ room, neighbour, window }));
     return {
       room: this.room,
       meshes: this.scene.meshes.filter((mesh) => mesh.isEnabled()).length,
@@ -813,10 +833,8 @@ export class Renderer {
       aheadBuilds: this.aheadBuilds,
       aheadPending: this.ahead.length,
       bench: this.benchState(),
-      throughWindow:
-        this.view && this.viewSet?.root.isEnabled(false)
-          ? { room: this.view.room, neighbour: this.view.neighbour }
-          : null,
+      throughWindow: drawn[0] ? { room: drawn[0].room, neighbour: drawn[0].neighbour } : null,
+      throughWindows: drawn,
     };
   }
 
@@ -943,8 +961,8 @@ export class Renderer {
     const started = performance.now();
     const fresh = this.room !== room.key;
     if (fresh) {
-      this.unlinkView();
-      this.view = viewFrom(room.key, roomOf);
+      this.unlinkViews();
+      this.views = viewsFrom(room.key, roomOf);
     }
     const built = fresh && this.enter(room, started);
     this.furnish(room);
@@ -991,7 +1009,7 @@ export class Renderer {
         if (set.laidAt !== undefined) change.dressedMs = set.laidAt - started;
       }
       // The room seen through the window is built ahead first.
-      const behind = this.view ? [this.view.neighbour] : [];
+      const behind = this.views.map((view) => view.neighbour);
       this.ahead = [...new Set([...behind, ...neighbourKeys(room)])];
     } else if (
       moved === 0 &&
@@ -1135,29 +1153,20 @@ export class Renderer {
   }
 
   /**
-   * Draws the neighbour seen through the shown room's linked window: its set,
-   * once built ahead, stood whole under `viewNode` at the link's offset, each of
-   * its meshes clipped to what the camera sees through the window (so none of
-   * it shows over or beside the room's walls). It is hidden while the camera's
-   * cut takes the window's wall, since the window goes with it, and while the
-   * camera is beyond that wall. It is lit by the shown room's lights and sun,
-   * and its standing details still cast into the shown room's shadow map.
+   * Draws the neighbour seen through each of the shown room's linked windows:
+   * its set, once built ahead (the set's own for the first window, a copy for
+   * each other), stood whole under its window's node at the link's offset, each
+   * of its meshes clipped to what the camera sees through that window (so none
+   * of it shows over or beside the room's walls). A view is hidden while the
+   * camera's cut takes its window's wall, since the window goes with it, and
+   * while the camera is beyond that wall. It is lit by the shown room's lights
+   * and sun, and the set's own standing details still cast into the shown
+   * room's shadow map.
    */
   private lookThrough(): void {
-    const { view, shown } = this;
-    const set = view && this.sets.get(view.neighbour);
-    if (!view || !set || !shown || set === shown) return;
-    if (set !== this.viewSet) {
-      this.unlinkView();
-      standAll(set);
-      set.root.parent = this.viewNode;
-      const at = toBabylon(view.offset);
-      this.viewNode.position.set(at.x, at.y, at.z);
-      this.viewSet = set;
-      // Bring the world matrices, and so the bounding boxes the culling below reads, to the new parent and offset now, not a frame late.
-      this.viewNode.computeWorldMatrix(true);
-      for (const mesh of set.root.getChildMeshes(false)) mesh.computeWorldMatrix(true);
-    }
+    const { shown } = this;
+    if (!shown) return;
+    this.linkViews(shown);
     // The camera's eye where this frame's render puts it, from its target and angles.
     const { alpha, beta, radius, target } = this.camera;
     const eye = {
@@ -1165,30 +1174,70 @@ export class Renderer {
       y: target.y + radius * Math.cos(beta),
       z: target.z + radius * Math.sin(alpha) * Math.sin(beta),
     };
-    const walled = wallCut(this.cut, view.pieceKey);
-    const planes = walled ? undefined : portalPlanes(view.portal, eye, shown.plan.playerStart.y);
-    set.root.setEnabled(planes !== undefined);
-    if (!planes) return;
-    planes.forEach(([a, b, c, d], i) => {
-      const plane = (this.viewPlanes[i] ??= new Plane(0, 0, 0, 0));
-      plane.normal.set(a, b, c);
-      plane.d = d;
-    });
-    // A mesh wholly outside the window's view is not drawn at all, so the view costs draw calls only for what shows.
-    for (const mesh of set.root.getChildMeshes(false)) {
-      if (!(mesh instanceof Mesh)) continue;
-      this.clip(mesh, set);
-      const { minimumWorld: lo, maximumWorld: hi } = mesh.getBoundingInfo().boundingBox;
-      mesh.isVisible = !outsidePlanes(planes, lo, hi);
+    for (const through of this.through.values()) {
+      const { view, root, planes } = through;
+      const walled = wallCut(this.cut, view.pieceKey);
+      const kept = walled ? undefined : portalPlanes(view.portal, eye, shown.plan.playerStart.y);
+      root.setEnabled(kept !== undefined);
+      if (!kept) continue;
+      kept.forEach(([a, b, c, d], i) => {
+        const plane = (planes[i] ??= new Plane(0, 0, 0, 0));
+        plane.normal.set(a, b, c);
+        plane.d = d;
+      });
+      // A mesh wholly outside the window's view is not drawn at all, so the view costs draw calls only for what shows.
+      for (const mesh of root.getChildMeshes(false)) {
+        if (!(mesh instanceof Mesh)) continue;
+        this.clip(mesh, through);
+        const { minimumWorld: lo, maximumWorld: hi } = mesh.getBoundingInfo().boundingBox;
+        mesh.isVisible = !outsidePlanes(kept, lo, hi);
+      }
     }
   }
 
-  /** Has `mesh` of `set` draw with the view's clip planes while `set` is the one seen through the window, and the scene without them after. */
-  private clip(mesh: Mesh, set: RoomSet): void {
-    if (this.clipped.has(mesh)) return;
-    this.clipped.add(mesh);
+  /**
+   * Makes the shown room's views match the neighbours built so far: a view
+   * whose neighbour was rebuilt, or whose copy was made before the set's
+   * meshes were all there, is taken down, and a view with a built neighbour
+   * that has none yet is set up.
+   */
+  private linkViews(shown: RoomSet): void {
+    for (const through of [...this.through.values()]) {
+      const { set, copy, meshes } = through;
+      const grown = copy && set.root.getChildMeshes(false).length !== meshes;
+      if (this.sets.get(through.view.neighbour) !== set || grown) this.unlink(through);
+    }
+    for (const view of this.views) {
+      const set = this.sets.get(view.neighbour);
+      if (!set || set === shown || this.through.has(view)) continue;
+      standAll(set);
+      const node = new TransformNode(`throughWindow.${String(view.window)}`, this.scene);
+      const at = toBabylon(view.offset);
+      node.position.set(at.x, at.y, at.z);
+      // The set's own root serves the first window onto it; the others draw a copy, whose meshes share the set's geometry and materials. A copy casts no shadow into the room shown: only the set's own standing details do.
+      const real = ![...this.through.values()].some((t) => t.set === set && !t.copy);
+      const root = real ? set.root : set.root.clone(`${set.root.name}.copy`, null, false);
+      if (!root) {
+        node.dispose();
+        continue;
+      }
+      root.parent = node;
+      const meshes = set.root.getChildMeshes(false).length;
+      this.through.set(view, { view, set, node, root, copy: !real, meshes, planes: [] });
+      // Bring the world matrices, and so the bounding boxes the culling reads, to the new parent and offset now, not a frame late.
+      node.computeWorldMatrix(true);
+      for (const mesh of root.getChildMeshes(false)) mesh.computeWorldMatrix(true);
+    }
+  }
+
+  /** Has `mesh` of `through` draw with its view's clip planes while that view is up, and the scene without them after. */
+  private clip(mesh: Mesh, through: Through): void {
+    const known = this.clipped.has(mesh);
+    this.clipped.set(mesh, through);
+    if (known) return;
     mesh.onBeforeRenderObservable.add(() => {
-      if (this.viewSet === set) this.clipScene(this.viewPlanes);
+      const owner = this.clipped.get(mesh);
+      if (owner && this.through.get(owner.view) === owner) this.clipScene(owner.planes);
     });
     mesh.onAfterRenderObservable.add(() => {
       this.clipScene([]);
@@ -1204,14 +1253,23 @@ export class Renderer {
     scene.clipPlane5 = planes[4] ?? null;
   }
 
-  /** Takes the neighbour seen through the window back to its own frame, hidden. */
-  private unlinkView(): void {
-    const set = this.viewSet;
-    this.viewSet = undefined;
-    if (!set) return;
-    set.root.setEnabled(false);
-    set.root.parent = null;
-    for (const mesh of set.root.getChildMeshes(false)) mesh.isVisible = true;
+  /** Takes down every neighbour seen through a window. */
+  private unlinkViews(): void {
+    for (const through of [...this.through.values()]) this.unlink(through);
+  }
+
+  /** Takes down one view: the set's own root goes back to its own frame, hidden; a copy is disposed with its meshes (the geometry and materials it shared stay). */
+  private unlink(through: Through): void {
+    this.through.delete(through.view);
+    const { root, node, copy } = through;
+    if (copy) {
+      root.dispose();
+    } else {
+      root.setEnabled(false);
+      root.parent = null;
+      for (const mesh of root.getChildMeshes(false)) mesh.isVisible = true;
+    }
+    node.dispose();
   }
 
   /** Stands `stands`' trees: one whose key changed gets new meshes, one that left is disposed, a new one is built. */
@@ -1398,7 +1456,7 @@ export class Renderer {
 
   /** Disposes a set's meshes, taking its casters off the shadow map's list, and the materials only it uses; the shared textures stay. */
   private release(set: RoomSet): void {
-    if (set === this.viewSet) this.unlinkView();
+    for (const through of [...this.through.values()]) if (through.set === set) this.unlink(through);
     set.disposed = true;
     for (const mesh of set.casters) this.shadows.removeShadowCaster(mesh);
     set.root.dispose();
