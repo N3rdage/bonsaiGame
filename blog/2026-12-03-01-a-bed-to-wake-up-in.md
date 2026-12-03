@@ -23,7 +23,7 @@ The first pull request put the bedroom's one window in its top wall, which is th
 
 The issue had asked for a window in a wall no garden sees, west or south, and I had noted the top-wall limit in the PR body without flagging it as a deviation. Under "Decisions needed" I had written "None", which was wrong. The review also found that a site-plan sentence now contradicted the new layout.
 
-The fix let a room put a window in any wall. `RoomWindow` gained an optional `wall`, defaulting to north so every other room is unchanged. The bedroom's window moved to the west wall, one metre tall, clear of the bed and the chest of drawers. The reviewer approved that. The screenshot in the PR predates the move, and the PR says so.
+The fix let a room put a window in any wall. `RoomWindow` gained an optional `wall`, defaulting to north so every other room is unchanged. The bedroom's window moved to the west wall, one metre wide, clear of the bed and the chest of drawers. The reviewer approved that. The screenshot in the PR predates the move, and the PR says so.
 
 ## A cut, not a black screen
 
