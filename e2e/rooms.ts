@@ -114,7 +114,25 @@ export async function throughDoor(page: Page, room: string): Promise<Crossing> {
         )));
   if (!walked) await interact(page);
   await waitFor(page, `the ${room} room`, (r) => window.__bonsai?.room === r, room);
+  await untilDrawn(page, room);
   return { from, to: await hook(page) };
+}
+
+/**
+ * In the 3D world, waits for the frame that draws `room`. The hook's `room`
+ * changes as the door is used, but the player's feet (`world3d.player`) move
+ * to the landing only in the next frame the renderer draws, which sets them
+ * with `world3d.room`; read before it, they are still beside the door just
+ * used. Off the 3D world it does nothing.
+ */
+async function untilDrawn(page: Page, room: string): Promise<void> {
+  if ((await bodyHalf(page)) === 0) return;
+  await waitFor(
+    page,
+    `the 3D world to draw the ${room} room`,
+    (r) => window.__bonsai?.world3d?.room === r && window.__bonsai.world3d.player != null,
+    room,
+  );
 }
 
 /** In the 3D world: holds `arrow` into the doorway ahead, which takes the body through, until the world shows `room`. */
@@ -135,6 +153,7 @@ async function intoDoorway(
   } finally {
     await page.keyboard.up(arrow);
   }
+  await untilDrawn(page, room);
   return { from, to: await hook(page) };
 }
 
