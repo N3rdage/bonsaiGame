@@ -493,50 +493,53 @@ test.describe('the 3D world', () => {
     },
   );
 
-  test('shows the study through the garden study door and the garden through the study glass doors', async ({
-    page,
-  }) => {
-    const through = async () =>
-      (await world3d(page)).throughWindows.map((w) => ({
-        room: w.room,
-        neighbour: w.neighbour,
-        opening: w.opening,
-      }));
-    await bootWorld(page);
-    await waitForRoom(page, 'shed');
-    await skipTutorial(page, true);
-    await shedToLounge(page);
-    await loungeToHallway(page);
-    await hallwayToStudy(page);
-    await waitForRoom(page, 'study');
-    await waitForAhead(page);
-    // Q turns the camera even with something in reach (E would interact with the desk).
-    for (let i = 0; i < 8; i++) {
-      if ((await through()).some((w) => w.room === 'study' && w.neighbour === 'garden')) break;
-      await page.keyboard.press('q');
-      await page.waitForTimeout(300);
-    }
-    await expect
-      .poll(through)
-      .toContainEqual({ room: 'study', neighbour: 'garden', opening: 'door_garden' });
+  test(
+    'shows the study through the garden study door and the garden through the study glass doors',
+    { tag: '@walk' },
+    async ({ page }) => {
+      const through = async () =>
+        (await world3d(page)).throughWindows.map((w) => ({
+          room: w.room,
+          neighbour: w.neighbour,
+          opening: w.opening,
+        }));
+      await bootWorld(page);
+      await waitForRoom(page, 'shed');
+      await skipTutorial(page, true);
+      await shedToLounge(page);
+      await loungeToHallway(page);
+      await hallwayToStudy(page);
+      await waitForRoom(page, 'study');
+      await waitForAhead(page);
+      // Q turns the camera even with something in reach (E would interact with the desk).
+      for (let i = 0; i < 8; i++) {
+        if ((await through()).some((w) => w.room === 'study' && w.neighbour === 'garden')) break;
+        await page.keyboard.press('q');
+        await page.waitForTimeout(300);
+      }
+      await expect
+        .poll(through)
+        .toContainEqual({ room: 'study', neighbour: 'garden', opening: 'door_garden' });
 
-    // Walking is camera-relative: turn back to the default heading (south of the player) first.
-    for (let i = 0; i < 8; i++) {
-      const { alpha } = (await world3d(page)).camera;
-      if (Math.abs(Math.sin(alpha + Math.PI / 2)) < 0.1 && Math.cos(alpha + Math.PI / 2) > 0) break;
-      await page.keyboard.press('q');
-      await page.waitForTimeout(1000);
-    }
-    await walkToColumn(page, 232);
-    await studyToGarden(page);
-    await waitForRoom(page, 'garden');
-    await waitForAhead(page);
-    expect((await world3d(page)).built).toContain('study');
-    // Landing below the study door, the default camera looks at the house's back face.
-    await expect
-      .poll(through)
-      .toContainEqual({ room: 'garden', neighbour: 'study', opening: 'door_garden' });
-  });
+      // Walking is camera-relative: turn back to the default heading (south of the player) first.
+      for (let i = 0; i < 8; i++) {
+        const { alpha } = (await world3d(page)).camera;
+        if (Math.abs(Math.sin(alpha + Math.PI / 2)) < 0.1 && Math.cos(alpha + Math.PI / 2) > 0)
+          break;
+        await page.keyboard.press('q');
+        await page.waitForTimeout(1000);
+      }
+      await walkToColumn(page, 232);
+      await studyToGarden(page);
+      await waitForRoom(page, 'garden');
+      await waitForAhead(page);
+      expect((await world3d(page)).built).toContain('study');
+      // Landing below the study door, the default camera looks at the house's back face.
+      await expect
+        .poll(through)
+        .toContainEqual({ room: 'garden', neighbour: 'study', opening: 'door_garden' });
+    },
+  );
 
   test('sits on the lounge sofa and armchair, and stands up on a move or Interact', async ({
     page,

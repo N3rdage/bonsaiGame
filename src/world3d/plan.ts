@@ -641,6 +641,7 @@ export function roomPlan3d(room: Room): RoomPlan3d {
     .filter(({ rect }) => !solidPieces.some((piece) => sameRect(piece, rect)));
 
   const cuts = new Map<number, Cut[]>();
+  const throughWalls = new Set<number>();
   const openings: Opening[] = [];
   const open = (
     index: number,
@@ -661,7 +662,7 @@ export function roomPlan3d(room: Room): RoomPlan3d {
     if (prop.wall === undefined) continue;
     const host = walls.find(({ rect }) => isBand(rect) && contains(rect, prop.x, prop.y));
     if (host === undefined) {
-      // A building whose door another room looks through is cut clean through, with every wall behind it (north of it), so that room shows behind the door.
+      // A building whose door another room looks through is cut clean through, with every wall behind it (north of it), so that room shows behind the door. The pieces of each wall so cut are drawn as one inked mesh (their `group`), so no outline runs along the cut's edges.
       if (!linkedFaceCentres(key).includes(prop.x)) continue;
       const half = doorWidth(prop, true) / 2;
       for (const { rect, index } of walls) {
@@ -674,6 +675,7 @@ export function roomPlan3d(room: Room): RoomPlan3d {
           key: `door.${String(prop.x)}`,
         };
         cuts.set(index, [...(cuts.get(index) ?? []), cut]);
+        throughWalls.add(index);
       }
       continue;
     }
@@ -721,14 +723,16 @@ export function roomPlan3d(room: Room): RoomPlan3d {
     const wallCuts = (cuts.get(index) ?? []).map((cut) =>
       cut.z0 === 0 ? { ...cut, z1: Math.min(cut.z1, height) } : cut,
     );
-    return cutWall(
-      `wall.${String(index)}`,
+    const name = `wall.${String(index)}`;
+    const pieces = cutWall(
+      name,
       wash,
       footprint(drawnRect(room, rect)),
       sideOf(rect, bounds),
       height,
       wallCuts,
     );
+    return throughWalls.has(index) ? pieces.map((piece) => ({ ...piece, group: name })) : pieces;
   });
 
   const floor = [box('floor', surfaces.floor, footprint(bounds), -FLOOR_THICKNESS, 0, false)];
