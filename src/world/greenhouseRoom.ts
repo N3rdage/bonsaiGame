@@ -8,12 +8,13 @@
  * back out to the garden, the garden's glazed leaf. The paved floor is the
  * player's alone (pedestals and floor shelves, placement.ts), so the house's
  * dressing as a working glass house, none of it solid, keeps to the 16 px glass
- * band round it: a bag of compost and a stack of clay pots stand against the
- * south glass either side of the door, with a galvanised can beside a coiled
- * hose west of it, two hanging baskets hang from the north
- * frame and a thermometer from the east frame. Each footprint is a band rect,
- * and a hung piece reaches at most 0.16 m out of the band at 1.35 m or more
- * above the floor.
+ * band round it. In 3D the glass is a thin pane at the band's outer edge
+ * (`GLASS_PANE`) and the rest of the band is floor the player cannot walk on, so
+ * each footprint is a band rect inside the pane: a bag of compost and a stack of
+ * clay pots stand on it against the south glass either side of the door, with a
+ * galvanised can beside a coiled hose west of it, two hanging baskets hang from
+ * the north frame and a thermometer from the east glass's inner face, at 1.35 m
+ * or more above the floor and within their footprints.
  */
 
 import { GREENHOUSE_FLOOR } from '../sim/greenhouseFloor';
@@ -52,6 +53,9 @@ function dressing(
   return { sheet, x, y, w, h, solid: false, sorted: true, stands: { height } };
 }
 
+/** The glass pane's depth in px, at the band's outer edge: the 3D plan draws the ring's walls this deep (plan.ts `GLASS_DEPTH`), and the dressing keeps inside it. */
+export const GLASS_PANE = 2;
+
 /** A 0.5 x 0.375 m bag of compost against the south glass, west of the door. */
 export const COMPOST_BAG: Furniture = dressing(SHEETS.compostBag, 164, 194, 16, 12, 12);
 
@@ -59,14 +63,42 @@ export const COMPOST_BAG: Furniture = dressing(SHEETS.compostBag, 164, 194, 16, 
 export const CLAY_POT_STACK: Furniture = dressing(SHEETS.clayPotStack, 270, 196, 10, 10, 14);
 
 /** A galvanised can beside a coiled hose, 0.625 m wide, against the south glass just west of the door's clearance ring. */
-export const CAN_AND_HOSE: Furniture = dressing(SHEETS.canAndHose, 196, 192, 20, 16, 8);
+export const CAN_AND_HOSE: Furniture = dressing(
+  SHEETS.canAndHose,
+  196,
+  192,
+  20,
+  WALL_BAND - GLASS_PANE,
+  8,
+);
 
-/** Two hanging baskets on brackets from the north frame. */
-export const BASKET_WEST: Furniture = dressing(SHEETS.hangingBasket, 196, 64, 8, 16, 43);
-export const BASKET_EAST: Furniture = dressing(SHEETS.hangingBasket, 276, 64, 8, 16, 43);
+/** Two hanging baskets on brackets from the north frame, inside the glass. */
+export const BASKET_WEST: Furniture = dressing(
+  SHEETS.hangingBasket,
+  196,
+  GREENHOUSE_BOUNDS.y + GLASS_PANE,
+  8,
+  WALL_BAND - GLASS_PANE,
+  43,
+);
+export const BASKET_EAST: Furniture = dressing(
+  SHEETS.hangingBasket,
+  276,
+  GREENHOUSE_BOUNDS.y + GLASS_PANE,
+  8,
+  WALL_BAND - GLASS_PANE,
+  43,
+);
 
-/** A thermometer on the east frame, half way down the glass. */
-export const THERMOMETER: Furniture = dressing(SHEETS.thermometer, 320, 124, 16, 4, 38);
+/** A thermometer on the east glass's inner face, half way down. */
+export const THERMOMETER: Furniture = dressing(
+  SHEETS.thermometer,
+  GREENHOUSE_FLOOR.x + GREENHOUSE_FLOOR.w,
+  124,
+  WALL_BAND - GLASS_PANE,
+  4,
+  38,
+);
 
 export const DRESSING: readonly Furniture[] = [
   COMPOST_BAG,

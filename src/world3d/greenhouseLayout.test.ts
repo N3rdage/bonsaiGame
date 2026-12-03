@@ -8,6 +8,7 @@ import {
   CLAY_POT_STACK,
   COMPOST_BAG,
   DRESSING,
+  GLASS_PANE,
   GREENHOUSE_BOUNDS,
   GREENHOUSE_ROOM,
   THERMOMETER,
@@ -65,8 +66,8 @@ function modelOf(piece: Furniture): FurnitureModel {
 const BARE: Room = { ...GREENHOUSE_ROOM, furniture: [] };
 const HUNG = [BASKET_WEST, BASKET_EAST, THERMOMETER];
 const STANDING = [COMPOST_BAG, CLAY_POT_STACK, CAN_AND_HOSE];
-/** The most a hung piece reaches out of the glass band's inner face, metres. */
-const REACH = 0.16;
+/** The most a hung piece reaches out of its footprint, the band inside the glass, metres: none. */
+const REACH = 0;
 
 describe("the greenhouse's dressing", () => {
   const door = wallDoor(GREENHOUSE_ROOM, 'door_garden');
@@ -153,7 +154,7 @@ describe("the greenhouse's dressing", () => {
     }
   });
 
-  it('hangs the baskets and the thermometer 1.35 m or more up, out of the band by at most 0.16 m', () => {
+  it('hangs the baskets and the thermometer 1.35 m or more up, within the band inside the glass', () => {
     for (const piece of HUNG) {
       const { size, parts } = modelOf(piece);
       let reach = 0;
