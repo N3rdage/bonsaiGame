@@ -78,7 +78,7 @@ import {
   type RoomChange,
 } from './roomCache';
 import { shadowFrustum } from './shadowFrustum';
-import { portalPlanes, viewFrom, type WindowView } from './windowLinks';
+import { outsidePlanes, portalPlanes, viewFrom, type WindowView } from './windowLinks';
 import {
   AVATAR_SCALE,
   BODY_SCALE,
@@ -1171,8 +1171,13 @@ export class Renderer {
       plane.normal.set(a, b, c);
       plane.d = d;
     });
-    for (const mesh of set.root.getChildMeshes(false))
-      if (mesh instanceof Mesh) this.clip(mesh, set);
+    // A mesh wholly outside the window's view is not drawn at all, so the view costs draw calls only for what shows.
+    for (const mesh of set.root.getChildMeshes(false)) {
+      if (!(mesh instanceof Mesh)) continue;
+      this.clip(mesh, set);
+      const { minimumWorld: lo, maximumWorld: hi } = mesh.getBoundingInfo().boundingBox;
+      mesh.isVisible = !outsidePlanes(planes, lo, hi);
+    }
   }
 
   /** Has `mesh` of `set` draw with the view's clip planes while `set` is the one seen through the window, and the scene without them after. */
@@ -1203,6 +1208,7 @@ export class Renderer {
     if (!set) return;
     set.root.setEnabled(false);
     set.root.parent = null;
+    for (const mesh of set.root.getChildMeshes(false)) mesh.isVisible = true;
   }
 
   /** Stands `stands`' trees: one whose key changed gets new meshes, one that left is disposed, a new one is built. */

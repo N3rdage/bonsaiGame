@@ -4,7 +4,14 @@ import { WALL_BAND, type RoomKey } from '../world/shedRoom';
 import { roomDetails } from './details';
 import { WINDOW_HEAD, WINDOW_SILL, metres, roomPlan3d } from './plan';
 import { toBabylon } from './meshes';
-import { WINDOW_LINKS, isLinkedWindow, portalPlanes, viewFrom, windowView } from './windowLinks';
+import {
+  WINDOW_LINKS,
+  isLinkedWindow,
+  outsidePlanes,
+  portalPlanes,
+  viewFrom,
+  windowView,
+} from './windowLinks';
 
 const roomOf = (key: RoomKey) => ROOMS[key];
 
@@ -47,6 +54,16 @@ describe('windowView', () => {
     expect(kept(toBabylon({ x: 4, y: -3, z: 1.5 }))).toBe(false);
     // On the room's side of the wall: dropped.
     expect(kept(toBabylon({ x: 0.5, y: 1, z: 1.5 }))).toBe(false);
+    // A box beyond the window is drawn; one off to the side, or one straddling nothing in view, is not.
+    const box = (x: number, y: number) => [
+      toBabylon({ x: x - 0.2, y: y + 0.2, z: 1.3 }),
+      toBabylon({ x: x + 0.2, y: y - 0.2, z: 1.7 }),
+    ];
+    const [lo, hi] = box(0.5, -3);
+    const [farLo, farHi] = box(4, -3);
+    if (!lo || !hi || !farLo || !farHi) throw new Error('no box');
+    expect(outsidePlanes(planes, lo, hi)).toBe(false);
+    expect(outsidePlanes(planes, farLo, farHi)).toBe(true);
     // An eye beyond the wall sees no view.
     expect(portalPlanes(portal, toBabylon({ x: 0.5, y: -1, z: 1.5 }), 3)).toBeUndefined();
   });

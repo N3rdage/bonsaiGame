@@ -158,3 +158,12 @@ export function portalPlanes(portal: Portal, eye: Vec3, inside: number): ClipPla
     planeThrough(a, b, c, beyond),
   ];
 }
+
+/** True when the box from `lo` to `hi` (Babylon's frame) lies wholly on the dropped side of one of `planes`, so none of it can show. */
+export function outsidePlanes(planes: readonly ClipPlane[], lo: Vec3, hi: Vec3): boolean {
+  // The box's corner furthest toward a plane's kept side is the one that decides.
+  return planes.some(
+    ([a, b, c, d]) =>
+      a * (a < 0 ? hi.x : lo.x) + b * (b < 0 ? hi.y : lo.y) + c * (c < 0 ? hi.z : lo.z) + d > 0,
+  );
+}
