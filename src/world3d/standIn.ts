@@ -139,7 +139,7 @@ export function standIn(): StandIn {
       },
     ];
   });
-  const g = slab('ground', bounds, 0, 0, SKY);
+  const g = slab('ground', bounds, -GROUND_DROP - FLOOR_THICKNESS, -GROUND_DROP, floor);
   const edge = (name: string, x0: number, x1: number, y0: number, y1: number): StandInSlab => ({
     name,
     x0,
@@ -158,7 +158,7 @@ export function standIn(): StandIn {
     edge('sky.W', g.x0 - near, g.x0 - SKY_GAP, g.y0 - near, g.y1 + near),
   ];
   return {
-    ground: slab('ground', bounds, -GROUND_DROP - FLOOR_THICKNESS, -GROUND_DROP, floor),
+    ground: g,
     slabs,
     sky,
     plants,

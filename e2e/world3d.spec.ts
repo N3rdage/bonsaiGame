@@ -456,6 +456,9 @@ test.describe('the 3D world', () => {
     await shedToGarden(page);
     await gardenToGreenhouse(page);
     await page.waitForFunction(() => window.__bonsai?.world3d?.room === 'greenhouse');
+    expect((await world3d(page)).glassView).toEqual({ on: false, meshes: 0 });
+    await openMenu(page);
+    await tapControl(page, 'menu-glass');
     await expect.poll(async () => (await world3d(page)).glassView.on).toBe(true);
     await expect.poll(async () => (await world3d(page)).glassView.meshes).toBeGreaterThan(0);
     await openMenu(page);

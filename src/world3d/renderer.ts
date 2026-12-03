@@ -561,8 +561,8 @@ export class Renderer {
   private readonly maskMaterial: StandardMaterial;
   /** Draws the garden's stand-in only where the glass has written the stencil. */
   private readonly standInMaterial: StandardMaterial;
-  /** Whether the greenhouse's glass shows the garden (Menu, Glass view). */
-  private glassView = true;
+  /** Whether the greenhouse's glass shows the garden (Menu, Glass view); off until the menu turns it on. */
+  private glassView = false;
   /** Toward the sun in Babylon's frame, the direction the ramp reads N.L against. */
   private readonly toLight: Vec3;
   /** The ink outline's width in metres: the look's outline width in px at the default camera radius on the canvas as it is sized. */

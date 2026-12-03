@@ -55,8 +55,8 @@ export class World3d {
   private benchShown: unknown;
   private benchPanel: HTMLElement | undefined;
   private timesPanel: HTMLElement | undefined;
-  /** Whether the greenhouse's glass shows the garden; on until the menu turns it off. */
-  glassView = true;
+  /** Whether the greenhouse's glass shows the garden; off until the menu turns it on. */
+  glassView = false;
 
   /** `onFail` runs once when the renderer fails to load: by default the page's WebGL message. */
   constructor(
