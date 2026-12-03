@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ROOMS } from '../world/gardenRoom';
 import { WALL_BAND, type RoomKey } from '../world/shedRoom';
-import { WINDOW_HEAD, WINDOW_SILL, metres } from './plan';
+import { roomDetails } from './details';
+import { WINDOW_HEAD, WINDOW_SILL, metres, roomPlan3d } from './plan';
 import { toBabylon } from './meshes';
-import { WINDOW_LINKS, portalPlanes, viewFrom, windowView } from './windowLinks';
+import { WINDOW_LINKS, isLinkedWindow, portalPlanes, viewFrom, windowView } from './windowLinks';
 
 const roomOf = (key: RoomKey) => ROOMS[key];
 
@@ -56,5 +57,15 @@ describe('windowView', () => {
     expect(windowView({ ...link, window: 9 }, roomOf)).toBeUndefined();
     expect(windowView({ ...link, neighbourCx: 100 }, roomOf)).toBeUndefined();
     expect(viewFrom('shed', roomOf)).toBeUndefined();
+  });
+
+  it("glazes only the linked window's pane", () => {
+    const panes = (n: number) =>
+      roomDetails(ROOMS.lounge, roomPlan3d(ROOMS.lounge))
+        .find((d) => d.name === `window.${String(n)}`)
+        ?.parts.filter((p) => p.glass === true).length;
+    expect(isLinkedWindow('lounge', 'window.0')).toBe(true);
+    expect(panes(0)).toBe(1);
+    expect(panes(1)).toBe(0);
   });
 });
