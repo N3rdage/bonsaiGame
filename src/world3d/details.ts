@@ -29,6 +29,7 @@ import {
   metres,
 } from './plan';
 import { MASS_LIFT } from './wallTiles';
+import { isLinkedWindow } from './windowLinks';
 
 export type DetailKind = 'door' | 'window' | 'hedge' | 'planting';
 
@@ -182,8 +183,8 @@ function leafOf(o: Opening): number {
   return Math.min(1, LEAF / depth);
 }
 
-/** A window in `o`: a frame of sill, head and jambs round a pane of glass, with a mullion when it is wide. */
-function windowParts(o: Opening): ModelPart[] {
+/** A window in `o`: a frame of sill, head and jambs round a pane, with a mullion when it is wide; the pane is see-through glass when `seen` (a linked window, windowLinks.ts), else opaque. */
+function windowParts(o: Opening, seen = false): ModelPart[] {
   const alongX = o.x1 - o.x0 >= o.y1 - o.y0;
   const [a0, a1] = alongX ? [o.x0, o.x1] : [o.y0, o.y1];
   const depth = alongX ? o.y1 - o.y0 : o.x1 - o.x0;
@@ -193,7 +194,10 @@ function windowParts(o: Opening): ModelPart[] {
     bar(o, 'paint', a1 - BAR, a1, o.z0, o.z1),
     bar(o, 'paint', a0 + BAR, a1 - BAR, o.z0, o.z0 + BAR),
     bar(o, 'paint', a0 + BAR, a1 - BAR, o.z1 - BAR, o.z1),
-    bar(o, 'studyPaper', a0 + BAR, a1 - BAR, o.z0 + BAR, o.z1 - BAR, glass),
+    {
+      ...bar(o, 'studyPaper', a0 + BAR, a1 - BAR, o.z0 + BAR, o.z1 - BAR, glass),
+      ...(seen ? { glass: true } : {}),
+    },
   ];
   if (a1 - a0 > MULLION_OVER) {
     const mid = (a0 + a1) / 2;
@@ -388,7 +392,7 @@ export function roomDetails(room: Room, plan: RoomPlan3d): Detail[] {
         parts:
           o.kind === 'door'
             ? doorParts(o, Math.min(o.z1, host?.z1 ?? o.z1), leafOf(o), leafOf(o) * PANE)
-            : windowParts(o),
+            : windowParts(o, isLinkedWindow(room.key, o.name)),
       };
     });
   const hedges = plan.floor

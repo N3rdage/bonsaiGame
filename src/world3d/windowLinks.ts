@@ -24,6 +24,11 @@ export const WINDOW_LINKS: readonly WindowLink[] = [
   { room: 'lounge', window: 0, neighbour: 'frontGarden', neighbourCx: 168 },
 ];
 
+/** True when the plan opening `name` of `room` is a linked window, whose pane is glass so the neighbour shows through it. */
+export function isLinkedWindow(room: RoomKey, name: string): boolean {
+  return WINDOW_LINKS.some((l) => l.room === room && name === `window.${String(l.window)}`);
+}
+
 /** A window's opening in its room's plan, metres: its span along x, its sill and head, and the plane (plan y) of its wall's side facing away from the room. */
 export interface Portal {
   readonly x0: number;
@@ -79,7 +84,10 @@ function facePortal(room: Room, cx: number): Portal | undefined {
  * neighbour's face window behind the room's, centre on centre and sill on
  * sill, with the face's outer side on the room wall's outer side.
  */
-export function windowView(link: WindowLink, roomOf: (key: RoomKey) => Room): WindowView | undefined {
+export function windowView(
+  link: WindowLink,
+  roomOf: (key: RoomKey) => Room,
+): WindowView | undefined {
   const portal = roomPortal(roomOf(link.room), link.window);
   const behind = facePortal(roomOf(link.neighbour), link.neighbourCx);
   if (portal === undefined || behind === undefined) return undefined;
