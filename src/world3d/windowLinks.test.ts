@@ -10,6 +10,7 @@ import {
   outsidePlanes,
   portalPlanes,
   viewFrom,
+  wallCut,
   windowView,
 } from './windowLinks';
 
@@ -84,5 +85,14 @@ describe('windowView', () => {
     expect(isLinkedWindow('lounge', 'window.0')).toBe(true);
     expect(panes(0)).toBe(1);
     expect(panes(1)).toBe(0);
+  });
+});
+
+describe('wallCut', () => {
+  it('is true only when a cut name ends with the window wall piece', () => {
+    expect(wallCut(['lounge.west', 'lounge.north'], 'west')).toBe(true);
+    expect(wallCut(['lounge.north'], 'west')).toBe(false);
+    expect(wallCut(['lounge.westish'], 'west')).toBe(false);
+    expect(wallCut([], 'west')).toBe(false);
   });
 });

@@ -167,3 +167,8 @@ export function outsidePlanes(planes: readonly ClipPlane[], lo: Vec3, hi: Vec3):
       a * (a < 0 ? hi.x : lo.x) + b * (b < 0 ? hi.y : lo.y) + c * (c < 0 ? hi.z : lo.z) + d > 0,
   );
 }
+
+/** Whether the camera's cut takes the wall piece `pieceKey`, which the window in it goes with. */
+export function wallCut(cut: readonly string[], pieceKey: string): boolean {
+  return cut.some((name) => name.endsWith(`.${pieceKey}`));
+}

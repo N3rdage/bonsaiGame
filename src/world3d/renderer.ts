@@ -78,7 +78,7 @@ import {
   type RoomChange,
 } from './roomCache';
 import { shadowFrustum } from './shadowFrustum';
-import { outsidePlanes, portalPlanes, viewFrom, type WindowView } from './windowLinks';
+import { outsidePlanes, portalPlanes, viewFrom, wallCut, type WindowView } from './windowLinks';
 import {
   AVATAR_SCALE,
   BODY_SCALE,
@@ -1154,6 +1154,9 @@ export class Renderer {
       const at = toBabylon(view.offset);
       this.viewNode.position.set(at.x, at.y, at.z);
       this.viewSet = set;
+      // Bring the world matrices, and so the bounding boxes the culling below reads, to the new parent and offset now, not a frame late.
+      this.viewNode.computeWorldMatrix(true);
+      for (const mesh of set.root.getChildMeshes(false)) mesh.computeWorldMatrix(true);
     }
     // The camera's eye where this frame's render puts it, from its target and angles.
     const { alpha, beta, radius, target } = this.camera;
@@ -1162,7 +1165,7 @@ export class Renderer {
       y: target.y + radius * Math.cos(beta),
       z: target.z + radius * Math.sin(alpha) * Math.sin(beta),
     };
-    const walled = this.cut.some((name) => name.endsWith(`.${view.pieceKey}`));
+    const walled = wallCut(this.cut, view.pieceKey);
     const planes = walled ? undefined : portalPlanes(view.portal, eye, shown.plan.playerStart.y);
     set.root.setEnabled(planes !== undefined);
     if (!planes) return;
