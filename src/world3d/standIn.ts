@@ -9,8 +9,35 @@
 
 import { GREENHOUSE_FLOOR } from '../sim/greenhouseFloor';
 import { GARDEN_ROOM, GREENHOUSE, HOUSE, SHED } from '../world/gardenRoom';
+import { GREENHOUSE_BOUNDS } from '../world/greenhouseRoom';
 import type { Rect } from '../world/shedRoom';
+import { toBabylon, type Vec3 } from './meshes';
 import { FENCE_HEIGHT_M, FLOOR_THICKNESS, WALL_HEIGHT, metres } from './plan';
+import type { ClipPlane } from './windowLinks';
+
+/**
+ * The clip plane that keeps the stand-in behind the glass the camera at `eye` (Babylon's frame)
+ * looks through: an upright plane facing the camera's heading, through the corner of the glass ring
+ * nearest the camera, which drops every piece on the camera's side of the room. Without it a piece
+ * standing between the camera and the far glass (the house, seen from the north; the sky's near
+ * slab) would draw over that glass.
+ */
+export function nearSidePlane(eye: Vec3): ClipPlane {
+  const { x, y, w, h } = GREENHOUSE_BOUNDS;
+  const corners = [
+    [x, y],
+    [x + w, y],
+    [x, y + h],
+    [x + w, y + h],
+  ].map(([cx = 0, cy = 0]) => toBabylon({ x: metres(cx), y: metres(cy), z: 0 }));
+  const mid = toBabylon({ x: metres(x + w / 2), y: metres(y + h / 2), z: 0 });
+  const dx = eye.x - mid.x;
+  const dz = eye.z - mid.z;
+  const length = Math.hypot(dx, dz) || 1;
+  const [nx, nz] = [dx / length, dz / length];
+  const near = Math.max(...corners.map((c) => nx * c.x + nz * c.z));
+  return [nx, 0, nz, -near];
+}
 
 /** Where the garden's frame lands in the greenhouse room's, metres: the garden's greenhouse rect onto the room's floor. */
 export const STAND_IN_OFFSET = {

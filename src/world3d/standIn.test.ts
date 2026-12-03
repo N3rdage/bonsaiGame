@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { GREENHOUSE_FLOOR } from '../sim/greenhouseFloor';
 import { GREENHOUSE } from '../world/gardenRoom';
 import { GREENHOUSE_BOUNDS } from '../world/greenhouseRoom';
+import { toBabylon } from './meshes';
 import { metres } from './plan';
-import { STAND_IN_OFFSET, standIn } from './standIn';
+import { STAND_IN_OFFSET, nearSidePlane, standIn } from './standIn';
 
 /** The room's glass ring, metres: the floor's rect grown by the glass band. */
 const glass = {
@@ -67,6 +68,34 @@ describe('the greenhouse glass stand-in', () => {
     expect(ground.x1).toBeGreaterThan(glass.x1);
     expect(ground.y0).toBeLessThan(glass.y0);
     expect(ground.y1).toBeGreaterThan(glass.y1);
+  });
+
+  it('drops what stands on the camera side of the room, and keeps what is beyond it', () => {
+    const kept = (plane: readonly number[], p: { x: number; y: number }): boolean => {
+      const at = toBabylon({ x: p.x, y: p.y, z: 1 });
+      const [a = 0, b = 0, c = 0, d = 0] = plane;
+      return a * at.x + b * at.y + c * at.z + d <= 0;
+    };
+    const { slabs, sky } = standIn();
+    const named = (name: string) => [...slabs, ...sky].find((s) => s.name === name);
+    const middle = (s: { x0: number; x1: number; y0: number; y1: number } | undefined) => ({
+      x: s ? (s.x0 + s.x1) / 2 : NaN,
+      y: s ? (s.y0 + s.y1) / 2 : NaN,
+    });
+    const room = { x: (glass.x0 + glass.x1) / 2, y: (glass.y0 + glass.y1) / 2 };
+    // Seen from the south, the sky's south slab is dropped and the house to the north is kept.
+    const south = nearSidePlane(toBabylon({ x: room.x, y: room.y + 20, z: 10 }));
+    expect(kept(south, middle(named('sky.S')))).toBe(false);
+    expect(kept(south, middle(named('house')))).toBe(true);
+    // Seen from the north, the house is dropped and the south sky kept.
+    const north = nearSidePlane(toBabylon({ x: room.x, y: room.y - 20, z: 10 }));
+    expect(kept(north, middle(named('house')))).toBe(false);
+    expect(kept(north, middle(named('sky.S')))).toBe(true);
+    // The glass ring itself is kept from either side.
+    for (const plane of [south, north]) {
+      expect(kept(plane, { x: glass.x0, y: glass.y0 })).toBe(true);
+      expect(kept(plane, { x: glass.x1, y: glass.y1 })).toBe(true);
+    }
   });
 
   it('stands a sky of four slabs outside the garden, taller than the house', () => {

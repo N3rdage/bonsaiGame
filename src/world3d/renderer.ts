@@ -122,7 +122,7 @@ import {
 import { inFront, nearestSpot, type Picked, type ScreenSpot } from './tap';
 import { roomPlan3d, type Roof, type RoomPlan3d, type WashKey } from './plan';
 import { roofMesh } from './roofMeshes';
-import { standIn } from './standIn';
+import { nearSidePlane, standIn } from './standIn';
 import { LOOK, OBJECTS, outlineWidthMetres, unitRgb } from './look';
 import { lookLit } from './lookPlugin';
 import { treeMeshData, type WorldMeshData } from './treeMeshes';
@@ -1556,8 +1556,7 @@ export class Renderer {
       );
       return mesh;
     };
-    // The camera stands south of the sky's south slab, so that slab would hide the room: it is not drawn.
-    const parts = [ground, ...slabs, ...sky.filter((s) => s.name !== 'sky.S')].map((s) => {
+    const parts = [ground, ...slabs, ...sky].map((s) => {
       const at = toBabylon({ x: (s.x0 + s.x1) / 2, y: (s.y0 + s.y1) / 2, z: (s.z0 + s.z1) / 2 });
       const box = CreateBox(
         s.name,
@@ -1594,6 +1593,22 @@ export class Renderer {
     mesh.renderingGroupId = STAND_IN_GROUP;
     mesh.isPickable = false;
     mesh.alwaysSelectAsActiveMesh = true;
+    // Only what lies beyond the room from the camera draws (standIn.ts `nearSidePlane`); the window views' clip slots 1 to 5 are left alone.
+    const near = new Plane(0, 0, 0, 0);
+    mesh.onBeforeRenderObservable.add(() => {
+      const { alpha, beta, radius, target } = this.camera;
+      const [a, b, c, d] = nearSidePlane({
+        x: target.x + radius * Math.cos(alpha) * Math.sin(beta),
+        y: target.y + radius * Math.cos(beta),
+        z: target.z + radius * Math.sin(alpha) * Math.sin(beta),
+      });
+      near.normal.set(a, b, c);
+      near.d = d;
+      this.scene.clipPlane6 = near;
+    });
+    mesh.onAfterRenderObservable.add(() => {
+      this.scene.clipPlane6 = null;
+    });
     return mesh;
   }
 
