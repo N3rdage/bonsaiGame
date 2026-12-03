@@ -21,6 +21,8 @@ import {
   playerPx,
   interact,
   skipTutorial,
+  openMenu,
+  tapControl,
   sleepOneNight,
   test,
   toTitle,
@@ -28,9 +30,11 @@ import {
   walkToRow,
 } from './drive';
 import {
+  gardenToGreenhouse,
   hallwayToFront,
   hallwayToStudy,
   loungeToHallway,
+  shedToGarden,
   shedToLounge,
   studyToGarden,
 } from './rooms';
@@ -443,6 +447,21 @@ test.describe('the 3D world', () => {
     await expect
       .poll(async () => (await world3d(page)).throughWindows.map((w) => w.opening))
       .toEqual(['window.0', 'window.1']);
+  });
+
+  test('the greenhouse glass view toggles from the menu', { tag: '@walk' }, async ({ page }) => {
+    await bootWorld(page);
+    await waitForRoom(page, 'shed');
+    await skipTutorial(page, true);
+    await shedToGarden(page);
+    await gardenToGreenhouse(page);
+    await page.waitForFunction(() => window.__bonsai?.world3d?.room === 'greenhouse');
+    await expect.poll(async () => (await world3d(page)).glassView.on).toBe(true);
+    await expect.poll(async () => (await world3d(page)).glassView.meshes).toBeGreaterThan(0);
+    await openMenu(page);
+    await tapControl(page, 'menu-glass');
+    await expect.poll(async () => (await world3d(page)).glassView.on).toBe(false);
+    await expect.poll(async () => (await world3d(page)).glassView.meshes).toBe(0);
   });
 
   test("shows the front garden through the study's window", { tag: '@walk' }, async ({ page }) => {
