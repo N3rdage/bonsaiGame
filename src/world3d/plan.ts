@@ -12,6 +12,7 @@
  */
 
 import { SHEETS, sheetPxPerLogical, type Sheet } from '../world/assets';
+import { GLASS_PANE } from '../world/greenhouseRoom';
 import type { PALETTE } from '../world/palette';
 import { BACK_WALL_FACE, FENCE_HEIGHT, LOW_FENCE_HEIGHT, ROOM_STYLES } from '../world/roomArt';
 import {
@@ -108,6 +109,16 @@ const SURFACES: Record<RoomKey, { readonly floor: WashKey; readonly wall: WashKe
   bedroom: { floor: 'carpet', wall: 'wallpaper' },
   greenhouse: { floor: 'stone', wall: 'paint' },
 };
+
+/**
+ * How deep a room's ring walls are drawn, metres, where that is less than the 0.5 m band they
+ * collide as. The greenhouse's walls are glass panes at the band's outer edge, `GLASS_PANE` (2 px, 0.0625 m)
+ * deep; the rest of the band is floor inside them, which the player cannot walk on (2D collision
+ * and `room.walls` keep the whole band solid) and the room's dressing stands and hangs on. A room
+ * with no entry draws its ring walls at the band's full depth.
+ */
+export const GLASS_DEPTH = metres(GLASS_PANE);
+const WALL_DEPTHS: Partial<Record<RoomKey, number>> = { greenhouse: GLASS_DEPTH };
 
 /** A gable roof's pitch, 30 degrees, and the most it may rise above its eaves, metres: a deep footprint's ridge stops here. */
 export const ROOF_PITCH = Math.PI / 6;
@@ -354,6 +365,28 @@ function sideOf(r: Rect, bounds: Rect): WallSide {
   return order.find((side) => edges[side]) ?? 'interior';
 }
 
+/**
+ * The rect a ring wall is drawn over: `rect` itself, or for a room with a `WALL_DEPTHS` entry its
+ * outer depth against the edge of `room.bounds` it lies on. A wall that is not a ring band is as is.
+ */
+export function drawnRect(room: Room, rect: Rect): Rect {
+  const depth = WALL_DEPTHS[room.key];
+  if (depth === undefined || !ringWalls(room.bounds).some((r) => sameRect(r, rect))) return rect;
+  const d = pixels(depth);
+  switch (sideOf(rect, room.bounds)) {
+    case 'N':
+      return { ...rect, h: d };
+    case 'S':
+      return { ...rect, y: rect.y + rect.h - d, h: d };
+    case 'W':
+      return { ...rect, w: d };
+    case 'E':
+      return { ...rect, x: rect.x + rect.w - d, w: d };
+    default:
+      return rect;
+  }
+}
+
 function box(
   name: string,
   wash: WashKey,
@@ -578,7 +611,7 @@ export function roomPlan3d(room: Room): RoomPlan3d {
   ): void => {
     cuts.set(index, [...(cuts.get(index) ?? []), cut]);
     openings.push({
-      ...openingOf(name, kind, footprint(rect), cut),
+      ...openingOf(name, kind, footprint(drawnRect(room, rect)), cut),
       ...(glazed ? { glazed } : {}),
     });
   };
@@ -634,7 +667,7 @@ export function roomPlan3d(room: Room): RoomPlan3d {
     return cutWall(
       `wall.${String(index)}`,
       wash,
-      footprint(rect),
+      footprint(drawnRect(room, rect)),
       sideOf(rect, bounds),
       height,
       wallCuts,

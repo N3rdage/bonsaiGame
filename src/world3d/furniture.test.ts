@@ -476,9 +476,9 @@ describe("the greenhouse's dressing models", () => {
     const sizes: Record<string, [number, number, number]> = {
       compost_bag: [0.5, 0.375, 0.5625],
       clay_pot_stack: [0.3125, 0.3125, 0.65625],
-      can_and_hose: [0.625, 0.5, 0.375],
-      hanging_basket: [0.25, 0.5, 2.015625],
-      thermometer: [0.5, 0.125, 1.78125],
+      can_and_hose: [0.625, 0.4375, 0.375],
+      hanging_basket: [0.25, 0.4375, 2.015625],
+      thermometer: [0.4375, 0.125, 1.78125],
     };
     for (const [kind, [w, d, h]] of Object.entries(sizes)) {
       const [piece] = furniturePieces(GREENHOUSE_ROOM).filter((p) => p.kind === kind);

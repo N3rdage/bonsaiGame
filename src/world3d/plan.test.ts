@@ -15,6 +15,7 @@ import {
   ANCHOR_HEIGHT,
   DOOR_HEIGHT,
   FENCE_HEIGHT_M,
+  GLASS_DEPTH,
   LOW_FENCE_HEIGHT_M,
   ROOF_OVERHANG,
   ROOF_PITCH,
@@ -23,6 +24,7 @@ import {
   WALL_HEIGHT,
   WINDOW_HEAD,
   WINDOW_SILL,
+  drawnRect,
   heightMetres,
   metres,
   roofOf,
@@ -93,8 +95,12 @@ describe('roomPlan3d walls', () => {
     ['hallway', 'wall.1', { x0: 5.5, x1: 9.5, y0: 6.5, y1: 7, z1: WALL_HEIGHT, side: 'S' }],
     // (304, 48, 16, 176)
     ['study', 'wall.3', { x0: 9.5, x1: 10, y0: 1.5, y1: 7, z1: WALL_HEIGHT, side: 'E' }],
-    // (320, 64, 16, 144)
-    ['greenhouse', 'wall.3', { x0: 10, x1: 10.5, y0: 2, y1: 6.5, z1: WALL_HEIGHT, side: 'E' }],
+    // (320, 64, 16, 144), drawn as the glass pane at its outer edge, GLASS_DEPTH deep
+    [
+      'greenhouse',
+      'wall.3',
+      { x0: 10.5 - GLASS_DEPTH, x1: 10.5, y0: 2, y1: 6.5, z1: WALL_HEIGHT, side: 'E' },
+    ],
   ];
 
   it.each(cases)('%s: %s is the 2D rect extruded', (key, name, expected) => {
@@ -418,7 +424,12 @@ describe('roomPlan3d collision', () => {
   it.each(KEYS)('%s: the solid footprints and the door openings are the 2D collision', (key) => {
     const room = ROOMS[key];
     const plan = roomPlan3d(room);
-    const collision: Foot[] = [...room.walls, ...furnitureWalls(room.furniture)].map((r) => ({
+    // A ring wall is drawn as deep as the room draws it (the greenhouse's glass is a pane at the
+    // band's outer edge); room.walls, which the player collides with, keep the whole band.
+    const collision: Foot[] = [
+      ...room.walls.map((r) => drawnRect(room, r)),
+      ...furnitureWalls(room.furniture),
+    ].map((r) => ({
       x0: metres(r.x),
       x1: metres(r.x + r.w),
       y0: metres(r.y),

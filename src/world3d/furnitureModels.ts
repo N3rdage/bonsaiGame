@@ -522,10 +522,11 @@ const WASTE_BASKET_SIZE = { w: 0.25, d: 0.25, h: 0.328125 } as const;
 const CATALOGUE_BOX_SIZE = { w: 0.4375, d: 0.3125, h: 0.234375 } as const;
 
 /**
- * The greenhouse's dressing stands in or hangs on its glass band, the 0.5 m ring inside the
- * floor's edge, never on the floor. The band is a wall in 3D, so a standing piece is seen above
- * the wall's skirting where the wall is cut away, and a hung piece reaches at most 0.16 m
- * out of the band's inner face, 1.35 m or more above the floor, clear of the pedestals and trees below.
+ * The greenhouse's dressing stands in or hangs on its glass band, the 0.5 m ring outside the
+ * paved floor, never on the floor. In 3D the glass is a thin pane at the band's outer edge
+ * (plan.ts `GLASS_DEPTH`) and the band inside it is floor, so a standing piece stands on that
+ * floor against the glass and a hung piece hangs 1.35 m or more above it from the frame or the
+ * pane, each within its footprint, the 0.4375 m of band inside the glass, never in the glass.
  */
 
 /** The compost bag: 0.5 x 0.375 m and 0.5625 m tall (16 x 12 px, 12 tall), a sack with a folded top and a cream label. */
@@ -534,14 +535,14 @@ const COMPOST_BAG_SIZE = { w: 0.5, d: 0.375, h: 0.5625 } as const;
 /** The stack of clay pots: 0.3125 m across and 0.65625 m tall (10 px, 14 tall), four terracotta pots nested. */
 const POT_STACK_SIZE = { w: 0.3125, d: 0.3125, h: 0.65625 } as const;
 
-/** The can and hose of the south band: 0.625 x 0.5 m (the band's depth) and 0.375 m tall (20 x 16 px, 8 tall), a galvanised can with its handle and a coiled green hose, both on the floor. */
-const CAN_AND_HOSE_SIZE = { w: 0.625, d: 0.5, h: 0.375 } as const;
+/** The can and hose of the south band: 0.625 x 0.4375 m (the band inside the glass) and 0.375 m tall (20 x 14 px, 8 tall), a galvanised can with its handle and a coiled green hose, both on the floor. */
+const CAN_AND_HOSE_SIZE = { w: 0.625, d: 0.4375, h: 0.375 } as const;
 
-/** The hanging basket of the north band: 0.25 m wide, 0.5 m deep (the band), its bracket's top at 2.015625 m. */
-const HANGING_BASKET_SIZE = { w: 0.25, d: 0.5, h: 2.015625 } as const;
+/** The hanging basket of the north band: 0.25 m wide, 0.4375 m deep (the band inside the glass), its bracket's top at 2.015625 m. */
+const HANGING_BASKET_SIZE = { w: 0.25, d: 0.4375, h: 2.015625 } as const;
 
-/** The thermometer on the east band's frame: 0.5 m wide (the band), 0.125 m deep, its plate's top at 1.78125 m. */
-const THERMOMETER_SIZE = { w: 0.5, d: 0.125, h: 1.78125 } as const;
+/** The thermometer on the east glass: 0.4375 m wide (the band inside the glass), 0.125 m deep, its plate's top at 1.78125 m. */
+const THERMOMETER_SIZE = { w: 0.4375, d: 0.125, h: 1.78125 } as const;
 
 /** The rain butt: 0.4375 x 0.375 m and 0.9375 m tall (14 x 12 px, 20 tall), a green barrel on a stone stand with a lid, a tap and a downpipe. */
 const WATER_BUTT_SIZE = { w: 0.4375, d: 0.375, h: 0.9375 } as const;
@@ -730,21 +731,30 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
   hanging_basket: {
     size: HANGING_BASKET_SIZE,
     parts: [
-      // A bracket out of the north band's inner face, the south side, with the basket on a chain from its end.
-      slat('zinc', [0.03, 0.04, 0.2], [0, 0.27, 1.78]),
-      slat('zinc', [0.03, 0.16, 0.03], [0, 0.31, 1.985625]),
-      slat('ink', [0.01, 0.01, 0.2], [0, 0.31, 1.785]),
-      column('wicker', [0.22, 0.12], [0, 0.26, 1.665]),
-      { object: 'leaf', shape: 'ball', x0: -0.12, x1: 0.12, y0: 0.14, y1: 0.38, z0: 1.7, z1: 1.94 },
+      // A bracket out of the north glass's inner face, the north side, with the basket on a chain from its end.
+      slat('zinc', [0.03, 0.04, 0.2], [0, -0.19875, 1.78]),
+      slat('zinc', [0.03, 0.16, 0.03], [0, -0.13875, 1.985625]),
+      slat('ink', [0.01, 0.01, 0.2], [0, -0.06875, 1.785]),
+      column('wicker', [0.22, 0.12], [0, -0.06875, 1.665]),
+      {
+        object: 'leaf',
+        shape: 'ball',
+        x0: -0.12,
+        x1: 0.12,
+        y0: -0.18875,
+        y1: 0.05125,
+        z0: 1.7,
+        z1: 1.94,
+      },
     ],
   },
   thermometer: {
     size: THERMOMETER_SIZE,
     parts: [
-      // A plate on the east band's inner face, the west side, a glass tube and a red bulb on it.
-      slat('cream', [0.03, 0.125, 0.4], [-0.265, 0, 1.38125]),
-      slat('ink', [0.012, 0.02, 0.3], [-0.2855, 0, 1.46]),
-      ball('terracotta', 0.07, [-0.2855, 0, 1.4]),
+      // A plate on the east glass's inner face, the east side, a glass tube and a red bulb on it.
+      slat('cream', [0.03, 0.125, 0.4], [0.20375, 0, 1.38125]),
+      slat('ink', [0.012, 0.02, 0.3], [0.18275, 0, 1.46]),
+      ball('terracotta', 0.07, [0.18275, 0, 1.4]),
     ],
   },
   water_butt: {
