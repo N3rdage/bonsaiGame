@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ROOMS } from '../world/gardenRoom';
+import { HOUSE_FACE } from '../world/frontGardenRoom';
 import { WALL_BAND, type RoomKey } from '../world/shedRoom';
 import { roomDetails } from './details';
 import { WINDOW_HEAD, WINDOW_SILL, metres, roomPlan3d } from './plan';
 import { toBabylon } from './meshes';
 import {
-  WINDOW_LINKS,
   isLinkedWindow,
   outsidePlanes,
   portalPlanes,
@@ -13,6 +13,7 @@ import {
   wallCut,
   windowView,
 } from './windowLinks';
+import { WINDOW_LINKS } from './windowLinkTable';
 
 const roomOf = (key: RoomKey) => ROOMS[key];
 
@@ -145,5 +146,75 @@ describe('wallCut', () => {
     expect(wallCut(['lounge.north'], 'west')).toBe(false);
     expect(wallCut(['lounge.westish'], 'west')).toBe(false);
     expect(wallCut([], 'west')).toBe(false);
+  });
+});
+
+describe('the views from the front garden', () => {
+  const garden = viewsFrom('frontGarden', roomOf);
+
+  it('has one view per linked face window, onto the room behind it', () => {
+    expect(garden.map((v) => [v.neighbour, v.pieceKey])).toEqual([
+      ['lounge', 'window.168'],
+      ['lounge', 'window.232'],
+      ['study', 'window.424'],
+    ]);
+    expect(garden.every((v) => v.room === 'frontGarden')).toBe(true);
+  });
+
+  it("places each room's window centre on the face window's, sill on sill", () => {
+    for (const link of WINDOW_LINKS) {
+      const view = garden.find((v) => v.pieceKey === `window.${String(link.neighbourCx)}`);
+      const forward = windowView(link, roomOf);
+      if (view === undefined || forward === undefined) throw new Error('no view');
+      const centre = (view.portal.x0 + view.portal.x1) / 2;
+      expect(centre).toBeCloseTo(metres(link.neighbourCx));
+      // The room's window centre, moved by the inverse offset, is the face window's.
+      expect((forward.portal.x0 + forward.portal.x1) / 2 + view.offset.x).toBeCloseTo(centre);
+      expect(forward.portal.z0 + view.offset.z).toBeCloseTo(view.portal.z0);
+      // The room's outer wall plane lands on the face's garden side.
+      expect(forward.portal.y + view.offset.y).toBeCloseTo(view.portal.y);
+    }
+  });
+
+  it("is seen from the lawn: the front door's landing is on the garden side of the face", () => {
+    const start = roomPlan3d(ROOMS.frontGarden).playerStart;
+    const view = garden[0];
+    if (view === undefined) throw new Error('no view');
+    expect(start.y).toBeLessThan(view.portal.y);
+    const eye = toBabylon({ x: view.portal.x0, y: view.portal.y - 4, z: 1.5 });
+    expect(portalPlanes(view.portal, eye, start.y)).toBeDefined();
+  });
+});
+
+describe('the house face', () => {
+  const plan = roomPlan3d(ROOMS.frontGarden);
+  const faceName = plan.furniture.find((b) => b.group !== undefined)?.group;
+  const pieces = plan.furniture.filter((b) => b.group === faceName);
+  const open = (cx: number) =>
+    pieces.some((b) => b.name.endsWith(`.sill.window.${String(cx)}`)) &&
+    pieces.some((b) => b.name.endsWith(`.lintel.window.${String(cx)}`));
+
+  it('is open at each linked window and solid at the others', () => {
+    expect([168, 232, 424].map(open)).toEqual([true, true, true]);
+    expect(open(488)).toBe(false);
+    const gap = pieces.filter((b) => b.z0 < WINDOW_HEAD && b.z1 > WINDOW_SILL);
+    for (const cx of [168, 232, 424]) {
+      expect(gap.some((b) => b.x0 < metres(cx) && b.x1 > metres(cx))).toBe(false);
+    }
+    expect(gap.some((b) => b.x0 < metres(488) && b.x1 > metres(488))).toBe(true);
+  });
+
+  it('keeps the face as tall and as long as it was, with its wash', () => {
+    expect(Math.max(...pieces.map((b) => b.z1))).toBe(2.4);
+    expect(pieces.every((b) => b.solid === pieces[0]?.solid && b.wash === 'render')).toBe(true);
+    expect(Math.min(...pieces.map((b) => b.x0))).toBeCloseTo(metres(HOUSE_FACE.x));
+    expect(Math.max(...pieces.map((b) => b.x1))).toBeCloseTo(metres(HOUSE_FACE.x + HOUSE_FACE.w));
+  });
+
+  it('glazes the linked windows set in it and hangs each from a face piece', () => {
+    const windows = roomDetails(ROOMS.frontGarden, plan).filter((d) => d.kind === 'window');
+    const glazed = windows.map((d) => d.parts.some((p) => p.glass === true));
+    expect(glazed).toEqual([true, true, true, false]);
+    for (const d of windows) expect(pieces.map((b) => b.name)).toContain(d.host);
   });
 });

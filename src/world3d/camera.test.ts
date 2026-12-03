@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROOMS } from '../world/gardenRoom';
+import { HOUSE_FACE } from '../world/frontGardenRoom';
 import type { RoomKey } from '../world/shedRoom';
 import {
   BETA_MAX,
@@ -383,5 +384,25 @@ describe('pressRoute', () => {
   it('gives a touch on the right half and the mouse to the camera', () => {
     expect(pressRoute({ ...press, left: false })).toBe('camera');
     expect(pressRoute({ ...press, touch: false })).toBe('camera');
+  });
+});
+
+describe('cutNames on the front garden', () => {
+  const plan = roomPlan3d(ROOMS.frontGarden);
+  const faces = plan.furniture.filter((piece) => piece.group !== undefined);
+  const view = (alpha: number) => ({ alpha, beta: 55 * DEG, radius: RADIUS_DEFAULT });
+  const nearFace = { x: 200, y: HOUSE_FACE.y - 12 };
+
+  it('stands the house face while the camera looks south at it from the lawn', () => {
+    expect(faces.length).toBeGreaterThan(0);
+    for (const alpha of [HEADING.N, HEADING.N + TURN_STEP, HEADING.N - TURN_STEP]) {
+      const cut = cutNames(plan, view(alpha), playerFeet(nearFace));
+      for (const piece of faces) expect(cut).not.toContain(piece.name);
+    }
+  });
+
+  it('cuts every piece of the house face together when the camera is behind it', () => {
+    const cut = cutNames(plan, view(HEADING.S), playerFeet(nearFace));
+    for (const piece of faces) expect(cut).toContain(piece.name);
   });
 });

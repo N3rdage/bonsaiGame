@@ -62,9 +62,12 @@ describe('meshSpecs', () => {
   it('draws the front garden faces at the wall height and hides the band wall beneath them', () => {
     const plan = roomPlan3d(ROOMS.frontGarden);
     const specs = meshSpecs(plan);
-    const faces = specs.filter((s) => s.name.endsWith('_face'));
-    expect(faces).toHaveLength(2);
-    for (const face of faces) expect(face.height).toBe(WALL_HEIGHT);
+    const faces = specs.filter((s) => s.name.includes('_face'));
+    // The house's face is in pieces round its linked windows, the garage's one.
+    expect(
+      new Set(faces.map((s) => s.name.replace(/(\.\d+|\.(sill|lintel)\.[\w.]+)$/, ''))).size,
+    ).toBe(2);
+    expect(Math.max(...faces.map((s) => s.height))).toBe(WALL_HEIGHT);
     expect(specs.filter((s) => s.name.startsWith('wall.')).length).toBeLessThan(plan.walls.length);
   });
 });

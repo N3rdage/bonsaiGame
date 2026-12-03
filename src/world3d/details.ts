@@ -30,6 +30,7 @@ import {
 } from './plan';
 import { MASS_LIFT } from './wallTiles';
 import { isLinkedWindow } from './windowLinks';
+import { linkedFaceCentres } from './windowLinkTable';
 
 export type DetailKind = 'door' | 'window' | 'hedge' | 'planting';
 
@@ -243,6 +244,11 @@ function faceOf(room: Room, r: Rect): { f: Furniture; index: number } | undefine
     .find(({ f }) => f.sheet.key.endsWith('_face') && contains(f, r));
 }
 
+/** The name of a piece of `face`'s box, which a fixture hangs from: a face opened for a linked window is in pieces the camera's cut takes together, any of which stands for the face. */
+function faceHost(plan: RoomPlan3d, face: Box): string {
+  return plan.furniture.find((piece) => piece.group === face.name)?.name ?? face.name;
+}
+
 /**
  * The fixtures set in a building's face: each `spr_house_window` over its span
  * along the face, from `WINDOW_SILL` to `WINDOW_HEAD`, and the garage's roller
@@ -263,7 +269,7 @@ function faceFixtures(room: Room, plan: RoomPlan3d): Detail[] {
       const face = faceOf(room, rect);
       if (face !== undefined) {
         const box = furnitureBox(face.f, face.index, room.key);
-        return [faceDoor(prop, box, [box.y0 - FACE_RELIEF, box.y1 + FACE_RELIEF])];
+        return [faceDoor(prop, faceHost(plan, box), [box.y0 - FACE_RELIEF, box.y1 + FACE_RELIEF])];
       }
       if (plan.openings.some((o) => o.name === prop.key)) return [];
       const mass = masses.find(({ f }) => contains(f, rect));
@@ -272,7 +278,7 @@ function faceFixtures(room: Room, plan: RoomPlan3d): Detail[] {
       const plane = { E: box.x0, W: box.x1, N: box.y1, S: box.y0 }[prop.wall ?? 'N'];
       // The mass's paper lies MASS_LIFT off its face, so the door stands proud of the paper.
       const relief = MASS_LIFT + FACE_RELIEF;
-      return [faceDoor(prop, box, [plane - relief, plane + relief])];
+      return [faceDoor(prop, box.name, [plane - relief, plane + relief])];
     });
   const fixtures = room.furniture.flatMap((f, index): Detail[] => {
     if (!isFaceFixture(f)) return [];
@@ -288,10 +294,13 @@ function faceFixtures(room: Room, plan: RoomPlan3d): Detail[] {
     };
     if (f.sheet.key === ROLLER_DOOR_SHEET) {
       const door: ModelPart = { wash: 'paint', ...span, z0: 0, z1: heightMetres(f.h) };
-      return [{ name, kind: 'door', host: face.name, parts: [door] }];
+      return [{ name, kind: 'door', host: faceHost(plan, face), parts: [door] }];
     }
     const opening: Opening = { name, kind: 'window', ...span, z0: WINDOW_SILL, z1: WINDOW_HEAD };
-    return [{ name, kind: 'window', host: face.name, parts: windowParts(opening) }];
+    const linked = linkedFaceCentres(room.key).includes(f.x + f.w / 2);
+    return [
+      { name, kind: 'window', host: faceHost(plan, face), parts: windowParts(opening, linked) },
+    ];
   });
   return [...doors, ...fixtures];
 }
@@ -305,9 +314,9 @@ function faceFixtures(room: Room, plan: RoomPlan3d): Detail[] {
  * front of the paper. The door runs along x on a north or south wall and along y on
  * any other, as wide as the plan's cut for the same prop (`doorWidth`) and
  * `DOOR_HEIGHT` tall, centred on the prop. A glazed door is glass in a frame
- * (`isGlazedDoor`), any other's leaf planks. It hangs from `face`.
+ * (`isGlazedDoor`), any other's leaf planks. It hangs from the face piece `host`.
  */
-function faceDoor(prop: Prop, face: Box, across: readonly [number, number]): Detail {
+function faceDoor(prop: Prop, host: string, across: readonly [number, number]): Detail {
   const alongX = prop.wall === 'N' || prop.wall === 'S';
   const half = doorWidth(prop, alongX) / 2;
   const centre = metres(alongX ? prop.x : prop.y);
@@ -326,7 +335,7 @@ function faceDoor(prop: Prop, face: Box, across: readonly [number, number]): Det
   return {
     name: prop.key,
     kind: 'door',
-    host: face.name,
+    host,
     parts: doorParts(span, span.z1, (depth - FACE_RELIEF) / depth, 1),
   };
 }
