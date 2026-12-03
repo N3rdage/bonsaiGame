@@ -50,6 +50,8 @@ export interface StandIn {
   readonly ground: StandInSlab;
   /** The buildings and the fence ring. */
   readonly slabs: readonly StandInSlab[];
+  /** Four tall thin slabs `sky.N`, `sky.E`, `sky.S`, `sky.W` standing outside the garden's bounds, so the glass above the low pieces shows sky and not the page. */
+  readonly sky: readonly StandInSlab[];
   readonly plants: readonly StandInPlant[];
 }
 
@@ -58,6 +60,11 @@ const SHED_WALL = 0x8a6a4a;
 const FENCE = 0x7a5a3a;
 const TRUNK = 0x5a3d26;
 const CROWN = 0x2f6b34;
+const SKY = 0xbfd8e2;
+/** The sky slabs' thickness, how far outside the garden's bounds they stand, and how high they reach, metres. */
+const SKY_THICKNESS = 0.1;
+const SKY_GAP = 2;
+const SKY_HEIGHT = 12;
 /** How far the lawn's top lies below the room's floor top: the floor box's thickness and a little over. */
 const GROUND_DROP = FLOOR_THICKNESS + 0.02;
 const CROWNS: Readonly<Partial<Record<string, StandInPlant['crown']>>> = { maple: 'sphere' };
@@ -105,9 +112,28 @@ export function standIn(): StandIn {
       },
     ];
   });
+  const g = slab('ground', bounds, 0, 0, SKY);
+  const edge = (name: string, x0: number, x1: number, y0: number, y1: number): StandInSlab => ({
+    name,
+    x0,
+    x1,
+    y0,
+    y1,
+    z0: 0,
+    z1: SKY_HEIGHT,
+    colour: SKY,
+  });
+  const near = SKY_GAP + SKY_THICKNESS;
+  const sky = [
+    edge('sky.N', g.x0 - near, g.x1 + near, g.y0 - near, g.y0 - SKY_GAP),
+    edge('sky.E', g.x1 + SKY_GAP, g.x1 + near, g.y0 - near, g.y1 + near),
+    edge('sky.S', g.x0 - near, g.x1 + near, g.y1 + SKY_GAP, g.y1 + near),
+    edge('sky.W', g.x0 - near, g.x0 - SKY_GAP, g.y0 - near, g.y1 + near),
+  ];
   return {
     ground: slab('ground', bounds, -GROUND_DROP - FLOOR_THICKNESS, -GROUND_DROP, floor),
     slabs,
+    sky,
     plants,
   };
 }

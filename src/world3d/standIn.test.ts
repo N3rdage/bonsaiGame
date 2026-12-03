@@ -68,4 +68,16 @@ describe('the greenhouse glass stand-in', () => {
     expect(ground.y0).toBeLessThan(glass.y0);
     expect(ground.y1).toBeGreaterThan(glass.y1);
   });
+
+  it('stands a sky of four slabs outside the garden, taller than the house', () => {
+    const { sky, ground, slabs } = standIn();
+    expect(sky.map((s) => s.name)).toEqual(['sky.N', 'sky.E', 'sky.S', 'sky.W']);
+    const house = slabs.find((s) => s.name === 'house');
+    for (const s of sky) {
+      expect(s.z1, s.name).toBeGreaterThan((house?.z1 ?? Infinity) * 2);
+      const outside =
+        s.x1 <= ground.x0 || s.x0 >= ground.x1 || s.y1 <= ground.y0 || s.y0 >= ground.y1;
+      expect(outside, s.name).toBe(true);
+    }
+  });
 });

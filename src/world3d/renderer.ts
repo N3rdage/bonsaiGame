@@ -1545,7 +1545,7 @@ export class Renderer {
 
   /** The garden's stand-in (standIn.ts) as one vertex-coloured mesh in the greenhouse room's frame: boxes for the lawn, buildings and fences, a cylinder and a cone or ball for each plant. */
   private standInMesh(): Mesh {
-    const { ground, slabs, plants } = standIn();
+    const { ground, slabs, sky, plants } = standIn();
     const coloured = (mesh: Mesh, hex: number): Mesh => {
       mesh.bakeCurrentTransformIntoVertices();
       const [r, g, b] = unitRgb(hex);
@@ -1556,7 +1556,8 @@ export class Renderer {
       );
       return mesh;
     };
-    const parts = [ground, ...slabs].map((s) => {
+    // The camera stands south of the sky's south slab, so that slab would hide the room: it is not drawn.
+    const parts = [ground, ...slabs, ...sky.filter((s) => s.name !== 'sky.S')].map((s) => {
       const at = toBabylon({ x: (s.x0 + s.x1) / 2, y: (s.y0 + s.y1) / 2, z: (s.z0 + s.z1) / 2 });
       const box = CreateBox(
         s.name,
