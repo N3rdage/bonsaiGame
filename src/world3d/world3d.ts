@@ -55,6 +55,8 @@ export class World3d {
   private benchShown: unknown;
   private benchPanel: HTMLElement | undefined;
   private timesPanel: HTMLElement | undefined;
+  /** Whether the greenhouse's glass shows the garden; on until the menu turns it off. */
+  glassView = true;
 
   /** `onFail` runs once when the renderer fails to load: by default the page's WebGL message. */
   constructor(
@@ -111,6 +113,7 @@ export class World3d {
           if (generation === this.generation) this.loading = false;
         });
     }
+    this.renderer?.setGlassView(this.glassView);
     this.renderer?.setCarrying(carrying);
     this.renderer?.setGhost(ghost);
     this.renderer?.frame(room, player, trees, mats, season, weather, roomOf, gameSeconds);
@@ -224,6 +227,7 @@ export class World3d {
       aheadBuilds: state ? state.aheadBuilds.map((build) => ({ ...build })) : [],
       aheadPending: state?.aheadPending ?? 0,
       bench: state ? { ...state.bench } : { running: false, result: null },
+      glassView: state ? { ...state.glassView } : { on: this.glassView, meshes: 0 },
       throughWindow: state?.throughWindow ?? null,
       throughWindows: state?.throughWindows ?? [],
     };

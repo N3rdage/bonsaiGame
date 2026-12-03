@@ -26,6 +26,7 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
@@ -121,6 +122,7 @@ import {
 import { inFront, nearestSpot, type Picked, type ScreenSpot } from './tap';
 import { roomPlan3d, type Roof, type RoomPlan3d, type WashKey } from './plan';
 import { roofMesh } from './roofMeshes';
+import { standIn } from './standIn';
 import { LOOK, OBJECTS, outlineWidthMetres, unitRgb } from './look';
 import { lookLit } from './lookPlugin';
 import { treeMeshData, type WorldMeshData } from './treeMeshes';
@@ -225,6 +227,8 @@ export interface RendererSnapshot {
   readonly aheadPending: number;
   /** The benchmark run: on now, and its result once in. */
   readonly bench: { readonly running: boolean; readonly result: BenchResult | null };
+  /** The greenhouse's glass view (Menu, Glass view): on or off, and how many meshes it draws in the room shown. */
+  readonly glassView: { readonly on: boolean; readonly meshes: number };
   /** The neighbour drawn through the room's linked window this frame (windowLinks.ts), null while none is. */
   readonly throughWindow: { readonly room: string; readonly neighbour: string } | null;
   /** Every linked window drawn this frame, in the room's link order. */
@@ -334,6 +338,8 @@ interface RoomSet {
   floorArt: FloorArt | undefined;
   /** The walls' textured meshes and material, by sheet key. */
   readonly wallArt: Map<string, WallArt>;
+  /** The greenhouse's glass view: the pane masks and the stand-in of the garden; undefined in any other room. */
+  glass: GlassParts | undefined;
   /** True once the set was disposed, so a texture that loads after it is not laid on it. */
   disposed: boolean;
   /** Sheets whose art is yet to be laid (or to fail); the set is dressed at 0. */
@@ -355,6 +361,24 @@ interface Through {
   readonly meshes: number;
   readonly planes: Plane[];
 }
+
+/** The meshes of the greenhouse's glass view: one mask per wall piece, hung from it, and the garden's stand-in. */
+interface GlassParts {
+  readonly masks: readonly Mesh[];
+  readonly standIn: Mesh;
+}
+
+/**
+ * The rendering groups of the glass view, drawn in this order, none clearing the depth or the stencil of
+ * the one before: group 0 is the room (the glass walls leave it), `MASK_GROUP` writes the stencil where
+ * the glass is in front of what the room drew, `STAND_IN_GROUP` draws the garden where the stencil is
+ * set, and `PANE_GROUP` draws the glass walls, translucent, over it.
+ */
+const MASK_GROUP = 1;
+const STAND_IN_GROUP = 2;
+const PANE_GROUP = 3;
+/** The stencil value the glass writes and the stand-in tests for. */
+const GLASS_STENCIL = 1;
 
 /** Stands every piece of `set` at full height with the details hung from it, undoing the camera's cut. */
 function standAll(set: RoomSet): void {
@@ -533,6 +557,12 @@ export class Renderer {
   private readonly colourMaterial: StandardMaterial;
   /** The material of every pane of glass: a light blue-green, translucent. */
   private readonly glassMaterial: StandardMaterial;
+  /** Writes the stencil and nothing else, on the glass walls' shape. */
+  private readonly maskMaterial: StandardMaterial;
+  /** Draws the garden's stand-in only where the glass has written the stencil. */
+  private readonly standInMaterial: StandardMaterial;
+  /** Whether the greenhouse's glass shows the garden (Menu, Glass view). */
+  private glassView = true;
   /** Toward the sun in Babylon's frame, the direction the ramp reads N.L against. */
   private readonly toLight: Vec3;
   /** The ink outline's width in metres: the look's outline width in px at the default camera radius on the canvas as it is sized. */
@@ -557,7 +587,7 @@ export class Renderer {
     Object.assign(host.style, { position: 'relative', zIndex: '1' });
 
     try {
-      this.engine = new Engine(this.canvas, true, { adaptToDeviceRatio: true });
+      this.engine = new Engine(this.canvas, true, { adaptToDeviceRatio: true, stencil: true });
       this.scene = new Scene(this.engine);
       this.scene.clearColor = Color4.FromColor3(SURROUND, 1);
       const processing = this.scene.imageProcessingConfiguration;
@@ -594,7 +624,26 @@ export class Renderer {
       this.glassMaterial.diffuseColor = washHex(GLASS_TINT);
       this.glassMaterial.specularColor = Color3.Black();
       this.glassMaterial.alpha = GLASS_ALPHA;
+      // Glass never hides what lies behind it from the depth test: the stand-in is drawn after the room.
+      this.glassMaterial.disableDepthWrite = true;
       lookLit(this.glassMaterial, this.toLight);
+      this.maskMaterial = new StandardMaterial('glass.mask', this.scene);
+      this.maskMaterial.disableColorWrite = true;
+      this.maskMaterial.disableDepthWrite = true;
+      this.maskMaterial.backFaceCulling = false;
+      this.maskMaterial.stencil.enabled = true;
+      this.maskMaterial.stencil.func = Constants.ALWAYS;
+      this.maskMaterial.stencil.funcRef = GLASS_STENCIL;
+      this.maskMaterial.stencil.opStencilDepthPass = Constants.REPLACE;
+      this.standInMaterial = new StandardMaterial('glass.standIn', this.scene);
+      this.standInMaterial.specularColor = Color3.Black();
+      lookLit(this.standInMaterial, this.toLight);
+      this.standInMaterial.stencil.enabled = true;
+      this.standInMaterial.stencil.func = Constants.EQUAL;
+      this.standInMaterial.stencil.funcRef = GLASS_STENCIL;
+      for (const group of [MASK_GROUP, STAND_IN_GROUP, PANE_GROUP]) {
+        this.scene.setRenderingAutoClearDepthStencil(group, false, false, false);
+      }
       this.player = new TransformNode('player', this.scene);
       this.loadBody().catch((error: unknown) => {
         console.error('The player body did not load', error);
@@ -834,6 +883,7 @@ export class Renderer {
       aheadBuilds: this.aheadBuilds,
       aheadPending: this.ahead.length,
       bench: this.benchState(),
+      glassView: this.glassViewState(),
       throughWindow: drawn[0] ? { room: drawn[0].room, neighbour: drawn[0].neighbour } : null,
       throughWindows: drawn,
     };
@@ -1406,6 +1456,7 @@ export class Renderer {
       detailCounts: {},
       floorArt: undefined,
       wallArt: new Map(),
+      glass: undefined,
       disposed: false,
       pending: (paintedFloor(room) ? 0 : 1) + inkedWallSheets(room).length,
       started,
@@ -1431,7 +1482,118 @@ export class Renderer {
     this.furnishDetails(set, roomDetails(room, plan));
     this.tile(set, room);
     this.clothe(set, room);
+    if (room.key === 'greenhouse') this.glaze(set);
     return set;
+  }
+
+  /** Whether the greenhouse's glass shows the garden; takes effect on every room built, shown or kept. */
+  setGlassView(on: boolean): void {
+    if (on === this.glassView) return;
+    this.glassView = on;
+    for (const set of this.sets.values()) this.applyGlass(set);
+  }
+
+  /** The glass view as the test hook reads it: whether it is on, and how many of its meshes the room shown draws. */
+  glassViewState(): { on: boolean; meshes: number } {
+    const glass = this.shown?.glass;
+    const meshes = glass && this.glassView ? glass.masks.length + 1 : 0;
+    return { on: this.glassView, meshes };
+  }
+
+  /** Gives the greenhouse `set` its glass view: a stencil mask hung from each wall piece, so the camera's cut takes it along, and the stand-in of the garden. */
+  private glaze(set: RoomSet): void {
+    const masks = set.plan.walls.flatMap((wall) => {
+      const piece = set.pieces.get(wall.name);
+      if (!piece) return [];
+      const { center, extendSize } = piece.mesh.getBoundingInfo().boundingBox;
+      const mask = CreateBox(
+        `glass.mask.${wall.name}`,
+        { width: extendSize.x * 2, height: extendSize.y * 2, depth: extendSize.z * 2 },
+        this.scene,
+      );
+      mask.parent = piece.mesh;
+      mask.position.copyFrom(center);
+      mask.material = this.maskMaterial;
+      mask.renderingGroupId = MASK_GROUP;
+      mask.isPickable = false;
+      return [mask];
+    });
+    const garden = this.standInMesh();
+    garden.parent = set.root;
+    set.glass = { masks, standIn: garden };
+    this.applyGlass(set);
+  }
+
+  /** Puts the greenhouse's walls and their art in the glass group with the glass material, and shows the masks and the stand-in, or puts it all back as it was, by `glassView`. */
+  private applyGlass(set: RoomSet): void {
+    const { glass } = set;
+    if (!glass) return;
+    const on = this.glassView;
+    glass.standIn.setEnabled(on);
+    for (const mask of glass.masks) mask.setEnabled(on);
+    const group = on ? PANE_GROUP : 0;
+    for (const wall of set.plan.walls) {
+      const piece = set.pieces.get(wall.name);
+      if (!piece) continue;
+      piece.mesh.material = on ? this.glassMaterial : this.material(wall.wash);
+      piece.mesh.renderingGroupId = group;
+    }
+    for (const { meshes } of set.wallArt.values()) {
+      for (const mesh of meshes) mesh.renderingGroupId = group;
+    }
+  }
+
+  /** The garden's stand-in (standIn.ts) as one vertex-coloured mesh in the greenhouse room's frame: boxes for the lawn, buildings and fences, a cylinder and a cone or ball for each plant. */
+  private standInMesh(): Mesh {
+    const { ground, slabs, plants } = standIn();
+    const coloured = (mesh: Mesh, hex: number): Mesh => {
+      mesh.bakeCurrentTransformIntoVertices();
+      const [r, g, b] = unitRgb(hex);
+      const rgba = [r, g, b, 1];
+      mesh.setVerticesData(
+        VertexBuffer.ColorKind,
+        Float32Array.from({ length: mesh.getTotalVertices() * 4 }, (_, i) => rgba[i % 4] ?? 1),
+      );
+      return mesh;
+    };
+    const parts = [ground, ...slabs].map((s) => {
+      const at = toBabylon({ x: (s.x0 + s.x1) / 2, y: (s.y0 + s.y1) / 2, z: (s.z0 + s.z1) / 2 });
+      const box = CreateBox(
+        s.name,
+        { width: s.x1 - s.x0, height: s.z1 - s.z0, depth: s.y1 - s.y0 },
+        this.scene,
+      );
+      box.position.set(at.x, at.y, at.z);
+      return coloured(box, s.colour);
+    });
+    for (const p of plants) {
+      const foot = toBabylon({ x: p.x, y: p.y, z: 0 });
+      const trunk = CreateCylinder(
+        `${p.name}.trunk`,
+        { height: p.trunk, diameter: 0.12 },
+        this.scene,
+      );
+      trunk.position.set(foot.x, p.trunk / 2, foot.z);
+      parts.push(coloured(trunk, p.trunkColour));
+      const crown =
+        p.crown === 'cone'
+          ? CreateCylinder(
+              `${p.name}.crown`,
+              { height: p.height, diameterTop: 0, diameterBottom: p.radius * 2 },
+              this.scene,
+            )
+          : CreateSphere(`${p.name}.crown`, { diameter: p.radius * 2 }, this.scene);
+      crown.position.set(foot.x, p.trunk + p.height / 2, foot.z);
+      parts.push(coloured(crown, p.crownColour));
+    }
+    const mesh = Mesh.MergeMeshes(parts, true);
+    if (!mesh) throw new Error('the glass view has no stand-in');
+    mesh.name = 'glass.standIn';
+    mesh.material = this.standInMaterial;
+    mesh.renderingGroupId = STAND_IN_GROUP;
+    mesh.isPickable = false;
+    mesh.alwaysSelectAsActiveMesh = true;
+    return mesh;
   }
 
   /** The mesh of `draw`, centred on its centre: a box, or its parts merged into one so a building face is one surface with one outline. */
@@ -1620,6 +1782,7 @@ export class Renderer {
     }
     if (meshes.length === 0) material.dispose(false, false);
     else set.wallArt.set(key, { meshes, material });
+    this.applyGlass(set);
   }
 
   /** The texture of a painted surface: its raster painted once by the cache, then made a texture once, repeating, mipmapped and trilinear. */
