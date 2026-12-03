@@ -93,4 +93,18 @@ describe("the study's glazed double doors and the garden's study door", () => {
       expect(leaf?.parts.some((p) => p.glass === true)).toBe(true);
     }
   });
+
+  it('cuts only the house block and the north ring wall behind the door, each drawn as one group', () => {
+    const { walls } = roomPlan3d(ROOMS.garden);
+    const x = metres(door.x);
+    const grouped = walls.filter((w) => w.group !== undefined);
+    expect([...new Set(grouped.map((w) => w.group))].sort()).toEqual(['wall.0', 'wall.4']);
+    for (const w of grouped) expect(w.name.startsWith(`${String(w.group)}.`)).toBe(true);
+    // Nothing of either wall stands in the door's gap below the lintel; the block's lintel does stay.
+    for (const w of grouped) expect(w.x0 < x && w.x1 > x && w.z0 < DOOR_HEIGHT).toBe(false);
+    expect(grouped.some((w) => w.group === 'wall.4' && w.z0 > 0)).toBe(true);
+    // Every other wall is whole: one piece, no group.
+    for (const w of walls.filter((w) => w.group === undefined))
+      expect(w.name).toMatch(/^wall\.\d$/);
+  });
 });

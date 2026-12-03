@@ -283,10 +283,18 @@ export function cutNames(
   const eye = cameraPosition(view, middle);
   const all = [...plan.walls, ...plan.furniture];
   const crossed = all.filter((piece) => segmentCrossesBox(eye, middle, piece));
-  // A building face opened for a window is drawn as one mesh named for its group, cut when the line crosses any piece of it.
+  // A group (a building face opened for a window, a wall cut through behind a linked door) is drawn as one mesh named
+  // for it, cut when the line crosses any piece of it, if the group stands tall enough to cut at all.
+  const tallGroups = new Set(
+    all
+      .filter((piece) => piece.group !== undefined && cuttable(plan, piece))
+      .map((piece) => piece.group),
+  );
   const pieces = new Set(
     crossed
-      .filter((piece) => piece.group !== undefined || cuttable(plan, piece))
+      .filter((piece) =>
+        piece.group === undefined ? cuttable(plan, piece) : tallGroups.has(piece.group),
+      )
       .map((piece) => piece.group ?? piece.name),
   );
   const roofs = plan.roofs
