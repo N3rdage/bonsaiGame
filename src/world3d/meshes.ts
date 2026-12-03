@@ -161,7 +161,12 @@ export interface MeshDraw extends MeshSpec {
 
 /** `meshSpecs` with the boxes of each group (plan.ts `Box.group`) gathered into one draw, named for the group, in the order the first of them comes. */
 export function meshDraws(plan: RoomPlan3d): MeshDraw[] {
-  const groups = Map.groupBy(unmodelled(plan), (box) => box.group ?? box.name);
+  // A plain loop, not Map.groupBy: that is ES2024, beyond the ES2022 the build targets.
+  const groups = new Map<string, Box[]>();
+  for (const box of unmodelled(plan)) {
+    const name = box.group ?? box.name;
+    groups.set(name, [...(groups.get(name) ?? []), box]);
+  }
   return [...groups].map(([name, boxes]) => {
     const around = boxes.reduce((all, box) => ({
       ...all,
