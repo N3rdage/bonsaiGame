@@ -161,13 +161,13 @@ interface BonsaiTestHook {
         readonly room: string;
       } | null;
     };
-    /** The room and the neighbour drawn through its linked window this frame (src/world3d/windowLinks.ts); null while none is, as when the camera's cut takes the window's wall. */
+    /** The room and the neighbour drawn through its linked window or door this frame (src/world3d/windowLinks.ts); null while none is, as when the camera's cut takes the window's wall. */
     readonly throughWindow: { readonly room: string; readonly neighbour: string } | null;
-    /** Every linked window drawn this frame, in the room's link order; empty while none is. */
+    /** Every linked window and door drawn this frame, in the room's link order; empty while none is. */
     readonly throughWindows: readonly {
       readonly room: string;
       readonly neighbour: string;
-      readonly window: number;
+      readonly opening: string;
     }[];
   };
   /** World only: the current room's `bounds`, the outer edge of its wall ring (top-left and size, logical px); the floor is the band's 16 px inside it. */

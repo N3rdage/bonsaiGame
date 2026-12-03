@@ -43,7 +43,7 @@ describe('windowView', () => {
     expect(metres(232) + view.offset.x).toBeCloseTo(metres(304));
     expect(view.offset.z).toBe(0);
     expect(view.pieceKey).toBe('window.1');
-    expect(view.window).toBe(1);
+    expect(view.opening).toBe('window.1');
     const face = ROOMS.frontGarden.furniture.find(
       (f) => f.sheet.key === 'spr_house_face' && f.x <= 232 && f.x + f.w >= 232,
     );
@@ -52,8 +52,8 @@ describe('windowView', () => {
   });
 
   it("gives a room a view through each of its links, in the links' order", () => {
-    expect(viewsFrom('lounge', roomOf).map((v) => v.window)).toEqual([0, 1]);
-    expect(viewsFrom('study', roomOf).map((v) => v.window)).toEqual([0]);
+    expect(viewsFrom('lounge', roomOf).map((v) => v.opening)).toEqual(['window.0', 'window.1']);
+    expect(viewsFrom('study', roomOf).map((v) => v.opening)).toEqual(['window.0', 'door_garden']);
     expect(viewsFrom('shed', roomOf)).toEqual([]);
   });
 
@@ -122,7 +122,7 @@ describe('windowView', () => {
   it('gives nothing for a window or a neighbour window that is not there', () => {
     const [link] = WINDOW_LINKS;
     if (link === undefined) throw new Error('no links');
-    expect(windowView({ ...link, window: 9 }, roomOf)).toBeUndefined();
+    expect(windowView({ ...link, opening: 'window.9' }, roomOf)).toBeUndefined();
     expect(windowView({ ...link, neighbourCx: 100 }, roomOf)).toBeUndefined();
     expect(viewsFrom('shed', roomOf)).toEqual([]);
   });
@@ -164,8 +164,8 @@ describe('the views from the front garden', () => {
   });
 
   it("places each room's window centre on the face window's, sill on sill", () => {
-    for (const link of WINDOW_LINKS) {
-      const view = garden.find((v) => v.window === link.window && v.neighbour === link.room);
+    for (const link of WINDOW_LINKS.filter((l) => l.neighbour === 'frontGarden')) {
+      const view = garden.find((v) => v.opening === link.opening && v.neighbour === link.room);
       const forward = windowView(link, roomOf);
       if (view === undefined || forward === undefined) throw new Error('no view');
       const centre = (view.portal.x0 + view.portal.x1) / 2;

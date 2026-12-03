@@ -127,7 +127,7 @@ describe('roomPlan3d walls', () => {
   });
 
   it('stands the garden buildings at 2.4 m against the edge they touch', () => {
-    expect(wallBox('garden', 'wall.4')).toMatchObject({ z1: WALL_HEIGHT, side: 'N' });
+    expect(wallBox('garden', 'wall.4.0')).toMatchObject({ z1: WALL_HEIGHT, side: 'N' });
     expect(wallBox('garden', 'wall.5')).toMatchObject({ z1: WALL_HEIGHT, side: 'W' });
   });
 });
@@ -482,7 +482,7 @@ describe('roomPlan3d roofs', () => {
     const half = (roof.y1 - roof.y0) / 2;
     expect(roof.high - roof.low).toBeCloseTo(Math.min(ROOF_RISE_MAX, half * Math.tan(ROOF_PITCH)));
     // The box under the roof still stands at the eaves.
-    expect(garden.furniture.find((b) => b.name.endsWith(sheet))?.z1).toBeCloseTo(eaves);
+    expect(garden.furniture.find((b) => b.name.includes(sheet))?.z1).toBeCloseTo(eaves);
   });
 
   it('pitches a shallow footprint at 30 degrees and caps a deep one', () => {

@@ -1,23 +1,33 @@
 /**
- * Windows that look into another room's real 3D set. Each room is built in
- * its own frame and at its own scale (the lounge interior is drawn wider than
- * the house's footprint in the garden), so there is no shared frame: a link
- * pairs one window of a room with the matching window on a neighbour's
- * building face, and the neighbour is moved so that window sits exactly behind
- * the room's. Pure; the renderer places and clips the neighbour's set.
+ * Windows and glazed doors that look into another room's real 3D set. Each
+ * room is built in its own frame and at its own scale (the lounge interior is
+ * drawn wider than the house's footprint in the garden), so there is no shared
+ * frame: a link pairs one opening of a room with the matching window or door
+ * on a neighbour's building face, and the neighbour is moved so that opening
+ * sits exactly behind the room's. Pure; the renderer places and clips the
+ * neighbour's set.
  */
 
-import { WINDOW_HEAD, WINDOW_SHEET, WINDOW_SILL, furnitureBox, metres, roomPlan3d } from './plan';
+import {
+  DOOR_HEIGHT,
+  WINDOW_HEAD,
+  WINDOW_SHEET,
+  WINDOW_SILL,
+  doorWidth,
+  furnitureBox,
+  metres,
+  roomPlan3d,
+} from './plan';
 import { fromBabylon, toBabylon, type Vec3 } from './meshes';
 import { WINDOW_LINKS, type WindowLink } from './windowLinkTable';
-import type { Room, RoomKey } from '../world/shedRoom';
+import type { Rect, Room, RoomKey } from '../world/shedRoom';
 
 /** True when the plan opening `name` of `room` is a linked window, whose pane is glass so the neighbour shows through it. */
 export function isLinkedWindow(room: RoomKey, name: string): boolean {
-  return WINDOW_LINKS.some((l) => l.room === room && name === `window.${String(l.window)}`);
+  return WINDOW_LINKS.some((l) => l.room === room && name === l.opening);
 }
 
-/** A window's opening in its room's plan, metres: its span along x, its sill and head, and the plane (plan y) of its wall's side facing away from the room. */
+/** A window's or door's opening in its room's plan, metres: its span along x, its sill (or floor) and head, and the plane (plan y) of its wall's side facing away from the room. */
 export interface Portal {
   readonly x0: number;
   readonly x1: number;
@@ -26,75 +36,99 @@ export interface Portal {
   readonly y: number;
 }
 
-/** What one room shows through a linked window: the neighbour, the offset that places it (added to its plan points, metres) and the window it is seen through. */
+/** What one room shows through a linked window or door: the neighbour, the offset that places it (added to its plan points, metres) and the opening it is seen through. */
 export interface WindowView {
   readonly room: RoomKey;
   readonly neighbour: RoomKey;
-  /** The linked window's index in the room that owns it (`room.windows`), the same for the view from either side. */
-  readonly window: number;
+  /** The linked opening's plan name in the room that owns it (`window.<n>`, or a door prop's key), the same for the view from either side. */
+  readonly opening: string;
   readonly offset: { readonly x: number; readonly y: number; readonly z: number };
   readonly portal: Portal;
   /** The name of the building face the window is in, or the suffix of the names of the wall pieces round it (`wall.N.sill.<key>`), so a cut of that face or wall can take the view away. */
   readonly pieceKey: string;
 }
 
-/** The room's window opening `n`, in its north wall, as the plan cuts it, with the wall's outer side. */
-function roomPortal(room: Room, n: number): Portal | undefined {
-  const opening = roomPlan3d(room).openings.find((o) => o.name === `window.${String(n)}`);
+/** The room's opening `name`, a window or a door, in its north or south `wall`, as the plan cuts it, with the wall's outer side. */
+function roomPortal(room: Room, name: string, wall: 'N' | 'S'): Portal | undefined {
+  const opening = roomPlan3d(room).openings.find((o) => o.name === name);
   if (opening === undefined) return undefined;
-  return { x0: opening.x0, x1: opening.x1, z0: opening.z0, z1: opening.z1, y: opening.y0 };
+  const y = wall === 'N' ? opening.y0 : opening.y1;
+  return { x0: opening.x0, x1: opening.x1, z0: opening.z0, z1: opening.z1, y };
 }
 
-/** The face window centred on `cx` in `room`, with the side of its face toward the room's open ground, and the name of the face it is in. */
-function facePortal(room: Room, cx: number): { portal: Portal; face: string } | undefined {
+/** A window piece or a door prop on a face: its rect in room px, and its span along x and up, metres. */
+interface Fixture {
+  readonly rect: Rect;
+  readonly door: boolean;
+  readonly x0: number;
+  readonly x1: number;
+  readonly z0: number;
+  readonly z1: number;
+}
+
+/** The window piece, or else the door prop on a wall, centred on room x `cx`. */
+function fixtureAt(room: Room, cx: number): Fixture | undefined {
   const window = room.furniture.find((f) => f.sheet.key === WINDOW_SHEET && f.x + f.w / 2 === cx);
-  if (window === undefined) return undefined;
+  if (window !== undefined) {
+    const [x0, x1] = [metres(window.x), metres(window.x + window.w)];
+    return { rect: window, door: false, x0, x1, z0: WINDOW_SILL, z1: WINDOW_HEAD };
+  }
+  const door = room.props.find((p) => p.wall !== undefined && p.x === cx);
+  if (door === undefined) return undefined;
+  const half = doorWidth(door, true) / 2;
+  const rect = { x: door.x - door.w / 2, y: door.y - door.h / 2, w: door.w, h: door.h };
+  return { rect, door: true, x0: metres(cx) - half, x1: metres(cx) + half, z0: 0, z1: DOOR_HEIGHT };
+}
+
+/** The face fixture centred on `cx` in `room`, on the side `wall` of its face, toward the room's open ground, and the name of the face it is in. */
+function facePortal(
+  room: Room,
+  cx: number,
+  wall: 'N' | 'S',
+): { portal: Portal; face: string } | undefined {
+  const fixture = fixtureAt(room, cx);
+  if (fixture === undefined) return undefined;
+  const { rect, door, x0, x1, z0, z1 } = fixture;
   const index = room.furniture.findIndex(
     (f) =>
       f.sheet.key.endsWith('_face') &&
-      f.x <= window.x &&
-      f.x + f.w >= window.x + window.w &&
-      f.y <= window.y &&
-      f.y + f.h >= window.y + window.h,
+      f.x <= rect.x &&
+      f.x + f.w >= rect.x + rect.w &&
+      f.y <= rect.y &&
+      f.y + f.h >= rect.y + rect.h,
   );
   const face = room.furniture[index];
   if (face === undefined) return undefined;
   const box = furnitureBox(face, index, room.key);
   return {
-    face: box.name,
-    portal: {
-      x0: metres(window.x),
-      x1: metres(window.x + window.w),
-      z0: WINDOW_SILL,
-      z1: WINDOW_HEAD,
-      y: box.y0,
-    },
+    face: door ? `door.${String(cx)}` : box.name,
+    portal: { x0, x1, z0, z1, y: wall === 'N' ? box.y0 : box.y1 },
   };
 }
 
 /**
- * The view through `link`'s window from `link.room`: the offset that puts the
- * neighbour's face window behind the room's, centre on centre and sill on
+ * The view through `link`'s opening from `link.room`: the offset that puts the
+ * neighbour's face opening behind the room's, centre on centre and sill on
  * sill, with the face's outer side on the room wall's outer side.
  */
 export function windowView(
   link: WindowLink,
   roomOf: (key: RoomKey) => Room,
 ): WindowView | undefined {
-  const portal = roomPortal(roomOf(link.room), link.window);
-  const behind = facePortal(roomOf(link.neighbour), link.neighbourCx)?.portal;
+  const portal = roomPortal(roomOf(link.room), link.opening, link.wall);
+  const behind = facePortal(roomOf(link.neighbour), link.neighbourCx, link.wall)?.portal;
   if (portal === undefined || behind === undefined) return undefined;
   return {
     room: link.room,
     neighbour: link.neighbour,
-    window: link.window,
+    opening: link.opening,
     offset: {
       x: (portal.x0 + portal.x1) / 2 - (behind.x0 + behind.x1) / 2,
       y: portal.y - behind.y,
       z: portal.z0 - behind.z0,
     },
     portal,
-    pieceKey: `window.${String(link.window)}`,
+    pieceKey: link.opening,
   };
 }
 
@@ -124,13 +158,13 @@ export function inverseView(
   roomOf: (key: RoomKey) => Room,
 ): WindowView | undefined {
   const forward = windowView(link, roomOf);
-  const behind = facePortal(roomOf(link.neighbour), link.neighbourCx);
+  const behind = facePortal(roomOf(link.neighbour), link.neighbourCx, link.wall);
   if (forward === undefined || behind === undefined) return undefined;
   const { x, y, z } = forward.offset;
   return {
     room: link.neighbour,
     neighbour: link.room,
-    window: link.window,
+    opening: link.opening,
     offset: { x: -x, y: -y, z: -z },
     portal: behind.portal,
     pieceKey: behind.face,
