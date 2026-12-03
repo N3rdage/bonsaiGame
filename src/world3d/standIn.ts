@@ -1,0 +1,113 @@
+/**
+ * What the greenhouse's glass shows beyond itself: a flat-coloured stand-in of the back garden,
+ * pure data in metres in the greenhouse room's plan frame. The garden's greenhouse rect is laid
+ * on the room's floor (`STAND_IN_OFFSET`), so the lawn, the house, the shed, the fence ring and the
+ * source plants stand round the glass where they stand round the greenhouse in the garden. The
+ * greenhouse itself is left out: the room is its inside. No wall art and no textures, so the
+ * renderer draws the whole of it as one mesh.
+ */
+
+import { GREENHOUSE_FLOOR } from '../sim/greenhouseFloor';
+import { GARDEN_ROOM, GREENHOUSE, HOUSE, SHED } from '../world/gardenRoom';
+import type { Rect } from '../world/shedRoom';
+import { FENCE_HEIGHT_M, FLOOR_THICKNESS, WALL_HEIGHT, metres } from './plan';
+
+/** Where the garden's frame lands in the greenhouse room's, metres: the garden's greenhouse rect onto the room's floor. */
+export const STAND_IN_OFFSET = {
+  x: metres(GREENHOUSE_FLOOR.x - GREENHOUSE.x),
+  y: metres(GREENHOUSE_FLOOR.y - GREENHOUSE.y),
+} as const;
+
+/** A box of the stand-in: its extents in the room's plan frame (x east, y south, z up) and its flat colour, 0xRRGGBB. */
+export interface StandInSlab {
+  readonly name: string;
+  readonly x0: number;
+  readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
+  readonly z0: number;
+  readonly z1: number;
+  readonly colour: number;
+}
+
+/** A plant of the stand-in: a trunk with a crown on it, a cone or a sphere, standing on the ground at (x, y). */
+export interface StandInPlant {
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+  readonly crown: 'cone' | 'sphere';
+  /** The trunk's height; the crown stands on it. */
+  readonly trunk: number;
+  /** The crown's radius, and its height. */
+  readonly radius: number;
+  readonly height: number;
+  readonly trunkColour: number;
+  readonly crownColour: number;
+}
+
+export interface StandIn {
+  /** The lawn, a little under the room's floor, and under where the greenhouse stands too. */
+  readonly ground: StandInSlab;
+  /** The buildings and the fence ring. */
+  readonly slabs: readonly StandInSlab[];
+  readonly plants: readonly StandInPlant[];
+}
+
+const BUILDING = 0xb9a58a;
+const SHED_WALL = 0x8a6a4a;
+const FENCE = 0x7a5a3a;
+const TRUNK = 0x5a3d26;
+const CROWN = 0x2f6b34;
+/** How far the lawn's top lies below the room's floor top: the floor box's thickness and a little over. */
+const GROUND_DROP = FLOOR_THICKNESS + 0.02;
+const CROWNS: Readonly<Partial<Record<string, StandInPlant['crown']>>> = { maple: 'sphere' };
+
+const sameRect = (a: Rect, b: Rect): boolean =>
+  a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+
+function slab(name: string, r: Rect, z0: number, z1: number, colour: number): StandInSlab {
+  return {
+    name,
+    x0: metres(r.x) + STAND_IN_OFFSET.x,
+    x1: metres(r.x + r.w) + STAND_IN_OFFSET.x,
+    y0: metres(r.y) + STAND_IN_OFFSET.y,
+    y1: metres(r.y + r.h) + STAND_IN_OFFSET.y,
+    z0,
+    z1,
+    colour,
+  };
+}
+
+/** The back garden seen from the greenhouse: its lawn, buildings, fences and source plants, the greenhouse's own rect left out. */
+export function standIn(): StandIn {
+  const { bounds, walls, props, floor } = GARDEN_ROOM;
+  const slabs = walls
+    .filter((rect) => !sameRect(rect, GREENHOUSE))
+    .map((rect, n): StandInSlab => {
+      if (sameRect(rect, HOUSE)) return slab('house', rect, 0, WALL_HEIGHT, BUILDING);
+      if (sameRect(rect, SHED)) return slab('shed', rect, 0, WALL_HEIGHT, SHED_WALL);
+      return slab(`fence.${String(n)}`, rect, 0, FENCE_HEIGHT_M, FENCE);
+    });
+  const plants = props.flatMap((prop): StandInPlant[] => {
+    if (prop.speciesKey === undefined) return [];
+    const crown = CROWNS[prop.speciesKey] ?? 'cone';
+    return [
+      {
+        name: `plant.${prop.key}`,
+        x: metres(prop.x) + STAND_IN_OFFSET.x,
+        y: metres(prop.y) + STAND_IN_OFFSET.y,
+        crown,
+        trunk: 0.4,
+        radius: 0.4,
+        height: crown === 'cone' ? 1.2 : 0.8,
+        trunkColour: TRUNK,
+        crownColour: CROWN,
+      },
+    ];
+  });
+  return {
+    ground: slab('ground', bounds, -GROUND_DROP - FLOOR_THICKNESS, -GROUND_DROP, floor),
+    slabs,
+    plants,
+  };
+}
