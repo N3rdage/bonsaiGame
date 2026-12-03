@@ -224,6 +224,7 @@ export class World3d {
       aheadBuilds: state ? state.aheadBuilds.map((build) => ({ ...build })) : [],
       aheadPending: state?.aheadPending ?? 0,
       bench: state ? { ...state.bench } : { running: false, result: null },
+      throughWindow: state?.throughWindow ?? null,
     };
   }
 }

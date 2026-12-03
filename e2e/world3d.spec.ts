@@ -422,6 +422,20 @@ test.describe('the 3D world', () => {
     await expect.poll(async () => (await world3d(page)).shot).toBeNull();
   });
 
+  test("shows the front garden through the lounge's west window", async ({ page }) => {
+    await bootWorld(page);
+    await waitForRoom(page, 'shed');
+    await skipTutorial(page, true);
+    expect((await world3d(page)).throughWindow).toBeNull();
+    await shedToLounge(page);
+    await waitForRoom(page, 'lounge');
+    await waitForAhead(page);
+    expect((await world3d(page)).built).toContain('frontGarden');
+    await expect
+      .poll(async () => (await world3d(page)).throughWindow)
+      .toEqual({ room: 'lounge', neighbour: 'frontGarden' });
+  });
+
   test('sits on the lounge sofa and armchair, and stands up on a move or Interact', async ({
     page,
   }) => {

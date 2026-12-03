@@ -19,6 +19,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { Plane } from '@babylonjs/core/Maths/math.plane';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 // The glTF 2.0 loader alone (it registers the .glb plugin), not the package's other formats or extensions.
@@ -77,6 +78,7 @@ import {
   type RoomChange,
 } from './roomCache';
 import { shadowFrustum } from './shadowFrustum';
+import { outsidePlanes, portalPlanes, viewFrom, wallCut, type WindowView } from './windowLinks';
 import {
   AVATAR_SCALE,
   BODY_SCALE,
@@ -222,6 +224,8 @@ export interface RendererSnapshot {
   readonly aheadPending: number;
   /** The benchmark run: on now, and its result once in. */
   readonly bench: { readonly running: boolean; readonly result: BenchResult | null };
+  /** The neighbour drawn through the room's linked window this frame (windowLinks.ts), null while none is. */
+  readonly throughWindow: { readonly room: string; readonly neighbour: string } | null;
 }
 
 /** What the test hook reads of the shadow map. */
@@ -331,6 +335,18 @@ interface RoomSet {
   readonly started: number;
   change: RoomChange | undefined;
   laidAt: number | undefined;
+}
+
+/** Stands every piece of `set` at full height with the details hung from it, undoing the camera's cut. */
+function standAll(set: RoomSet): void {
+  for (const piece of set.pieces.values()) {
+    piece.mesh.setEnabled(true);
+    piece.mesh.scaling.y = 1;
+    piece.mesh.position.y = (piece.z0 + piece.z1) / 2;
+    for (const child of piece.mesh.getChildMeshes(true)) {
+      if (child.name.startsWith('details.')) child.setEnabled(true);
+    }
+  }
 }
 
 /** A furniture kind's model, one mesh drawn once per piece standing: the pieces' keys it was last set for, and how many. */
@@ -468,6 +484,18 @@ export class Renderer {
   /** The furniture models in use in the room shown, by kind. */
   private readonly instanced = new Map<FurnitureKind, Instanced>();
   private cut: string[] = [];
+  /**
+   * The shown room's linked window (windowLinks.ts), the neighbour's set drawn
+   * through it under `viewNode`, which the link's offset places, and the clip
+   * planes that keep it to the window. Each of the neighbour's meshes sets the
+   * scene's clip planes just for its own draw, so the shared materials of the
+   * room shown stay unclipped.
+   */
+  private view: WindowView | undefined;
+  private viewSet: RoomSet | undefined;
+  private readonly viewPlanes: Plane[] = [];
+  private readonly viewNode: TransformNode;
+  private readonly clipped = new WeakSet<AbstractMesh>();
   /** The weather's one plane, its particles' matrices and colours, and the particle array they were sized for. */
   private weatherMesh: Mesh | undefined;
   private weatherMatrices = new Float32Array(0);
@@ -549,6 +577,7 @@ export class Renderer {
       this.glassMaterial.alpha = GLASS_ALPHA;
       lookLit(this.glassMaterial, this.toLight);
       this.player = new TransformNode('player', this.scene);
+      this.viewNode = new TransformNode('throughWindow', this.scene);
       this.loadBody().catch((error: unknown) => {
         console.error('The player body did not load', error);
       });
@@ -784,6 +813,10 @@ export class Renderer {
       aheadBuilds: this.aheadBuilds,
       aheadPending: this.ahead.length,
       bench: this.benchState(),
+      throughWindow:
+        this.view && this.viewSet?.root.isEnabled(false)
+          ? { room: this.view.room, neighbour: this.view.neighbour }
+          : null,
     };
   }
 
@@ -909,6 +942,10 @@ export class Renderer {
   ): void {
     const started = performance.now();
     const fresh = this.room !== room.key;
+    if (fresh) {
+      this.unlinkView();
+      this.view = viewFrom(room.key, roomOf);
+    }
     const built = fresh && this.enter(room, started);
     this.furnish(room);
     this.plant(trees, season);
@@ -941,6 +978,7 @@ export class Renderer {
       elapsed,
     );
     this.cutAway(plan);
+    this.lookThrough();
     this.fit();
     this.scene.render();
     this.recordBench(now, elapsed, room.key);
@@ -952,7 +990,9 @@ export class Renderer {
         set.change = change;
         if (set.laidAt !== undefined) change.dressedMs = set.laidAt - started;
       }
-      this.ahead = neighbourKeys(room);
+      // The room seen through the window is built ahead first.
+      const behind = this.view ? [this.view.neighbour] : [];
+      this.ahead = [...new Set([...behind, ...neighbourKeys(room)])];
     } else if (
       moved === 0 &&
       now - this.movedAt >= STILL_BEFORE_AHEAD_MS &&
@@ -1094,6 +1134,86 @@ export class Renderer {
     }
   }
 
+  /**
+   * Draws the neighbour seen through the shown room's linked window: its set,
+   * once built ahead, stood whole under `viewNode` at the link's offset, each of
+   * its meshes clipped to what the camera sees through the window (so none of
+   * it shows over or beside the room's walls). It is hidden while the camera's
+   * cut takes the window's wall, since the window goes with it, and while the
+   * camera is beyond that wall. It is lit by the shown room's lights and sun,
+   * and its standing details still cast into the shown room's shadow map.
+   */
+  private lookThrough(): void {
+    const { view, shown } = this;
+    const set = view && this.sets.get(view.neighbour);
+    if (!view || !set || !shown || set === shown) return;
+    if (set !== this.viewSet) {
+      this.unlinkView();
+      standAll(set);
+      set.root.parent = this.viewNode;
+      const at = toBabylon(view.offset);
+      this.viewNode.position.set(at.x, at.y, at.z);
+      this.viewSet = set;
+      // Bring the world matrices, and so the bounding boxes the culling below reads, to the new parent and offset now, not a frame late.
+      this.viewNode.computeWorldMatrix(true);
+      for (const mesh of set.root.getChildMeshes(false)) mesh.computeWorldMatrix(true);
+    }
+    // The camera's eye where this frame's render puts it, from its target and angles.
+    const { alpha, beta, radius, target } = this.camera;
+    const eye = {
+      x: target.x + radius * Math.cos(alpha) * Math.sin(beta),
+      y: target.y + radius * Math.cos(beta),
+      z: target.z + radius * Math.sin(alpha) * Math.sin(beta),
+    };
+    const walled = wallCut(this.cut, view.pieceKey);
+    const planes = walled ? undefined : portalPlanes(view.portal, eye, shown.plan.playerStart.y);
+    set.root.setEnabled(planes !== undefined);
+    if (!planes) return;
+    planes.forEach(([a, b, c, d], i) => {
+      const plane = (this.viewPlanes[i] ??= new Plane(0, 0, 0, 0));
+      plane.normal.set(a, b, c);
+      plane.d = d;
+    });
+    // A mesh wholly outside the window's view is not drawn at all, so the view costs draw calls only for what shows.
+    for (const mesh of set.root.getChildMeshes(false)) {
+      if (!(mesh instanceof Mesh)) continue;
+      this.clip(mesh, set);
+      const { minimumWorld: lo, maximumWorld: hi } = mesh.getBoundingInfo().boundingBox;
+      mesh.isVisible = !outsidePlanes(planes, lo, hi);
+    }
+  }
+
+  /** Has `mesh` of `set` draw with the view's clip planes while `set` is the one seen through the window, and the scene without them after. */
+  private clip(mesh: Mesh, set: RoomSet): void {
+    if (this.clipped.has(mesh)) return;
+    this.clipped.add(mesh);
+    mesh.onBeforeRenderObservable.add(() => {
+      if (this.viewSet === set) this.clipScene(this.viewPlanes);
+    });
+    mesh.onAfterRenderObservable.add(() => {
+      this.clipScene([]);
+    });
+  }
+
+  private clipScene(planes: readonly Plane[]): void {
+    const { scene } = this;
+    scene.clipPlane = planes[0] ?? null;
+    scene.clipPlane2 = planes[1] ?? null;
+    scene.clipPlane3 = planes[2] ?? null;
+    scene.clipPlane4 = planes[3] ?? null;
+    scene.clipPlane5 = planes[4] ?? null;
+  }
+
+  /** Takes the neighbour seen through the window back to its own frame, hidden. */
+  private unlinkView(): void {
+    const set = this.viewSet;
+    this.viewSet = undefined;
+    if (!set) return;
+    set.root.setEnabled(false);
+    set.root.parent = null;
+    for (const mesh of set.root.getChildMeshes(false)) mesh.isVisible = true;
+  }
+
   /** Stands `stands`' trees: one whose key changed gets new meshes, one that left is disposed, a new one is built. */
   private plant(stands: readonly TreeStand[], season: Season): void {
     const ids = new Set(stands.map((stand) => stand.tree.id));
@@ -1205,14 +1325,7 @@ export class Renderer {
       set = this.build(room, signature, started);
       this.sets.set(room.key, set);
     } else {
-      for (const piece of set.pieces.values()) {
-        piece.mesh.setEnabled(true);
-        piece.mesh.scaling.y = 1;
-        piece.mesh.position.y = (piece.z0 + piece.z1) / 2;
-        for (const child of piece.mesh.getChildMeshes(true)) {
-          if (child.name.startsWith('details.')) child.setEnabled(true);
-        }
-      }
+      standAll(set);
       set.root.setEnabled(true);
     }
     this.shown = set;
@@ -1285,6 +1398,7 @@ export class Renderer {
 
   /** Disposes a set's meshes, taking its casters off the shadow map's list, and the materials only it uses; the shared textures stay. */
   private release(set: RoomSet): void {
+    if (set === this.viewSet) this.unlinkView();
     set.disposed = true;
     for (const mesh of set.casters) this.shadows.removeShadowCaster(mesh);
     set.root.dispose();
