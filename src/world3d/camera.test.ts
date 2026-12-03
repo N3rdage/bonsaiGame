@@ -407,3 +407,31 @@ describe('cutNames on the front garden', () => {
     for (const piece of faces) expect(cut).not.toContain(piece.name);
   });
 });
+
+describe('cutNames on the back garden', () => {
+  const plan = roomPlan3d(ROOMS.garden);
+  const view = (alpha: number, beta = 55 * DEG) => ({ alpha, beta, radius: RADIUS_DEFAULT });
+  const door = ROOMS.garden.props.find((p) => p.key === 'door_study');
+  const atDoor = { x: door?.x ?? 0, y: 160 };
+  const headings = Array.from({ length: 8 }, (_, n) => n * TURN_STEP);
+  const fence = (name: string) => name === 'wall.0' || name.startsWith('wall.0.');
+
+  it('never cuts the low north fence, cut through behind the study door, from any heading', () => {
+    // Beside the fence east of the house, a camera low over it looks across it at the body's middle.
+    for (const spot of [atDoor, { x: 424, y: 24 }, { x: 456, y: 32 }]) {
+      for (const alpha of headings) {
+        for (const beta of [55 * DEG, BETA_MAX]) {
+          const height = PLAYER_HEIGHT * AVATAR_SCALE;
+          const cut = cutNames(plan, view(alpha, beta), playerFeet(spot), height);
+          expect(cut.some(fence)).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('cuts the house wall behind the study door by its one name when the camera is behind the house', () => {
+    const cut = cutNames(plan, view(HEADING.N), playerFeet(atDoor));
+    expect(cut).toContain('wall.4');
+    expect(cut.some((name) => name.startsWith('wall.4.'))).toBe(false);
+  });
+});

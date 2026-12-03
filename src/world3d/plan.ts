@@ -662,7 +662,9 @@ export function roomPlan3d(room: Room): RoomPlan3d {
     if (prop.wall === undefined) continue;
     const host = walls.find(({ rect }) => isBand(rect) && contains(rect, prop.x, prop.y));
     if (host === undefined) {
-      // A building whose door another room looks through is cut clean through, with every wall behind it (north of it), so that room shows behind the door. The pieces of each wall so cut are drawn as one inked mesh (their `group`), so no outline runs along the cut's edges.
+      // A building whose door another room looks through is cut clean through, with every wall behind it (north of
+      // it), so that room shows behind the door. The pieces of each wall so cut are drawn as one inked mesh (their
+      // `group`), so no outline runs along the cut's edges.
       if (!linkedFaceCentres(key).includes(prop.x)) continue;
       const half = doorWidth(prop, true) / 2;
       for (const { rect, index } of walls) {
