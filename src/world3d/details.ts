@@ -11,7 +11,7 @@
 
 import { CHARACTER_HEIGHT } from './character';
 import type { ModelPart } from './furnitureModels';
-import type { Box, Opening, RoomPlan3d, WallBox } from './plan';
+import type { Opening, RoomPlan3d, WallBox } from './plan';
 import type { SpeciesKey } from '../sim/types';
 import type { Furniture, Prop, Rect, Room } from '../world/shedRoom';
 import {
@@ -244,11 +244,6 @@ function faceOf(room: Room, r: Rect): { f: Furniture; index: number } | undefine
     .find(({ f }) => f.sheet.key.endsWith('_face') && contains(f, r));
 }
 
-/** The name of a piece of `face`'s box, which a fixture hangs from: a face opened for a linked window is in pieces the camera's cut takes together, any of which stands for the face. */
-function faceHost(plan: RoomPlan3d, face: Box): string {
-  return plan.furniture.find((piece) => piece.group === face.name)?.name ?? face.name;
-}
-
 /**
  * The fixtures set in a building's face: each `spr_house_window` over its span
  * along the face, from `WINDOW_SILL` to `WINDOW_HEAD`, and the garage's roller
@@ -269,7 +264,7 @@ function faceFixtures(room: Room, plan: RoomPlan3d): Detail[] {
       const face = faceOf(room, rect);
       if (face !== undefined) {
         const box = furnitureBox(face.f, face.index, room.key);
-        return [faceDoor(prop, faceHost(plan, box), [box.y0 - FACE_RELIEF, box.y1 + FACE_RELIEF])];
+        return [faceDoor(prop, box.name, [box.y0 - FACE_RELIEF, box.y1 + FACE_RELIEF])];
       }
       if (plan.openings.some((o) => o.name === prop.key)) return [];
       const mass = masses.find(({ f }) => contains(f, rect));
@@ -294,13 +289,11 @@ function faceFixtures(room: Room, plan: RoomPlan3d): Detail[] {
     };
     if (f.sheet.key === ROLLER_DOOR_SHEET) {
       const door: ModelPart = { wash: 'paint', ...span, z0: 0, z1: heightMetres(f.h) };
-      return [{ name, kind: 'door', host: faceHost(plan, face), parts: [door] }];
+      return [{ name, kind: 'door', host: face.name, parts: [door] }];
     }
     const opening: Opening = { name, kind: 'window', ...span, z0: WINDOW_SILL, z1: WINDOW_HEAD };
     const linked = linkedFaceCentres(room.key).includes(f.x + f.w / 2);
-    return [
-      { name, kind: 'window', host: faceHost(plan, face), parts: windowParts(opening, linked) },
-    ];
+    return [{ name, kind: 'window', host: face.name, parts: windowParts(opening, linked) }];
   });
   return [...doors, ...fixtures];
 }
