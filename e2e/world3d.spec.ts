@@ -434,6 +434,9 @@ test.describe('the 3D world', () => {
     await expect
       .poll(async () => (await world3d(page)).throughWindow)
       .toEqual({ room: 'lounge', neighbour: 'frontGarden' });
+    await expect
+      .poll(async () => (await world3d(page)).throughWindows.map((w) => w.window))
+      .toEqual([0, 1]);
   });
 
   test("shows the front garden through the study's window", { tag: '@walk' }, async ({ page }) => {

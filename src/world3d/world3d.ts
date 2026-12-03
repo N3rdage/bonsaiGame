@@ -225,6 +225,7 @@ export class World3d {
       aheadPending: state?.aheadPending ?? 0,
       bench: state ? { ...state.bench } : { running: false, result: null },
       throughWindow: state?.throughWindow ?? null,
+      throughWindows: state?.throughWindows ?? [],
     };
   }
 }

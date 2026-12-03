@@ -9,7 +9,7 @@ import {
   isLinkedWindow,
   outsidePlanes,
   portalPlanes,
-  viewFrom,
+  viewsFrom,
   wallCut,
   windowView,
 } from './windowLinks';
@@ -18,7 +18,7 @@ const roomOf = (key: RoomKey) => ROOMS[key];
 
 describe('windowView', () => {
   it('puts the front garden house window at x 168 behind the lounge west window', () => {
-    const view = viewFrom('lounge', roomOf);
+    const view = viewsFrom('lounge', roomOf)[0];
     if (view === undefined) throw new Error('the lounge has no linked window');
     expect(view.neighbour).toBe('frontGarden');
     // The lounge window spans room x 112..144 in its north wall, from sill to head.
@@ -31,8 +31,33 @@ describe('windowView', () => {
     expect(view.pieceKey).toBe('window.0');
   });
 
+  it('puts the front garden house window at x 232 behind the lounge east window', () => {
+    const view = viewsFrom('lounge', roomOf)[1];
+    if (view === undefined) throw new Error('the lounge has no second linked window');
+    expect(view.neighbour).toBe('frontGarden');
+    // The lounge's east window spans room x 288..320, from sill to head.
+    expect(view.portal).toMatchObject({ x0: 9, x1: 10, z0: WINDOW_SILL, z1: WINDOW_HEAD });
+    expect(view.portal.y).toBe(metres(ROOMS.lounge.bounds.y));
+    // Centre on centre: the garden window's centre, 232 px, lands on the window's, 304 px.
+    expect(metres(232) + view.offset.x).toBeCloseTo(metres(304));
+    expect(view.offset.z).toBe(0);
+    expect(view.pieceKey).toBe('window.1');
+    expect(view.window).toBe(1);
+    const face = ROOMS.frontGarden.furniture.find(
+      (f) => f.sheet.key === 'spr_house_face' && f.x <= 232 && f.x + f.w >= 232,
+    );
+    if (face === undefined) throw new Error('no house face holding the window');
+    expect(metres(face.y + face.h - WALL_BAND) + view.offset.y).toBeCloseTo(view.portal.y);
+  });
+
+  it("gives a room a view through each of its links, in the links' order", () => {
+    expect(viewsFrom('lounge', roomOf).map((v) => v.window)).toEqual([0, 1]);
+    expect(viewsFrom('study', roomOf).map((v) => v.window)).toEqual([0]);
+    expect(viewsFrom('shed', roomOf)).toEqual([]);
+  });
+
   it("lays the house face's garden side on the lounge wall's outer side", () => {
-    const view = viewFrom('lounge', roomOf);
+    const view = viewsFrom('lounge', roomOf)[0];
     if (view === undefined) throw new Error('the lounge has no linked window');
     const face = ROOMS.frontGarden.furniture.find((f) => f.sheet.key === 'spr_house_face');
     if (face === undefined) throw new Error('no house face');
@@ -70,7 +95,7 @@ describe('windowView', () => {
   });
 
   it('puts the front garden house window at x 424 behind the study window', () => {
-    const view = viewFrom('study', roomOf);
+    const view = viewsFrom('study', roomOf)[0];
     if (view === undefined) throw new Error('the study has no linked window');
     expect(view.neighbour).toBe('frontGarden');
     expect(view.portal).toMatchObject({
@@ -98,7 +123,7 @@ describe('windowView', () => {
     if (link === undefined) throw new Error('no links');
     expect(windowView({ ...link, window: 9 }, roomOf)).toBeUndefined();
     expect(windowView({ ...link, neighbourCx: 100 }, roomOf)).toBeUndefined();
-    expect(viewFrom('shed', roomOf)).toBeUndefined();
+    expect(viewsFrom('shed', roomOf)).toEqual([]);
   });
 
   it("glazes only the linked window's pane", () => {
@@ -108,7 +133,9 @@ describe('windowView', () => {
         ?.parts.filter((p) => p.glass === true).length;
     expect(isLinkedWindow('lounge', 'window.0')).toBe(true);
     expect(panes(0)).toBe(1);
-    expect(panes(1)).toBe(0);
+    expect(isLinkedWindow('lounge', 'window.1')).toBe(true);
+    expect(panes(1)).toBe(1);
+    expect(isLinkedWindow('lounge', 'window.2')).toBe(false);
   });
 });
 
