@@ -17,6 +17,7 @@ import {
   WINDOW_SILL,
   heightMetres,
   isGlazedDoor,
+  LOW_FENCE_HEIGHT_M,
   roomPlan3d,
 } from './plan';
 
@@ -93,7 +94,10 @@ describe('roomDetails', () => {
     for (const key of ['garden', 'frontGarden'] as const) {
       const plan = roomPlan3d(ROOMS[key]);
       const gates = detailsOf(key).filter(
-        (d) => d.kind === 'door' && plan.openings.some((o) => o.name === d.name),
+        (d) =>
+          d.kind === 'door' &&
+          plan.openings.some((o) => o.name === d.name) &&
+          plan.walls.some((w) => w.name === d.host),
       );
       expect(gates.length).toBeGreaterThan(0);
       for (const gate of gates) {
@@ -182,6 +186,52 @@ describe('roomDetails', () => {
       expect(leaf?.y0).toBeGreaterThan(y0);
       expect(leaf?.y1).toBeLessThan(y1);
     }
+  });
+
+  it("hangs every door prop on a building's face from that face, DOOR_HEIGHT tall, whether or not the plan cuts an opening for it", () => {
+    let count = 0;
+    for (const [key, room] of Object.entries(ROOMS)) {
+      const plan = roomPlan3d(room);
+      const details = roomDetails(room, plan);
+      for (const prop of room.props) {
+        const faceIndex = room.furniture.findIndex(
+          (f) =>
+            f.sheet.key.endsWith('_face') &&
+            f.x <= prop.x - prop.w / 2 &&
+            f.x + f.w >= prop.x + prop.w / 2 &&
+            f.y <= prop.y - prop.h / 2 &&
+            f.y + f.h >= prop.y + prop.h / 2,
+        );
+        if (prop.wall === undefined || faceIndex < 0) continue;
+        count += 1;
+        const label = `${key} ${prop.key}`;
+        const matches = details.filter((d) => d.name === prop.key);
+        expect(matches, label).toHaveLength(1);
+        const door = matches[0] ?? { name: '', kind: 'door' as const, parts: [] };
+        const face = plan.furniture.find((b) => b.name === door.host);
+        expect(face?.name, label).toBe(
+          `furniture.${String(faceIndex)}.${room.furniture[faceIndex]?.sheet.key ?? ''}`,
+        );
+        const { y0, y1, z1 } = extent(door);
+        expect(z1, label).toBe(DOOR_HEIGHT);
+        expect(y0, label).toBeCloseTo((face?.y0 ?? 0) - FACE_RELIEF, 9);
+        expect(y1, label).toBeCloseTo((face?.y1 ?? 0) + FACE_RELIEF, 9);
+        const leaf = door.parts.find((p) =>
+          isGlazedDoor(prop) ? p.glass === true : p.wash === 'floor',
+        );
+        expect(leaf?.z1 ?? 0, label).toBeGreaterThan(DOOR_HEIGHT * 0.8);
+      }
+    }
+    expect(count).toBeGreaterThanOrEqual(4);
+  });
+
+  it('keeps the front garden gate a gate as tall as the low fence, hung from the ring wall', () => {
+    const room = ROOMS.frontGarden;
+    const matches = roomDetails(room, roomPlan3d(room)).filter((d) => d.name === 'gate');
+    expect(matches).toHaveLength(1);
+    const gate = matches[0] ?? { name: '', kind: 'door' as const, parts: [] };
+    expect(gate.host).toMatch(/^wall\./);
+    expect(extent(gate).z1).toBe(LOW_FENCE_HEIGHT_M);
   });
 
   it('gives the gate, which has a plan opening, one door detail only', () => {

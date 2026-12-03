@@ -2,7 +2,8 @@
  * The 3D rooms' modelled details, as pure data derived from the 2D room data
  * and never authored beside it: a door where the plan cuts a door opening, a
  * window where it cuts a window opening (and the windows, roller door and door
- * props hung from a building's face, and a door in a papered mass's face), a box hedge on each flat bed
+ * props hung from a building's face, whether or not the plan also cuts an opening
+ * for them, and a door in a papered mass's face), a box hedge on each flat bed
  * (`spr_bed`) and a shrub of its species on each source plant. Each is a handful of
  * boxes in plan metres with a palette wash. A door or window goes with the
  * wall piece it hangs from, so the camera's cut-away takes it along.
@@ -226,32 +227,41 @@ function contains(f: Furniture, r: Rect): boolean {
   return f.x <= r.x && f.x + f.w >= r.x + r.w && f.y <= r.y && f.y + f.h >= r.y + r.h;
 }
 
+/** The rect a prop covers, centred on its position. */
+function propRect(prop: Prop): Rect {
+  return { x: prop.x - prop.w / 2, y: prop.y - prop.h / 2, w: prop.w, h: prop.h };
+}
+
+/** The building face (a `spr_*_face` furniture piece) whose rect holds `r`, with its index in the room's furniture. */
+function faceOf(room: Room, r: Rect): { f: Furniture; index: number } | undefined {
+  return room.furniture
+    .map((f, index) => ({ f, index }))
+    .find(({ f }) => f.sheet.key.endsWith('_face') && contains(f, r));
+}
+
 /**
  * The fixtures set in a building's face: each `spr_house_window` over its span
  * along the face, from `WINDOW_SILL` to `WINDOW_HEAD`, and the garage's roller
  * door, a slab `heightMetres` of its frame tall. Each stands `FACE_RELIEF`
  * proud of the face on either side and hangs from the face's box (the
  * `spr_*_face` piece whose rect holds the fixture's), so the camera's cut
- * takes it away with the face.
+ * takes it away with the face. A door prop on a face is drawn here even where
+ * the plan cuts an opening for it; one on a papered mass only where it does not.
  */
 function faceFixtures(room: Room, plan: RoomPlan3d): Detail[] {
-  const faces = room.furniture
-    .map((f, index) => ({ f, index }))
-    .filter(({ f }) => f.sheet.key.endsWith('_face'));
-  const faceOf = (r: Rect): { f: Furniture; index: number } | undefined =>
-    faces.find(({ f: face }) => contains(face, r));
   const masses = room.furniture
     .map((f, index) => ({ f, index }))
     .filter(({ f }) => isPapered(f) && f.solid);
   const doors = room.props
-    .filter((prop) => prop.wall !== undefined && !plan.openings.some((o) => o.name === prop.key))
+    .filter((prop) => prop.wall !== undefined)
     .flatMap((prop): Detail[] => {
-      const rect = { x: prop.x - prop.w / 2, y: prop.y - prop.h / 2, w: prop.w, h: prop.h };
-      const face = faceOf(rect);
+      const rect = propRect(prop);
+      const face = faceOf(room, rect);
       if (face !== undefined) {
         const box = furnitureBox(face.f, face.index, room.key);
         return [faceDoor(prop, box, [box.y0 - FACE_RELIEF, box.y1 + FACE_RELIEF])];
       }
+      if (plan.openings.some((o) => o.name === prop.key)) return [];
       const mass = masses.find(({ f }) => contains(f, rect));
       if (mass === undefined) return [];
       const box = furnitureBox(mass.f, mass.index, room.key);
@@ -262,7 +272,7 @@ function faceFixtures(room: Room, plan: RoomPlan3d): Detail[] {
     });
   const fixtures = room.furniture.flatMap((f, index): Detail[] => {
     if (!isFaceFixture(f)) return [];
-    const host = faceOf(f);
+    const host = faceOf(room, f);
     if (host === undefined) return [];
     const face = furnitureBox(host.f, host.index, room.key);
     const name = `furniture.${String(index)}.${f.sheet.key}`;
@@ -355,24 +365,32 @@ function plantingParts(species: SpeciesKey, x: number, y: number, width: number)
 }
 
 /**
- * The details of `room`: a door and a window at each opening of `plan`, a
+ * The details of `room`: a door and a window at each opening of `plan` (but
+ * no door for a door prop on a building's face, which `faceFixtures` draws), a
  * hedge on each flat bed furniture piece and a planting on each source plant
  * (a prop with a species), the plan's anchors and furniture being the room
  * data's own.
  */
 export function roomDetails(room: Room, plan: RoomPlan3d): Detail[] {
-  const openings = plan.openings.map((o): Detail => {
-    const host = hostOf(o, plan.walls);
-    return {
-      name: o.name,
-      kind: o.kind,
-      ...(host === undefined ? {} : { host: host.name }),
-      parts:
-        o.kind === 'door'
-          ? doorParts(o, Math.min(o.z1, host?.z1 ?? o.z1), leafOf(o), leafOf(o) * PANE)
-          : windowParts(o),
-    };
-  });
+  const faceDoors = new Set(
+    room.props
+      .filter((prop) => prop.wall !== undefined && faceOf(room, propRect(prop)) !== undefined)
+      .map((prop) => prop.key),
+  );
+  const openings = plan.openings
+    .filter((o) => o.kind !== 'door' || !faceDoors.has(o.name))
+    .map((o): Detail => {
+      const host = hostOf(o, plan.walls);
+      return {
+        name: o.name,
+        kind: o.kind,
+        ...(host === undefined ? {} : { host: host.name }),
+        parts:
+          o.kind === 'door'
+            ? doorParts(o, Math.min(o.z1, host?.z1 ?? o.z1), leafOf(o), leafOf(o) * PANE)
+            : windowParts(o),
+      };
+    });
   const hedges = plan.floor
     .concat(plan.furniture)
     .filter((box) => box.name.endsWith(`.${BED_SHEET}`))
