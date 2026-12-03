@@ -67,6 +67,7 @@ import {
   branchBendTarget,
   createViewerUiState,
   hotspotWorldPoints,
+  nearestHotspot,
   trunkBendWorldAngle,
   uiStripHeight,
   type BendDir,
@@ -760,6 +761,7 @@ export class TreeViewer {
     const height = window.innerHeight;
     const hotspots: BonsaiViewerHotspot[] = [];
     const buttons: HTMLButtonElement[] = [];
+    const laidOut: (ScreenPoint & { hotspot: WorldHotspot })[] = [];
     for (const hotspot of hotspotWorldPoints(tree, this.ui)) {
       const { kind, id, label, world, color } = hotspot;
       const screen = projectToScreen(this.camera, world, width, height);
@@ -769,8 +771,16 @@ export class TreeViewer {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'hotspot';
-      button.addEventListener('click', () => {
-        this.onHotspot(hotspot);
+      laidOut.push({ x: screen.x, y: screen.y, hotspot });
+      button.addEventListener('click', (event) => {
+        // A pointer tap goes to the nearest centre in reach; a key press acts on the focused button.
+        if (event.detail > 0) {
+          const origin = this.hotspotLayer.getBoundingClientRect();
+          const tap = { x: event.clientX - origin.left, y: event.clientY - origin.top };
+          this.onHotspot(nearestHotspot(laidOut, tap)?.hotspot ?? hotspot);
+        } else {
+          this.onHotspot(hotspot);
+        }
       });
       button.dataset.kind = kind;
       button.dataset.id = String(id);

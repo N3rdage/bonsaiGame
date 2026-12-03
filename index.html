@@ -254,7 +254,7 @@
         pointer-events: auto;
         cursor: pointer;
       }
-      /* Where a branch and a trunk hotspot overlap (a short viewport), the branch takes the tap. */
+      /* Drawing order only: a tap where hit circles overlap goes to the nearest centre (nearestHotspot in hotspots.ts). */
       #viewer-hotspots .hotspot[data-kind='branch'] {
         z-index: 1;
       }

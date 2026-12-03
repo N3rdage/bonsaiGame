@@ -76,6 +76,27 @@ export interface ScreenPoint {
   y: number;
 }
 
+/**
+ * The point whose centre is nearest `tap`, among those within `radius` of it
+ * (inclusive). A tie goes to the earlier point; none in reach gives undefined.
+ */
+export function nearestHotspot<T extends ScreenPoint>(
+  points: readonly T[],
+  tap: ScreenPoint,
+  radius = HOTSPOT_HIT_RADIUS,
+): T | undefined {
+  let best: T | undefined;
+  let bestDistance = Infinity;
+  for (const point of points) {
+    const distance = Math.hypot(point.x - tap.x, point.y - tap.y);
+    if (distance <= radius && distance < bestDistance) {
+      best = point;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
 export interface WorldHotspot {
   kind: 'branch' | 'trunk';
   /** Branch index for a branch hotspot; 0-based slot up the trunk for a trunk one. */
