@@ -120,7 +120,15 @@ import {
   toBabylon,
 } from './meshes';
 import { inFront, nearestSpot, type Picked, type ScreenSpot } from './tap';
-import { roomPlan3d, type Opening, type Roof, type RoomPlan3d, type WashKey } from './plan';
+import {
+  isGreenhousePiece,
+  isGreenhouseSheet,
+  roomPlan3d,
+  type Opening,
+  type Roof,
+  type RoomPlan3d,
+  type WashKey,
+} from './plan';
 import { roofMesh } from './roofMeshes';
 import { outdoorTint } from './outdoorTint';
 import { isSideYardWindow, sideYardStandIn } from './sideYard';
@@ -1506,6 +1514,7 @@ export class Renderer {
     this.tile(set, room);
     this.clothe(set, room);
     if (room.key === 'greenhouse') this.glaze(set);
+    if (room.key === 'garden') this.glazeOutside(set);
     this.overlook(set, room.key);
     return set;
   }
@@ -1614,6 +1623,22 @@ export class Renderer {
     garden.parent = set.root;
     set.glass = { masks, standIn: garden };
     this.applyGlass(set);
+  }
+
+  /**
+   * Draws the garden's greenhouse as glass: its roof, face and caps on the glass material and their
+   * Inked art translucent, none writing depth, so the lawn and what lies behind show through.
+   * The sheets' art arrives as each loads, so this runs again as each is laid.
+   */
+  private glazeOutside(set: RoomSet): void {
+    for (const [name, piece] of set.pieces) {
+      if (isGreenhousePiece(name)) piece.mesh.material = this.glassMaterial;
+    }
+    for (const [key, { material }] of set.wallArt) {
+      if (!isGreenhouseSheet(key)) continue;
+      material.alpha = GLASS_ALPHA;
+      material.disableDepthWrite = true;
+    }
   }
 
   /** Puts the greenhouse's walls and their art in the glass group with the glass material, over the masks and the stand-in. */
@@ -1957,6 +1982,7 @@ export class Renderer {
     if (meshes.length === 0) material.dispose(false, false);
     else set.wallArt.set(key, { meshes, material });
     this.applyGlass(set);
+    if (set.plan.key === 'garden') this.glazeOutside(set);
   }
 
   /** The texture of a painted surface: its raster painted once by the cache, then made a texture once, repeating, mipmapped and trilinear. */
