@@ -75,10 +75,10 @@
       "label": [3.75, 2.25]
     },
     {
-      "lines": ["HALL", "3 X 2"],
+      "lines": ["HALL"],
       "kind": "house",
       "rect": [7.5, 0, 10.5, 2],
-      "label": [9, 1.4],
+      "label": [9, 1],
       "scale": 2
     },
     {
