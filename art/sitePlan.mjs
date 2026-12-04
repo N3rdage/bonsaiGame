@@ -449,6 +449,7 @@ const PLAN = {
   windows: [
     { at: [9.75, 4.5], width: 1.2 },
     { at: [2.5, 9], width: 1 },
+    { at: [5.75, 4.5], width: 1 },
   ],
   doors: [
     { at: [4.5, 4.5], wall: 'S', rows: [3, 1] },
