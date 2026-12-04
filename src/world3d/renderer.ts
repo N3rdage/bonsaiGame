@@ -360,7 +360,7 @@ interface RoomSet {
   /** The room's modelled pieces by kind (`furnitureByKind`), as the set was built. */
   readonly stock: ReadonlyMap<FurnitureKind, readonly FurniturePiece[]>;
   /**
-   * One mesh per kind in `stock`, sharing the kind's model geometry and material and thin-instanced
+   * One mesh per kind in `stock`, a copy of the kind's model geometry on its material, thin-instanced
    * at the room's pieces, so a window onto the room shows its furniture. They are hidden while the
    * set is the room shown, whose furniture `furnish` stands.
    */
@@ -432,8 +432,14 @@ function standAll(set: RoomSet): void {
   }
 }
 
-/** Draws `mesh` once at each of `matrices` (16 floats an instance), its bounds taken from where they put it. */
+/**
+ * Draws `mesh`, a clone, once at each of `matrices` (16 floats an instance), its bounds taken from
+ * where they put it. Babylon keeps a mesh's thin-instance buffers on its geometry, which a clone
+ * shares with its source, so the clone is given a geometry of its own first: otherwise its
+ * instances would replace the source's, and the source's furniture would stand where the clone's does.
+ */
 function placeInstances(mesh: Mesh, matrices: Float32Array): void {
+  mesh.makeGeometryUnique();
   mesh.thinInstanceSetBuffer('matrix', matrices, 16, true);
   mesh.thinInstanceRefreshBoundingInfo(true);
 }
@@ -1351,7 +1357,7 @@ export class Renderer {
         continue;
       }
       root.parent = node;
-      // A copy shares the set's geometry but not its thin instances: its furniture meshes (named under the copy's root) are given the same.
+      // A copy shares the set's geometry but not its thin instances: its furniture meshes (named under the copy's root) are given the same, each on a geometry of its own.
       if (!real) {
         const copies = root.getChildMeshes(false);
         for (const { mesh, matrices } of set.furniture) {
@@ -2229,8 +2235,8 @@ export class Renderer {
   }
 
   /**
-   * Gives `set` its furniture, as it stands in the models now: per kind in its stock a mesh on the
-   * kind's source geometry and material, parented to the set's root and thin-instanced at the
+   * Gives `set` its furniture, as it stands in the models now: per kind in its stock a mesh on a copy of
+   * the kind's source geometry (`placeInstances`) and on its material, parented to the set's root and thin-instanced at the
    * room's pieces, so the set's placement, clip planes, the view's own visibility test and copies
    * carry it (the camera's frustum check is skipped, since the view decides what shows). It casts no
    * shadow into the room shown, and is hidden while `set` is that room. A set that had furniture
