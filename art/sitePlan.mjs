@@ -203,15 +203,20 @@ function drawDoorGap(c, p, { at: [mx, my], wall, glazed, gate }) {
 }
 
 /**
- * A window `width` metres wide centred at `at` in a north or south wall: the
- * wall's ink cleared to glass with a thin pane line along the wall. Not a door,
- * so no arrow and no row numbers.
+ * A window `width` metres wide centred at `at` in a north or south wall, or in
+ * an east or west one when `wall` says so: the wall's ink cleared to glass with
+ * a thin pane line along the wall. Not a door, so no arrow and no row numbers.
  */
-function drawWindow(c, p, { at: [mx, my], width }) {
+function drawWindow(c, p, { at: [mx, my], width, wall = 'S' }) {
   const half = (width * p.scale) / 2;
   const depth = (WALL * p.scale) / 2;
   const cx = p.x(mx);
   const cy = p.y(my);
+  if (wall === 'E' || wall === 'W') {
+    c.rect(cx - depth, cy - half, cx + depth, cy + half, GLASS_DOOR);
+    c.rect(cx - 1, cy - half, cx + 1, cy + half, WALL_INK);
+    return;
+  }
   c.rect(cx - half, cy - depth, cx + half, cy + depth, GLASS_DOOR);
   c.rect(cx - half, cy - 1, cx + half, cy + 1, WALL_INK);
 }
@@ -450,6 +455,7 @@ const PLAN = {
     { at: [9.75, 4.5], width: 1.2 },
     { at: [2.5, 9], width: 1 },
     { at: [5.75, 4.5], width: 1 },
+    { at: [9, 6.75], width: 1, wall: 'E' },
   ],
   doors: [
     { at: [4.5, 4.5], wall: 'S', rows: [3, 1] },
