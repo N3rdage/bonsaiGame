@@ -26,6 +26,25 @@ describe('the bicycle model', () => {
     expect(Math.max(...parts.map((p) => p.z1))).toBeCloseTo(1, 9);
   });
 
+  it('ends every spoke inside its tyre', () => {
+    const tyres = parts.filter((p) => p.shape === 'ring');
+    const spokes = parts.filter((p) => p.shape === 'tube' && p.object === 'woodDark');
+    expect(spokes).toHaveLength(4);
+    for (const spoke of spokes) {
+      const hubX = (spoke.x0 + spoke.x1) / 2;
+      const tyre = tyres.find((t) => (t.x0 + t.x1) / 2 === hubX);
+      expect(tyre, `a tyre round the spoke at x ${String(hubX)}`).toBeDefined();
+      if (tyre === undefined) continue;
+      const outer = (tyre.x1 - tyre.x0) / 2;
+      const hubZ = (tyre.z0 + tyre.z1) / 2;
+      for (const x of [spoke.x0, spoke.x1]) {
+        for (const z of [spoke.z0, spoke.z1]) {
+          expect(Math.hypot(x - hubX, z - hubZ)).toBeLessThan(outer - (tyre.y1 - tyre.y0) / 4);
+        }
+      }
+    }
+  });
+
   it('is light: a third of the vertices the beads drew', () => {
     expect(modelVertices('bicycle')).toBeLessThan(1500);
   });

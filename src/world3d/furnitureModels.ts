@@ -351,7 +351,8 @@ function bar(
 
 /** A wheel centred on x `hx`: a torus tyre, two crossed spokes and a brass hub. */
 function wheel(hx: number): FurniturePart[] {
-  const reach = WHEEL_RADIUS - TYRE / 2;
+  // A spoke runs corner to corner of its box, so each end sits `reach` times root 2 from the hub: on the tyre's centre line.
+  const reach = (WHEEL_RADIUS - TYRE / 2) / Math.SQRT2;
   return [
     {
       object: 'ink',
