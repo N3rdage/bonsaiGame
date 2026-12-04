@@ -123,7 +123,7 @@ export { SHED_EAST_WINDOW_CY };
  * three-quarter view, so only the 3D world shows the pane.
  */
 export const SHED_EAST_WINDOW: Rect = {
-  x: SHED.w - WALL_BAND,
+  x: SHED.x + SHED.w - WALL_BAND,
   y: SHED_EAST_WINDOW_CY - 20,
   w: WALL_BAND,
   h: 40,

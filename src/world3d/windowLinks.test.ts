@@ -4,15 +4,17 @@ import { HOUSE_FACE } from '../world/frontGardenRoom';
 import { WALL_BAND, type RoomKey } from '../world/shedRoom';
 import { roomDetails } from './details';
 import { WINDOW_HEAD, WINDOW_SILL, metres, roomPlan3d } from './plan';
-import { toBabylon } from './meshes';
+import { toBabylon, type Vec3 } from './meshes';
 import {
   inverseView,
   isLinkedWindow,
   outsidePlanes,
+  portalOnScreen,
   portalPlanes,
   viewsFrom,
   wallCut,
   windowView,
+  type FrustumPlane,
 } from './windowLinks';
 import { WINDOW_LINKS, linkedFaceCentres, type FaceLink } from './windowLinkTable';
 
@@ -324,6 +326,72 @@ describe("the shed's east window, through an east wall", () => {
 });
 
 const at3 = (x: number, y: number) => toBabylon({ x, y, z: 1.5 });
+
+/** A square frustum with a 90-degree field of view, 0.1 m to 50 m, from the plan point `eye` looking along the plan direction `look` (unit, level), Babylon's way round: inside where a plane's value is not negative. */
+function frustum(eye: Vec3, look: Vec3): FrustumPlane[] {
+  const e = toBabylon(eye);
+  const d = toBabylon(look);
+  const u = { x: 0, y: 1, z: 0 };
+  const r = { x: u.y * d.z - u.z * d.y, y: u.z * d.x - u.x * d.z, z: u.x * d.y - u.y * d.x };
+  const plane = (n: Vec3, ahead = 0): FrustumPlane => [
+    n.x,
+    n.y,
+    n.z,
+    -(n.x * e.x + n.y * e.y + n.z * e.z) - ahead,
+  ];
+  const add = (a: Vec3, b: Vec3, s: number): Vec3 => ({
+    x: a.x + s * b.x,
+    y: a.y + s * b.y,
+    z: a.z + s * b.z,
+  });
+  return [
+    plane(add(d, r, 1)),
+    plane(add(d, r, -1)),
+    plane(add(d, u, 1)),
+    plane(add(d, u, -1)),
+    plane(d, 0.1),
+    plane(add({ x: 0, y: 0, z: 0 }, d, -1), -50),
+  ];
+}
+
+describe('portalOnScreen', () => {
+  const link = WINDOW_LINKS.find((l) => l.room === 'shed' && l.wall === 'E');
+  const view = link && windowView(link, roomOf);
+  if (view === undefined) throw new Error('no east view');
+  // The shed's east window: an x plane at 12.5 m, y 3.75..4.75 m, from the sill to the head.
+  const { portal } = view;
+  const eye = { x: 8, y: 4.25, z: 1.5 };
+  const east = { x: 1, y: 0, z: 0 };
+
+  it('is on screen for a camera in the shed looking at the window', () => {
+    expect(portalOnScreen(portal, frustum(eye, east))).toBe(true);
+  });
+
+  it('is off screen for a camera looking away from it, or past it along the wall', () => {
+    expect(portalOnScreen(portal, frustum(eye, { x: -1, y: 0, z: 0 }))).toBe(false);
+    expect(portalOnScreen(portal, frustum(eye, { x: 0, y: -1, z: 0 }))).toBe(false);
+    expect(portalOnScreen(portal, frustum({ x: 12, y: 1.5, z: 1.5 }, { x: 0, y: -1, z: 0 }))).toBe(
+      false,
+    );
+  });
+
+  it('is on screen while any of it is, at the frustum edge', () => {
+    // Looking north from 1 m west of the wall: the window's north end, 1.75 m ahead, is in the 90-degree view, its south end, 0.75 m ahead, is not.
+    const north = { x: 0, y: -1, z: 0 };
+    expect(portalOnScreen(portal, frustum({ x: 11.5, y: 5.5, z: 1.5 }, north))).toBe(true);
+    // From 1.5 m west of the wall it is all outside the view's east side.
+    expect(portalOnScreen(portal, frustum({ x: 11, y: 5, z: 1.5 }, north))).toBe(false);
+    // Looking south from 0.5 m south of the window, it is all behind the camera.
+    expect(portalOnScreen(portal, frustum({ x: 12, y: 5.25, z: 1.5 }, { x: 0, y: 1, z: 0 }))).toBe(
+      false,
+    );
+  });
+
+  it('is off screen with no part of it inside a plane, and on screen with no planes to test', () => {
+    expect(portalOnScreen(portal, [])).toBe(true);
+    expect(portalOnScreen(portal, [[1, 0, 0, -20]])).toBe(false);
+  });
+});
 
 describe('wallCut', () => {
   it('is true only when a cut name ends with the window wall piece', () => {

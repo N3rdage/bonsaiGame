@@ -619,6 +619,7 @@ function faceOpenings(room: Room, face: Furniture): Cut[] {
       if (f.x + f.w > face.x + face.w || f.y + f.h > face.y + face.h) return [];
       const [a0, a1] = [metres(f.y), metres(f.y + f.h)];
       const key = `window.${f.side}.${String(centre)}`;
+      // Through the block's full depth: the room seen through the pane is drawn depth-tested inside the block, so any of it left standing would hide that view.
       return [{ a0, a1, z0: WINDOW_SILL, z1: WINDOW_HEAD, key, along: 'y' }];
     }
     const centre = f.x + f.w / 2;

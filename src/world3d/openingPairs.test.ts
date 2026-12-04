@@ -218,7 +218,7 @@ describe("the shed's east window", () => {
   });
 
   it("keeps the garden's dressing out of the notch in front of the pane", () => {
-    const front = { x: SHED.w, y: SHED_EAST_WINDOW.y, w: METRE, h: SHED_EAST_WINDOW.h };
+    const front = { x: SHED.x + SHED.w, y: SHED_EAST_WINDOW.y, w: METRE, h: SHED_EAST_WINDOW.h };
     for (const piece of ROOMS.garden.furniture.filter((f) => f.sorted === true)) {
       const clear =
         piece.x >= front.x + front.w ||

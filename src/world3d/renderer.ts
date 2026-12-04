@@ -19,6 +19,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { Frustum } from '@babylonjs/core/Maths/math.frustum';
 import { Plane } from '@babylonjs/core/Maths/math.plane';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
@@ -79,7 +80,14 @@ import {
   type RoomChange,
 } from './roomCache';
 import { shadowFrustum } from './shadowFrustum';
-import { outsidePlanes, portalPlanes, viewsFrom, wallCut, type WindowView } from './windowLinks';
+import {
+  outsidePlanes,
+  portalOnScreen,
+  portalPlanes,
+  viewsFrom,
+  wallCut,
+  type WindowView,
+} from './windowLinks';
 import {
   AVATAR_SCALE,
   BODY_SCALE,
@@ -561,6 +569,9 @@ export class Renderer {
   private views: WindowView[] = [];
   private readonly through = new Map<WindowView, Through>();
   private readonly clipped = new WeakMap<AbstractMesh, Through>();
+  /** The camera's view-projection and frustum planes, rewritten each frame to test whether a linked window is on screen. */
+  private readonly viewProjection = new Matrix();
+  private readonly frustumPlanes = Frustum.GetPlanes(Matrix.Identity());
   /** The weather's one plane, its particles' matrices and colours, and the particle array they were sized for. */
   private weatherMesh: Mesh | undefined;
   private weatherMatrices = new Float32Array(0);
@@ -1244,9 +1255,11 @@ export class Renderer {
    * its set, once built ahead (the set's own for the first window, a copy for
    * each other), stood whole under its window's node at the link's offset, each
    * of its meshes clipped to what the camera sees through that window (so none
-   * of it shows over or beside the room's walls). A view is hidden while the
-   * camera's cut takes its window's wall, since the window goes with it, and
-   * while the camera is beyond that wall. It is lit by the shown room's lights
+   * of it shows over or beside the room's walls). A view is hidden while its
+   * window is outside the camera's frustum, while the camera's cut takes its
+   * window's wall, since the window goes with it, and while the camera is
+   * beyond that wall, so it costs nothing while off screen; hidden, it casts
+   * no shadow either. It is lit by the shown room's lights
    * and sun, and the set's own standing details still cast into the shown
    * room's shadow map.
    */
@@ -1261,10 +1274,18 @@ export class Renderer {
       y: target.y + radius * Math.cos(beta),
       z: target.z + radius * Math.sin(alpha) * Math.sin(beta),
     };
+    // The camera's frustum for this frame, the same way round.
+    const viewProjection = this.camera
+      .getViewMatrix(true)
+      .multiplyToRef(this.camera.getProjectionMatrix(true), this.viewProjection);
+    Frustum.GetPlanesToRef(viewProjection, this.frustumPlanes);
+    const frustum = this.frustumPlanes.map(
+      ({ normal, d }) => [normal.x, normal.y, normal.z, d] as const,
+    );
     for (const through of this.through.values()) {
       const { view, root, planes } = through;
-      const walled = wallCut(this.cut, view.pieceKey);
-      const kept = walled ? undefined : portalPlanes(view.portal, eye);
+      const hidden = wallCut(this.cut, view.pieceKey) || !portalOnScreen(view.portal, frustum);
+      const kept = hidden ? undefined : portalPlanes(view.portal, eye);
       root.setEnabled(kept !== undefined);
       if (!kept) continue;
       kept.forEach(([a, b, c, d], i) => {

@@ -434,7 +434,8 @@ test.describe('the 3D world', () => {
     await bootWorld(page);
     await waitForRoom(page, 'shed');
     await skipTutorial(page, true);
-    expect((await world3d(page)).throughWindow).toBeNull();
+    // The shed's own windows look onto the garden and the lounge, never the front garden.
+    expect((await world3d(page)).throughWindow?.neighbour).not.toBe('frontGarden');
     await shedToLounge(page);
     await waitForRoom(page, 'lounge');
     await waitForAhead(page);
