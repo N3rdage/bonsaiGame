@@ -2231,7 +2231,8 @@ export class Renderer {
   /**
    * Gives `set` its furniture, as it stands in the models now: per kind in its stock a mesh on the
    * kind's source geometry and material, parented to the set's root and thin-instanced at the
-   * room's pieces, so the set's placement, clip planes, culling and copies carry it. It casts no
+   * room's pieces, so the set's placement, clip planes, the view's own visibility test and copies
+   * carry it (the camera's frustum check is skipped, since the view decides what shows). It casts no
    * shadow into the room shown, and is hidden while `set` is that room. A set that had furniture
    * has it replaced.
    */
