@@ -1855,6 +1855,7 @@ export class WorldScene extends Phaser.Scene {
     // The 3D world draws the outdoor weather only.
     const weather = isIndoor(this.room) ? undefined : this.weather;
     const gameSeconds = (steps * STEP_MS) / 1000;
+    this.world3d.setTimeOfDay(state.timeOfDayS);
     this.world3d.sync(
       room,
       this.player,
