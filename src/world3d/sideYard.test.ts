@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BEDROOM_ROOM } from '../world/bedroomRoom';
 import { LOUNGE_ROOM } from '../world/loungeRoom';
+import { CAMERA_BETA } from './camera';
 import { roomPlan3d } from './plan';
 import { SIDE_YARD_WINDOW, isSideYardWindow, sideYardStandIn } from './sideYard';
 
@@ -52,5 +53,20 @@ describe('the side yard seen from the bedroom window', () => {
     expect(sky.z1).toBeGreaterThan(opening.z1);
     expect(sky.z1).toBeGreaterThan(named('hedge').z1 * 2);
     expect(sky.z0).toBeLessThanOrEqual(0);
+  });
+
+  it('shows lawn, then fence, then hedge through the window to the default camera', () => {
+    // A sight line through the window at height z, falling at the default camera's elevation, meets the lawn, the fence face or the hedge face first.
+    const drop = Math.tan(Math.PI / 2 - CAMERA_BETA);
+    const [fence, hedge] = [named('fence'), named('hedge')];
+    const at = (z: number, x: number) => z - drop * (opening.x0 - x);
+    const first = (z: number): string => {
+      if (at(z, fence.x1) <= 0) return 'lawn';
+      if (at(z, fence.x1) <= fence.z1) return 'fence';
+      return at(z, hedge.x1) <= hedge.z1 ? 'hedge' : 'beyond';
+    };
+    expect(first(opening.z0 + 0.02)).toBe('lawn');
+    expect(first((opening.z0 + opening.z1) / 2)).toBe('fence');
+    expect(first(opening.z1 - 0.02)).toBe('hedge');
   });
 });

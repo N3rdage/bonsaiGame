@@ -24,12 +24,12 @@ const HEDGE = 0x2f6b34;
 const SKY = 0xbfd8e2;
 /** How far the slabs reach either side of the window's centre along y, metres. */
 const REACH = 12;
-/** The fence stands this far out from the wall's outer face, its thickness, and its height (taller than the garden's low fences). */
-const FENCE_GAP = 2;
+/** The fence stands this far out from the wall's outer face, its thickness, and its height (a low boundary fence, so the view over it reaches the hedge). */
+const FENCE_GAP = 1.6;
 const FENCE_THICKNESS = 0.08;
-const FENCE_HEIGHT = FENCE_HEIGHT_M * 2;
+const FENCE_HEIGHT = FENCE_HEIGHT_M * 0.8;
 /** The hedge begins this far beyond the fence, its depth, and its height, over the fence and the wall's head. */
-const HEDGE_GAP = 1;
+const HEDGE_GAP = 0.5;
 const HEDGE_DEPTH = 1.2;
 const HEDGE_HEIGHT = WALL_HEIGHT + 0.4;
 /** The sky slab stands this far beyond the hedge, its thickness and its height. */
