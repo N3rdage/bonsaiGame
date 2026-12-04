@@ -29,6 +29,7 @@ import {
   metres,
 } from './plan';
 import { MASS_LIFT } from './wallTiles';
+import { isSideYardWindow } from './sideYard';
 import { isLinkedWindow } from './windowLinks';
 import { linkedFaceCentres } from './windowLinkTable';
 
@@ -394,7 +395,10 @@ export function roomDetails(room: Room, plan: RoomPlan3d): Detail[] {
         parts:
           o.kind === 'door'
             ? doorParts(o, Math.min(o.z1, host?.z1 ?? o.z1), leafOf(o), leafOf(o) * PANE)
-            : windowParts(o, isLinkedWindow(room.key, o.name)),
+            : windowParts(
+                o,
+                isLinkedWindow(room.key, o.name) || isSideYardWindow(room.key, o.name),
+              ),
       };
     });
   const hedges = plan.floor

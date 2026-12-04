@@ -228,6 +228,7 @@ export class World3d {
       aheadPending: state?.aheadPending ?? 0,
       bench: state ? { ...state.bench } : { running: false, result: null },
       glassView: state ? { ...state.glassView } : { on: this.glassView, meshes: 0 },
+      windowStandIn: state ? { ...state.windowStandIn } : { meshes: 0 },
       throughWindow: state?.throughWindow ?? null,
       throughWindows: state?.throughWindows ?? [],
     };

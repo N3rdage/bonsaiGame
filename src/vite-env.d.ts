@@ -163,6 +163,8 @@ interface BonsaiTestHook {
     };
     /** The greenhouse's glass view (Menu, Glass view): `on`, and `meshes`, how many meshes (the stand-in of the garden and the stencil masks) it draws in the room shown, 0 outside the greenhouse and while off. */
     readonly glassView: { readonly on: boolean; readonly meshes: number };
+    /** The bedroom window's view of the side yard (src/world3d/sideYard.ts), always on: `meshes`, how many meshes (its stencil mask and its stand-in) the room shown draws, 0 in any other room. */
+    readonly windowStandIn: { readonly meshes: number };
     /** The room and the neighbour drawn through its linked window or door this frame (src/world3d/windowLinks.ts); null while none is, as when the camera's cut takes the window's wall. */
     readonly throughWindow: { readonly room: string; readonly neighbour: string } | null;
     /** Every linked window and door drawn this frame, in the room's link order; empty while none is. */
