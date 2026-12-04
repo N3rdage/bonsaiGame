@@ -189,7 +189,7 @@ describe('meshSpecs surfaces', () => {
     const owners = surfaceOwners(plan);
     expect(owners.get('furniture.1.spr_house_face.0')).toBe('wall.4.0');
     expect(owners.get('furniture.0.spr_house_roof.0')).toBe('wall.4.0');
-    expect(owners.get('furniture.5.spr_shed_face')).toBe('wall.5');
+    expect(owners.get('furniture.5.spr_shed_face.0')).toBe('wall.5');
     for (const [left, owner] of owners) {
       expect(drawn.has(left)).toBe(false);
       expect(drawn.has(owner)).toBe(true);

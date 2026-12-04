@@ -34,9 +34,9 @@ const extent = (d: Detail): { x0: number; x1: number; y0: number; y1: number; z1
 });
 
 describe('roomDetails', () => {
-  it('gives the shed its two doors and its window, each hung from a wall piece', () => {
+  it('gives the shed its two doors and its two windows, each hung from a wall piece', () => {
     const details = detailsOf('shed');
-    expect(countDetails(details)).toEqual({ door: 2, window: 1 });
+    expect(countDetails(details)).toEqual({ door: 2, window: 2 });
     const plan = roomPlan3d(ROOMS.shed);
     for (const detail of details) {
       expect(plan.walls.map((w) => w.name)).toContain(detail.host);
@@ -116,7 +116,7 @@ describe('roomDetails', () => {
     const plantings = detailsOf('garden').filter((d) => d.kind === 'planting');
     expect(plantings.map((d) => d.name)).toEqual(['source_juniper', 'source_maple', 'source_pine']);
     expect(plantings[0]?.host).toBeUndefined();
-    expect(countDetails(detailsOf('garden'))).toEqual({ door: 4, window: 1, planting: 3 });
+    expect(countDetails(detailsOf('garden'))).toEqual({ door: 4, window: 2, planting: 3 });
   });
 
   it("gives each garden source plant its species' tiers, its widest the prop's 0.75 m footprint", () => {
@@ -239,10 +239,10 @@ describe('roomDetails', () => {
     expect(detailsOf('garden').filter((d) => d.name === 'gate')).toHaveLength(1);
   });
 
-  it("sets the front garden's three windows and the kitchen's in their face, from sill to head", () => {
+  it("sets the front garden's three windows, and the kitchen's and the shed's in their faces, from sill to head", () => {
     for (const [key, count] of [
       ['frontGarden', 3],
-      ['garden', 1],
+      ['garden', 2],
     ] as const) {
       const room = ROOMS[key];
       const plan = roomPlan3d(room);

@@ -446,7 +446,10 @@ const PLAN = {
     { lines: ['GREENHOUSE', '5.0 X 3.5'], kind: 'greenhouse', rect: [10, 10.5, 15, 14] },
   ],
   opens: [{ x: 7.5, y: [2, 4.5], fills: ['house', 'kitchen'] }],
-  windows: [{ at: [9.75, 4.5], width: 1.2 }],
+  windows: [
+    { at: [9.75, 4.5], width: 1.2 },
+    { at: [2.5, 9], width: 1 },
+  ],
   doors: [
     { at: [4.5, 4.5], wall: 'S', rows: [3, 1] },
     { at: [4.5, 9], wall: 'S', rows: [2, 13] },

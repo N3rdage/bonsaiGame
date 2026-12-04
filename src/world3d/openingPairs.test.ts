@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { KITCHEN_WINDOW_CX, ROOMS, SHED } from '../world/gardenRoom';
+import { FACE_WINDOWS } from '../world/frontGardenRoom';
+import { KITCHEN_WINDOW_CX, ROOMS, SHED, SHED_WINDOW, SHED_WINDOW_CX } from '../world/gardenRoom';
+import { WALL_BAND } from '../world/shedRoom';
 import { WINDOW_SHEET, roomPlan3d } from './plan';
 import { WINDOW_LINKS } from './windowLinkTable';
+
+const METRE = 32;
+/** The sill of a pane drawn on a face, above the face's foot, in logical px. */
+const FACE_SILL = 20;
 
 /**
  * Doors are paired by doors.test.ts (every door's target has a door leading
@@ -75,5 +81,48 @@ describe('the kitchen window', () => {
     );
     const lintel = `.lintel.window.${String(KITCHEN_WINDOW_CX)}`;
     expect(pieces.some((b) => b.name.endsWith(lintel))).toBe(true);
+  });
+});
+
+describe("the shed's south window", () => {
+  it('is on the lawn at plan x 2.5, clear of the door, on the same x as the garden pane', () => {
+    const window = ROOMS.shed.windows[1];
+    expect(window?.wall).toBe('S');
+    const planX =
+      ((window?.x ?? 0) + (window?.w ?? 0) / 2 - (ROOMS.shed.bounds.x + WALL_BAND)) / METRE;
+    expect(planX).toBe(2.5);
+    expect(SHED_WINDOW_CX / METRE).toBe(planX);
+    expect(SHED_WINDOW.x + SHED_WINDOW.w / 2).toBe(SHED_WINDOW_CX);
+    expect(SHED_WINDOW.y + SHED_WINDOW.h).toBe(SHED.y + SHED.h - FACE_SILL);
+    const door = ROOMS.shed.props.find((p) => p.key === 'door');
+    expect((window?.x ?? 0) + (window?.w ?? 0)).toBeLessThan((door?.x ?? 0) - (door?.w ?? 0) / 2);
+  });
+
+  it("keeps the garden's dressing out of the window's way", () => {
+    for (const piece of ROOMS.garden.furniture.filter((f) => f.sorted === true)) {
+      const clearOfPane =
+        piece.x >= SHED_WINDOW.x + SHED_WINDOW.w || piece.x + piece.w <= SHED_WINDOW.x;
+      const clearOfFace = piece.y >= SHED.y + SHED.h || piece.y + piece.h <= SHED.y;
+      expect(clearOfPane || clearOfFace).toBe(true);
+    }
+  });
+
+  it('is linked to the garden, and the garden face is cut at it', () => {
+    expect(WINDOW_LINKS).toContainEqual({
+      room: 'shed',
+      opening: 'window.1',
+      wall: 'S',
+      neighbour: 'garden',
+      neighbourCx: SHED_WINDOW_CX,
+    });
+    const pieces = roomPlan3d(ROOMS.garden).furniture.filter(
+      (b) => b.group === 'furniture.5.spr_shed_face',
+    );
+    const lintel = `.lintel.window.${String(SHED_WINDOW_CX)}`;
+    expect(pieces.some((b) => b.name.endsWith(lintel))).toBe(true);
+  });
+
+  it("is not one of the house face's windows in the front garden", () => {
+    expect(FACE_WINDOWS.map((w) => w.room)).toEqual(['lounge', 'lounge', 'study']);
   });
 });

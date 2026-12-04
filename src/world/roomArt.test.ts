@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHEETS, sheetPxPerLogical, type Sheet } from './assets';
 import { FRONT_GARDEN_ROOM } from './frontGardenRoom';
-import { GARDEN_ROOM, KITCHEN_WINDOW, ROOMS } from './gardenRoom';
+import { GARDEN_ROOM, KITCHEN_WINDOW, ROOMS, SHED_WINDOW } from './gardenRoom';
 import { GREENHOUSE_ROOM } from './greenhouseRoom';
 import { HALLWAY_ROOM } from './hallwayRoom';
 import { HALLWAY_BLOCK, HALLWAY_BLOCK_CAPS, LOUNGE_ROOM } from './loungeRoom';
@@ -165,8 +165,9 @@ describe('walls', () => {
     expect(summary(SHEETS.houseRoof)).toEqual([30 * 9, 0, 0, 480, 144]);
     expect(summary(SHEETS.houseCapV)).toEqual([9, 472, 0, 480, 144]);
     expect(summary(SHEETS.houseFace)).toEqual([12, 288, 96, 480, 144]);
-    expect(summary(SHEETS.houseWindow)).toEqual([1, 292, 100, 332, 124]);
+    expect(summary(SHEETS.houseWindow)).toEqual([2, 60, 100, 332, 268]);
     expect(KITCHEN_WINDOW).toEqual({ x: 292, y: 100, w: 40, h: 24 });
+    expect(SHED_WINDOW).toEqual({ x: 60, y: 244, w: 40, h: 24 });
     // The shed: its iron roof, its weatherboarded face along the lawn (y 240..288).
     expect(summary(SHEETS.shedRoof)).toEqual([18 * 9, 0, 144, 288, 288]);
     expect(summary(SHEETS.shedFace)).toEqual([18, 0, 240, 288, 288]);
@@ -496,8 +497,8 @@ describe('walls', () => {
     }
     // The shed's floor clutter is sorted against the player; only the shelf is a run.
     expect(furniture(SHED_ROOM)).toEqual([['spr_shelf', 268, 52, 24, 20]]);
-    // The garden's eleven buildings' pieces and four of dressing, cut into their tiles but the one-frame kitchen window (the dressing is sorted, so no run).
-    expect(GARDEN_ROOM.furniture).toHaveLength(15);
-    expect(furniture(GARDEN_ROOM)).toHaveLength(270 + 12 + 9 + 1 + 162 + 18 + 70 + 10 + 8 + 10);
+    // The garden's twelve buildings' pieces and four of dressing, cut into their tiles but the one-frame kitchen and shed windows (the dressing is sorted, so no run).
+    expect(GARDEN_ROOM.furniture).toHaveLength(16);
+    expect(furniture(GARDEN_ROOM)).toHaveLength(270 + 12 + 9 + 1 + 162 + 18 + 70 + 10 + 8 + 10 + 1);
   });
 });
