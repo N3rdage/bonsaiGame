@@ -22,7 +22,7 @@
 // Labels use the 5x7 font in sitePlanFont.mjs. No randomness, so a rerun
 // reproduces the committed bytes. Run with `npm run art:site-plan`.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pngjs from 'pngjs';
@@ -341,133 +341,17 @@ function drawScaleBar(c, x, y, pxPerMetre) {
 
 const PX_PER_METRE = 40;
 
-/** The front path's centre, under the front door, in metres east. */
-const PATH = 9;
-
 /**
- * Plan B3: the house row (lounge, hallway, kitchen open to the lounge, study),
- * the shed, garage and greenhouse, the road, the front garden with its 0.8 m
- * path to the front door, the back garden, its fences and source plants, the
- * shadows and the garage's roller door.
+ * Plan B3, held as data in sitePlan.json: the house row (lounge, hallway,
+ * kitchen open to the lounge, study), the bedroom, garage, shed and
+ * greenhouse, the road, the front garden with its 0.8 m path to the front door
+ * (x 9), the back garden, its fences and source plants, the shadows, the
+ * windows, the doors and the garage's roller door. sitePlanDrawing.test.ts
+ * pins it to `SITE_PLAN` and the rooms.
  */
-const PLAN = {
-  file: 'plan-b3-hallway-kitchen.png',
-  title: 'PLAN B3  HALLWAY AND KITCHEN',
-  origin: [-3.5, -7],
-  extent: [20, 24],
-  areas: [
-    { kind: 'road', rect: [-3.5, -7, 16.5, -4] },
-    {
-      kind: 'garden',
-      rect: [-3.5, -4, 16.5, 0],
-      label: [3.5, -2],
-      lines: ['FRONT GARDEN', '20.0 X 4.0'],
-    },
-    { kind: 'paving', rect: [-3.5, -4, 0, 0] },
-    { kind: 'paving', rect: [PATH - 0.4, -4, PATH + 0.4, 0] },
-  ],
-  road: { rect: [-3.5, -7, 16.5, -4], centre: -5.5, kerb: -4, label: [13, -5.5] },
-  shadows: [
-    [0, 0, 15, 4.5],
-    [0, 4.5, 9, 9],
-    [-3.5, 0, 0, 9],
-    [10, 10.5, 15, 14],
-  ],
-  garden: {
-    rects: [
-      [15, 0, 16.5, 4.5],
-      [9, 4.5, 16.5, 9],
-      [0, 9, 16.5, 17],
-    ],
-    label: [4.5, 12.5],
-    lines: ['BACK GARDEN', '16.5 X 8.0', '+ NOTCH', '+ PASSAGE'],
-  },
-  fences: [
-    [
-      [0, -4],
-      [PATH - 0.4, -4],
-    ],
-    [
-      [PATH + 0.4, -4],
-      [16.5, -4],
-    ],
-    [
-      [16.5, -4],
-      [16.5, 17],
-    ],
-    [
-      [-3.5, -4],
-      [-3.5, 0],
-    ],
-    [
-      [0, 9],
-      [0, 17],
-    ],
-    [
-      [0, 17],
-      [16.5, 17],
-    ],
-    [
-      [15, 0],
-      [16.5, 0],
-    ],
-  ],
-  plantsLabel: [3.5, 15.6],
-  plants: [
-    [2.5, 16.35],
-    [3.5, 16.35],
-    [4.5, 16.35],
-  ],
-  rollers: [{ at: [-1.75, 0], width: 2.4 }],
-  rooms: [
-    {
-      lines: ['LOUNGE', '10.5 X 4.5'],
-      kind: 'house',
-      rect: [0, 0, 7.5, 4.5],
-      label: [3.75, 2.25],
-    },
-    {
-      lines: ['HALL', '3 X 2'],
-      kind: 'house',
-      rect: [7.5, 0, 10.5, 2],
-      label: [9, 1.4],
-      scale: 2,
-    },
-    {
-      lines: ['KITCHEN', '3.0 X 2.5'],
-      kind: 'kitchen',
-      rect: [7.5, 2, 10.5, 4.5],
-      label: [9, 3.2],
-      scale: 2,
-    },
-    {
-      lines: ['STUDY', '4.5 X 4.5'],
-      kind: 'house',
-      rect: [10.5, 0, 15, 4.5],
-      label: [12.75, 2.25],
-    },
-    { lines: ['SHED', '9.0 X 4.5'], kind: 'shed', rect: [0, 4.5, 9, 9], label: [4.5, 6.75] },
-    { lines: ['GARAGE', '3.5 X 9.0'], kind: 'garage', rect: [-3.5, 0, 0, 9], scale: 2 },
-    { lines: ['GREENHOUSE', '5.0 X 3.5'], kind: 'greenhouse', rect: [10, 10.5, 15, 14] },
-  ],
-  opens: [{ x: 7.5, y: [2, 4.5], fills: ['house', 'kitchen'] }],
-  windows: [
-    { at: [9.75, 4.5], width: 1.2 },
-    { at: [2.5, 9], width: 1 },
-    { at: [5.75, 4.5], width: 1 },
-    { at: [9, 6.75], width: 1, wall: 'E' },
-  ],
-  doors: [
-    { at: [4.5, 4.5], wall: 'S', rows: [3, 1] },
-    { at: [4.5, 9], wall: 'S', rows: [2, 13] },
-    { at: [7.5, 1], wall: 'E', rows: [4, 5] },
-    { at: [9, 0], wall: 'S', rows: [10, 6] },
-    { at: [10.5, 1], wall: 'E', rows: [7, 8] },
-    { at: [12.75, 4.5], wall: 'S', rows: [9, 14], glazed: true },
-    { at: [15.5, 0], wall: 'S', rows: [11, 12], gate: true },
-    { at: [12.5, 14], wall: 'S', rows: [16, 15] },
-  ],
-};
+const PLAN = JSON.parse(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'sitePlan.json'), 'utf8'),
+);
 
 /**
  * Draws a door's two-headed arrow and its two row indices. `wall` is the

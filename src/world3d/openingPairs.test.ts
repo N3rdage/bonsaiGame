@@ -9,6 +9,7 @@ import {
   SHED_WINDOW,
   SHED_WINDOW_CX,
 } from '../world/gardenRoom';
+import { LOUNGE_BOUNDS } from '../world/loungeRoom';
 import { WALL_BAND } from '../world/shedRoom';
 import { WINDOW_HEAD, WINDOW_SHEET, WINDOW_SILL, roomPlan3d, standHeight } from './plan';
 import { WINDOW_LINKS, alongOf, linkedFaceCentres, type WindowLink } from './windowLinkTable';
@@ -78,10 +79,10 @@ describe('the kitchen window', () => {
   it('is the lounge south window east of the shed, on the same plan x as the garden window', () => {
     const window = ROOMS.lounge.windows[2];
     expect(window?.wall).toBe('S');
-    const planX = ((window?.x ?? 0) + (window?.w ?? 0) / 2 - 96) / 32;
+    const planX = ((window?.x ?? 0) + (window?.w ?? 0) / 2 - (LOUNGE_BOUNDS.x + WALL_BAND)) / METRE;
     expect(planX).toBe(9.75);
-    expect(planX - 0.6).toBeGreaterThanOrEqual(SHED.w / 32);
-    expect(KITCHEN_WINDOW_CX / 32).toBe(planX);
+    expect(planX - 0.6).toBeGreaterThanOrEqual(SHED.w / METRE);
+    expect(KITCHEN_WINDOW_CX / METRE).toBe(planX);
     expect(WINDOW_LINKS).toContainEqual({
       room: 'lounge',
       opening: 'window.2',

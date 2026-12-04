@@ -16,7 +16,7 @@ Coordinates below are metres, x east and y south, with the house's north-west co
 
 ![Plan B3: Hallway and kitchen](./plan-b3-hallway-kitchen.png)
 
-The house is a row of lounge, hallway and study (0 .. 15 x 0 .. 4.5): the hallway is 3 m wide by 2 m deep, flush with the front of the house, with a kitchen behind it, open plan to the lounge, and a window onto the back garden. The shed lies south of the lounge, the bedroom west of the lounge and the closed garage behind it; the front garden runs along the road to the north, and the back garden wraps the house's east end and the shed's south side, with a freestanding greenhouse in its lawn. The buildings are drawn as solids with shadows because they are objects seen from the gardens. In the drawing the hallway is labelled HALL to fit beside its three doors, the kitchen is the darker floor behind a dashed line that marks where the lounge ends (no wall, no door), and the window is the blue gap with a pane line in the kitchen's south wall.
+The house is a row of lounge, hallway and study (0 .. 15 x 0 .. 4.5): the hallway is 3 m wide by 2 m deep, flush with the front of the house, with a kitchen behind it, open plan to the lounge, and a window onto the back garden. The shed lies south of the lounge, the bedroom west of the lounge and the closed garage behind it; the front garden runs along the road to the north, and the back garden wraps the house's east end and the shed's south side, with a freestanding greenhouse in its lawn. The buildings are drawn as solids with shadows because they are objects seen from the gardens. In the drawing the hallway is labelled HALL to fit beside its three doors, the kitchen is the darker floor behind a dashed line that marks where the lounge ends (no wall, no door), and each window is a blue gap 1 m wide with a pane line, in the wall it looks through: the lounge's two and the study's in the house's north wall, the kitchen's in its south wall, the shed's three, and the bedroom's in its west wall.
 
 | Room | x | y | Interior |
 | --- | --- | --- | --- |
@@ -56,10 +56,13 @@ Sizes at 1 tile = 50 cm: the lounge-kitchen footprint is 21 x 9 tiles with a 6 x
 | 16 | Greenhouse | S | 2.5 (x 12.5) | Back garden, the lawn just south of the greenhouse at x 12.5 | just outside the greenhouse's door, facing south |
 | 17 | Lounge | W | 4.0 | Bedroom, E wall at 4.0 | just inside the bedroom's east door, facing west |
 | 18 | Bedroom | E | 4.0 | Lounge, W wall at 4.0 | just inside the lounge's west door, facing east |
-| W | Lounge (the kitchen) | S (window, 1.2 m) | 9.75 (the kitchen's stretch east of the shed) | nothing: a window, not a door; it looks onto the notch's north edge, seen from the back garden as glass in the house's back face at x 9.75, east of the shed | none |
+| W | Lounge (the kitchen) | S (window, 1 m) | 9.75 (the kitchen's stretch east of the shed) | nothing: a window, not a door; it looks onto the notch's north edge, seen from the back garden as glass in the house's back face at x 9.75, east of the shed | none |
 | W2 | Shed | S (window, 1 m) | 2.5 | nothing: a window, not a door; it looks onto the lawn, west of the shed's south door (x 4.5), seen from the back garden as glass in the shed's south face at x 2.5 | none |
 | W3 | Shed and Lounge | the shed's N wall, the lounge's S wall (window, 1 m) | 5.75 | nothing: a window, not a door; it is in the wall the two rooms share, east of the lounge door (x 4.5), and each room sees the other through it | none |
 | W4 | Shed | E (window, 1 m) | 2.25 (y 6.75, the middle of the shed's east wall at x 9) | nothing: a window, not a door; it looks onto the notch, seen from the back garden as glass in the shed's east side at y 6.75 | none |
+| W5 | Lounge | N (windows, 1 m each) | 1.0 and 6.5 | nothing: windows, not doors; they look onto the front garden, seen from it as glass in the house's front face at x 1.0 and 6.5 | none |
+| W6 | Study | N (window, 1 m) | 2.0 (x 12.5) | nothing: a window, not a door; it looks onto the front garden, seen from it as glass in the house's front face at x 12.5 | none |
+| W7 | Bedroom | W (window, 1 m) | 3.0 | nothing: a window, not a door; it looks onto a stand-in side yard that has no room, so it has no other side | none |
 
 The side gate stands at x 15.5, the middle of the passage's walkable metre: the east fence's band takes the passage's last 0.5 m, so at 15.75 the landing in the passage would overlap the fence.
 

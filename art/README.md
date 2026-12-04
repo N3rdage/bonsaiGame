@@ -24,4 +24,4 @@ The 3D world loads sixteen PNG strips from `public/assets/`, each its variants s
 - `sounds.mjs` (`npm run art:sounds`) synthesises the sound effects, one WAV per key of `SOUND_KEYS` in `src/platform/audio.ts`, into `public/assets/audio/`.
 - `music.mjs` (`npm run art:music`) synthesises the ambient loops, one per key of `MUSIC_KEYS`, into the same folder.
 - `furnitureGlb.mjs` (`npm run art:furniture`) packs the KayKit furniture models the 3D rooms use into `.glb` files under `src/world3d/`.
-- `sitePlan.mjs` (`npm run art:site-plan`) draws the site plan under `docs/site-plan/`.
+- `sitePlan.mjs` (`npm run art:site-plan`) draws the site plan under `docs/site-plan/` from the rooms, doors and windows in `sitePlan.json`, which `src/world/sitePlanDrawing.test.ts` pins to the game's rooms.
