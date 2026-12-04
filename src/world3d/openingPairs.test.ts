@@ -3,7 +3,7 @@ import { FACE_WINDOWS } from '../world/frontGardenRoom';
 import { KITCHEN_WINDOW_CX, ROOMS, SHED, SHED_WINDOW, SHED_WINDOW_CX } from '../world/gardenRoom';
 import { WALL_BAND } from '../world/shedRoom';
 import { WINDOW_SHEET, roomPlan3d } from './plan';
-import { WINDOW_LINKS } from './windowLinkTable';
+import { WINDOW_LINKS, linkedFaceCentres, type WindowLink } from './windowLinkTable';
 
 const METRE = 32;
 /** The sill of a pane drawn on a face, above the face's foot, in logical px. */
@@ -28,16 +28,16 @@ const faces = Object.values(ROOMS).flatMap((room) =>
     .map((f) => `${room.key}:${f.sheet.key}@${String(f.x + f.w / 2)}`),
 );
 
-const paired = new Set(
-  WINDOW_LINKS.flatMap((l) => [
-    `${l.room}:${l.opening}`,
-    `${l.neighbour}:${WINDOW_SHEET}@${String(l.neighbourCx)}`,
-  ]),
-);
+/** The id of the neighbour's side of `l`: its face's window, or its own window through a shared wall. */
+const otherSide = (l: WindowLink): string =>
+  'neighbourCx' in l
+    ? `${l.neighbour}:${WINDOW_SHEET}@${String(l.neighbourCx)}`
+    : `${l.neighbour}:${l.neighbourOpening}`;
+
+const paired = new Set(WINDOW_LINKS.flatMap((l) => [`${l.room}:${l.opening}`, otherSide(l)]));
 
 /** Today's openings with no other side, and why. An entry fails the test once its opening is paired or gone. */
 const ORPHANS: Record<string, string> = {
-  'shed:window.0': "the shed's north window has nothing on the lounge's side; #773",
   'frontGarden:spr_roller_door@56':
     'the garage roller door opens onto nothing walkable (site plan README)',
   'bedroom:window.0': 'the west window looks onto a stand-in side yard; #743',
@@ -47,8 +47,8 @@ describe('every window has its other side', () => {
   it('finds each linked window on both sides', () => {
     for (const l of WINDOW_LINKS.filter((w) => w.opening.startsWith('window.'))) {
       expect(interior, `${l.room}:${l.opening}`).toContain(`${l.room}:${l.opening}`);
-      const face = `${l.neighbour}:${WINDOW_SHEET}@${String(l.neighbourCx)}`;
-      expect(faces, face).toContain(face);
+      const other = otherSide(l);
+      expect([...faces, ...interior], other).toContain(other);
     }
   });
 
@@ -124,5 +124,47 @@ describe("the shed's south window", () => {
 
   it("is not one of the house face's windows in the front garden", () => {
     expect(FACE_WINDOWS.map((w) => w.room)).toEqual(['lounge', 'lounge', 'study']);
+  });
+});
+
+describe('the window between the shed and the lounge', () => {
+  const shed = ROOMS.shed.windows[0];
+  const lounge = ROOMS.lounge.windows[3];
+  const planX = (room: 'shed' | 'lounge', w: { x: number; w: number } | undefined) =>
+    ((w?.x ?? 0) - (ROOMS[room].bounds.x + WALL_BAND)) / METRE;
+
+  it("is at plan x 5.25..6.25 in the shed's north wall and the lounge's south wall", () => {
+    expect(shed?.wall).toBeUndefined();
+    expect(lounge?.wall).toBe('S');
+    expect(planX('shed', shed)).toBe(5.25);
+    expect(planX('lounge', lounge)).toBe(5.25);
+    expect((shed?.w ?? 0) / METRE).toBe(1);
+    expect((lounge?.w ?? 0) / METRE).toBe(1);
+  });
+
+  it("is clear of the lounge's shed door and of every piece against the lounge's south wall", () => {
+    const x0 = lounge?.x ?? 0;
+    const x1 = x0 + (lounge?.w ?? 0);
+    const door = ROOMS.lounge.props.find((p) => p.key === 'door');
+    expect(x0).toBeGreaterThan((door?.x ?? 0) + (door?.w ?? 0) / 2);
+    const { bounds } = ROOMS.lounge;
+    const southFloor = bounds.y + bounds.h - WALL_BAND;
+    for (const piece of ROOMS.lounge.furniture.filter((f) => f.stands !== undefined)) {
+      const clearOfPane = piece.x >= x1 || piece.x + piece.w <= x0;
+      const clearOfWall = piece.y + piece.h < southFloor;
+      expect(clearOfPane || clearOfWall, piece.sheet.key).toBe(true);
+    }
+  });
+
+  it('is linked from the shed to the lounge, and opens no building face', () => {
+    expect(WINDOW_LINKS).toContainEqual({
+      room: 'shed',
+      opening: 'window.0',
+      wall: 'N',
+      neighbour: 'lounge',
+      neighbourOpening: 'window.3',
+    });
+    expect(linkedFaceCentres('lounge')).toEqual([]);
+    expect(linkedFaceCentres('shed')).toEqual([]);
   });
 });

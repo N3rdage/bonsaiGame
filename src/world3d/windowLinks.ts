@@ -2,8 +2,9 @@
  * Windows and glazed doors that look into another room's real 3D set. Each
  * room is built in its own frame: a link pairs one opening of a room with the
  * matching window or door on a neighbour's building face (the face's window
- * frames are the site plan's, at the room's own offsets), and the neighbour is
- * moved so that opening sits exactly behind the room's. Pure; the renderer
+ * frames are the site plan's, at the room's own offsets), or with the
+ * neighbour room's own window in the other side of a wall they share, and the
+ * neighbour is moved so that opening sits exactly behind the room's. Pure; the renderer
  * places and clips the neighbour's set.
  */
 
@@ -21,9 +22,13 @@ import { fromBabylon, toBabylon, type Vec3 } from './meshes';
 import { WINDOW_LINKS, type WindowLink } from './windowLinkTable';
 import type { Rect, Room, RoomKey } from '../world/shedRoom';
 
-/** True when the plan opening `name` of `room` is a linked window, whose pane is glass so the neighbour shows through it. */
+/** True when the plan opening `name` of `room` is a linked window, on either side of a link between rooms, whose pane is glass so the neighbour shows through it. */
 export function isLinkedWindow(room: RoomKey, name: string): boolean {
-  return WINDOW_LINKS.some((l) => l.room === room && name === l.opening);
+  return WINDOW_LINKS.some(
+    (l) =>
+      (l.room === room && name === l.opening) ||
+      ('neighbourOpening' in l && l.neighbour === room && name === l.neighbourOpening),
+  );
 }
 
 /** A window's or door's opening in its room's plan, metres: its span along x, its sill (or floor) and head, and the plane (plan y) of its wall's side facing away from the room. */
@@ -106,16 +111,33 @@ function facePortal(
 }
 
 /**
+ * The neighbour's side of `link`: the face fixture on `link.neighbourCx`, on
+ * the face's side `link.wall`, named by its face; or, through a wall two rooms
+ * share, the neighbour's own window in its opposite wall, on that wall's outer
+ * side, named by itself.
+ */
+function neighbourPortal(
+  link: WindowLink,
+  roomOf: (key: RoomKey) => Room,
+): { portal: Portal; face: string } | undefined {
+  const neighbour = roomOf(link.neighbour);
+  if ('neighbourCx' in link) return facePortal(neighbour, link.neighbourCx, link.wall);
+  const portal = roomPortal(neighbour, link.neighbourOpening, link.wall === 'N' ? 'S' : 'N');
+  return portal === undefined ? undefined : { portal, face: link.neighbourOpening };
+}
+
+/**
  * The view through `link`'s opening from `link.room`: the offset that puts the
- * neighbour's face opening behind the room's, centre on centre and sill on
- * sill, with the face's outer side on the room wall's outer side.
+ * neighbour's opening behind the room's, centre on centre and sill on sill,
+ * with the neighbour's outer side (its face's, or its wall's) on the room
+ * wall's outer side.
  */
 export function windowView(
   link: WindowLink,
   roomOf: (key: RoomKey) => Room,
 ): WindowView | undefined {
   const portal = roomPortal(roomOf(link.room), link.opening, link.wall);
-  const behind = facePortal(roomOf(link.neighbour), link.neighbourCx, link.wall)?.portal;
+  const behind = neighbourPortal(link, roomOf)?.portal;
   if (portal === undefined || behind === undefined) return undefined;
   return {
     room: link.room,
@@ -148,16 +170,19 @@ export function viewsFrom(room: RoomKey, roomOf: (key: RoomKey) => Room): Window
 
 /**
  * The view from the neighbour's side of `link`: through the face window
- * centred on `link.neighbourCx` into `link.room`. The room is placed by the
- * inverse of the offset `windowView` gives, so its window opens behind the
- * face's, and the portal is the face window on the face's garden side.
+ * centred on `link.neighbourCx`, or the neighbour's own window, into
+ * `link.room`. The room is placed by the inverse of the offset `windowView`
+ * gives, so its window opens behind the neighbour's, and the portal is the
+ * neighbour's opening on the side away from the neighbour (the face's garden
+ * side, or its wall's outer side). Its piece key is the face's name, or the
+ * neighbour's window's, so the neighbour's wall cut takes the view with it.
  */
 export function inverseView(
   link: WindowLink,
   roomOf: (key: RoomKey) => Room,
 ): WindowView | undefined {
   const forward = windowView(link, roomOf);
-  const behind = facePortal(roomOf(link.neighbour), link.neighbourCx, link.wall);
+  const behind = neighbourPortal(link, roomOf);
   if (forward === undefined || behind === undefined) return undefined;
   const { x, y, z } = forward.offset;
   return {
