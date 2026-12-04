@@ -837,7 +837,6 @@ export class WorldScene extends Phaser.Scene {
       placeable: this.placeable(),
       placing: placing !== undefined,
       escapeReaches: escapeReachesPage(closeKeyState()),
-      glassView: this.room.key === 'greenhouse' ? this.world3d.glassView : undefined,
       nextKind: next !== undefined && next !== placing ? PLACEABLES[next].label : undefined,
     };
     const bg = this.panelBox(menuPanel(options, this.ui), HUD_DEPTH);
@@ -866,10 +865,6 @@ export class WorldScene extends Phaser.Scene {
       bench: () => {
         this.closePanel();
         this.world3d.startBench();
-      },
-      glass: () => {
-        this.closePanel();
-        this.world3d.glassView = !this.world3d.glassView;
       },
       times: () => {
         this.closePanel();

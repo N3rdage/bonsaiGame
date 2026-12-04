@@ -229,8 +229,8 @@ export interface RendererSnapshot {
   readonly aheadPending: number;
   /** The benchmark run: on now, and its result once in. */
   readonly bench: { readonly running: boolean; readonly result: BenchResult | null };
-  /** The greenhouse's glass view (Menu, Glass view): on or off, and how many meshes it draws in the room shown. */
-  readonly glassView: { readonly on: boolean; readonly meshes: number };
+  /** The greenhouse's glass view: always on, and how many meshes it draws in the room shown. */
+  readonly glassView: { readonly on: true; readonly meshes: number };
   /** The bedroom window's side-yard view: how many meshes (its mask and its stand-in) the room shown draws, 0 elsewhere. */
   readonly windowStandIn: { readonly meshes: number };
   /** The neighbour drawn through the room's linked window this frame (windowLinks.ts), null while none is. */
@@ -582,8 +582,6 @@ export class Renderer {
   private season: Season = 'spring';
   /** The outdoor tint last laid on the stand-ins, quantised, as the test hook reads it. */
   private tintShown: { readonly sky: number; readonly light: number } | undefined;
-  /** Whether the greenhouse's glass shows the garden (Menu, Glass view); off until the menu turns it on. */
-  private glassView = false;
   /** Toward the sun in Babylon's frame, the direction the ramp reads N.L against. */
   private readonly toLight: Vec3;
   /** The ink outline's width in metres: the look's outline width in px at the default camera radius on the canvas as it is sized. */
@@ -1582,18 +1580,10 @@ export class Renderer {
     return mask;
   }
 
-  /** Whether the greenhouse's glass shows the garden; takes effect on every room built, shown or kept. */
-  setGlassView(on: boolean): void {
-    if (on === this.glassView) return;
-    this.glassView = on;
-    for (const set of this.sets.values()) this.applyGlass(set);
-  }
-
-  /** The glass view as the test hook reads it: whether it is on, and how many of its meshes the room shown draws. */
-  glassViewState(): { on: boolean; meshes: number } {
+  /** The glass view as the test hook reads it: always on, and how many of its meshes the room shown draws. */
+  glassViewState(): { on: true; meshes: number } {
     const glass = this.shown?.glass;
-    const meshes = glass && this.glassView ? glass.masks.length + 1 : 0;
-    return { on: this.glassView, meshes };
+    return { on: true, meshes: glass ? glass.masks.length + 1 : 0 };
   }
 
   /** Gives the greenhouse `set` its glass view: a stencil mask hung from each wall piece, so the camera's cut takes it along, and the stand-in of the garden. */
@@ -1626,25 +1616,20 @@ export class Renderer {
     this.applyGlass(set);
   }
 
-  /** Puts the greenhouse's walls and their art in the glass group with the glass material, and shows the masks and the stand-in, or puts it all back as it was, by `glassView`. */
+  /** Puts the greenhouse's walls and their art in the glass group with the glass material, over the masks and the stand-in. */
   private applyGlass(set: RoomSet): void {
-    const { glass } = set;
-    if (!glass) return;
-    const on = this.glassView;
-    glass.standIn.setEnabled(on);
-    for (const mask of glass.masks) mask.setEnabled(on);
-    const group = on ? PANE_GROUP : 0;
+    if (!set.glass) return;
     for (const wall of set.plan.walls) {
       const piece = set.pieces.get(wall.name);
       if (!piece) continue;
-      piece.mesh.material = on ? this.glassMaterial : this.material(wall.wash);
-      piece.mesh.renderingGroupId = group;
+      piece.mesh.material = this.glassMaterial;
+      piece.mesh.renderingGroupId = PANE_GROUP;
     }
     // The wall art is opaque Inked paint; over the stand-in it is drawn translucent, like the glass.
     for (const { meshes, material } of set.wallArt.values()) {
-      for (const mesh of meshes) mesh.renderingGroupId = group;
-      material.alpha = on ? GLASS_ALPHA : 1;
-      material.disableDepthWrite = on;
+      for (const mesh of meshes) mesh.renderingGroupId = PANE_GROUP;
+      material.alpha = GLASS_ALPHA;
+      material.disableDepthWrite = true;
     }
     // A glazed door's pane (a child of its details mesh) is glass over the view too.
     for (const piece of set.pieces.values()) {
@@ -1652,7 +1637,7 @@ export class Renderer {
         false,
         (m) => m.name.startsWith('details.') && m.name.endsWith('.glass'),
       )) {
-        child.renderingGroupId = group;
+        child.renderingGroupId = PANE_GROUP;
       }
     }
   }
