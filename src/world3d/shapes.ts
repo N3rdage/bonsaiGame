@@ -283,3 +283,47 @@ export function ball(
     indices: shape.indices,
   };
 }
+
+/** The sides of a torus's ring and the sides of its tube: a tyre's worth of round, no more. */
+export const RING_SEGMENTS = 20;
+export const RING_SIDES = 8;
+
+/** The vertices of `torus(diameter, tube, segments, sides)`, without building it. */
+export function torusVertexCount(segments = RING_SEGMENTS, sides = RING_SIDES): number {
+  return segments * sides;
+}
+
+/**
+ * A torus lying in the x-y plane (its axis along z, centred on the origin), `diameter` across
+ * outside, its tube `tube` thick. Its rings share their vertices all the way round, so the ink
+ * outline stays closed.
+ */
+export function torus(
+  diameter: number,
+  tube: number,
+  segments = RING_SEGMENTS,
+  sides = RING_SIDES,
+): ShapeData {
+  const shape = collector();
+  const [r, major] = [tube / 2, (diameter - tube) / 2];
+  const at = (i: number, j: number): number => (i % segments) * sides + (j % sides);
+  for (let i = 0; i < segments; i++) {
+    const [cu, su] = [Math.cos(theta(i, segments)), Math.sin(theta(i, segments))];
+    for (let j = 0; j < sides; j++) {
+      const [cv, sv] = [Math.cos(theta(j, sides)), Math.sin(theta(j, sides))];
+      shape.add([(major + r * cv) * cu, (major + r * cv) * su, r * sv], [cv * cu, cv * su, sv]);
+    }
+  }
+  for (let i = 0; i < segments; i++) {
+    for (let j = 0; j < sides; j++) {
+      const [a, b, c, e] = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)];
+      shape.indices.push(a, c, b, b, c, e);
+    }
+  }
+  return {
+    positions: shape.positions,
+    normals: shape.normals,
+    uvs: shape.uvs,
+    indices: shape.indices,
+  };
+}

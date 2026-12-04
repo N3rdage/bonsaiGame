@@ -69,7 +69,7 @@ import {
   paintedWalls,
   type Surface,
 } from './paintedSurfaces';
-import { ball, cone, cylinder, roundedBox, type ShapeData } from './shapes';
+import { ball, cone, cylinder, roundedBox, torus, type ShapeData } from './shapes';
 import { lightDirectionBabylon, shadowDarkness } from './light';
 import {
   logChange,
@@ -2344,7 +2344,7 @@ export class Renderer {
   }
 
   /**
-   * The shape of `part` at the origin: a cylinder, cone or ball filling its box when it has a
+   * The shape of `part` at the origin: a cylinder, cone, ball, tube or ring in its box when it has a
    * `shape`, else the box, sharp from `CreateBox` or rounded from `roundedBox` when it has a radius.
    */
   private partBox(name: string, part: ModelPart | FurniturePart): Mesh {
@@ -2355,6 +2355,8 @@ export class Renderer {
     if (part.shape === 'cylinder') shape = cylinder(width, height, depth);
     else if (part.shape === 'cone') shape = cone(width, height, depth, undefined, part.taper);
     else if (part.shape === 'ball') shape = ball(width, height, depth);
+    else if (part.shape === 'ring') shape = torus(width, depth);
+    else if (part.shape === 'tube') shape = cylinder(depth, Math.hypot(width, height), depth);
     else if (part.radius === undefined)
       return CreateBox(name, { width, height, depth }, this.scene);
     else shape = roundedBox(width, height, depth, part.radius);
@@ -2365,6 +2367,11 @@ export class Renderer {
     vertices.indices = shape.indices;
     const mesh = new Mesh(name, this.scene);
     vertices.applyToMesh(mesh);
+    if (part.shape === 'tube') {
+      // The cylinder stands along Babylon's y; lean it onto the corner-to-corner axis in the x-y plane.
+      mesh.rotation.z = Math.atan2(-width, part.rise === false ? -height : height);
+      mesh.bakeCurrentTransformIntoVertices();
+    }
     return mesh;
   }
 

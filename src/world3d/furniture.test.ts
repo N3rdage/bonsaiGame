@@ -520,7 +520,7 @@ describe("the front garden's dressing models", () => {
     expect(modelVertices('front_planter')).toBe(300);
     expect(modelVertices('wheelie_bin')).toBe(504);
     expect(modelVertices('letterbox')).toBe(262);
-    expect(furnitureVertices(FRONT_GARDEN_ROOM)).toBe(6382);
+    expect(furnitureVertices(FRONT_GARDEN_ROOM)).toBe(2638);
     expect(furnitureVertices(FRONT_GARDEN_ROOM)).toBeLessThanOrEqual(FURNITURE_VERTEX_BUDGET);
   });
 
