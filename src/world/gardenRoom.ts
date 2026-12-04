@@ -29,6 +29,7 @@ import { HALLWAY_ROOM } from './hallwayRoom';
 import { LOUNGE_ROOM } from './loungeRoom';
 import { BACK_WALL_FACE, WALL_CAP } from './roomArt';
 import {
+  SHED_EAST_WINDOW_CY,
   SHED_ROOM,
   SHED_WINDOW_CX,
   WALL_BAND,
@@ -113,6 +114,21 @@ export const SHED_WINDOW: Rect = {
   h: 24,
 };
 
+export { SHED_EAST_WINDOW_CY };
+
+/**
+ * The shed's window in its east side along the notch: a band `WALL_BAND` deep
+ * on the footprint's east edge, 40 px along y centred on `SHED_EAST_WINDOW_CY`,
+ * as long as the south window is wide. The side is edge-on in the
+ * three-quarter view, so only the 3D world shows the pane.
+ */
+export const SHED_EAST_WINDOW: Rect = {
+  x: SHED.w - WALL_BAND,
+  y: SHED_EAST_WINDOW_CY - 20,
+  w: WALL_BAND,
+  h: 40,
+};
+
 /**
  * The buildings seen from the garden, in Inked at the scale rule's heights
  * (art/inked/garden.mjs): each roof over its whole footprint, drawn first;
@@ -136,6 +152,7 @@ export const EXTERIORS: readonly Furniture[] = [
   roof(SHEETS.shedRoof, SHED),
   face(SHEETS.shedFace, SHED, 0, SHED.w),
   run(SHEETS.houseWindow, SHED_WINDOW),
+  { ...run(SHEETS.houseWindow, SHED_EAST_WINDOW), side: 'E' },
   roof(SHEETS.greenhouseRoof, GREENHOUSE, true),
   run(SHEETS.greenhouseCap, { x: GREENHOUSE.x, y: GREENHOUSE.y, w: GREENHOUSE.w, h: WALL_CAP }),
   ...[GREENHOUSE.x, GREENHOUSE.x + GREENHOUSE.w - WALL_CAP].map((x) =>

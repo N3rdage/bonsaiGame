@@ -245,6 +245,13 @@ function faceOf(room: Room, r: Rect): { f: Furniture; index: number } | undefine
     .find(({ f }) => f.sheet.key.endsWith('_face') && contains(f, r));
 }
 
+/** The building whose roof's box, standing for its footprint, holds `r`: the host of a window in its east or west side. */
+function footprintOf(room: Room, r: Rect): { f: Furniture; index: number } | undefined {
+  return room.furniture
+    .map((f, index) => ({ f, index }))
+    .find(({ f }) => f.sheet.key.endsWith('_roof') && contains(f, r));
+}
+
 /**
  * The fixtures set in a building's face: each `spr_house_window` over its span
  * along the face, from `WINDOW_SILL` to `WINDOW_HEAD`, and the garage's roller
@@ -278,22 +285,34 @@ function faceFixtures(room: Room, plan: RoomPlan3d): Detail[] {
     });
   const fixtures = room.furniture.flatMap((f, index): Detail[] => {
     if (!isFaceFixture(f)) return [];
-    const host = faceOf(room, f);
+    const host = f.side === undefined ? faceOf(room, f) : footprintOf(room, f);
     if (host === undefined) return [];
     const face = furnitureBox(host.f, host.index, room.key);
     const name = `furniture.${String(index)}.${f.sheet.key}`;
-    const span = {
-      x0: metres(f.x),
-      x1: metres(f.x + f.w),
-      y0: face.y0 - FACE_RELIEF,
-      y1: face.y1 + FACE_RELIEF,
-    };
+    // A window in a building's east or west side lies along y, across the band of the side its rect covers.
+    const span =
+      f.side === undefined
+        ? {
+            x0: metres(f.x),
+            x1: metres(f.x + f.w),
+            y0: face.y0 - FACE_RELIEF,
+            y1: face.y1 + FACE_RELIEF,
+          }
+        : {
+            x0: metres(f.x) - FACE_RELIEF,
+            x1: metres(f.x + f.w) + FACE_RELIEF,
+            y0: metres(f.y),
+            y1: metres(f.y + f.h),
+          };
     if (f.sheet.key === ROLLER_DOOR_SHEET) {
       const door: ModelPart = { wash: 'paint', ...span, z0: 0, z1: heightMetres(f.h) };
       return [{ name, kind: 'door', host: face.name, parts: [door] }];
     }
     const opening: Opening = { name, kind: 'window', ...span, z0: WINDOW_SILL, z1: WINDOW_HEAD };
-    const linked = linkedFaceCentres(room.key).includes(f.x + f.w / 2);
+    const linked =
+      f.side === undefined
+        ? linkedFaceCentres(room.key).includes(f.x + f.w / 2)
+        : linkedFaceCentres(room.key, 'y').includes(f.y + f.h / 2);
     return [{ name, kind: 'window', host: face.name, parts: windowParts(opening, linked) }];
   });
   return [...doors, ...fixtures];

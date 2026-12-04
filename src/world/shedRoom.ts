@@ -120,6 +120,12 @@ export interface Furniture extends Rect {
    * rooms' furniture, each an Inked sheet.
    */
   readonly sorted?: boolean;
+  /**
+   * A window set in its building's east or west side rather than its south
+   * face: its rect lies along that side, `w` the side's depth and `h` the
+   * window's span along y.
+   */
+  readonly side?: 'E' | 'W';
 }
 
 export interface Room {
@@ -312,8 +318,18 @@ const SHED_FURNITURE: readonly Furniture[] = [
  */
 export const SHED_WINDOW_CX = 2.5 * 32;
 
+/**
+ * The room y of the shed's east window's centre in the back garden: plan y
+ * 6.75 m, the middle of the shed's east wall (y 4.5..9 m), onto the notch. The
+ * garden's pane on the shed's east side and the window in this room both read it.
+ */
+export const SHED_EAST_WINDOW_CY = 6.75 * 32;
+
 /** Where the plan's x 0 is in this room's px: the inner edge of the ring's west wall. */
 const SHED_PLAN_X0 = 96;
+
+/** Where the plan's y 0 is in this room's px: the ring's north wall's inner edge is the shed's north wall, plan y 4.5 m. */
+const SHED_PLAN_Y0 = SHED_BOUNDS.y + WALL_BAND - 4.5 * 32;
 
 export const SHED_ROOM: Room = {
   key: 'shed',
@@ -326,6 +342,8 @@ export const SHED_ROOM: Room = {
     { x: 264, w: 32 },
     // In the south wall, west of the door and the lawnmower: plan x 2.0..3.0, onto the lawn.
     { wall: 'S', x: SHED_PLAN_X0 + SHED_WINDOW_CX - 16, w: 32 },
+    // In the east wall, over the can and the bucket, both lower than its sill: plan y 6.25..7.25, onto the notch.
+    { wall: 'E', x: SHED_PLAN_Y0 + SHED_EAST_WINDOW_CY - 16, w: 32 },
   ],
   // Step_0: clamp(x, 8, room_width - 8), against the room's bounds.
   edgeMargin: fromPrototype(8),
