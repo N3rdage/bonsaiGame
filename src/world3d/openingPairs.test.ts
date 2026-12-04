@@ -11,7 +11,7 @@ import {
 } from '../world/gardenRoom';
 import { LOUNGE_BOUNDS } from '../world/loungeRoom';
 import { WALL_BAND } from '../world/shedRoom';
-import { WINDOW_HEAD, WINDOW_SHEET, WINDOW_SILL, roomPlan3d, standHeight } from './plan';
+import { WINDOW_HEAD, WINDOW_SHEET, WINDOW_SILL, metres, roomPlan3d, standHeight } from './plan';
 import { WINDOW_LINKS, alongOf, linkedFaceCentres, type WindowLink } from './windowLinkTable';
 
 const METRE = 32;
@@ -218,7 +218,7 @@ describe("the shed's east window", () => {
   });
 
   it("keeps the garden's dressing out of the notch in front of the pane", () => {
-    const front = { x: SHED.w, y: SHED_EAST_WINDOW.y, w: METRE, h: SHED_EAST_WINDOW.h };
+    const front = { x: SHED.x + SHED.w, y: SHED_EAST_WINDOW.y, w: METRE, h: SHED_EAST_WINDOW.h };
     for (const piece of ROOMS.garden.furniture.filter((f) => f.sorted === true)) {
       const clear =
         piece.x >= front.x + front.w ||
@@ -250,9 +250,11 @@ describe("the shed's east window", () => {
       expect([lintel.y0, lintel.y1]).toEqual([6.125, 7.375]);
       expect(lintel.z0).toBe(WINDOW_HEAD);
     }
-    // Nothing of the shed stands in the opening between the sill and the head.
+    // Nothing of the shed stands in the opening through its east wall between the sill and the head.
+    const wall = metres(SHED_EAST_WINDOW.x);
     const open = pieces.filter(
-      (b) => b.y0 < 7.375 && b.y1 > 6.125 && b.z0 < WINDOW_HEAD && b.z1 > WINDOW_SILL,
+      (b) =>
+        b.x1 > wall && b.y0 < 7.375 && b.y1 > 6.125 && b.z0 < WINDOW_HEAD && b.z1 > WINDOW_SILL,
     );
     expect(open).toEqual([]);
   });

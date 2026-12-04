@@ -335,6 +335,8 @@ interface Cut {
   readonly key: string;
   /** The axis `a0`..`a1` runs along, when it is not the box's longer one: a window in a building's east or west side, across a box longer in x. */
   readonly along?: 'x' | 'y';
+  /** How deep a cut `along` the box's shorter axis goes into it, on the other axis (`b0`..`b1`): a side wall's depth at a window in a building's side, not the whole footprint. Through the whole box when unset. */
+  readonly depth?: { readonly b0: number; readonly b1: number };
 }
 
 const EPSILON = 1e-6;
@@ -429,28 +431,36 @@ function cutBox(
 }
 
 /**
- * The box `b` with `cut` (along x or y, from its `z0` to `z1`) taken out of
- * it: a piece either side of the cut, `<name>.<key>.0` and `.1`, and the
- * box's parts under and over it in the cut's span, `<name>.sill.<key>` and
- * `<name>.lintel.<key>`. A box the cut misses is kept whole.
+ * The box `b` with `cut` (along x or y, from its `z0` to `z1`, through its
+ * `depth` on the other axis) taken out of it: a piece either side of the cut,
+ * `<name>.<key>.0` and `.1`, the box's parts under and over it in the cut's
+ * span, `<name>.sill.<key>` and `<name>.lintel.<key>`, and in that span the
+ * box's whole height either side of the cut's depth, `<name>.beside.<key>.0`
+ * and `.1`. A box the cut misses is kept whole.
  */
 function cutAcross(b: Box, cut: Cut): Box[] {
   const alongX = cut.along === 'x';
   const [lo, hi] = alongX ? [b.x0, b.x1] : [b.y0, b.y1];
+  const [in0, in1] = alongX ? [b.y0, b.y1] : [b.x0, b.x1];
   const [a0, a1] = [Math.max(cut.a0, lo), Math.min(cut.a1, hi)];
-  if (a0 >= a1 || cut.z0 >= b.z1 || cut.z1 <= b.z0) return [b];
-  const part = (suffix: string, s0: number, s1: number, z0: number, z1: number): Box => ({
+  const [d0, d1] = [Math.max(cut.depth?.b0 ?? in0, in0), Math.min(cut.depth?.b1 ?? in1, in1)];
+  if (a0 >= a1 || d0 >= d1 || cut.z0 >= b.z1 || cut.z1 <= b.z0) return [b];
+  type Span = readonly [number, number];
+  const part = (suffix: string, [s0, s1]: Span, [t0, t1]: Span, [z0, z1]: Span): Box => ({
     ...b,
-    ...(alongX ? { x0: s0, x1: s1 } : { y0: s0, y1: s1 }),
+    ...(alongX ? { x0: s0, x1: s1, y0: t0, y1: t1 } : { y0: s0, y1: s1, x0: t0, x1: t1 }),
     z0,
     z1,
     name: `${b.name}.${suffix}`,
   });
+  const whole: Span = [b.z0, b.z1];
   const parts: Box[] = [];
-  if (lo < a0) parts.push(part(`${cut.key}.0`, lo, a0, b.z0, b.z1));
-  if (b.z0 < cut.z0) parts.push(part(`sill.${cut.key}`, a0, a1, b.z0, cut.z0));
-  if (cut.z1 < b.z1) parts.push(part(`lintel.${cut.key}`, a0, a1, cut.z1, b.z1));
-  if (a1 < hi) parts.push(part(`${cut.key}.1`, a1, hi, b.z0, b.z1));
+  if (lo < a0) parts.push(part(`${cut.key}.0`, [lo, a0], [in0, in1], whole));
+  if (in0 < d0) parts.push(part(`beside.${cut.key}.0`, [a0, a1], [in0, d0], whole));
+  if (b.z0 < cut.z0) parts.push(part(`sill.${cut.key}`, [a0, a1], [d0, d1], [b.z0, cut.z0]));
+  if (cut.z1 < b.z1) parts.push(part(`lintel.${cut.key}`, [a0, a1], [d0, d1], [cut.z1, b.z1]));
+  if (d1 < in1) parts.push(part(`beside.${cut.key}.1`, [a0, a1], [d1, in1], whole));
+  if (a1 < hi) parts.push(part(`${cut.key}.1`, [a1, hi], [in0, in1], whole));
   return parts;
 }
 
@@ -605,7 +615,8 @@ export function furnitureBox(f: Furniture, index: number, room: RoomKey): Box {
  * and of each such door prop standing on it, from the floor to `DOOR_HEIGHT`,
  * keyed `door.<room x of its centre>`. A window in the building's east or
  * west `side` opens the roof's box, which stands for the building's
- * footprint, along y across it, keyed `window.<side>.<room y of its centre>`.
+ * footprint, along y and only as deep as the window's own band (the side
+ * wall's depth), keyed `window.<side>.<room y of its centre>`.
  */
 function faceOpenings(room: Room, face: Furniture): Cut[] {
   if (!FACE_SHEETS.has(face.sheet.key) && !ROOF_SHEETS.has(face.sheet.key)) return [];
@@ -619,7 +630,8 @@ function faceOpenings(room: Room, face: Furniture): Cut[] {
       if (f.x + f.w > face.x + face.w || f.y + f.h > face.y + face.h) return [];
       const [a0, a1] = [metres(f.y), metres(f.y + f.h)];
       const key = `window.${f.side}.${String(centre)}`;
-      return [{ a0, a1, z0: WINDOW_SILL, z1: WINDOW_HEAD, key, along: 'y' }];
+      const depth = { b0: metres(f.x), b1: metres(f.x + f.w) };
+      return [{ a0, a1, z0: WINDOW_SILL, z1: WINDOW_HEAD, key, along: 'y', depth }];
     }
     const centre = f.x + f.w / 2;
     if (!centres.includes(centre)) return [];
