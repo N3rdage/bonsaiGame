@@ -74,7 +74,7 @@ describe('roomDetails', () => {
     const first = hedges[0];
     expect(first && extent(first)).toMatchObject({
       x0: 4 + 0.04,
-      x1: 9.5 - 0.04,
+      x1: 11.5 - 0.04,
       y0: 3.5 + 0.04,
       y1: 4 - 0.04,
       z1: 0.25,
@@ -239,9 +239,9 @@ describe('roomDetails', () => {
     expect(detailsOf('garden').filter((d) => d.name === 'gate')).toHaveLength(1);
   });
 
-  it("sets the front garden's four windows and the kitchen's in their face, from sill to head", () => {
+  it("sets the front garden's three windows and the kitchen's in their face, from sill to head", () => {
     for (const [key, count] of [
-      ['frontGarden', 4],
+      ['frontGarden', 3],
       ['garden', 1],
     ] as const) {
       const room = ROOMS[key];

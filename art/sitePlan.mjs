@@ -337,7 +337,7 @@ function drawScaleBar(c, x, y, pxPerMetre) {
 const PX_PER_METRE = 40;
 
 /** The front path's centre, under the front door, in metres east. */
-const PATH = 7;
+const PATH = 9;
 
 /**
  * Plan B3: the house row (lounge, hallway, kitchen open to the lounge, study),
@@ -349,33 +349,33 @@ const PLAN = {
   file: 'plan-b3-hallway-kitchen.png',
   title: 'PLAN B3  HALLWAY AND KITCHEN',
   origin: [-3.5, -7],
-  extent: [18, 23],
+  extent: [20, 23],
   areas: [
-    { kind: 'road', rect: [-3.5, -7, 14.5, -4] },
+    { kind: 'road', rect: [-3.5, -7, 16.5, -4] },
     {
       kind: 'garden',
-      rect: [-3.5, -4, 14.5, 0],
+      rect: [-3.5, -4, 16.5, 0],
       label: [3.5, -2],
-      lines: ['FRONT GARDEN', '18.0 X 4.0'],
+      lines: ['FRONT GARDEN', '20.0 X 4.0'],
     },
     { kind: 'paving', rect: [-3.5, -4, 0, 0] },
     { kind: 'paving', rect: [PATH - 0.4, -4, PATH + 0.4, 0] },
   ],
-  road: { rect: [-3.5, -7, 14.5, -4], centre: -5.5, kerb: -4, label: [11, -5.5] },
+  road: { rect: [-3.5, -7, 16.5, -4], centre: -5.5, kerb: -4, label: [13, -5.5] },
   shadows: [
-    [0, 0, 13, 4.5],
+    [0, 0, 15, 4.5],
     [0, 4.5, 5, 8],
     [-3.5, 0, 0, 8],
-    [8, 9.5, 13, 13],
+    [10, 9.5, 15, 13],
   ],
   garden: {
     rects: [
-      [13, 0, 14.5, 4.5],
-      [5, 4.5, 14.5, 8],
-      [0, 8, 14.5, 16],
+      [15, 0, 16.5, 4.5],
+      [5, 4.5, 16.5, 8],
+      [0, 8, 16.5, 16],
     ],
     label: [4.5, 11.5],
-    lines: ['BACK GARDEN', '14.5 X 8.0', '+ NOTCH', '+ PASSAGE'],
+    lines: ['BACK GARDEN', '16.5 X 8.0', '+ NOTCH', '+ PASSAGE'],
   },
   fences: [
     [
@@ -384,11 +384,11 @@ const PLAN = {
     ],
     [
       [PATH + 0.4, -4],
-      [14.5, -4],
+      [16.5, -4],
     ],
     [
-      [14.5, -4],
-      [14.5, 16],
+      [16.5, -4],
+      [16.5, 16],
     ],
     [
       [-3.5, -4],
@@ -400,11 +400,11 @@ const PLAN = {
     ],
     [
       [0, 16],
-      [14.5, 16],
+      [16.5, 16],
     ],
     [
-      [13, 0],
-      [14.5, 0],
+      [15, 0],
+      [16.5, 0],
     ],
   ],
   plantsLabel: [3.5, 14.6],
@@ -416,46 +416,46 @@ const PLAN = {
   rollers: [{ at: [-1.75, 0], width: 2.4 }],
   rooms: [
     {
-      lines: ['LOUNGE', '5.5 X 4.5'],
+      lines: ['LOUNGE', '10.5 X 4.5'],
       kind: 'house',
-      rect: [0, 0, 5.5, 4.5],
-      label: [2.75, 2.25],
+      rect: [0, 0, 7.5, 4.5],
+      label: [3.75, 2.25],
     },
     {
       lines: ['HALL', '3 X 2'],
       kind: 'house',
-      rect: [5.5, 0, 8.5, 2],
-      label: [7, 1.4],
+      rect: [7.5, 0, 10.5, 2],
+      label: [9, 1.4],
       scale: 2,
     },
     {
       lines: ['KITCHEN', '3.0 X 2.5'],
       kind: 'kitchen',
-      rect: [5.5, 2, 8.5, 4.5],
-      label: [7, 3.2],
+      rect: [7.5, 2, 10.5, 4.5],
+      label: [9, 3.2],
       scale: 2,
     },
     {
       lines: ['STUDY', '4.5 X 4.5'],
       kind: 'house',
-      rect: [8.5, 0, 13, 4.5],
-      label: [10.75, 2.25],
+      rect: [10.5, 0, 15, 4.5],
+      label: [12.75, 2.25],
     },
     { lines: ['SHED', '5.0 X 3.5'], kind: 'shed', rect: [0, 4.5, 5, 8], label: [2.5, 6.25] },
     { lines: ['GARAGE', '3.5 X 8.0'], kind: 'garage', rect: [-3.5, 0, 0, 8], scale: 2 },
-    { lines: ['GREENHOUSE', '5.0 X 3.5'], kind: 'greenhouse', rect: [8, 9.5, 13, 13] },
+    { lines: ['GREENHOUSE', '5.0 X 3.5'], kind: 'greenhouse', rect: [10, 9.5, 15, 13] },
   ],
-  opens: [{ x: 5.5, y: [2, 4.5], fills: ['house', 'kitchen'] }],
-  windows: [{ at: [7, 4.5], width: 1.2 }],
+  opens: [{ x: 7.5, y: [2, 4.5], fills: ['house', 'kitchen'] }],
+  windows: [{ at: [9, 4.5], width: 1.2 }],
   doors: [
     { at: [2.5, 4.5], wall: 'S', rows: [3, 1] },
     { at: [2.5, 8], wall: 'S', rows: [2, 13] },
-    { at: [5.5, 1], wall: 'E', rows: [4, 5] },
-    { at: [7, 0], wall: 'S', rows: [10, 6] },
-    { at: [8.5, 1], wall: 'E', rows: [7, 8] },
-    { at: [10.75, 4.5], wall: 'S', rows: [9, 14], glazed: true },
-    { at: [13.5, 0], wall: 'S', rows: [11, 12], gate: true },
-    { at: [10.5, 13], wall: 'S', rows: [16, 15] },
+    { at: [7.5, 1], wall: 'E', rows: [4, 5] },
+    { at: [9, 0], wall: 'S', rows: [10, 6] },
+    { at: [10.5, 1], wall: 'E', rows: [7, 8] },
+    { at: [12.75, 4.5], wall: 'S', rows: [9, 14], glazed: true },
+    { at: [15.5, 0], wall: 'S', rows: [11, 12], gate: true },
+    { at: [12.5, 13], wall: 'S', rows: [16, 15] },
   ],
 };
 

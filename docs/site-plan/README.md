@@ -27,10 +27,10 @@ The house is a row of lounge, hallway and study (0 .. 15 x 0 .. 4.5): the hallwa
 | Shed | 0 .. 5 | 4.5 .. 8 | 5.0 x 3.5 |
 | Bedroom (the garage's converted front half) | −3.5 .. 0 | 0 .. 4.5 | 3.5 x 4.5 |
 | Garage (closed, no room) | −3.5 .. 0 | 4.5 .. 8 | 3.5 x 3.5 |
-| Front garden | −3.5 .. 14.5 | −4 .. 0 | 18.0 x 4.0: drive (x −3.5 .. 0), 0.8 m path at x 7 (paving 6.6 .. 7.4), lawn |
+| Front garden | −3.5 .. 16.5 | −4 .. 0 | 20.0 x 4.0: drive (x −3.5 .. 0), 0.8 m path at x 9 (paving 8.6 .. 9.4), lawn |
 | Back garden | 15 .. 16.5, 5 .. 16.5 and 0 .. 16.5 | 0 .. 4.5, 4.5 .. 8 and 8 .. 16 | 1.5 x 4.5 passage, 11.5 x 3.5 notch and 16.5 x 8.0 lawn |
 | Greenhouse | 10 .. 15 | 9.5 .. 13 | 5.0 x 3.5 (freestanding in the lawn) |
-| Road (drawn, not walked) | −3.5 .. 14.5 | −7 .. −4 | 18.0 x 3.0 |
+| Road (drawn, not walked) | −3.5 .. 16.5 | −7 .. −4 | 20.0 x 3.0 |
 
 **The kitchen is part of the lounge, not a room of its own.** The lounge-kitchen is one walkable room keyed `lounge`, an L whose footprint is the rectangle 0 .. 10.5 x 0 .. 4.5 with the hallway's rectangle (7.5 .. 10.5 x 0 .. 2) solid, the same trick the back garden uses for the house and shed footprints. The lounge's door to the hallway (row 4) is then a door in that solid rect's west face, which `landing()` measures from. A separate kitchen room with an open edge to the lounge would need a doorless room transition the room model does not have, and walking from the sofa to the kettle would cut the screen; one room keeps the walk continuous and adds no room key. The room's interior is drawn 21 x 9 tiles, the same size as this footprint.
 
@@ -60,7 +60,7 @@ Sizes at 1 tile = 50 cm: the lounge-kitchen footprint is 21 x 9 tiles with a 6 x
 
 The side gate stands at x 15.5, the middle of the passage's walkable metre: the east fence's band takes the passage's last 0.5 m, so at 15.75 the landing in the passage would overlap the fence.
 
-The front garden is drawn 18 m wide, with its front door at x 7 and its side gate at x 13.5, so those two meet their partners 2 m east of where they stand until the front garden is widened (#782). That slice also redraws the plan picture above, which shows a 13 m house.
+The front garden is 20 m wide, so its front door (x 9, the middle of the hallway) and its side gate (x 15.5) stand where their partners do. The house's front face has three windows, each at the offset of its room's own window: the lounge's two at x 1.0 and 6.5 and the study's at x 12.5, and each is seen through from its room.
 
 The loop closes: in at the front door (10) to the hallway, west into the lounge (5) and south through the shed (3, then 2) to the back garden, or east into the study (7) and out of its glazed doors (9); up the passage, through the gate (12) into the front garden and back in at the front door (10). The garage's roller door (N wall, 2.4 m, centred at x −1.75, onto the drive) is drawn closed from the front garden and the road and opens onto nothing walkable: the garage's front half behind it is converted to the bedroom, reached from the lounge, and its back half stays the closed garage. West of the lounge, door 17 leads to the bedroom, a dead end with its own door back (18) and its window in its west wall. A new game starts in the shed.
 

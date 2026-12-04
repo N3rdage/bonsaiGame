@@ -1,11 +1,10 @@
 /**
  * Windows and glazed doors that look into another room's real 3D set. Each
- * room is built in its own frame and at its own scale (the lounge interior is
- * drawn wider than the house's footprint in the garden), so there is no shared
- * frame: a link pairs one opening of a room with the matching window or door
- * on a neighbour's building face, and the neighbour is moved so that opening
- * sits exactly behind the room's. Pure; the renderer places and clips the
- * neighbour's set.
+ * room is built in its own frame: a link pairs one opening of a room with the
+ * matching window or door on a neighbour's building face (the face's window
+ * frames are the site plan's, at the room's own offsets), and the neighbour is
+ * moved so that opening sits exactly behind the room's. Pure; the renderer
+ * places and clips the neighbour's set.
  */
 
 import {

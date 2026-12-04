@@ -2,17 +2,18 @@
  * The front garden, as pure data, in plan B3's shape (docs/site-plan/README.md):
  * new content (the prototype had no front garden). 1 m is 32 logical px, and
  * the room's x 0 is the site plan's x −3.5 m, so room x = (metres + 3.5) * 32.
- * The walkable ground, `bounds`, is the plan's front garden, x −3.5..14.5 m
+ * The walkable ground, `bounds`, is the plan's front garden, x −3.5..16.5 m
  * and y −4..0 m: the drive paved at its west end, the path paved from the
- * kerb to the front door at x 7 m, and lawn between. A ring of solid bands
+ * kerb to the front door at x 9 m, and lawn between. A ring of solid bands
  * keeps the player in it: the low front fence along the kerb (drawn with gaps
  * at the drive and the path, which stay solid: the road is never walked), and
  * along the south edge the garage's front face with its roller door (closed,
  * no prop: it leads nowhere yet), the house's front face with the front door
- * and four windows, and the passage's fence with the side gate. The faces are
- * 2.4 m (48 px) tall, standing on the south band's bottom edge, so they rise
- * over the lawn's southern 32 px, which the player still walks, drawn in front
- * of them.
+ * and three windows (the lounge's two and the study's one, each where its
+ * room's window is), and the passage's fence with the side gate. The faces
+ * are 2.4 m (48 px) tall, standing on the south band's bottom edge, so they
+ * rise over the lawn's southern 32 px, which the player still walks, drawn in
+ * front of them.
  *
  * The lawn's dressing, none of it solid (`DRESSING`): a planter with a shrub
  * by the front door, east of its clearance, and another under the study's
@@ -21,14 +22,16 @@
  * stands on the ground, never hung on a face, clear of the doors and their
  * landings, the path, the walks between them, the drive and the bicycle.
  *
- * The canvas is taller than `bounds`: the road, x −3.5..14.5 m and y
+ * The canvas is taller than `bounds`: the road, x −3.5..16.5 m and y
  * −7..−4 m, fills the 96 px above the fence, and the roofs of the garage and
  * the house the strip below the faces. Both are furniture outside `bounds`,
  * drawn and never walked.
  */
 
 import { SHEETS } from './assets';
+import { LOUNGE_ROOM } from './loungeRoom';
 import { BACK_WALL_FACE, FENCE_HEIGHT, WALL_CAP } from './roomArt';
+import { SITE_PLAN } from './sitePlan';
 import {
   SHED_ROOM,
   WALL_BAND,
@@ -39,6 +42,7 @@ import {
   type Rect,
   type Room,
 } from './shedRoom';
+import { STUDY_ROOM } from './studyRoom';
 
 /** Logical px per metre of the site plan: two 16 px tiles. */
 const METRE = 32;
@@ -47,10 +51,10 @@ const METRE = 32;
 const siteX = (m: number): number => (m + 3.5) * METRE;
 
 /** The road, 3 m deep, across the top of the canvas above the fence. */
-export const ROAD: Rect = { x: 0, y: 0, w: 18 * METRE, h: 3 * METRE };
+export const ROAD: Rect = { x: 0, y: 0, w: 20 * METRE, h: 3 * METRE };
 
-/** Plan B3's front garden, 18 x 4 m, below the road. */
-export const FRONT_GARDEN_BOUNDS: Rect = { x: 0, y: ROAD.h, w: 18 * METRE, h: 4 * METRE };
+/** Plan B3's front garden, 20 x 4 m, below the road. */
+export const FRONT_GARDEN_BOUNDS: Rect = { x: 0, y: ROAD.h, w: 20 * METRE, h: 4 * METRE };
 
 /** The faces' band along the south edge, and the row the doors in it are centred on. */
 const FACE_Y = FRONT_GARDEN_BOUNDS.y + FRONT_GARDEN_BOUNDS.h - WALL_BAND;
@@ -69,28 +73,28 @@ export const DRIVE: Rect = {
 };
 
 /**
- * The path, centred on the front door at x 7 m from the kerb to the house:
- * plan B3's paving is 6.6..7.4 m (room x 323.2..348.8), drawn as two whole
- * paving tiles on the tile grid, x 320..352 (6.5..7.5 m).
+ * The path, centred on the front door at x 9 m from the kerb to the house:
+ * plan B3's paving is 8.6..9.4 m (room x 387.2..412.8), drawn as two whole
+ * paving tiles on the tile grid, x 384..416 (8.5..9.5 m).
  */
 export const PATH: Rect = {
-  x: siteX(7) - WALL_BAND,
+  x: siteX(9) - WALL_BAND,
   y: FRONT_GARDEN_BOUNDS.y,
   w: 2 * WALL_BAND,
   h: FACE_Y - FRONT_GARDEN_BOUNDS.y,
 };
 
 /**
- * The garage's front face, x −3.5..0 m, the house's, x 0..13 m, and the
- * passage's fence, x 13..14.5 m: their footprints in the south band. The
+ * The garage's front face, x −3.5..0 m, the house's, x 0..15 m, and the
+ * passage's fence, x 15..16.5 m: their footprints in the south band. The
  * faces are drawn 2.4 m tall standing on the band's bottom edge (`face`).
  */
 export const GARAGE_FACE: Rect = { x: 0, y: FACE_Y, w: siteX(0), h: WALL_BAND };
-export const HOUSE_FACE: Rect = { x: siteX(0), y: FACE_Y, w: 13 * METRE, h: WALL_BAND };
+export const HOUSE_FACE: Rect = { x: siteX(0), y: FACE_Y, w: 15 * METRE, h: WALL_BAND };
 export const PASSAGE_FENCE: Rect = {
-  x: siteX(13),
+  x: siteX(15),
   y: FACE_Y,
-  w: FRONT_GARDEN_BOUNDS.w - siteX(13),
+  w: FRONT_GARDEN_BOUNDS.w - siteX(15),
   h: WALL_BAND,
 };
 
@@ -109,6 +113,32 @@ export const ROLLER_DOOR: Rect = {
   w: SHEETS.rollerDoor.frameWidth / 4,
   h: SHEETS.rollerDoor.frameHeight / 4,
 };
+
+/**
+ * The room x of the centre of window `index` of `room` on the house's front
+ * face: at the same distance from the house's west wall as in its room. A
+ * room's floor starts one wall band in from its bounds and is 32 px a metre,
+ * and `planX` is the plan x of that floor's west edge.
+ */
+export function faceWindowCentre(room: Room, index: number, planX: number): number {
+  const window = room.windows[index];
+  if (window === undefined) throw new Error(`${room.key} has no window ${String(index)}`);
+  return siteX(planX + (window.x + window.w / 2 - (room.bounds.x + WALL_BAND)) / METRE);
+}
+
+/** The house face's windows: the room and window index each is the view of, and its centre on the face. */
+export const FACE_WINDOWS: readonly { room: 'lounge' | 'study'; index: number; cx: number }[] = [
+  ...LOUNGE_ROOM.windows.map((_, index) => ({
+    room: 'lounge' as const,
+    index,
+    cx: faceWindowCentre(LOUNGE_ROOM, index, SITE_PLAN.loungeKitchen.footprint.x),
+  })),
+  ...STUDY_ROOM.windows.map((_, index) => ({
+    room: 'study' as const,
+    index,
+    cx: faceWindowCentre(STUDY_ROOM, index, SITE_PLAN.study.x),
+  })),
+];
 
 /** A run of `sheet` tiled over `r`, not solid: the ring's bands are the room's collision. */
 const run = (sheet: Furniture['sheet'], r: Rect): Furniture => ({ sheet, ...r, solid: false });
@@ -145,16 +175,13 @@ export const FRONT_GARDEN_FURNITURE: readonly Furniture[] = [
   flat(SHEETS.road, ROAD),
   flat(SHEETS.drive, DRIVE),
   flat(SHEETS.path, PATH),
-  flat(SHEETS.bed, { x: 128, y: BED_Y, w: 176, h: WALL_BAND }),
-  flat(SHEETS.bed, { x: 368, y: BED_Y, w: 176, h: WALL_BAND }),
+  flat(SHEETS.bed, { x: 128, y: BED_Y, w: 240, h: WALL_BAND }),
+  flat(SHEETS.bed, { x: 432, y: BED_Y, w: 176, h: WALL_BAND }),
   face(SHEETS.houseFace, GARAGE_FACE),
   run(SHEETS.rollerDoor, ROLLER_DOOR),
   face(SHEETS.houseFace, HOUSE_FACE),
-  // The lounge's two windows (x 0..5.5 m) and the study's two (x 8.5..13 m) either side of the hallway's front door.
-  houseWindow(168),
-  houseWindow(232),
-  houseWindow(424),
-  houseWindow(488),
+  // The lounge's two windows and the study's one, each where its room's own window is.
+  ...FACE_WINDOWS.map((w) => houseWindow(w.cx)),
   { ...run(SHEETS.fence, PASSAGE_FENCE), stands: { height: FENCE_HEIGHT } },
   {
     ...run(SHEETS.houseRoof, { x: 0, y: ROOF_Y, w: PASSAGE_FENCE.x, h: HEIGHT - ROOF_Y }),
@@ -171,16 +198,16 @@ export const FRONT_GARDEN_FURNITURE: readonly Furniture[] = [
 ];
 
 /** A 0.5 m planter with a flowering shrub on the house's face, east of the front door's clearance. */
-export const DOOR_PLANTER: Furniture = dressing(SHEETS.frontPlanter, 364, 194, 16, 14, 16);
+export const DOOR_PLANTER: Furniture = dressing(SHEETS.frontPlanter, 428, 194, 16, 14, 16);
 
-/** The same planter under the study's west window. */
-export const WINDOW_PLANTER: Furniture = dressing(SHEETS.frontPlanter, 416, 194, 16, 14, 16);
+/** The same planter under the study's window. */
+export const WINDOW_PLANTER: Furniture = dressing(SHEETS.frontPlanter, 504, 194, 16, 14, 16);
 
 /** A wheelie bin on the house's face, west of the passage gate's clearance. */
-export const WHEELIE_BIN: Furniture = dressing(SHEETS.wheelieBin, 496, 192, 14, 16, 20);
+export const WHEELIE_BIN: Furniture = dressing(SHEETS.wheelieBin, 560, 192, 14, 16, 20);
 
 /** A letterbox on its post in the bed by the front fence, east of the path. */
-export const LETTERBOX: Furniture = dressing(SHEETS.letterbox, 360, 114, 10, 8, 24);
+export const LETTERBOX: Furniture = dressing(SHEETS.letterbox, 424, 114, 10, 8, 24);
 
 /** The lawn's dressing, drawn with the faces and the player. */
 export const DRESSING: readonly Furniture[] = [
@@ -206,35 +233,34 @@ export const FRONT_GARDEN_ROOM: Room = {
   windows: [],
   edgeMargin: SHED_ROOM.edgeMargin,
   // The front garden is only entered through a door, which sets the spot; this is the front door's landing.
-  playerStart: { x: 336, y: 190 },
+  playerStart: { x: siteX(9), y: 190 },
   walls: ringWalls(FRONT_GARDEN_BOUNDS),
   furniture: [...FRONT_GARDEN_FURNITURE, ...DRESSING],
   props: [
-    // The bicycle leaning on the lawn west of the path, its 54 x 8 footprint centred on (284, 196):
-    // 9 px from the path's paving, between the lounge window and the front door, clear of the front
+    // The bicycle leaning on the lawn west of the path, its 54 x 8 footprint centred on (348, 196):
+    // 9 px from the path's paving, between the lounge windows and the front door, clear of the front
     // door's landing and in the lawn's southern strip, so the drive, the path and the gate stay clear.
     // It opens the shop.
     {
       key: SHOP_VEHICLE_KEY,
       label: 'Bicycle',
       prompt: 'Go to the shop',
-      x: 284,
+      x: 348,
       y: 196,
       w: 54,
       h: 8,
     },
-    // B3 row 10: the front door in the house's front face at x 7 m, to the hallway's front door;
-    // its solid panelled leaf front-on, standing on the face's foot.
+    // B3 row 10: the front door in the house's front face at x 9 m, centred on the hallway, to the
+    // hallway's front door; its solid panelled leaf front-on, standing on the face's foot.
     {
-      ...southDoor('door_house', 'Door', 'To Hallway', siteX(7)),
+      ...southDoor('door_house', 'Door', 'To Hallway', siteX(9)),
       target: { room: 'hallway', door: 'door_front' },
       sheet: SHEETS.frontDoor,
     },
-    // B3 row 11: the side gate in the passage's fence, to the back garden's gate. At x 13.5 m,
-    // clear of the east fence's band. The back garden's side of it is at 15.5 m now that the house
-    // is 15 m wide; the two meet when the front garden grows to match (#782).
+    // B3 row 11: the side gate in the passage's fence, to the back garden's gate. At x 15.5 m,
+    // clear of the east fence's band, where the back garden's gate is.
     {
-      ...southDoor('gate', 'Gate', 'To Back Garden', siteX(13.5)),
+      ...southDoor('gate', 'Gate', 'To Back Garden', siteX(15.5)),
       target: { room: 'garden', door: 'gate' },
       sheet: SHEETS.gate,
     },

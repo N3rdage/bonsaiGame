@@ -86,10 +86,10 @@ describe('roomPlan3d walls', () => {
   const cases: [RoomKey, string, Partial<Box> & { side: string }][] = [
     // (384, 48, 16, 176)
     ['shed', 'wall.3', { x0: 12, x1: 12.5, y0: 1.5, y1: 7, z1: WALL_HEIGHT, side: 'E' }],
-    // (448, 0, 16, 512)
+    // (512, 0, 16, 512)
     ['garden', 'wall.3', { x0: 16, x1: 16.5, y0: 0, y1: 16, z1: FENCE_HEIGHT_M, side: 'E' }],
-    // (560, 96, 16, 128)
-    ['frontGarden', 'wall.3', { x0: 17.5, x1: 18, y0: 3, y1: 7, z1: FENCE_HEIGHT_M, side: 'E' }],
+    // (624, 96, 16, 128)
+    ['frontGarden', 'wall.3', { x0: 19.5, x1: 20, y0: 3, y1: 7, z1: FENCE_HEIGHT_M, side: 'E' }],
     // (432, 48, 16, 176)
     ['lounge', 'wall.3', { x0: 13.5, x1: 14, y0: 1.5, y1: 7, z1: WALL_HEIGHT, side: 'E' }],
     // (176, 208, 128, 16)
@@ -230,18 +230,18 @@ describe('roomPlan3d openings', () => {
   it("opens the front garden's low south wall for the front door and the gate", () => {
     const plan = roomPlan3d(ROOMS.frontGarden);
     expect(plan.openings.find((o) => o.name === 'door_house')).toMatchObject({
-      x0: 10,
-      x1: 11,
+      x0: 12,
+      x1: 13,
       y0: 6.5,
       y1: 7,
       z0: 0,
       z1: DOOR_HEIGHT,
     });
-    expect(plan.openings.find((o) => o.name === 'gate')).toMatchObject({ x0: 16.5, x1: 17.5 });
+    expect(plan.openings.find((o) => o.name === 'gate')).toMatchObject({ x0: 18.5, x1: 19.5 });
     // The wall there is the 0.5 m fence, under the door's head: the pieces leave it clear, no lintel.
     expect(plan.walls.some((w) => w.name.includes('lintel'))).toBe(false);
     const south = plan.walls.filter((w) => w.name.startsWith('wall.1'));
-    expect(south.some((w) => w.x0 < 10.5 && w.x1 > 10.5)).toBe(false);
+    expect(south.some((w) => w.x0 < 12.5 && w.x1 > 12.5)).toBe(false);
   });
 
   it('cuts a window in the top wall from its sill to its head', () => {
@@ -339,7 +339,7 @@ describe('roomPlan3d furniture', () => {
     const plan = roomPlan3d(ROOMS.frontGarden);
     expect(plan.floor.find((f) => f.wash === 'asphalt')).toMatchObject({
       x0: 0,
-      x1: 18,
+      x1: 20,
       y0: 0,
       y1: 3,
       z1: 0,
@@ -398,7 +398,7 @@ describe('roomPlan3d shed furniture props', () => {
     expect(box?.z1 ?? 0).toBeCloseTo(heightMetres(22) * 0.7, 9);
     expect((box?.x1 ?? 0) - (box?.x0 ?? 0)).toBeCloseTo(metres(54) * 0.7, 9);
     expect((box?.y1 ?? 0) - (box?.y0 ?? 0)).toBeCloseTo(metres(8) * 0.7, 9);
-    expect(((box?.x0 ?? 0) + (box?.x1 ?? 0)) / 2).toBeCloseTo(metres(284), 9);
+    expect(((box?.x0 ?? 0) + (box?.x1 ?? 0)) / 2).toBeCloseTo(metres(348), 9);
     expect(((box?.y0 ?? 0) + (box?.y1 ?? 0)) / 2).toBeCloseTo(metres(196), 9);
     // Its top, the handlebars, is about the player's waist, 0.72 m of their 1.21 m.
     expect(box?.z1 ?? 0).toBeLessThan(0.75);
