@@ -87,7 +87,7 @@ describe('roomPlan3d walls', () => {
     // (384, 48, 16, 176)
     ['shed', 'wall.3', { x0: 12, x1: 12.5, y0: 1.5, y1: 7, z1: WALL_HEIGHT, side: 'E' }],
     // (448, 0, 16, 512)
-    ['garden', 'wall.3', { x0: 14, x1: 14.5, y0: 0, y1: 16, z1: FENCE_HEIGHT_M, side: 'E' }],
+    ['garden', 'wall.3', { x0: 16, x1: 16.5, y0: 0, y1: 16, z1: FENCE_HEIGHT_M, side: 'E' }],
     // (560, 96, 16, 128)
     ['frontGarden', 'wall.3', { x0: 17.5, x1: 18, y0: 3, y1: 7, z1: FENCE_HEIGHT_M, side: 'E' }],
     // (432, 48, 16, 176)

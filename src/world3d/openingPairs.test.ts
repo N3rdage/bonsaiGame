@@ -31,7 +31,7 @@ const paired = new Set(
 
 /** Today's openings with no other side, and why. An entry fails the test once its opening is paired or gone. */
 const ORPHANS: Record<string, string> = {
-  'garden:spr_house_window@224':
+  'garden:spr_house_window@288':
     "the kitchen window in the house's back face has no window inside the lounge; #774",
   'shed:window.0': "the shed's north window has nothing on the lounge's side; #773",
   'frontGarden:spr_house_window@488':

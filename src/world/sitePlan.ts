@@ -22,21 +22,21 @@ const rect = (x0: number, y0: number, x1: number, y1: number): PlanRect => ({
 
 export const SITE_PLAN = {
   /** The lounge and kitchen, one walkable room: an L whose footprint is `footprint`, with `solid` (the hallway's rect) cut out. */
-  loungeKitchen: { footprint: rect(0, 0, 8.5, 4.5), solid: rect(5.5, 0, 8.5, 2) },
-  hallway: rect(5.5, 0, 8.5, 2),
-  kitchen: rect(5.5, 2, 8.5, 4.5),
-  study: rect(8.5, 0, 13, 4.5),
+  loungeKitchen: { footprint: rect(0, 0, 10.5, 4.5), solid: rect(7.5, 0, 10.5, 2) },
+  hallway: rect(7.5, 0, 10.5, 2),
+  kitchen: rect(7.5, 2, 10.5, 4.5),
+  study: rect(10.5, 0, 15, 4.5),
   bedroom: rect(-3.5, 0, 0, 4.5),
   /** Closed: a building with no room. */
   garage: rect(-3.5, 4.5, 0, 8),
   shed: rect(0, 4.5, 5, 8),
   /** Freestanding in the back garden's lawn. */
-  greenhouse: rect(8, 9.5, 13, 13),
+  greenhouse: rect(10, 9.5, 15, 13),
   frontGarden: rect(-3.5, -4, 14.5, 0),
   backGarden: {
-    bounds: rect(0, 0, 14.5, 16),
-    passage: rect(13, 0, 14.5, 4.5),
-    notch: rect(5, 4.5, 14.5, 8),
-    lawn: rect(0, 8, 14.5, 16),
+    bounds: rect(0, 0, 16.5, 16),
+    passage: rect(15, 0, 16.5, 4.5),
+    notch: rect(5, 4.5, 16.5, 8),
+    lawn: rect(0, 8, 16.5, 16),
   },
 } as const;

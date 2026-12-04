@@ -231,8 +231,8 @@ export const FRONT_GARDEN_ROOM: Room = {
       sheet: SHEETS.frontDoor,
     },
     // B3 row 11: the side gate in the passage's fence, to the back garden's gate. At x 13.5 m,
-    // in line with the back garden's side of it (gardenRoom.ts), so the player lands clear of the
-    // east fence's band.
+    // clear of the east fence's band. The back garden's side of it is at 15.5 m now that the house
+    // is 15 m wide; the two meet when the front garden grows to match (#782).
     {
       ...southDoor('gate', 'Gate', 'To Back Garden', siteX(13.5)),
       target: { room: 'garden', door: 'gate' },

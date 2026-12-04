@@ -44,9 +44,9 @@ describe('floor', () => {
     const garden = floorTiles(GARDEN_ROOM);
     expect(garden.sheet).toBe(SHEETS.floorGarden);
     expect(SHEETS.floorGarden).toMatchObject({ frameWidth: 64, frameHeight: 64, frames: 3 });
-    expect(garden.area).toEqual({ x: 0, y: 0, w: 464, h: 512 });
+    expect(garden.area).toEqual({ x: 0, y: 0, w: 528, h: 512 });
     expect(garden.frames).toHaveLength(32);
-    expect(garden.frames[0]).toHaveLength(29);
+    expect(garden.frames[0]).toHaveLength(33);
     expect(garden.frames[0]?.slice(0, 4)).toEqual([0, 1, 2, 0]);
   });
 
@@ -128,25 +128,25 @@ describe('walls', () => {
 
   it('fences the garden tile by tile, rows spr_fence and columns spr_fence_v, its corners spr_fence_corner', () => {
     const runs = wallRuns(GARDEN_ROOM);
-    // 27 tiles in each row (x 16..448), 30 in each column (y 16..496), the four corners.
-    const ring = runs.slice(0, 2 * 27 + 2 * 30 + 4);
+    // 31 tiles in each row (x 16..512), 30 in each column (y 16..496), the four corners.
+    const ring = runs.slice(0, 2 * 31 + 2 * 30 + 4);
     const of = (sheet: Sheet) => ring.filter((r) => r.sheet === sheet);
     expect(ring.every((r) => r.w === 16 && r.h === 16)).toBe(true);
-    expect([of(SHEETS.fence).length, ...extent(of(SHEETS.fence))]).toEqual([54, 16, 0, 448, 512]);
-    expect([of(SHEETS.fenceV).length, ...extent(of(SHEETS.fenceV))]).toEqual([60, 0, 16, 464, 496]);
+    expect([of(SHEETS.fence).length, ...extent(of(SHEETS.fence))]).toEqual([62, 16, 0, 512, 512]);
+    expect([of(SHEETS.fenceV).length, ...extent(of(SHEETS.fenceV))]).toEqual([60, 0, 16, 528, 496]);
     // The corners last in the ring, frames NW, NE, SW, SE, each on its corner tile.
     expect(ring.slice(-4).map((r) => [r.sheet.key, r.frame, r.x, r.y])).toEqual([
       ['spr_fence_corner', 0, 0, 0],
-      ['spr_fence_corner', 1, 448, 0],
+      ['spr_fence_corner', 1, 512, 0],
       ['spr_fence_corner', 2, 0, 496],
-      ['spr_fence_corner', 3, 448, 496],
+      ['spr_fence_corner', 3, 512, 496],
     ]);
     expect(SHEETS.fenceCorner).toMatchObject({ frameWidth: 64, frameHeight: 64, frames: 4 });
     expect(ROOM_STYLES.garden.corner).toBe(SHEETS.fenceCorner);
     // The variants scatter: neighbours along a row and down a column differ.
     for (const list of [
       of(SHEETS.fence).filter((r) => r.y === 0),
-      of(SHEETS.fenceV).filter((r) => r.x === 448),
+      of(SHEETS.fenceV).filter((r) => r.x === 512),
     ]) {
       for (let i = 1; i < list.length; i += 1) expect(list[i]?.frame).not.toBe(list[i - 1]?.frame);
     }
@@ -160,23 +160,23 @@ describe('walls', () => {
       runs.filter((r) => r.sheet === sheet && (x === undefined || r.x === x));
     const summary = (sheet: Sheet, x?: number) => [at(sheet, x).length, ...extent(at(sheet, x))];
     // The house: its tiled roof over the whole footprint, its east wall's cap down the passage's
-    // side, its back face along the notch (x 160..408, y 96..144) with the kitchen window in it;
-    // the face's whole 16 px tiles run to 416, and the cap covers the last one's 8 px overhang.
-    expect(summary(SHEETS.houseRoof)).toEqual([26 * 9, 0, 0, 416, 144]);
-    expect(summary(SHEETS.houseCapV)).toEqual([9, 408, 0, 416, 144]);
-    expect(summary(SHEETS.houseFace)).toEqual([16, 160, 96, 416, 144]);
-    expect(summary(SHEETS.houseWindow)).toEqual([1, 204, 100, 244, 124]);
-    expect(KITCHEN_WINDOW).toEqual({ x: 204, y: 100, w: 40, h: 24 });
+    // side, its back face along the notch (x 160..472, y 96..144) with the kitchen window in it;
+    // the face's whole 16 px tiles run to 480, and the cap covers the last one's 8 px overhang.
+    expect(summary(SHEETS.houseRoof)).toEqual([30 * 9, 0, 0, 480, 144]);
+    expect(summary(SHEETS.houseCapV)).toEqual([9, 472, 0, 480, 144]);
+    expect(summary(SHEETS.houseFace)).toEqual([20, 160, 96, 480, 144]);
+    expect(summary(SHEETS.houseWindow)).toEqual([1, 268, 100, 308, 124]);
+    expect(KITCHEN_WINDOW).toEqual({ x: 268, y: 100, w: 40, h: 24 });
     // The shed: its iron roof, its weatherboarded face along the lawn (y 208..256).
     expect(summary(SHEETS.shedRoof)).toEqual([10 * 7, 0, 144, 160, 256]);
     expect(summary(SHEETS.shedFace)).toEqual([10, 0, 208, 160, 256]);
     // The greenhouse: its glass roof, its frame rails on the north (y 304..312), west and east
     // edges (down to its face's top, y 368), its glass face in the lawn (y 368..416).
-    expect(summary(SHEETS.greenhouseRoof)).toEqual([10 * 7, 256, 304, 416, 416]);
-    expect(summary(SHEETS.greenhouseCap)).toEqual([10, 256, 304, 416, 312]);
-    expect(summary(SHEETS.greenhouseCapV, 256)).toEqual([4, 256, 304, 264, 368]);
-    expect(summary(SHEETS.greenhouseCapV, 408)).toEqual([4, 408, 304, 416, 368]);
-    expect(summary(SHEETS.greenhouseFace)).toEqual([10, 256, 368, 416, 416]);
+    expect(summary(SHEETS.greenhouseRoof)).toEqual([10 * 7, 320, 304, 480, 416]);
+    expect(summary(SHEETS.greenhouseCap)).toEqual([10, 320, 304, 480, 312]);
+    expect(summary(SHEETS.greenhouseCapV, 320)).toEqual([4, 320, 304, 328, 368]);
+    expect(summary(SHEETS.greenhouseCapV, 472)).toEqual([4, 472, 304, 480, 368]);
+    expect(summary(SHEETS.greenhouseFace)).toEqual([10, 320, 368, 480, 416]);
     // Every face is the scale rule's 2.4 m and its tiles 16 wide; every cap 8 px.
     for (const sheet of [SHEETS.houseFace, SHEETS.shedFace, SHEETS.greenhouseFace]) {
       expect(at(sheet).every((r) => r.w === 16 && r.h === BACK_WALL_FACE)).toBe(true);
@@ -231,18 +231,18 @@ describe('walls', () => {
         })),
       );
     const shown = fenceTiles.filter((t) => !hidden(t.x, t.y));
-    // The north fence: the passage's top, x 416..448, then the corner post at 448; the
+    // The north fence: the passage's top, x 480..512, then the corner post at 512; the
     // north-west corner tile lies under the house's roof.
-    expect(shown.filter((t) => t.y === 0).map((t) => t.x)).toEqual([416, 432]);
+    expect(shown.filter((t) => t.y === 0).map((t) => t.x)).toEqual([480, 496]);
     expect(hidden(0, 0)).toBe(true);
-    expect(hidden(448, 0)).toBe(false);
+    expect(hidden(512, 0)).toBe(false);
     // The west fence from the shed's south face (y 256) down to the south corner.
     expect(shown.filter((t) => t.x === 0).map((t) => t.y)).toEqual(
       Array.from({ length: 15 }, (_, i) => 256 + i * 16),
     );
     // The east fence and the south fence whole.
-    expect(shown.filter((t) => t.x === 448)).toHaveLength(30);
-    expect(shown.filter((t) => t.y === 496)).toHaveLength(27);
+    expect(shown.filter((t) => t.x === 512)).toHaveLength(30);
+    expect(shown.filter((t) => t.y === 496)).toHaveLength(31);
     // Every fence tile and every building piece collides.
     for (const r of [...runs, ...buildings]) {
       expect(
@@ -497,6 +497,6 @@ describe('walls', () => {
     expect(furniture(SHED_ROOM)).toEqual([['spr_shelf', 268, 52, 24, 20]]);
     // The garden's eleven buildings' pieces and four of dressing, cut into their tiles but the one-frame kitchen window (the dressing is sorted, so no run).
     expect(GARDEN_ROOM.furniture).toHaveLength(15);
-    expect(furniture(GARDEN_ROOM)).toHaveLength(234 + 16 + 9 + 1 + 70 + 10 + 70 + 10 + 8 + 10);
+    expect(furniture(GARDEN_ROOM)).toHaveLength(270 + 20 + 9 + 1 + 70 + 10 + 70 + 10 + 8 + 10);
   });
 });

@@ -26,7 +26,7 @@ export const WINDOW_LINKS: readonly WindowLink[] = [
   { room: 'lounge', opening: 'window.0', wall: 'N', neighbour: 'frontGarden', neighbourCx: 168 },
   { room: 'lounge', opening: 'window.1', wall: 'N', neighbour: 'frontGarden', neighbourCx: 232 },
   { room: 'study', opening: 'window.0', wall: 'N', neighbour: 'frontGarden', neighbourCx: 424 },
-  { room: 'study', opening: 'door_garden', wall: 'S', neighbour: 'garden', neighbourCx: 344 },
+  { room: 'study', opening: 'door_garden', wall: 'S', neighbour: 'garden', neighbourCx: 408 },
 ];
 
 /** The room x of the centres of `room`'s face windows and doors that other rooms look through: its face is open there. */

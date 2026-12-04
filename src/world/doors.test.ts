@@ -154,8 +154,8 @@ describe('doors', () => {
     // Each face is one band deep, so the landing is 26 px below the door's centre as in a ring band.
     for (const [key, x, y, face] of [
       ['door', 80, 248, SHED],
-      ['door_study', 344, 136, HOUSE],
-      ['door_greenhouse', 336, 408, GREENHOUSE],
+      ['door_study', 408, 136, HOUSE],
+      ['door_greenhouse', 400, 408, GREENHOUSE],
     ] as const) {
       const d = wallDoor(GARDEN_ROOM, key);
       expect([d.x, d.y, d.wall], key).toEqual([x, y, 'N']);
@@ -200,7 +200,7 @@ describe('doors', () => {
     expect([gate.label, gate.prompt, gate.x, gate.y, gate.w, gate.h, gate.wall]).toEqual([
       'Gate',
       'To Front Garden',
-      432,
+      496,
       8,
       16,
       16,
@@ -224,9 +224,9 @@ describe('doors', () => {
       y: 162,
       facing: 'down',
     });
-    // Row 11, the front garden's gate (544, 216): into the passage just below its gate (432, 8), facing down.
+    // Row 11, the front garden's gate (544, 216): into the passage just below its gate (496, 8), facing down.
     expect(landing(GARDEN_ROOM, wallDoor(GARDEN_ROOM, 'gate'))).toEqual({
-      x: 432,
+      x: 496,
       y: 34,
       facing: 'down',
     });

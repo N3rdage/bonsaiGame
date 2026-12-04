@@ -7,7 +7,9 @@ import { sheetPxPerLogical } from './assets';
 import { nearestInteractable } from './interactables';
 import { HALLWAY_ROOM } from './hallwayRoom';
 import { FIREPLACE, LOUNGE_ROOM, SIDE_TABLE } from './loungeRoom';
-import { SHED_ROOM, hitsWall, insideWalls, type Room } from './shedRoom';
+import { landing, type WallDoor } from './doors';
+import { GARDEN_ROOM } from './gardenRoom';
+import { SHED_ROOM, WALL_BAND, hitsWall, insideWalls, type Room } from './shedRoom';
 import { BOOKSHELF, DESK, STUDY_ROOM } from './studyRoom';
 import {
   FLOOR_GRID,
@@ -145,6 +147,25 @@ describe('tree sprites', () => {
           true,
         );
         expect(hitsWall(room, x, y - 1), `${room.key} ${String(i)}`).toBe(false);
+      }
+    }
+  });
+
+  it('puts the back garden floor trees on open lawn: out of every building, the fence band, the doors and their landings', () => {
+    const floor = insideWalls(GARDEN_ROOM);
+    const doors = GARDEN_ROOM.props.filter((p): p is WallDoor => p.wall !== undefined);
+    const landings = doors.map((d) => landing(GARDEN_ROOM, d));
+    const spots = floorRows(GARDEN_ROOM).length * floorColumns(GARDEN_ROOM).length;
+    expect(spots).toBeGreaterThan(0);
+    for (let i = 0; i < spots; i += 1) {
+      const { x, y } = floorSpot(i, GARDEN_ROOM);
+      const where = `spot ${String(i)} (${String(x)}, ${String(y)})`;
+      const onFloor = x > floor.x && x < floor.x + floor.w && y > floor.y && y <= floor.y + floor.h;
+      expect(onFloor, where).toBe(true);
+      expect(hitsWall(GARDEN_ROOM, x, y - 1), where).toBe(false);
+      expect(nearestInteractable({ x, y }, GARDEN_ROOM.props), where).toBeUndefined();
+      for (const near of [...doors, ...landings]) {
+        expect(Math.hypot(near.x - x, near.y - y), where).toBeGreaterThan(WALL_BAND);
       }
     }
   });
