@@ -25,6 +25,7 @@ Entries should record:
 
 ## Environment
 
+- **The greenhouse glass shows a flat stand-in of the garden.** Coloured boxes and plants laid out like the garden, not the real garden set. Real-world: the glass shows the actual garden, every plant in it as it is today.
 - **No pests or diseases.** Real-world: spider mites, aphids, scale insects, root rot, powdery mildew — all common and demanding response.
 - **No weather stress.** Real-world: frost damage on tender species, leaf burn from harsh sun, wind desiccation, hail.
 - **No light / shade system.** All locations grow trees identically. Real-world: shade-preferring species suffer in full sun, sun-lovers etiolate in shade.

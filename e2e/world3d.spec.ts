@@ -21,8 +21,6 @@ import {
   playerPx,
   interact,
   skipTutorial,
-  openMenu,
-  tapControl,
   sleepOneNight,
   test,
   toTitle,
@@ -449,22 +447,15 @@ test.describe('the 3D world', () => {
       .toEqual(['window.0', 'window.1']);
   });
 
-  test('the greenhouse glass view toggles from the menu', { tag: '@walk' }, async ({ page }) => {
+  test('the greenhouse glass view is always on', { tag: '@walk' }, async ({ page }) => {
     await bootWorld(page);
     await waitForRoom(page, 'shed');
     await skipTutorial(page, true);
     await shedToGarden(page);
     await gardenToGreenhouse(page);
     await page.waitForFunction(() => window.__bonsai?.world3d?.room === 'greenhouse');
-    expect((await world3d(page)).glassView).toEqual({ on: false, meshes: 0 });
-    await openMenu(page);
-    await tapControl(page, 'menu-glass');
-    await expect.poll(async () => (await world3d(page)).glassView.on).toBe(true);
     await expect.poll(async () => (await world3d(page)).glassView.meshes).toBeGreaterThan(0);
-    await openMenu(page);
-    await tapControl(page, 'menu-glass');
-    await expect.poll(async () => (await world3d(page)).glassView.on).toBe(false);
-    await expect.poll(async () => (await world3d(page)).glassView.meshes).toBe(0);
+    expect((await world3d(page)).glassView.on).toBe(true);
   });
 
   test(

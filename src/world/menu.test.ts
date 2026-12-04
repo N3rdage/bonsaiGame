@@ -59,19 +59,6 @@ describe('world HUD menu layout', () => {
     expect(menuItems(opts(false), DESKTOP_UI)[7]?.label).toBe('Room times');
   });
 
-  it('has a Glass view row after Benchmark only where the option is given', () => {
-    const rows = (glassView: boolean) =>
-      menuItems({ ...opts(false), glassView }, DESKTOP_UI)
-        .filter((i) => i.id === 'glass' || i.id === 'bench')
-        .map((i) => [i.id, i.label]);
-    expect(rows(true)).toEqual([
-      ['bench', 'Benchmark'],
-      ['glass', 'Glass view: on'],
-    ]);
-    expect(rows(false)[1]).toEqual(['glass', 'Glass view: off']);
-    expect(menuItems(opts(false), DESKTOP_UI).some((i) => i.id === 'glass')).toBe(false);
-  });
-
   it('has Inventory, Sleep, Sleep a week, Save, Load, Settings and Title, in that order', () => {
     expect(menuItems(opts(false), DESKTOP_UI).map((i) => [i.id, i.label])).toEqual([
       ['inventory', 'Inventory (I)'],

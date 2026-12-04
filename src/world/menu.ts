@@ -1,7 +1,7 @@
 /**
  * Layout of the world HUD: the badge, the View tree and Notebook buttons, the toast and the
  * Menu button with its panel (Put down while carrying, Place item or Stop placing and Next in a
- * room that takes furniture, Inventory, Sleep, Sleep a week, Save, Load, Settings, Benchmark, Glass view in the greenhouse and Room times while the 3D world is on, Title), the
+ * room that takes furniture, Inventory, Sleep, Sleep a week, Save, Load, Settings, Benchmark and Room times while the 3D world is on, Title), the
  * carry line, in logical px on the 480x270
  * canvas. Pure data; WorldScene draws it.
  */
@@ -44,7 +44,6 @@ export type MenuItemId =
   | 'load'
   | 'settings'
   | 'bench'
-  | 'glass'
   | 'times'
   | 'title';
 
@@ -58,8 +57,6 @@ export interface MenuOptions {
   readonly nextKind?: string | undefined;
   /** Whether Escape reaches the game (src/world/closeKey.ts): the Title item names it, else no key. */
   readonly escapeReaches: boolean;
-  /** In the greenhouse, whether its glass shows the garden: the Glass view row's label; the row is absent elsewhere. */
-  readonly glassView?: boolean | undefined;
 }
 
 export interface MenuItem {
@@ -95,9 +92,6 @@ function entries(o: MenuOptions): readonly { id: MenuItemId; label: string }[] {
     ...lead,
     ...ITEMS,
     { id: 'bench', label: 'Benchmark' },
-    ...(o.glassView === undefined
-      ? []
-      : [{ id: 'glass' as const, label: `Glass view: ${o.glassView ? 'on' : 'off'}` }]),
     { id: 'times', label: 'Room times' },
     { id: 'title', label: withCloseKey('Title', o.escapeReaches ? 'Esc' : undefined) },
   ];

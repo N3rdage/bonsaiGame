@@ -55,8 +55,6 @@ export class World3d {
   private benchShown: unknown;
   private benchPanel: HTMLElement | undefined;
   private timesPanel: HTMLElement | undefined;
-  /** Whether the greenhouse's glass shows the garden; off until the menu turns it on. */
-  glassView = false;
   /** The day clock's seconds, which the stand-ins seen through glass follow (outdoorTint.ts); set by `setTimeOfDay`. */
   private timeOfDayS = 300;
 
@@ -120,7 +118,6 @@ export class World3d {
           if (generation === this.generation) this.loading = false;
         });
     }
-    this.renderer?.setGlassView(this.glassView);
     this.renderer?.setTimeOfDay(this.timeOfDayS);
     this.renderer?.setCarrying(carrying);
     this.renderer?.setGhost(ghost);
@@ -235,7 +232,7 @@ export class World3d {
       aheadBuilds: state ? state.aheadBuilds.map((build) => ({ ...build })) : [],
       aheadPending: state?.aheadPending ?? 0,
       bench: state ? { ...state.bench } : { running: false, result: null },
-      glassView: state ? { ...state.glassView } : { on: this.glassView, meshes: 0 },
+      glassView: state ? { ...state.glassView } : { on: true, meshes: 0 },
       windowStandIn: state ? { ...state.windowStandIn } : { meshes: 0 },
       outdoorTint: this.renderer?.outdoorTintState() ?? null,
       throughWindow: state?.throughWindow ?? null,
