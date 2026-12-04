@@ -27,7 +27,7 @@ import {
 // hallway at (210, 176). The hallway's floor is x 192..288, y 144..208: its
 // door_lounge (184, 176) leads back to the lounge at (318, 96), west of the
 // block; its door_study (296, 176) to the study at (178, 96); its front door
-// (240, 136), in its top wall, to the front garden at (336, 190). The study's
+// (240, 136), in its top wall, to the front garden at (400, 190). The study's
 // floor is x 160..304, y 64..208: its door_hallway (152, 96) leads back to
 // the hallway at (270, 176); its glass doors, door_garden (232, 216), 48x16 in
 // its bottom wall, to the garden at (408, 162); its spots are study_desk
@@ -54,12 +54,12 @@ import {
 // the house's east face and the east fence, runs down from the gate to the
 // notch, x 160..512 and y 144..256, below the house's back face.
 //
-// The front garden's door to the hallway (336, 216) lands in the hallway at
+// The front garden's door to the hallway (400, 216) lands in the hallway at
 // (240, 162), below its front door. The front garden is plan
-// B3's (frontGardenRoom.ts), a 576x272 canvas: the road above y 96, bounds
-// (0, 96) 576x128, its floor x 16..560, y 112..208, and every door in its south
-// band facing up, its landing 26 px above it: door_house (336, 216) at
-// (336, 190), the gate (544, 216) at (544, 190).
+// B3's (frontGardenRoom.ts), a 640x272 canvas: the road above y 96, bounds
+// (0, 96) 640x128, its floor x 16..624, y 112..208, and every door in its south
+// band facing up, its landing 26 px above it: door_house (400, 216) at
+// (400, 190), the gate (608, 216) at (608, 190).
 //
 // Every walk ends against a wall or a solid piece of furniture, which stops
 // the player in reach however late the key is released (backlog #81), or is
@@ -478,7 +478,7 @@ const HALLWAY_TOP_ROW = 146;
  * x 229 for the body (its reach grows by DOOR_SLACK), west of the door's
  * walk-through strip; moving along the wall never takes the door, so the
  * player is still, no key held, and Interact carries it to the front garden's
- * landing (336, 190).
+ * landing (400, 190).
  */
 export async function hallwayToFrontByInteract(page: Page): Promise<Crossing> {
   await walkTo(page, HALLWAY_TOP_ROW + (await bodyHalf(page)), 'right', 'door_front');
@@ -486,12 +486,12 @@ export async function hallwayToFrontByInteract(page: Page): Promise<Crossing> {
 }
 
 /**
- * From the front garden's door landing (336, 190): right along the lawn to
- * the gate's x 544 (at most 6.25 px past it), then straight down into the
+ * From the front garden's door landing (400, 190): right along the lawn to
+ * the gate's x 608 (at most 6.25 px past it), then straight down into the
  * south band, the gate in reach, and through it to the back garden's passage.
  */
 export async function frontToGate(page: Page): Promise<Crossing> {
-  await holdUntilAtLeast(page, 'ArrowRight', 'x', 544);
+  await holdUntilAtLeast(page, 'ArrowRight', 'x', 608);
   await holdUntilNear(page, 'ArrowDown', 'gate');
   return throughDoor(page, 'garden');
 }
@@ -503,12 +503,12 @@ export async function gardenGateToFront(page: Page): Promise<Crossing> {
 }
 
 /**
- * From the front garden's gate landing (544, 190): left along the lawn to the
- * front door's x 336 (at most 6.25 px past it), then straight down into the
+ * From the front garden's gate landing (608, 190): left along the lawn to the
+ * front door's x 400 (at most 6.25 px past it), then straight down into the
  * house's front face, the door in reach, and into the hallway.
  */
 export async function frontToHallway(page: Page): Promise<Crossing> {
-  await holdUntilAtMost(page, 'ArrowLeft', 'x', 336);
+  await holdUntilAtMost(page, 'ArrowLeft', 'x', 400);
   await holdUntilNear(page, 'ArrowDown', 'door_house');
   return throughDoor(page, 'hallway');
 }
