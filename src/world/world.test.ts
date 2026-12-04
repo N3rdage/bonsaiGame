@@ -1034,7 +1034,7 @@ describe('front garden room', () => {
     // The drive, x −3.5..0 m, and the path, centred on the front door, run from the kerb to the faces.
     expect(DRIVE.x + DRIVE.w).toBe(3.5 * 32);
     expect(PATH.x + PATH.w / 2).toBe(door(room, 'door_house').x);
-    // The garage face, x −3.5..0 m, its 2.4 m roller door centred on x −1.75 m; the house's, 0..13 m.
+    // The garage face, x −3.5..0 m, its 2.4 m roller door centred on x −1.75 m; the house's, 0..15 m.
     expect([GARAGE_FACE.x, GARAGE_FACE.w, HOUSE_FACE.x, HOUSE_FACE.w]).toEqual([0, 112, 112, 480]);
     expect(ROLLER_DOOR.x + ROLLER_DOOR.w / 2).toBe((-1.75 + 3.5) * 32);
     expect(ROLLER_DOOR.w).toBeCloseTo(2.4 * 32, 0);
