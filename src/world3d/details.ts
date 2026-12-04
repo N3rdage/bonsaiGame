@@ -258,7 +258,9 @@ function footprintOf(room: Room, r: Rect): { f: Furniture; index: number } | und
  * door, a slab `heightMetres` of its frame tall. Each stands `FACE_RELIEF`
  * proud of the face on either side and hangs from the face's box (the
  * `spr_*_face` piece whose rect holds the fixture's), so the camera's cut
- * takes it away with the face. A door prop on a face is drawn here even where
+ * takes it away with the face. A window in a building's east or west `side`
+ * runs along y, proud of the side, and hangs from the building's roof box,
+ * which stands for its footprint. A door prop on a face is drawn here even where
  * the plan cuts an opening for it; one on a papered mass only where it does not.
  */
 function faceFixtures(room: Room, plan: RoomPlan3d): Detail[] {

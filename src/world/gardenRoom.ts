@@ -134,7 +134,8 @@ export const SHED_EAST_WINDOW: Rect = {
  * (art/inked/garden.mjs): each roof over its whole footprint, drawn first;
  * each face the garden sees 2.4 m (48 px) tall, standing on its footprint's
  * south edge over the roof's lower 32 px: the house's along the notch
- * (x 288..472) with the kitchen window in it, the shed's along the lawn, the
+ * (x 288..472) with the kitchen window in it, the shed's along the lawn (its
+ * east window, in the side along the notch, is the 3D world's only), the
  * greenhouse's in the lawn. The house's east wall, along the passage, is
  * edge-on in the three-quarter view, so it shows only its 8 px cap on the
  * footprint's east edge, drawn after the face so it covers the face's last
