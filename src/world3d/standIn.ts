@@ -39,6 +39,19 @@ export function nearSidePlane(eye: Vec3): ClipPlane {
   return [nx, 0, nz, -near];
 }
 
+/**
+ * The wall piece an opening's view mask hangs from, so the camera's cut of that piece takes the
+ * mask along: the opening's lintel, else its sill, else none.
+ */
+export function openingHost(
+  walls: readonly { readonly name: string }[],
+  opening: string,
+): string | undefined {
+  const named = (kind: string): string | undefined =>
+    walls.find((w) => w.name.endsWith(`.${kind}.${opening}`))?.name;
+  return named('lintel') ?? named('sill');
+}
+
 /** Where the garden's frame lands in the greenhouse room's, metres: the garden's greenhouse rect onto the room's floor. */
 export const STAND_IN_OFFSET = {
   x: metres(GREENHOUSE_FLOOR.x - GREENHOUSE.x),

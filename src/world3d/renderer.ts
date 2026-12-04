@@ -120,10 +120,10 @@ import {
   toBabylon,
 } from './meshes';
 import { inFront, nearestSpot, type Picked, type ScreenSpot } from './tap';
-import { roomPlan3d, type Roof, type RoomPlan3d, type WashKey } from './plan';
+import { roomPlan3d, type Opening, type Roof, type RoomPlan3d, type WashKey } from './plan';
 import { roofMesh } from './roofMeshes';
 import { isSideYardWindow, sideYardStandIn } from './sideYard';
-import { nearSidePlane, standIn, type StandIn } from './standIn';
+import { nearSidePlane, openingHost, standIn, type StandIn } from './standIn';
 import { LOOK, OBJECTS, outlineWidthMetres, unitRgb } from './look';
 import { lookLit } from './lookPlugin';
 import { treeMeshData, type WorldMeshData } from './treeMeshes';
@@ -1515,8 +1515,24 @@ export class Renderer {
         '',
     );
     if (!piece) return;
+    const mask = this.openingMask(`window.mask.${opening.name}`, opening, piece);
+    const yard = this.standInMesh(sideYardStandIn(opening), 'window.standIn');
+    yard.parent = set.root;
+    // Nothing on the room's side of the wall's outer face draws: clip slot 6, which the greenhouse's own near-side plane shares, since the two are never in one room.
+    const outer = new Plane(1, 0, 0, -opening.x0);
+    yard.onBeforeRenderObservable.add(() => {
+      this.scene.clipPlane6 = outer;
+    });
+    yard.onAfterRenderObservable.add(() => {
+      this.scene.clipPlane6 = null;
+    });
+    set.yard = { masks: [mask], standIn: yard };
+  }
+
+  /** A stencil mask filling `opening`, hung from `piece` so the camera's cut of the piece takes it along. */
+  private openingMask(name: string, opening: Opening, piece: Piece): Mesh {
     const mask = CreateBox(
-      `window.mask.${opening.name}`,
+      name,
       {
         width: opening.x1 - opening.x0,
         height: opening.z1 - opening.z0,
@@ -1538,17 +1554,7 @@ export class Renderer {
     mask.material = this.maskMaterial;
     mask.renderingGroupId = MASK_GROUP;
     mask.isPickable = false;
-    const yard = this.standInMesh(sideYardStandIn(opening), 'window.standIn');
-    yard.parent = set.root;
-    // Nothing on the room's side of the wall's outer face draws: clip slot 6, which the greenhouse's own near-side plane shares, since the two are never in one room.
-    const outer = new Plane(1, 0, 0, -opening.x0);
-    yard.onBeforeRenderObservable.add(() => {
-      this.scene.clipPlane6 = outer;
-    });
-    yard.onAfterRenderObservable.add(() => {
-      this.scene.clipPlane6 = null;
-    });
-    set.yard = { masks: [mask], standIn: yard };
+    return mask;
   }
 
   /** Whether the greenhouse's glass shows the garden; takes effect on every room built, shown or kept. */
@@ -1583,6 +1589,11 @@ export class Renderer {
       mask.isPickable = false;
       return [mask];
     });
+    // The door's opening: a hole in the wall pieces, so the stencil is written there too.
+    for (const opening of set.plan.openings) {
+      const piece = set.pieces.get(openingHost(set.plan.walls, opening.name) ?? '');
+      if (piece) masks.push(this.openingMask(`glass.mask.${opening.name}`, opening, piece));
+    }
     const garden = this.standInMesh(standIn(), 'glass.standIn');
     this.nearSide(garden);
     garden.parent = set.root;
@@ -1604,8 +1615,20 @@ export class Renderer {
       piece.mesh.material = on ? this.glassMaterial : this.material(wall.wash);
       piece.mesh.renderingGroupId = group;
     }
-    for (const { meshes } of set.wallArt.values()) {
+    // The wall art is opaque Inked paint; over the stand-in it is drawn translucent, like the glass.
+    for (const { meshes, material } of set.wallArt.values()) {
       for (const mesh of meshes) mesh.renderingGroupId = group;
+      material.alpha = on ? GLASS_ALPHA : 1;
+      material.disableDepthWrite = on;
+    }
+    // A glazed door's pane (a child of its details mesh) is glass over the view too.
+    for (const piece of set.pieces.values()) {
+      for (const child of piece.mesh.getChildMeshes(
+        false,
+        (m) => m.name.startsWith('details.') && m.name.endsWith('.glass'),
+      )) {
+        child.renderingGroupId = group;
+      }
     }
   }
 
