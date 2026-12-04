@@ -52,7 +52,11 @@ describe('windowView', () => {
   });
 
   it("gives a room a view through each of its links, in the links' order", () => {
-    expect(viewsFrom('lounge', roomOf).map((v) => v.opening)).toEqual(['window.0', 'window.1']);
+    expect(viewsFrom('lounge', roomOf).map((v) => v.opening)).toEqual([
+      'window.0',
+      'window.1',
+      'window.2',
+    ]);
     expect(viewsFrom('study', roomOf).map((v) => v.opening)).toEqual(['window.0', 'door_garden']);
     expect(viewsFrom('shed', roomOf)).toEqual([]);
   });
@@ -136,7 +140,9 @@ describe('windowView', () => {
     expect(panes(0)).toBe(1);
     expect(isLinkedWindow('lounge', 'window.1')).toBe(true);
     expect(panes(1)).toBe(1);
-    expect(isLinkedWindow('lounge', 'window.2')).toBe(false);
+    expect(isLinkedWindow('lounge', 'window.2')).toBe(true);
+    expect(panes(2)).toBe(1);
+    expect(isLinkedWindow('lounge', 'window.3')).toBe(false);
   });
 });
 

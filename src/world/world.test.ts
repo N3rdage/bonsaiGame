@@ -456,7 +456,7 @@ describe('garden room', () => {
       [SHEETS.houseRoof, 0, 0, 480, 144, false],
       [SHEETS.houseFace, 288, 96, 184, 48, false],
       [SHEETS.houseCapV, 472, 0, 8, 144, false],
-      [SHEETS.houseWindow, 300, 100, 40, 24, false],
+      [SHEETS.houseWindow, 292, 100, 40, 24, false],
       [SHEETS.shedRoof, 0, 144, 288, 144, false],
       [SHEETS.shedFace, 0, 240, 288, 48, false],
       [SHEETS.greenhouseRoof, 320, 336, 160, 112, true],

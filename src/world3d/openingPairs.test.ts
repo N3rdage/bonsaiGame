@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ROOMS } from '../world/gardenRoom';
-import { WINDOW_SHEET } from './plan';
+import { KITCHEN_WINDOW_CX, ROOMS, SHED } from '../world/gardenRoom';
+import { WINDOW_SHEET, roomPlan3d } from './plan';
 import { WINDOW_LINKS } from './windowLinkTable';
 
 /**
@@ -31,8 +31,6 @@ const paired = new Set(
 
 /** Today's openings with no other side, and why. An entry fails the test once its opening is paired or gone. */
 const ORPHANS: Record<string, string> = {
-  'garden:spr_house_window@320':
-    "the kitchen window in the house's back face has no window inside the lounge; #774",
   'shed:window.0': "the shed's north window has nothing on the lounge's side; #773",
   'frontGarden:spr_roller_door@56':
     'the garage roller door opens onto nothing walkable (site plan README)',
@@ -51,5 +49,31 @@ describe('every window has its other side', () => {
   it('leaves exactly the listed openings unpaired', () => {
     const unpaired = [...interior, ...faces].filter((id) => !paired.has(id)).sort();
     expect(unpaired).toEqual(Object.keys(ORPHANS).sort());
+  });
+});
+
+describe('the kitchen window', () => {
+  it('is the lounge south window east of the shed, on the same plan x as the garden window', () => {
+    const window = ROOMS.lounge.windows[2];
+    expect(window?.wall).toBe('S');
+    const planX = ((window?.x ?? 0) + (window?.w ?? 0) / 2 - 96) / 32;
+    expect(planX).toBe(9.75);
+    expect(planX - 0.6).toBeGreaterThanOrEqual(SHED.w / 32);
+    expect(KITCHEN_WINDOW_CX / 32).toBe(planX);
+    expect(WINDOW_LINKS).toContainEqual({
+      room: 'lounge',
+      opening: 'window.2',
+      wall: 'S',
+      neighbour: 'garden',
+      neighbourCx: KITCHEN_WINDOW_CX,
+    });
+  });
+
+  it("cuts the garden's house face at the window", () => {
+    const pieces = roomPlan3d(ROOMS.garden).furniture.filter(
+      (b) => b.group === 'furniture.1.spr_house_face',
+    );
+    const lintel = `.lintel.window.${String(KITCHEN_WINDOW_CX)}`;
+    expect(pieces.some((b) => b.name.endsWith(lintel))).toBe(true);
   });
 });

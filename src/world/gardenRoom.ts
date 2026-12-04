@@ -80,10 +80,23 @@ const face = (sheet: Furniture['sheet'], r: Rect, x0: number, x1: number): Furni
   run(sheet, { x: x0, y: r.y + r.h - BACK_WALL_FACE, w: x1 - x0, h: BACK_WALL_FACE });
 
 /**
- * The kitchen window in the house's back face (B3 row W): 1.2 m wide centred
- * on x 10 m, east of the shed's corner, drawn 40 x 24, its sill 20 px (0.94 m) above the face's foot.
+ * The room x of the kitchen window's centre in the house's back face: plan x
+ * 9.75 m, the kitchen window of the lounge's south wall (its `window.2`)
+ * seen from outside, east of the shed's corner.
  */
-export const KITCHEN_WINDOW: Rect = { x: 10 * METRE - 20, y: HOUSE.h - 20 - 24, w: 40, h: 24 };
+export const KITCHEN_WINDOW_CX = 9.75 * METRE;
+
+/**
+ * The kitchen window in the house's back face (B3 row W), drawn 40 x 24
+ * centred on `KITCHEN_WINDOW_CX`, its sill 20 px (0.94 m) above the face's
+ * foot, as the front face's windows.
+ */
+export const KITCHEN_WINDOW: Rect = {
+  x: KITCHEN_WINDOW_CX - 20,
+  y: HOUSE.h - 20 - 24,
+  w: 40,
+  h: 24,
+};
 
 /**
  * The buildings seen from the garden, in Inked at the scale rule's heights
@@ -124,7 +137,14 @@ export const EXTERIORS: readonly Furniture[] = [
 export const WATER_BUTT: Furniture = dressing(SHEETS.waterButt, 24, 288, 14, 12, 20);
 
 /** A 1.25 m bench against the house's face, under the kitchen window. */
-export const GARDEN_BENCH: Furniture = dressing(SHEETS.gardenBench, 300, 146, 40, 12, 18);
+export const GARDEN_BENCH: Furniture = dressing(
+  SHEETS.gardenBench,
+  KITCHEN_WINDOW_CX - 20,
+  146,
+  40,
+  12,
+  18,
+);
 
 /** A stone birdbath on the lawn's east edge, by the fence, below the greenhouse's east end. */
 export const BIRD_BATH: Furniture = dressing(SHEETS.birdBath, 488, 472, 14, 14, 18);

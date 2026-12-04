@@ -6,6 +6,7 @@
  */
 
 import { FACE_WINDOWS } from '../world/frontGardenRoom';
+import { KITCHEN_WINDOW_CX } from '../world/gardenRoom';
 import type { RoomKey } from '../world/shedRoom';
 
 /**
@@ -22,7 +23,7 @@ export interface WindowLink {
   readonly neighbourCx: number;
 }
 
-/** The linked openings: the lounge's two windows and the study's window, each with the house face's window behind it in the front garden, and the study's glazed double doors, with the garden's study door in the house's back face behind them. */
+/** The linked openings: the lounge's two north windows and the study's window, each with the house face's window behind it in the front garden, the lounge's kitchen window in its south wall, with the kitchen window in the house's back face behind it in the back garden, and the study's glazed double doors, with the garden's study door in the house's back face behind them. */
 export const WINDOW_LINKS: readonly WindowLink[] = [
   ...FACE_WINDOWS.map((w): WindowLink => ({
     room: w.room,
@@ -31,6 +32,13 @@ export const WINDOW_LINKS: readonly WindowLink[] = [
     neighbour: 'frontGarden',
     neighbourCx: w.cx,
   })),
+  {
+    room: 'lounge',
+    opening: 'window.2',
+    wall: 'S',
+    neighbour: 'garden',
+    neighbourCx: KITCHEN_WINDOW_CX,
+  },
   { room: 'study', opening: 'door_garden', wall: 'S', neighbour: 'garden', neighbourCx: 408 },
 ];
 

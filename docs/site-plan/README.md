@@ -56,7 +56,7 @@ Sizes at 1 tile = 50 cm: the lounge-kitchen footprint is 21 x 9 tiles with a 6 x
 | 16 | Greenhouse | S | 2.5 (x 12.5) | Back garden, the lawn just south of the greenhouse at x 12.5 | just outside the greenhouse's door, facing south |
 | 17 | Lounge | W | 4.0 | Bedroom, E wall at 4.0 | just inside the bedroom's east door, facing west |
 | 18 | Bedroom | E | 4.0 | Lounge, W wall at 4.0 | just inside the lounge's west door, facing east |
-| W | Lounge (the kitchen) | S (window, 1.2 m) | 9.0 (x 9, the kitchen's centre) | nothing: a window, not a door; it looks onto the notch's north edge, seen from the back garden as glass in the house's back face at x 10, east of the shed | none |
+| W | Lounge (the kitchen) | S (window, 1.2 m) | 9.75 (the kitchen's stretch east of the shed) | nothing: a window, not a door; it looks onto the notch's north edge, seen from the back garden as glass in the house's back face at x 9.75, east of the shed | none |
 
 The side gate stands at x 15.5, the middle of the passage's walkable metre: the east fence's band takes the passage's last 0.5 m, so at 15.75 the landing in the passage would overlap the fence.
 

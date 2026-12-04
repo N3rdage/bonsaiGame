@@ -128,11 +128,17 @@ export function faceWindowCentre(room: Room, index: number, planX: number): numb
 
 /** The house face's windows: the room and window index each is the view of, and its centre on the face. */
 export const FACE_WINDOWS: readonly { room: 'lounge' | 'study'; index: number; cx: number }[] = [
-  ...LOUNGE_ROOM.windows.map((_, index) => ({
-    room: 'lounge' as const,
-    index,
-    cx: faceWindowCentre(LOUNGE_ROOM, index, SITE_PLAN.loungeKitchen.footprint.x),
-  })),
+  ...LOUNGE_ROOM.windows.flatMap((window, index) =>
+    window.wall === 'S'
+      ? []
+      : [
+          {
+            room: 'lounge' as const,
+            index,
+            cx: faceWindowCentre(LOUNGE_ROOM, index, SITE_PLAN.loungeKitchen.footprint.x),
+          },
+        ],
+  ),
   ...STUDY_ROOM.windows.map((_, index) => ({
     room: 'study' as const,
     index,
