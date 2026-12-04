@@ -165,8 +165,8 @@ describe('walls', () => {
     expect(summary(SHEETS.houseRoof)).toEqual([30 * 9, 0, 0, 480, 144]);
     expect(summary(SHEETS.houseCapV)).toEqual([9, 472, 0, 480, 144]);
     expect(summary(SHEETS.houseFace)).toEqual([12, 288, 96, 480, 144]);
-    expect(summary(SHEETS.houseWindow)).toEqual([1, 300, 100, 340, 124]);
-    expect(KITCHEN_WINDOW).toEqual({ x: 300, y: 100, w: 40, h: 24 });
+    expect(summary(SHEETS.houseWindow)).toEqual([1, 292, 100, 332, 124]);
+    expect(KITCHEN_WINDOW).toEqual({ x: 292, y: 100, w: 40, h: 24 });
     // The shed: its iron roof, its weatherboarded face along the lawn (y 240..288).
     expect(summary(SHEETS.shedRoof)).toEqual([18 * 9, 0, 144, 288, 288]);
     expect(summary(SHEETS.shedFace)).toEqual([18, 0, 240, 288, 288]);
@@ -397,11 +397,12 @@ describe('walls', () => {
     }
   });
 
-  it('has two windows in the lounge, one in the study and the shed, none in the hallway, the garden or the glass greenhouse', () => {
+  it('has three windows in the lounge, one in the study and the shed, none in the hallway, the garden or the glass greenhouse', () => {
     // The lounge's both west of the hallway block (x 336), either side of the fireplace (x 224..256).
     expect(LOUNGE_ROOM.windows).toEqual([
       { x: 112, w: 32 },
       { x: 288, w: 32 },
+      { wall: 'S', x: 392, w: 32 },
     ]);
     // The study's between the desk (x 160..192) and the bookcase (x 256..304).
     expect(STUDY_ROOM.windows).toEqual([{ x: 208, w: 32 }]);
@@ -428,7 +429,7 @@ describe('walls', () => {
       const runs = windowRuns(room);
       // Each 32 x 24 on the face (y 16..64), its sill 20 px above the floor line, y 64.
       expect(runs.map(({ sheet: s, x, y, w, h }) => [s.key, x, y, w, h])).toEqual(
-        room.windows.map(({ x, w }) => [sheet.key, x, 20, w, 24]),
+        room.windows.filter((w) => w.wall !== 'S').map(({ x, w }) => [sheet.key, x, 20, w, 24]),
       );
       const all = wallRuns(room);
       const lastFace = all
