@@ -10,7 +10,7 @@ The whole property seen from above with north up, in which every door pair agree
 - Arrival is just inside the far door, facing into the room.
 - Room sizes are real metres. The scale rule turns them into tiles at 1 tile = 16 logical px = 50 cm.
 
-Coordinates below are metres, x east and y south, with the house's north-west corner at 0, 0. Door positions are the centre of the door in metres along the wall from its west end (north and south walls) or its north end (east and west walls). Each door's number in the drawing is its row in the door table, written inside the room the row belongs to. Glazed doors are the 1.6 m blue double gap; every other door is a 0.8 m gap.
+Coordinates below are metres, x east and y south, with the house's north-west corner at 0, 0. Door positions are the centre of the door in metres along the wall from its west end (north and south walls) or its north end (east and west walls). Each door's number in the drawing is its row in the door table, written inside the room the row belongs to. Glazed doors are the 1.6 m blue double gap; every other door is a 0.8 m gap. The room table's rects are held as data in `src/world/sitePlan.ts`.
 
 ## Plan B3: Hallway and kitchen
 
