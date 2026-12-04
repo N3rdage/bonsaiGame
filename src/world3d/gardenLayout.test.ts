@@ -76,9 +76,9 @@ describe("the back garden's dressing", () => {
    * greenhouse's west side on the open lawn, and down the passage from the gate to the study.
    */
   const WALKS: readonly (readonly Spot[])[] = [
-    [spotOf('door'), { x: 236, y: 290 }, spotOf('door_study')],
-    [spotOf('door'), { x: 236, y: 290 }, { x: 236, y: 440 }, spotOf('door_greenhouse')],
-    [spotOf('door_study'), { x: 236, y: 290 }, { x: 236, y: 440 }, spotOf('door_greenhouse')],
+    [spotOf('door'), { x: 296, y: 308 }, spotOf('door_study')],
+    [spotOf('door'), { x: 296, y: 308 }, { x: 296, y: 472 }, spotOf('door_greenhouse')],
+    [spotOf('door_study'), { x: 296, y: 308 }, { x: 296, y: 472 }, spotOf('door_greenhouse')],
     [spotOf('gate'), { x: 432, y: 176 }, spotOf('door_study')],
   ];
   const plants = GARDEN_ROOM.props.filter((p) => p.speciesKey !== undefined);
@@ -98,8 +98,8 @@ describe("the back garden's dressing", () => {
   });
 
   it('puts the butt on the shed face and the bench on the house face, the walls the camera sees whole', () => {
-    const shedFace = { x: 0, y: 208, w: 160, h: 48 };
-    const houseFace = { x: 160, y: 96, w: 248, h: 48 };
+    const shedFace = { x: 0, y: 240, w: 288, h: 48 };
+    const houseFace = { x: 288, y: 96, w: 120, h: 48 };
     expect(WATER_BUTT.y).toBe(shedFace.y + shedFace.h);
     expect(WATER_BUTT.x).toBeGreaterThanOrEqual(shedFace.x);
     expect(WATER_BUTT.x + WATER_BUTT.w).toBeLessThanOrEqual(shedFace.x + shedFace.w);

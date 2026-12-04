@@ -349,7 +349,7 @@ const PLAN = {
   file: 'plan-b3-hallway-kitchen.png',
   title: 'PLAN B3  HALLWAY AND KITCHEN',
   origin: [-3.5, -7],
-  extent: [20, 23],
+  extent: [20, 24],
   areas: [
     { kind: 'road', rect: [-3.5, -7, 16.5, -4] },
     {
@@ -364,17 +364,17 @@ const PLAN = {
   road: { rect: [-3.5, -7, 16.5, -4], centre: -5.5, kerb: -4, label: [13, -5.5] },
   shadows: [
     [0, 0, 15, 4.5],
-    [0, 4.5, 5, 8],
-    [-3.5, 0, 0, 8],
-    [10, 9.5, 15, 13],
+    [0, 4.5, 9, 9],
+    [-3.5, 0, 0, 9],
+    [10, 10.5, 15, 14],
   ],
   garden: {
     rects: [
       [15, 0, 16.5, 4.5],
-      [5, 4.5, 16.5, 8],
-      [0, 8, 16.5, 16],
+      [9, 4.5, 16.5, 9],
+      [0, 9, 16.5, 17],
     ],
-    label: [4.5, 11.5],
+    label: [4.5, 12.5],
     lines: ['BACK GARDEN', '16.5 X 8.0', '+ NOTCH', '+ PASSAGE'],
   },
   fences: [
@@ -388,30 +388,30 @@ const PLAN = {
     ],
     [
       [16.5, -4],
-      [16.5, 16],
+      [16.5, 17],
     ],
     [
       [-3.5, -4],
       [-3.5, 0],
     ],
     [
-      [0, 8],
-      [0, 16],
+      [0, 9],
+      [0, 17],
     ],
     [
-      [0, 16],
-      [16.5, 16],
+      [0, 17],
+      [16.5, 17],
     ],
     [
       [15, 0],
       [16.5, 0],
     ],
   ],
-  plantsLabel: [3.5, 14.6],
+  plantsLabel: [3.5, 15.6],
   plants: [
-    [2.5, 15.35],
-    [3.5, 15.35],
-    [4.5, 15.35],
+    [2.5, 16.35],
+    [3.5, 16.35],
+    [4.5, 16.35],
   ],
   rollers: [{ at: [-1.75, 0], width: 2.4 }],
   rooms: [
@@ -441,21 +441,21 @@ const PLAN = {
       rect: [10.5, 0, 15, 4.5],
       label: [12.75, 2.25],
     },
-    { lines: ['SHED', '5.0 X 3.5'], kind: 'shed', rect: [0, 4.5, 5, 8], label: [2.5, 6.25] },
-    { lines: ['GARAGE', '3.5 X 8.0'], kind: 'garage', rect: [-3.5, 0, 0, 8], scale: 2 },
-    { lines: ['GREENHOUSE', '5.0 X 3.5'], kind: 'greenhouse', rect: [10, 9.5, 15, 13] },
+    { lines: ['SHED', '9.0 X 4.5'], kind: 'shed', rect: [0, 4.5, 9, 9], label: [4.5, 6.75] },
+    { lines: ['GARAGE', '3.5 X 9.0'], kind: 'garage', rect: [-3.5, 0, 0, 9], scale: 2 },
+    { lines: ['GREENHOUSE', '5.0 X 3.5'], kind: 'greenhouse', rect: [10, 10.5, 15, 14] },
   ],
   opens: [{ x: 7.5, y: [2, 4.5], fills: ['house', 'kitchen'] }],
   windows: [{ at: [9, 4.5], width: 1.2 }],
   doors: [
-    { at: [2.5, 4.5], wall: 'S', rows: [3, 1] },
-    { at: [2.5, 8], wall: 'S', rows: [2, 13] },
+    { at: [4.5, 4.5], wall: 'S', rows: [3, 1] },
+    { at: [4.5, 9], wall: 'S', rows: [2, 13] },
     { at: [7.5, 1], wall: 'E', rows: [4, 5] },
     { at: [9, 0], wall: 'S', rows: [10, 6] },
     { at: [10.5, 1], wall: 'E', rows: [7, 8] },
     { at: [12.75, 4.5], wall: 'S', rows: [9, 14], glazed: true },
     { at: [15.5, 0], wall: 'S', rows: [11, 12], gate: true },
-    { at: [12.5, 13], wall: 'S', rows: [16, 15] },
+    { at: [12.5, 14], wall: 'S', rows: [16, 15] },
   ],
 };
 

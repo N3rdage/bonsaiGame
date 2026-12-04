@@ -24,12 +24,12 @@ The house is a row of lounge, hallway and study (0 .. 15 x 0 .. 4.5): the hallwa
 | Hallway | 7.5 .. 10.5 | 0 .. 2 | 3.0 x 2.0 |
 | Kitchen (open plan, part of the lounge) | 7.5 .. 10.5 | 2 .. 4.5 | 3.0 x 2.5 |
 | Study | 10.5 .. 15 | 0 .. 4.5 | 4.5 x 4.5 |
-| Shed | 0 .. 5 | 4.5 .. 8 | 5.0 x 3.5 |
+| Shed | 0 .. 9 | 4.5 .. 9 | 9.0 x 4.5 |
 | Bedroom (the garage's converted front half) | −3.5 .. 0 | 0 .. 4.5 | 3.5 x 4.5 |
-| Garage (closed, no room) | −3.5 .. 0 | 4.5 .. 8 | 3.5 x 3.5 |
+| Garage (closed, no room) | −3.5 .. 0 | 4.5 .. 9 | 3.5 x 4.5 |
 | Front garden | −3.5 .. 16.5 | −4 .. 0 | 20.0 x 4.0: drive (x −3.5 .. 0), 0.8 m path at x 9 (paving 8.6 .. 9.4), lawn |
-| Back garden | 15 .. 16.5, 5 .. 16.5 and 0 .. 16.5 | 0 .. 4.5, 4.5 .. 8 and 8 .. 16 | 1.5 x 4.5 passage, 11.5 x 3.5 notch and 16.5 x 8.0 lawn |
-| Greenhouse | 10 .. 15 | 9.5 .. 13 | 5.0 x 3.5 (freestanding in the lawn) |
+| Back garden | 15 .. 16.5, 9 .. 16.5 and 0 .. 16.5 | 0 .. 4.5, 4.5 .. 9 and 9 .. 17 | 1.5 x 4.5 passage, 7.5 x 4.5 notch and 16.5 x 8.0 lawn |
+| Greenhouse | 10 .. 15 | 10.5 .. 14 | 5.0 x 3.5 (freestanding in the lawn) |
 | Road (drawn, not walked) | −3.5 .. 16.5 | −7 .. −4 | 20.0 x 3.0 |
 
 **The kitchen is part of the lounge, not a room of its own.** The lounge-kitchen is one walkable room keyed `lounge`, an L whose footprint is the rectangle 0 .. 10.5 x 0 .. 4.5 with the hallway's rectangle (7.5 .. 10.5 x 0 .. 2) solid, the same trick the back garden uses for the house and shed footprints. The lounge's door to the hallway (row 4) is then a door in that solid rect's west face, which `landing()` measures from. A separate kitchen room with an open edge to the lounge would need a doorless room transition the room model does not have, and walking from the sofa to the kettle would cut the screen; one room keeps the walk continuous and adds no room key. The room's interior is drawn 21 x 9 tiles, the same size as this footprint.
@@ -38,9 +38,9 @@ Sizes at 1 tile = 50 cm: the lounge-kitchen footprint is 21 x 9 tiles with a 6 x
 
 | # | Room | Wall | Position | Leads to | Arrival |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Shed | N | 2.5 | Lounge, S wall at 2.5 | just inside the lounge's south door, facing north |
-| 2 | Shed | S | 2.5 | Back garden, N edge of the lawn at x 2.5 (y 8) | just inside the lawn's north edge, facing south |
-| 3 | Lounge | S | 2.5 | Shed, N wall at 2.5 | just inside the shed's north door, facing south |
+| 1 | Shed | N | 4.5 | Lounge, S wall at 4.5 | just inside the lounge's south door, facing north |
+| 2 | Shed | S | 4.5 | Back garden, the shed's S face at x 4.5 (y 9) | just inside the lawn's north edge, facing south |
+| 3 | Lounge | S | 4.5 | Shed, N wall at 4.5 | just inside the shed's north door, facing south |
 | 4 | Lounge | E (the hallway's W wall, x 7.5) | 1.0 | Hallway, W wall at 1.0 | just inside the hallway's west door, facing east |
 | 5 | Hallway | W | 1.0 | Lounge, E wall at 1.0 (x 7.5) | just inside the lounge's east door, facing west |
 | 6 | Hallway | N (front door) | 1.5 (x 9) | Front garden, S edge at x 9 (y 0), the top of the path | just inside the front garden's south edge, facing north |
@@ -50,13 +50,13 @@ Sizes at 1 tile = 50 cm: the lounge-kitchen footprint is 21 x 9 tiles with a 6 x
 | 10 | Front garden | S edge | x 9 (y 0) | Hallway, N wall at 1.5 | just inside the hallway's front door, facing south |
 | 11 | Front garden | S edge (side gate) | x 15.5 (y 0) | Back garden, N edge of the passage at x 15.5 | just inside the gate, in the passage, facing south |
 | 12 | Back garden | N edge of the passage (side gate) | x 15.5 (y 0) | Front garden, S edge at x 15.5 | just inside the gate, facing north |
-| 13 | Back garden | N edge of the lawn | x 2.5 (y 8) | Shed, S wall at 2.5 | just inside the shed's south door, facing north |
+| 13 | Back garden | the shed's S face, on the lawn's north edge | x 4.5 (y 9) | Shed, S wall at 4.5 | just inside the shed's south door, facing north |
 | 14 | Back garden | N edge of the notch | x 12.75 (y 4.5) | Study, S glazed doors at 2.25 | just inside the study's glazed doors, facing north |
-| 15 | Back garden | the greenhouse's S face, in the lawn | x 12.5 (y 13) | Greenhouse, S wall at 2.5 | just inside the greenhouse's south door, facing north |
+| 15 | Back garden | the greenhouse's S face, in the lawn | x 12.5 (y 14) | Greenhouse, S wall at 2.5 | just inside the greenhouse's south door, facing north |
 | 16 | Greenhouse | S | 2.5 (x 12.5) | Back garden, the lawn just south of the greenhouse at x 12.5 | just outside the greenhouse's door, facing south |
 | 17 | Lounge | W | 4.0 | Bedroom, E wall at 4.0 | just inside the bedroom's east door, facing west |
 | 18 | Bedroom | E | 4.0 | Lounge, W wall at 4.0 | just inside the lounge's west door, facing east |
-| W | Lounge (the kitchen) | S (window, 1.2 m) | 9.0 (x 9, the kitchen's centre) | nothing: a window, not a door; it looks onto the notch's north edge, seen from the back garden as glass in the house's back face | none |
+| W | Lounge (the kitchen) | S (window, 1.2 m) | 9.0 (x 9, the kitchen's centre) | nothing: a window, not a door; it looks onto the notch's north edge, seen from the back garden as glass in the house's back face at x 10, east of the shed | none |
 
 The side gate stands at x 15.5, the middle of the passage's walkable metre: the east fence's band takes the passage's last 0.5 m, so at 15.75 the landing in the passage would overlap the fence.
 
