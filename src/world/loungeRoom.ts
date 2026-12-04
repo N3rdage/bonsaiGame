@@ -8,7 +8,7 @@
  * the site plan: rooms favour feel over exact scale), the hallway's 3 x 2 m block solid in its north-east corner as the back
  * garden's house and shed footprints are, the kitchen open below that block
  * with its counter along its south and east walls. Two windows in the
- * lounge's top wall, a third in its bottom wall above the kitchen counter, a door drawn on the bottom wall back to the shed, one in
+ * lounge's top wall, a third in its bottom wall above the kitchen counter, a fourth in its bottom wall onto the shed, a door drawn on the bottom wall back to the shed, one in
  * the block's west face on to the hallway, and a fireplace and a side table
  * against the top wall carrying the two display
  * spots that were the shed's pedestals (saves from before version 4 move the
@@ -254,6 +254,8 @@ export const LOUNGE_ROOM: Room = {
     { x: 288, w: 32 },
     // In the south wall above the kitchen counter, plan x 9.25..10.25 (centre 9.75): the garden's kitchen window.
     { wall: 'S', x: 392, w: 32 },
+    // In the south wall east of the shed door, plan x 5.25..6.25: the other side of the shed's north window.
+    { wall: 'S', x: 264, w: 32 },
   ],
   edgeMargin: SHED_ROOM.edgeMargin,
   // Where the shed's lounge door lands, 26 px above this room's door.

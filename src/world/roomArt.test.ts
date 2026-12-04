@@ -398,12 +398,13 @@ describe('walls', () => {
     }
   });
 
-  it('has three windows in the lounge, one in the study and the shed, none in the hallway, the garden or the glass greenhouse', () => {
-    // The lounge's both west of the hallway block (x 336), either side of the fireplace (x 224..256).
+  it('has four windows in the lounge, one in the study and the shed, none in the hallway, the garden or the glass greenhouse', () => {
+    // The lounge's north two both west of the hallway block (x 336), either side of the fireplace (x 224..256).
     expect(LOUNGE_ROOM.windows).toEqual([
       { x: 112, w: 32 },
       { x: 288, w: 32 },
       { wall: 'S', x: 392, w: 32 },
+      { wall: 'S', x: 264, w: 32 },
     ]);
     // The study's between the desk (x 160..192) and the bookcase (x 256..304).
     expect(STUDY_ROOM.windows).toEqual([{ x: 208, w: 32 }]);

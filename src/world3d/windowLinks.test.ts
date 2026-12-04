@@ -6,6 +6,7 @@ import { roomDetails } from './details';
 import { WINDOW_HEAD, WINDOW_SILL, metres, roomPlan3d } from './plan';
 import { toBabylon } from './meshes';
 import {
+  inverseView,
   isLinkedWindow,
   outsidePlanes,
   portalPlanes,
@@ -13,9 +14,10 @@ import {
   wallCut,
   windowView,
 } from './windowLinks';
-import { WINDOW_LINKS, linkedFaceCentres } from './windowLinkTable';
+import { WINDOW_LINKS, linkedFaceCentres, type FaceLink } from './windowLinkTable';
 
 const roomOf = (key: RoomKey) => ROOMS[key];
+const FACE_LINKS = WINDOW_LINKS.filter((l): l is FaceLink => 'neighbourCx' in l);
 
 describe('windowView', () => {
   it('puts the front garden house window at x 144 behind the lounge west window', () => {
@@ -56,9 +58,11 @@ describe('windowView', () => {
       'window.0',
       'window.1',
       'window.2',
+      'window.0',
     ]);
+    expect(viewsFrom('lounge', roomOf).at(-1)?.neighbour).toBe('shed');
     expect(viewsFrom('study', roomOf).map((v) => v.opening)).toEqual(['window.0', 'door_garden']);
-    expect(viewsFrom('shed', roomOf).map((v) => v.opening)).toEqual(['window.1']);
+    expect(viewsFrom('shed', roomOf).map((v) => v.opening)).toEqual(['window.1', 'window.0']);
   });
 
   it("lays the house face's garden side on the lounge wall's outer side", () => {
@@ -128,7 +132,9 @@ describe('windowView', () => {
     if (link === undefined) throw new Error('no links');
     expect(windowView({ ...link, opening: 'window.9' }, roomOf)).toBeUndefined();
     expect(windowView({ ...link, neighbourCx: 100 }, roomOf)).toBeUndefined();
-    expect(viewsFrom('shed', roomOf).map((v) => v.opening)).toEqual(['window.1']);
+    const through = { room: 'shed', opening: 'window.0', wall: 'N', neighbour: 'lounge' } as const;
+    expect(windowView({ ...through, neighbourOpening: 'window.9' }, roomOf)).toBeUndefined();
+    expect(inverseView({ ...through, neighbourOpening: 'window.9' }, roomOf)).toBeUndefined();
   });
 
   it("glazes only the linked window's pane", () => {
@@ -142,7 +148,75 @@ describe('windowView', () => {
     expect(panes(1)).toBe(1);
     expect(isLinkedWindow('lounge', 'window.2')).toBe(true);
     expect(panes(2)).toBe(1);
-    expect(isLinkedWindow('lounge', 'window.3')).toBe(false);
+    expect(isLinkedWindow('lounge', 'window.3')).toBe(true);
+    expect(panes(3)).toBe(1);
+    expect(isLinkedWindow('lounge', 'window.4')).toBe(false);
+    expect(isLinkedWindow('shed', 'window.0')).toBe(true);
+  });
+});
+
+describe('the window between the shed and the lounge', () => {
+  const link = WINDOW_LINKS.find((l) => l.room === 'shed' && l.neighbour === 'lounge');
+  if (link === undefined) throw new Error('no shed-lounge link');
+  const forward = windowView(link, roomOf);
+  const inverse = inverseView(link, roomOf);
+  if (forward === undefined || inverse === undefined) throw new Error('no view');
+  const lounge = roomPlan3d(ROOMS.lounge).openings.find((o) => o.name === 'window.3');
+  const shed = roomPlan3d(ROOMS.shed).openings.find((o) => o.name === 'window.0');
+  if (lounge === undefined || shed === undefined) throw new Error('no openings');
+
+  it("puts the lounge's south window exactly behind the shed's north window", () => {
+    expect([forward.room, forward.neighbour, forward.pieceKey]).toEqual([
+      'shed',
+      'lounge',
+      'window.0',
+    ]);
+    expect(forward.portal).toEqual({
+      x0: shed.x0,
+      x1: shed.x1,
+      z0: shed.z0,
+      z1: shed.z1,
+      y: shed.y0,
+    });
+    // The lounge window, moved into the shed's frame, spans the shed's, its wall's outer side on the shed wall's.
+    expect(lounge.x0 + forward.offset.x).toBeCloseTo(shed.x0);
+    expect(lounge.x1 + forward.offset.x).toBeCloseTo(shed.x1);
+    expect(lounge.z0 + forward.offset.z).toBeCloseTo(shed.z0);
+    expect(lounge.z1 + forward.offset.z).toBeCloseTo(shed.z1);
+    expect(lounge.y1 + forward.offset.y).toBeCloseTo(shed.y0);
+  });
+
+  it("puts the shed's north window exactly behind the lounge's south window", () => {
+    expect([inverse.room, inverse.neighbour, inverse.opening, inverse.pieceKey]).toEqual([
+      'lounge',
+      'shed',
+      'window.0',
+      'window.3',
+    ]);
+    expect(inverse.portal).toEqual({
+      x0: lounge.x0,
+      x1: lounge.x1,
+      z0: lounge.z0,
+      z1: lounge.z1,
+      y: lounge.y1,
+    });
+    expect(shed.x0 + inverse.offset.x).toBeCloseTo(lounge.x0);
+    expect(shed.x1 + inverse.offset.x).toBeCloseTo(lounge.x1);
+    expect(shed.z0 + inverse.offset.z).toBeCloseTo(lounge.z0);
+    expect(shed.y0 + inverse.offset.y).toBeCloseTo(lounge.y1);
+  });
+
+  it('is seen from inside each room, and dropped with the wall the window is in', () => {
+    const shedStart = roomPlan3d(ROOMS.shed).playerStart;
+    const loungeStart = roomPlan3d(ROOMS.lounge).playerStart;
+    expect(shedStart.y).toBeGreaterThan(forward.portal.y);
+    expect(loungeStart.y).toBeLessThan(inverse.portal.y);
+    const eye = (y: number) => toBabylon({ x: lounge.x0, y, z: 1.5 });
+    expect(portalPlanes(forward.portal, eye(shedStart.y), shedStart.y)).toBeDefined();
+    expect(portalPlanes(inverse.portal, eye(loungeStart.y), loungeStart.y)).toBeDefined();
+    const loungeCut = roomPlan3d(ROOMS.lounge).walls.map((w) => w.name);
+    expect(loungeCut.some((name) => wallCut([name], inverse.pieceKey))).toBe(true);
+    expect(linkedFaceCentres('lounge')).toEqual([]);
   });
 });
 
@@ -170,7 +244,7 @@ describe('the views from the front garden', () => {
   });
 
   it("places each room's window centre on the face window's, sill on sill", () => {
-    for (const link of WINDOW_LINKS.filter((l) => l.neighbour === 'frontGarden')) {
+    for (const link of FACE_LINKS.filter((l) => l.neighbour === 'frontGarden')) {
       const view = garden.find((v) => v.opening === link.opening && v.neighbour === link.room);
       const forward = windowView(link, roomOf);
       if (view === undefined || forward === undefined) throw new Error('no view');
@@ -211,7 +285,7 @@ describe('the house face', () => {
 
   it('has a link for every window on the face and a window on the face for every link', () => {
     const centres = faceWindows.map((f) => f.x + f.w / 2).sort((a, b) => a - b);
-    const linked = WINDOW_LINKS.filter((l) => l.neighbour === 'frontGarden')
+    const linked = FACE_LINKS.filter((l) => l.neighbour === 'frontGarden')
       .map((l) => l.neighbourCx)
       .sort((a, b) => a - b);
     expect(centres).toEqual([144, 320, 512]);
