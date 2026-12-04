@@ -122,6 +122,7 @@ import {
 import { inFront, nearestSpot, type Picked, type ScreenSpot } from './tap';
 import { roomPlan3d, type Opening, type Roof, type RoomPlan3d, type WashKey } from './plan';
 import { roofMesh } from './roofMeshes';
+import { outdoorTint } from './outdoorTint';
 import { isSideYardWindow, sideYardStandIn } from './sideYard';
 import { nearSidePlane, openingHost, standIn, type StandIn } from './standIn';
 import { LOOK, OBJECTS, outlineWidthMetres, unitRgb } from './look';
@@ -367,6 +368,14 @@ interface Through {
   readonly planes: Plane[];
 }
 
+/** A stand-in mesh's colours before the outdoor light: its vertex colours as built, the range of them that is sky slabs, and the tint (quantised) laid on it now. */
+interface StandInColours {
+  readonly base: Float32Array;
+  readonly skyFrom: number;
+  readonly skyTo: number;
+  tint: string;
+}
+
 /** The meshes of the greenhouse's glass view: one mask per wall piece, hung from it, and the garden's stand-in. */
 interface GlassParts {
   readonly masks: readonly Mesh[];
@@ -566,6 +575,13 @@ export class Renderer {
   private readonly maskMaterial: StandardMaterial;
   /** Draws the garden's stand-in only where the glass has written the stencil. */
   private readonly standInMaterial: StandardMaterial;
+  /** The stand-ins' colours: each mesh's base vertex colours and which of its vertices are sky. */
+  private readonly standInColours = new WeakMap<Mesh, StandInColours>();
+  /** The day clock's seconds and the season, which the stand-ins' outdoor tint follows. */
+  private timeOfDayS = 300;
+  private season: Season = 'spring';
+  /** The outdoor tint last laid on the stand-ins, quantised, as the test hook reads it. */
+  private tintShown: { readonly sky: number; readonly light: number } | undefined;
   /** Whether the greenhouse's glass shows the garden (Menu, Glass view); off until the menu turns it on. */
   private glassView = false;
   /** Toward the sun in Babylon's frame, the direction the ramp reads N.L against. */
@@ -1026,6 +1042,8 @@ export class Renderer {
     this.plant(trees, season);
     this.lay(mats);
     this.sky(weather);
+    this.season = season;
+    this.tintStandIns();
     const plan = playerFeet(px);
     const now = performance.now();
     const elapsed = now - this.lastFrame;
@@ -1527,6 +1545,13 @@ export class Renderer {
       this.scene.clipPlane6 = null;
     });
     set.yard = { masks: [mask], standIn: yard };
+    // The window's pane is glass over the view, so it draws after the stand-in, as the greenhouse's panes do.
+    for (const pane of piece.mesh.getChildMeshes(
+      false,
+      (m) => m.name.startsWith('details.') && m.name.endsWith('.glass'),
+    )) {
+      pane.renderingGroupId = PANE_GROUP;
+    }
   }
 
   /** A stencil mask filling `opening`, hung from `piece` so the camera's cut of the piece takes it along. */
@@ -1645,6 +1670,7 @@ export class Renderer {
       );
       return mesh;
     };
+    const counts: number[] = [];
     const parts = [ground, ...slabs, ...sky].map((s) => {
       const at = toBabylon({ x: (s.x0 + s.x1) / 2, y: (s.y0 + s.y1) / 2, z: (s.z0 + s.z1) / 2 });
       const box = CreateBox(
@@ -1653,8 +1679,11 @@ export class Renderer {
         this.scene,
       );
       box.position.set(at.x, at.y, at.z);
+      counts.push(box.getTotalVertices());
       return coloured(box, s.colour);
     });
+    const skyFrom = counts.slice(0, 1 + slabs.length).reduce((a, n) => a + n, 0);
+    const skyTo = counts.reduce((a, n) => a + n, 0);
     for (const p of plants) {
       const foot = toBabylon({ x: p.x, y: p.y, z: 0 });
       const trunk = CreateCylinder(
@@ -1677,12 +1706,64 @@ export class Renderer {
     }
     const mesh = Mesh.MergeMeshes(parts, true);
     if (!mesh) throw new Error('the glass view has no stand-in');
+    const base = mesh.getVerticesData(VertexBuffer.ColorKind);
+    if (!base) throw new Error('the glass view has no stand-in colours');
+    // Updatable, so the outdoor tint can rewrite it; the parts merge in order, so the sky's vertices are one range.
+    mesh.setVerticesData(VertexBuffer.ColorKind, Float32Array.from(base), true);
+    this.standInColours.set(mesh, {
+      base: Float32Array.from(base),
+      skyFrom: skyFrom * 4,
+      skyTo: skyTo * 4,
+      tint: '',
+    });
     mesh.name = name;
     mesh.material = this.standInMaterial;
     mesh.renderingGroupId = STAND_IN_GROUP;
     mesh.isPickable = false;
     mesh.alwaysSelectAsActiveMesh = true;
     return mesh;
+  }
+
+  /** Sets the day clock's seconds, which the stand-ins' sky and light follow (outdoorTint.ts). */
+  setTimeOfDay(seconds: number): void {
+    this.timeOfDayS = seconds;
+  }
+
+  /** The outdoor tint last laid on the stand-ins (sky hex and light), undefined before the first frame. */
+  outdoorTintState(): { sky: number; light: number } | undefined {
+    return this.tintShown ? { ...this.tintShown } : undefined;
+  }
+
+  /**
+   * Lays the outdoor tint (outdoorTint.ts) on the shown room's stand-ins by rewriting their vertex
+   * colours: the sky slabs take the sky colour, everything else its base colour times the light. The
+   * tint is quantised, so a mesh's colours are uploaded only when a step of it changes.
+   */
+  private tintStandIns(): void {
+    const tint = outdoorTint(this.timeOfDayS, this.season);
+    const light = Math.round(tint.light * 32) / 32;
+    const sky = tint.sky & 0xfcfcfc;
+    this.tintShown = { sky, light };
+    const key = `${String(sky)}:${String(light)}`;
+    const [r, g, b] = unitRgb(sky);
+    for (const mesh of [this.shown?.glass?.standIn, this.shown?.yard?.standIn]) {
+      const colours = mesh ? this.standInColours.get(mesh) : undefined;
+      if (!mesh || !colours || colours.tint === key) continue;
+      colours.tint = key;
+      const out = Float32Array.from(colours.base);
+      for (let i = 0; i < out.length; i += 4) {
+        if (i >= colours.skyFrom && i < colours.skyTo) {
+          out[i] = r;
+          out[i + 1] = g;
+          out[i + 2] = b;
+        } else {
+          out[i] = (out[i] ?? 0) * light;
+          out[i + 1] = (out[i + 1] ?? 0) * light;
+          out[i + 2] = (out[i + 2] ?? 0) * light;
+        }
+      }
+      mesh.updateVerticesData(VertexBuffer.ColorKind, out);
+    }
   }
 
   /** Has the greenhouse's stand-in `mesh` draw only what lies beyond the room from the camera (standIn.ts `nearSidePlane`); the window views' clip slots 1 to 5 are left alone. */
