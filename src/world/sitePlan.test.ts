@@ -31,10 +31,6 @@ const FLOORS: readonly (readonly [RoomKey, PlanRect])[] = [
 
 /** Today's floors that differ from the plan: the room's size in metres, and why. An entry fails the test once the room matches the plan. */
 const FLOOR_DIFFERENCES: Partial<Record<RoomKey, { room: Size; reason: string }>> = {
-  lounge: {
-    room: { w: 10.5, h: 4.5 },
-    reason: 'drawn 2 m wider than the plan footprint; #776 decides the house grows to match',
-  },
   shed: {
     room: { w: 9, h: 4.5 },
     reason: 'the prototype shed room, 9 x 4.5 m, against the plan building; #783',

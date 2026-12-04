@@ -33,7 +33,7 @@ describe('the glass view masks on openings', () => {
 
 describe('the greenhouse glass stand-in', () => {
   it('lays the garden greenhouse rect on the room floor', () => {
-    expect(STAND_IN_OFFSET).toEqual({ x: -3, y: -7 });
+    expect(STAND_IN_OFFSET).toEqual({ x: -5, y: -7 });
     expect(GREENHOUSE.x + STAND_IN_OFFSET.x * 32).toBe(GREENHOUSE_FLOOR.x);
     expect(GREENHOUSE.y + STAND_IN_OFFSET.y * 32).toBe(GREENHOUSE_FLOOR.y);
     expect(GREENHOUSE.x + GREENHOUSE.w + STAND_IN_OFFSET.x * 32).toBe(
