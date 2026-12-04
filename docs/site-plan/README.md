@@ -56,11 +56,11 @@ Sizes at 1 tile = 50 cm: the lounge-kitchen footprint is 21 x 9 tiles with a 6 x
 | 16 | Greenhouse | S | 2.5 (x 12.5) | Back garden, the lawn just south of the greenhouse at x 12.5 | just outside the greenhouse's door, facing south |
 | 17 | Lounge | W | 4.0 | Bedroom, E wall at 4.0 | just inside the bedroom's east door, facing west |
 | 18 | Bedroom | E | 4.0 | Lounge, W wall at 4.0 | just inside the lounge's west door, facing east |
-| W | Lounge (the kitchen) | S (window, 1.2 m) | 7.0 (x 9, the kitchen's centre) | nothing: a window, not a door; it looks onto the notch's north edge, seen from the back garden as glass in the house's back face | none |
+| W | Lounge (the kitchen) | S (window, 1.2 m) | 9.0 (x 9, the kitchen's centre) | nothing: a window, not a door; it looks onto the notch's north edge, seen from the back garden as glass in the house's back face | none |
 
 The side gate stands at x 15.5, the middle of the passage's walkable metre: the east fence's band takes the passage's last 0.5 m, so at 15.75 the landing in the passage would overlap the fence.
 
-The front garden is still drawn 18 m wide, with its front door at x 7 and its side gate at x 13.5, so those two meet their partners 2 m east of where they stand until the front garden is widened (#782), which also redraws the plan picture above (it still shows the 13 m house).
+The front garden is drawn 18 m wide, with its front door at x 7 and its side gate at x 13.5, so those two meet their partners 2 m east of where they stand until the front garden is widened (#782). That slice also redraws the plan picture above, which shows a 13 m house.
 
 The loop closes: in at the front door (10) to the hallway, west into the lounge (5) and south through the shed (3, then 2) to the back garden, or east into the study (7) and out of its glazed doors (9); up the passage, through the gate (12) into the front garden and back in at the front door (10). The garage's roller door (N wall, 2.4 m, centred at x −1.75, onto the drive) is drawn closed from the front garden and the road and opens onto nothing walkable: the garage's front half behind it is converted to the bedroom, reached from the lounge, and its back half stays the closed garage. West of the lounge, door 17 leads to the bedroom, a dead end with its own door back (18) and its window in its west wall. A new game starts in the shed.
 
