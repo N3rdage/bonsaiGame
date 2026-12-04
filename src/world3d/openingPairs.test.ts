@@ -34,8 +34,6 @@ const ORPHANS: Record<string, string> = {
   'garden:spr_house_window@288':
     "the kitchen window in the house's back face has no window inside the lounge; #774",
   'shed:window.0': "the shed's north window has nothing on the lounge's side; #773",
-  'frontGarden:spr_house_window@488':
-    "the front face's fourth window has no study window behind it; #782",
   'frontGarden:spr_roller_door@56':
     'the garage roller door opens onto nothing walkable (site plan README)',
   'bedroom:window.0': 'the west window looks onto a stand-in side yard; #743',
