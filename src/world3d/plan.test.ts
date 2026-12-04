@@ -143,8 +143,13 @@ describe('roomPlan3d walls', () => {
     for (const view of viewsFrom('garden', (key) => ROOMS[key])) {
       const { x0, x1, y0, y1, z0, z1, facing } = view.portal;
       // The pane's middle, a little way behind it as the garden looks through it.
-      const step = { N: [0, -0.2], S: [0, 0.2], E: [0.2, 0], W: [-0.2, 0] }[facing];
-      const at = { x: (x0 + x1) / 2 + step[0], y: (y0 + y1) / 2 + step[1], z: (z0 + z1) / 2 };
+      const step = {
+        N: { x: 0, y: -0.2 },
+        S: { x: 0, y: 0.2 },
+        E: { x: 0.2, y: 0 },
+        W: { x: -0.2, y: 0 },
+      }[facing];
+      const at = { x: (x0 + x1) / 2 + step.x, y: (y0 + y1) / 2 + step.y, z: (z0 + z1) / 2 };
       const inside = boxes.filter(
         (b) =>
           b.x0 < at.x && at.x < b.x1 && b.y0 < at.y && at.y < b.y1 && b.z0 < at.z && at.z < b.z1,
