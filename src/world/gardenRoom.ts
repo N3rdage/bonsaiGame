@@ -30,6 +30,7 @@ import { LOUNGE_ROOM } from './loungeRoom';
 import { BACK_WALL_FACE, WALL_CAP } from './roomArt';
 import {
   SHED_ROOM,
+  SHED_WINDOW_CX,
   WALL_BAND,
   dressing,
   fromPrototype,
@@ -98,6 +99,20 @@ export const KITCHEN_WINDOW: Rect = {
   h: 24,
 };
 
+export { SHED_WINDOW_CX };
+
+/**
+ * The shed's window in its south face along the lawn, drawn 40 x 24 centred on
+ * `SHED_WINDOW_CX`, its sill 20 px (0.94 m) above the face's foot, as the
+ * kitchen window.
+ */
+export const SHED_WINDOW: Rect = {
+  x: SHED_WINDOW_CX - 20,
+  y: SHED.y + SHED.h - 20 - 24,
+  w: 40,
+  h: 24,
+};
+
 /**
  * The buildings seen from the garden, in Inked at the scale rule's heights
  * (art/inked/garden.mjs): each roof over its whole footprint, drawn first;
@@ -120,6 +135,7 @@ export const EXTERIORS: readonly Furniture[] = [
   run(SHEETS.houseWindow, KITCHEN_WINDOW),
   roof(SHEETS.shedRoof, SHED),
   face(SHEETS.shedFace, SHED, 0, SHED.w),
+  run(SHEETS.houseWindow, SHED_WINDOW),
   roof(SHEETS.greenhouseRoof, GREENHOUSE, true),
   run(SHEETS.greenhouseCap, { x: GREENHOUSE.x, y: GREENHOUSE.y, w: GREENHOUSE.w, h: WALL_CAP }),
   ...[GREENHOUSE.x, GREENHOUSE.x + GREENHOUSE.w - WALL_CAP].map((x) =>

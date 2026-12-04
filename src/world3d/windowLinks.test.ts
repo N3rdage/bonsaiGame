@@ -58,7 +58,7 @@ describe('windowView', () => {
       'window.2',
     ]);
     expect(viewsFrom('study', roomOf).map((v) => v.opening)).toEqual(['window.0', 'door_garden']);
-    expect(viewsFrom('shed', roomOf)).toEqual([]);
+    expect(viewsFrom('shed', roomOf).map((v) => v.opening)).toEqual(['window.1']);
   });
 
   it("lays the house face's garden side on the lounge wall's outer side", () => {
@@ -128,7 +128,7 @@ describe('windowView', () => {
     if (link === undefined) throw new Error('no links');
     expect(windowView({ ...link, opening: 'window.9' }, roomOf)).toBeUndefined();
     expect(windowView({ ...link, neighbourCx: 100 }, roomOf)).toBeUndefined();
-    expect(viewsFrom('shed', roomOf)).toEqual([]);
+    expect(viewsFrom('shed', roomOf).map((v) => v.opening)).toEqual(['window.1']);
   });
 
   it("glazes only the linked window's pane", () => {

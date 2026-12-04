@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KITCHEN_WINDOW_CX, ROOMS } from '../world/gardenRoom';
+import { KITCHEN_WINDOW_CX, ROOMS, SHED_WINDOW_CX } from '../world/gardenRoom';
 import type { RoomKey } from '../world/shedRoom';
 import { roomDetails } from './details';
 import { toBabylon } from './meshes';
@@ -41,7 +41,7 @@ describe("the study's glazed double doors and the garden's study door", () => {
   });
 
   it('looks from the garden north through the face into the study, by the inverse offset', () => {
-    expect(viewsFrom('garden', roomOf)).toHaveLength(2);
+    expect(viewsFrom('garden', roomOf)).toHaveLength(3);
     expect([garden.room, garden.neighbour, garden.opening]).toEqual([
       'garden',
       'study',
@@ -79,7 +79,7 @@ describe("the study's glazed double doors and the garden's study door", () => {
   });
 
   it('opens the house face over the door, and glazes the door leaves of both rooms', () => {
-    expect(linkedFaceCentres('garden')).toEqual([KITCHEN_WINDOW_CX, door.x]);
+    expect(linkedFaceCentres('garden')).toEqual([KITCHEN_WINDOW_CX, SHED_WINDOW_CX, door.x]);
     const pieces = roomPlan3d(ROOMS.garden).furniture.filter(
       (b) => b.group === 'furniture.1.spr_house_face',
     );

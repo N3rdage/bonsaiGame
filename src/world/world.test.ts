@@ -239,7 +239,7 @@ describe('shed room', () => {
   });
 
   it("sets Draw_73's window, 56 px centred on prototype x 560, as two house panes centred on 280", () => {
-    expect(SHED_ROOM.windows).toEqual([{ x: 264, w: 32 }]);
+    expect(SHED_ROOM.windows[0]).toEqual({ x: 264, w: 32 });
     const [w] = SHED_ROOM.windows;
     expect(w && w.x + w.w / 2).toBe(fromPrototype(560));
   });
@@ -459,6 +459,7 @@ describe('garden room', () => {
       [SHEETS.houseWindow, 292, 100, 40, 24, false],
       [SHEETS.shedRoof, 0, 144, 288, 144, false],
       [SHEETS.shedFace, 0, 240, 288, 48, false],
+      [SHEETS.houseWindow, 60, 244, 40, 24, false],
       [SHEETS.greenhouseRoof, 320, 336, 160, 112, true],
       [SHEETS.greenhouseCap, 320, 336, 160, 8, false],
       [SHEETS.greenhouseCapV, 320, 336, 8, 64, false],

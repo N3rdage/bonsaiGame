@@ -155,7 +155,10 @@ describe('roomPlan3d openings', () => {
     });
     const south = plan.walls.filter((w) => w.name.startsWith('wall.1'));
     expect(south.filter((w) => w.z0 === 0).map((w) => [w.x0, w.x1])).toEqual([
-      [2.5, 7],
+      [2.5, 5],
+      // Under the south window (x 5..6 m, shed frame), whose sill is above the floor.
+      [5, 6],
+      [6, 7],
       [8, 12.5],
     ]);
     // Nothing stands in the doorway between the floor and the lintel.

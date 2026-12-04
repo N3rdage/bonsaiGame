@@ -304,6 +304,17 @@ const SHED_FURNITURE: readonly Furniture[] = [
   decor(SHEETS.wheelbarrow, 712, 416, true, 12),
 ];
 
+/**
+ * The room x of the shed's south window's centre in the back garden: plan x
+ * 2.5 m (32 px a metre), the window of the shed's south wall seen from the
+ * lawn. The garden's pane on the shed's south face and the window in this
+ * room both read it.
+ */
+export const SHED_WINDOW_CX = 2.5 * 32;
+
+/** Where the plan's x 0 is in this room's px: the inner edge of the ring's west wall. */
+const SHED_PLAN_X0 = 96;
+
 export const SHED_ROOM: Room = {
   key: 'shed',
   width: WIDTH,
@@ -311,7 +322,11 @@ export const SHED_ROOM: Room = {
   bounds: SHED_BOUNDS,
   // Draw_73's spr_window, 56 px wide, centred at prototype x 560 in the top
   // wall: 32 px centred on 280, on the back wall's face (roomArt's windowRuns).
-  windows: [{ x: 264, w: 32 }],
+  windows: [
+    { x: 264, w: 32 },
+    // In the south wall, west of the door and the lawnmower: plan x 2.0..3.0, onto the lawn.
+    { wall: 'S', x: SHED_PLAN_X0 + SHED_WINDOW_CX - 16, w: 32 },
+  ],
   // Step_0: clamp(x, 8, room_width - 8), against the room's bounds.
   edgeMargin: fromPrototype(8),
   playerStart: { x: fromPrototype(480), y: fromPrototype(270) },
