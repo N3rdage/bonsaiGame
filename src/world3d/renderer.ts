@@ -122,7 +122,6 @@ import {
 import { inFront, nearestSpot, type Picked, type ScreenSpot } from './tap';
 import {
   isGreenhousePiece,
-  isGreenhouseSheet,
   roomPlan3d,
   type Opening,
   type Roof,
@@ -130,6 +129,7 @@ import {
   type WashKey,
 } from './plan';
 import { roofMesh } from './roofMeshes';
+import { barMesh, greenhouseGlazing, type Bar } from './glazingBars';
 import { outdoorTint } from './outdoorTint';
 import { isSideYardWindow, sideYardStandIn } from './sideYard';
 import { nearSidePlane, openingHost, standIn, type StandIn } from './standIn';
@@ -579,6 +579,8 @@ export class Renderer {
   private readonly colourMaterial: StandardMaterial;
   /** The material of every pane of glass: a light blue-green, translucent. */
   private readonly glassMaterial: StandardMaterial;
+  /** The glazing bars' material: the ink of the silhouettes, unlit, drawn from both sides. */
+  private readonly barMaterial: StandardMaterial;
   /** Writes the stencil and nothing else, on the glass walls' shape. */
   private readonly maskMaterial: StandardMaterial;
   /** Draws the garden's stand-in only where the glass has written the stencil. */
@@ -654,6 +656,10 @@ export class Renderer {
       // Glass never hides what lies behind it from the depth test: the stand-in is drawn after the room.
       this.glassMaterial.disableDepthWrite = true;
       lookLit(this.glassMaterial, this.toLight);
+      this.barMaterial = new StandardMaterial('glazing.bars', this.scene);
+      this.barMaterial.disableLighting = true;
+      this.barMaterial.emissiveColor = new Color3(...unitRgb(LOOK.ink));
+      this.barMaterial.backFaceCulling = false;
       this.maskMaterial = new StandardMaterial('glass.mask', this.scene);
       this.maskMaterial.disableColorWrite = true;
       this.maskMaterial.disableDepthWrite = true;
@@ -1626,19 +1632,36 @@ export class Renderer {
   }
 
   /**
-   * Draws the garden's greenhouse as glass: its roof, face and caps on the glass material and their
-   * Inked art translucent, none writing depth, so the lawn and what lies behind show through.
-   * The sheets' art arrives as each loads, so this runs again as each is laid.
+   * Draws the garden's greenhouse as glass in a frame: its body, face and roof on the glass material, none writing depth, so
+   * the lawn and what lies behind show through, and the glazing bars over them. Each group of bars is one mesh hung from the
+   * piece it frames, so the camera's cut of that piece takes them along.
    */
   private glazeOutside(set: RoomSet): void {
     for (const [name, piece] of set.pieces) {
       if (isGreenhousePiece(name)) piece.mesh.material = this.glassMaterial;
     }
-    for (const [key, { material }] of set.wallArt) {
-      if (!isGreenhouseSheet(key)) continue;
-      material.alpha = GLASS_ALPHA;
-      material.disableDepthWrite = true;
-    }
+    const glazing = greenhouseGlazing(set.plan);
+    if (!glazing) return;
+    const { bodyName, faceName, roofName, bars } = glazing;
+    this.hangBars(set, bodyName, bars.body);
+    this.hangBars(set, faceName, bars.face);
+    this.hangBars(set, roofName, bars.roof);
+  }
+
+  /** One merged mesh of `bars`, hung from the piece `name` with the positions it stands at. */
+  private hangBars(set: RoomSet, name: string, bars: readonly Bar[]): void {
+    const piece = set.pieces.get(name);
+    if (!piece) return;
+    const { positions, normals, indices } = barMesh(bars, piece.mesh.position);
+    const mesh = new Mesh(`glazing.${name}`, this.scene);
+    const vertices = new VertexData();
+    vertices.positions = positions;
+    vertices.normals = normals;
+    vertices.indices = indices;
+    vertices.applyToMesh(mesh);
+    mesh.parent = piece.mesh;
+    mesh.material = this.barMaterial;
+    mesh.isPickable = false;
   }
 
   /** Puts the greenhouse's walls and their art in the glass group with the glass material, over the masks and the stand-in. */
@@ -1982,7 +2005,6 @@ export class Renderer {
     if (meshes.length === 0) material.dispose(false, false);
     else set.wallArt.set(key, { meshes, material });
     this.applyGlass(set);
-    if (set.plan.key === 'garden') this.glazeOutside(set);
   }
 
   /** The texture of a painted surface: its raster painted once by the cache, then made a texture once, repeating, mipmapped and trilinear. */

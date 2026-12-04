@@ -26,7 +26,6 @@ import {
   WINDOW_SILL,
   drawnRect,
   isGreenhousePiece,
-  isGreenhouseSheet,
   heightMetres,
   metres,
   roofOf,
@@ -542,7 +541,5 @@ describe('the garden greenhouse', () => {
     for (const name of ['furniture.0.spr_house_face', 'roof.4.spr_shed_roof', 'wall.3']) {
       expect(isGreenhousePiece(name)).toBe(false);
     }
-    expect(isGreenhouseSheet('spr_greenhouse_cap_v')).toBe(true);
-    expect(isGreenhouseSheet('spr_house_cap_v')).toBe(false);
   });
 });
