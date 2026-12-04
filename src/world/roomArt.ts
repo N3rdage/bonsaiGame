@@ -303,8 +303,9 @@ export function tileRuns(sheet: Sheet, area: Rect): WallRun[] {
  * theirs).
  */
 export function furnitureRuns(room: Room): WallRun[] {
+  // A window in a building's east or west side is edge-on in the three-quarter view: only the 3D world shows it.
   return room.furniture
-    .filter((f) => !f.sorted)
+    .filter((f) => f.sorted !== true && f.side === undefined)
     .flatMap(({ sheet, x, y, w, h }) => runsOver(sheet, { x, y, w, h }));
 }
 

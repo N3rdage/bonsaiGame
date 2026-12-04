@@ -85,7 +85,8 @@ describe('roomPlan3d walls', () => {
   // One uncut ring wall per room, by its numbers: the 2D rect in px is in the comment.
   const cases: [RoomKey, string, Partial<Box> & { side: string }][] = [
     // (384, 48, 16, 176)
-    ['shed', 'wall.3', { x0: 12, x1: 12.5, y0: 1.5, y1: 7, z1: WALL_HEIGHT, side: 'E' }],
+    // Up to the east window (y 3.75..4.75 m, shed frame).
+    ['shed', 'wall.3.0', { x0: 12, x1: 12.5, y0: 1.5, y1: 3.75, z1: WALL_HEIGHT, side: 'E' }],
     // (512, 0, 16, 544)
     ['garden', 'wall.3', { x0: 16, x1: 16.5, y0: 0, y1: 17, z1: FENCE_HEIGHT_M, side: 'E' }],
     // (624, 96, 16, 128)
@@ -262,6 +263,20 @@ describe('roomPlan3d openings', () => {
       z0: WINDOW_HEAD,
       z1: WALL_HEIGHT,
     });
+  });
+
+  it("cuts the shed's east-wall window along y, from its sill to its head", () => {
+    const plan = roomPlan3d(ROOMS.shed);
+    expect(plan.openings.find((o) => o.name === 'window.2')).toMatchObject({
+      x0: 12,
+      x1: 12.5,
+      y0: 3.75,
+      y1: 4.75,
+      z0: WINDOW_SILL,
+      z1: WINDOW_HEAD,
+    });
+    expect(wallBox('shed', 'wall.3.sill.window.2')).toMatchObject({ y0: 3.75, y1: 4.75 });
+    expect(wallBox('shed', 'wall.3.3')).toMatchObject({ y0: 4.75, y1: 7 });
   });
 
   it('cuts a west-wall window along y, from its sill to its head', () => {

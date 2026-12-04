@@ -34,9 +34,9 @@ const extent = (d: Detail): { x0: number; x1: number; y0: number; y1: number; z1
 });
 
 describe('roomDetails', () => {
-  it('gives the shed its two doors and its two windows, each hung from a wall piece', () => {
+  it('gives the shed its two doors and its three windows, each hung from a wall piece', () => {
     const details = detailsOf('shed');
-    expect(countDetails(details)).toEqual({ door: 2, window: 2 });
+    expect(countDetails(details)).toEqual({ door: 2, window: 3 });
     const plan = roomPlan3d(ROOMS.shed);
     for (const detail of details) {
       expect(plan.walls.map((w) => w.name)).toContain(detail.host);
@@ -116,7 +116,7 @@ describe('roomDetails', () => {
     const plantings = detailsOf('garden').filter((d) => d.kind === 'planting');
     expect(plantings.map((d) => d.name)).toEqual(['source_juniper', 'source_maple', 'source_pine']);
     expect(plantings[0]?.host).toBeUndefined();
-    expect(countDetails(detailsOf('garden'))).toEqual({ door: 4, window: 2, planting: 3 });
+    expect(countDetails(detailsOf('garden'))).toEqual({ door: 4, window: 3, planting: 3 });
   });
 
   it("gives each garden source plant its species' tiers, its widest the prop's 0.75 m footprint", () => {
@@ -246,7 +246,10 @@ describe('roomDetails', () => {
     ] as const) {
       const room = ROOMS[key];
       const plan = roomPlan3d(room);
-      const windows = detailsOf(key).filter((d) => d.kind === 'window');
+      // The shed's east window hangs from the shed's roof box, its side, not from a face.
+      const windows = detailsOf(key).filter(
+        (d) => d.kind === 'window' && d.host?.includes('_roof') !== true,
+      );
       expect(windows).toHaveLength(count);
       const faces = plan.furniture.filter((b) => b.name.includes('_face'));
       for (const window of windows) {
@@ -266,6 +269,25 @@ describe('roomDetails', () => {
         expect(window.host).toBe(face?.group ?? face?.name);
       }
     }
+  });
+
+  it("sets the shed's east window in the shed's east side, along y, from sill to head, glazed", () => {
+    const sides = detailsOf('garden').filter(
+      (d) => d.kind === 'window' && d.host?.includes('_roof') === true,
+    );
+    expect(sides).toHaveLength(1);
+    const [side] = sides;
+    if (side === undefined) throw new Error('no side window');
+    const roof = roomPlan3d(ROOMS.garden).furniture.find((b) => b.group === side.host);
+    const { x0, x1, y0, y1, z1 } = extent(side);
+    expect([y0, y1]).toEqual([6.125, 7.375]);
+    // Proud of the shed's east side (x 9 m), across the band of wall inside it.
+    expect(x1).toBeCloseTo(9 + FACE_RELIEF, 9);
+    expect(x0).toBeLessThan(9);
+    expect(roof).toBeDefined();
+    expect(Math.min(...side.parts.map((p) => p.z0))).toBe(WINDOW_SILL);
+    expect(z1).toBe(WINDOW_HEAD);
+    expect(side.parts.some((p) => p.glass === true)).toBe(true);
   });
 
   it("stands the garage's roller door its 40 px tall over its 2.4 m span, hung from the garage face", () => {

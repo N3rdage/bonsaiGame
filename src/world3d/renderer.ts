@@ -1264,7 +1264,7 @@ export class Renderer {
     for (const through of this.through.values()) {
       const { view, root, planes } = through;
       const walled = wallCut(this.cut, view.pieceKey);
-      const kept = walled ? undefined : portalPlanes(view.portal, eye, shown.plan.playerStart.y);
+      const kept = walled ? undefined : portalPlanes(view.portal, eye);
       root.setEnabled(kept !== undefined);
       if (!kept) continue;
       kept.forEach(([a, b, c, d], i) => {

@@ -19,8 +19,8 @@ import {
   roomPlan3d,
 } from './plan';
 import { fromBabylon, toBabylon, type Vec3 } from './meshes';
-import { WINDOW_LINKS, type WindowLink } from './windowLinkTable';
-import type { Rect, Room, RoomKey } from '../world/shedRoom';
+import { WINDOW_LINKS, alongOf, type WindowLink } from './windowLinkTable';
+import type { Rect, Room, RoomKey, Wall } from '../world/shedRoom';
 
 /** True when the plan opening `name` of `room` is a linked window, on either side of a link between rooms, whose pane is glass so the neighbour shows through it. */
 export function isLinkedWindow(room: RoomKey, name: string): boolean {
@@ -31,14 +31,28 @@ export function isLinkedWindow(room: RoomKey, name: string): boolean {
   );
 }
 
-/** A window's or door's opening in its room's plan, metres: its span along x, its sill (or floor) and head, and the plane (plan y) of its wall's side facing away from the room. */
+/**
+ * A window's or door's opening, metres, as a flat rectangle in the plane of
+ * its wall's side away from the viewer: through a north or south wall it spans
+ * x0..x1 at y0 = y1, through an east or west wall y0..y1 at x0 = x1; z0..z1 is
+ * its sill (or floor) to its head. `facing` is the way the viewer looks
+ * through it: a room's own window faces its wall, a face's window faces away
+ * from the face's side it is on.
+ */
 export interface Portal {
   readonly x0: number;
   readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
   readonly z0: number;
   readonly z1: number;
-  readonly y: number;
+  readonly facing: Wall;
 }
+
+const OPPOSITE: Record<Wall, Wall> = { N: 'S', S: 'N', E: 'W', W: 'E' };
+
+/** The portal's plane: the plan y of a north- or south-facing one, the plan x of an east- or west-facing one. */
+const planeOf = (p: Portal): number => (alongOf(p.facing) === 'x' ? p.y0 : p.x0);
 
 /** What one room shows through a linked window or door: the neighbour, the offset that places it (added to its plan points, metres) and the opening it is seen through. */
 export interface WindowView {
@@ -52,66 +66,102 @@ export interface WindowView {
   readonly pieceKey: string;
 }
 
-/** The room's opening `name`, a window or a door, in its north or south `wall`, as the plan cuts it, with the wall's outer side. */
-function roomPortal(room: Room, name: string, wall: 'N' | 'S'): Portal | undefined {
-  const opening = roomPlan3d(room).openings.find((o) => o.name === name);
-  if (opening === undefined) return undefined;
-  const y = wall === 'N' ? opening.y0 : opening.y1;
-  return { x0: opening.x0, x1: opening.x1, z0: opening.z0, z1: opening.z1, y };
+/** The room's opening `name`, a window or a door, in its `wall`, as the plan cuts it, on the wall's outer side. */
+function roomPortal(room: Room, name: string, wall: Wall): Portal | undefined {
+  const o = roomPlan3d(room).openings.find((opening) => opening.name === name);
+  if (o === undefined) return undefined;
+  const { z0, z1 } = o;
+  switch (wall) {
+    case 'N':
+      return { x0: o.x0, x1: o.x1, y0: o.y0, y1: o.y0, z0, z1, facing: wall };
+    case 'S':
+      return { x0: o.x0, x1: o.x1, y0: o.y1, y1: o.y1, z0, z1, facing: wall };
+    case 'W':
+      return { x0: o.x0, x1: o.x0, y0: o.y0, y1: o.y1, z0, z1, facing: wall };
+    case 'E':
+      return { x0: o.x1, x1: o.x1, y0: o.y0, y1: o.y1, z0, z1, facing: wall };
+  }
 }
 
-/** A window piece or a door prop on a face: its rect in room px, and its span along x and up, metres. */
+/** A window piece or a door prop on a face: its rect in room px, and its span along the face (`a0`..`a1`) and up, metres. */
 interface Fixture {
   readonly rect: Rect;
   readonly door: boolean;
-  readonly x0: number;
-  readonly x1: number;
+  readonly a0: number;
+  readonly a1: number;
   readonly z0: number;
   readonly z1: number;
 }
 
-/** The window piece, or else the door prop on a wall, centred on room x `cx`. */
-function fixtureAt(room: Room, cx: number): Fixture | undefined {
-  const window = room.furniture.find((f) => f.sheet.key === WINDOW_SHEET && f.x + f.w / 2 === cx);
+/**
+ * The window piece, or else the door prop on a wall, centred on `at` along
+ * `along`: room x for one in a north or south face, room y for one in an east
+ * or west side (a window piece with a `side`).
+ */
+function fixtureAt(room: Room, at: number, along: 'x' | 'y'): Fixture | undefined {
+  const window = room.furniture.find(
+    (f) =>
+      f.sheet.key === WINDOW_SHEET &&
+      (along === 'x'
+        ? f.side === undefined && f.x + f.w / 2 === at
+        : f.side !== undefined && f.y + f.h / 2 === at),
+  );
   if (window !== undefined) {
-    const [x0, x1] = [metres(window.x), metres(window.x + window.w)];
-    return { rect: window, door: false, x0, x1, z0: WINDOW_SILL, z1: WINDOW_HEAD };
+    const [a0, a1] =
+      along === 'x'
+        ? [metres(window.x), metres(window.x + window.w)]
+        : [metres(window.y), metres(window.y + window.h)];
+    return { rect: window, door: false, a0, a1, z0: WINDOW_SILL, z1: WINDOW_HEAD };
   }
-  const door = room.props.find((p) => p.wall !== undefined && p.x === cx);
+  const door = room.props.find(
+    (p) => p.wall !== undefined && alongOf(p.wall) === along && (along === 'x' ? p.x : p.y) === at,
+  );
   if (door === undefined) return undefined;
-  const half = doorWidth(door, true) / 2;
+  const half = doorWidth(door, along === 'x') / 2;
   const rect = { x: door.x - door.w / 2, y: door.y - door.h / 2, w: door.w, h: door.h };
-  return { rect, door: true, x0: metres(cx) - half, x1: metres(cx) + half, z0: 0, z1: DOOR_HEIGHT };
+  return { rect, door: true, a0: metres(at) - half, a1: metres(at) + half, z0: 0, z1: DOOR_HEIGHT };
 }
 
-/** The face fixture centred on `cx` in `room`, on the side `wall` of its face, toward the room's open ground, and the name of the face it is in. */
+/** Whether `outer` holds `inner` whole. */
+const holds = (outer: Rect, inner: Rect): boolean =>
+  outer.x <= inner.x &&
+  outer.x + outer.w >= inner.x + inner.w &&
+  outer.y <= inner.y &&
+  outer.y + outer.h >= inner.y + inner.h;
+
+/**
+ * The face fixture centred on `at` in `room`, along the side `wall` of its
+ * building toward the room's open ground, and the name of the piece it is in:
+ * a south or north face's `spr_*_face`, or for an east or west side the
+ * building's `spr_*_roof` box, which stands for its footprint.
+ */
 function facePortal(
   room: Room,
-  cx: number,
-  wall: 'N' | 'S',
+  at: number,
+  wall: Wall,
 ): { portal: Portal; face: string } | undefined {
-  const fixture = fixtureAt(room, cx);
+  const along = alongOf(wall);
+  const fixture = fixtureAt(room, at, along);
   if (fixture === undefined) return undefined;
-  const { rect, door, x0, x1, z0, z1 } = fixture;
-  const index = room.furniture.findIndex(
-    (f) =>
-      f.sheet.key.endsWith('_face') &&
-      f.x <= rect.x &&
-      f.x + f.w >= rect.x + rect.w &&
-      f.y <= rect.y &&
-      f.y + f.h >= rect.y + rect.h,
-  );
+  const { rect, door, a0, a1, z0, z1 } = fixture;
+  const host = along === 'x' ? '_face' : '_roof';
+  const index = room.furniture.findIndex((f) => f.sheet.key.endsWith(host) && holds(f, rect));
   const face = room.furniture[index];
   if (face === undefined) return undefined;
   const box = furnitureBox(face, index, room.key);
+  const facing = OPPOSITE[wall];
+  const plane = { N: box.y0, S: box.y1, W: box.x0, E: box.x1 }[wall];
   return {
-    face: door ? `door.${String(cx)}` : box.name,
-    portal: { x0, x1, z0, z1, y: wall === 'N' ? box.y0 : box.y1 },
+    face: door ? `door.${String(at)}` : box.name,
+    portal:
+      along === 'x'
+        ? { x0: a0, x1: a1, y0: plane, y1: plane, z0, z1, facing }
+        : { x0: plane, x1: plane, y0: a0, y1: a1, z0, z1, facing },
   };
 }
 
 /**
- * The neighbour's side of `link`: the face fixture on `link.neighbourCx`, on
+ * The neighbour's side of `link`: the face fixture on `link.neighbourCentre`, on
  * the face's side `link.wall`, named by its face; or, through a wall two rooms
  * share, the neighbour's own window in its opposite wall, on that wall's outer
  * side, named by itself.
@@ -121,8 +171,8 @@ function neighbourPortal(
   roomOf: (key: RoomKey) => Room,
 ): { portal: Portal; face: string } | undefined {
   const neighbour = roomOf(link.neighbour);
-  if ('neighbourCx' in link) return facePortal(neighbour, link.neighbourCx, link.wall);
-  const portal = roomPortal(neighbour, link.neighbourOpening, link.wall === 'N' ? 'S' : 'N');
+  if ('neighbourCentre' in link) return facePortal(neighbour, link.neighbourCentre, link.wall);
+  const portal = roomPortal(neighbour, link.neighbourOpening, OPPOSITE[link.wall]);
   return portal === undefined ? undefined : { portal, face: link.neighbourOpening };
 }
 
@@ -145,7 +195,7 @@ export function windowView(
     opening: link.opening,
     offset: {
       x: (portal.x0 + portal.x1) / 2 - (behind.x0 + behind.x1) / 2,
-      y: portal.y - behind.y,
+      y: (portal.y0 + portal.y1) / 2 - (behind.y0 + behind.y1) / 2,
       z: portal.z0 - behind.z0,
     },
     portal,
@@ -170,7 +220,7 @@ export function viewsFrom(room: RoomKey, roomOf: (key: RoomKey) => Room): Window
 
 /**
  * The view from the neighbour's side of `link`: through the face window
- * centred on `link.neighbourCx`, or the neighbour's own window, into
+ * centred on `link.neighbourCentre`, or the neighbour's own window, into
  * `link.room`. The room is placed by the inverse of the offset `windowView`
  * gives, so its window opens behind the neighbour's, and the portal is the
  * neighbour's opening on the side away from the neighbour (the face's garden
@@ -219,19 +269,23 @@ function planeThrough(a: Vec3, b: Vec3, c: Vec3, kept: Vec3): ClipPlane {
  * through `portal`: one through the eye and each edge of the window, and the
  * wall's outer plane, which drops everything on the camera's side of it, so a
  * neighbour drawn with them shows in the window and nowhere else. Undefined
- * when the eye is not on `inside`'s side of the wall (`inside` is a plan y in
- * the room).
+ * when the eye is not on the side of the wall the portal is looked through
+ * from (behind its `facing`).
  */
-export function portalPlanes(portal: Portal, eye: Vec3, inside: number): ClipPlane[] | undefined {
-  if (Math.sign(fromBabylon(eye).y - portal.y) !== Math.sign(inside - portal.y)) return undefined;
-  const corner = (x: number, z: number): Vec3 => toBabylon({ x, y: portal.y, z });
-  const a = corner(portal.x0, portal.z0);
-  const b = corner(portal.x1, portal.z0);
-  const c = corner(portal.x1, portal.z1);
-  const d = corner(portal.x0, portal.z1);
+export function portalPlanes(portal: Portal, eye: Vec3): ClipPlane[] | undefined {
+  const plan = fromBabylon(eye);
+  const plane = planeOf(portal);
+  // How far the plane lies ahead of the eye, looking the way the portal faces: only an eye behind it sees through.
+  const ahead = { N: plan.y - plane, S: plane - plan.y, W: plan.x - plane, E: plane - plan.x };
+  if (ahead[portal.facing] <= 0) return undefined;
+  const corner = (x: number, y: number, z: number): Vec3 => toBabylon({ x, y, z });
+  const a = corner(portal.x0, portal.y0, portal.z0);
+  const b = corner(portal.x1, portal.y1, portal.z0);
+  const c = corner(portal.x1, portal.y1, portal.z1);
+  const d = corner(portal.x0, portal.y0, portal.z1);
   const middle = toBabylon({
     x: (portal.x0 + portal.x1) / 2,
-    y: portal.y,
+    y: (portal.y0 + portal.y1) / 2,
     z: (portal.z0 + portal.z1) / 2,
   });
   const beyond = { x: 2 * middle.x - eye.x, y: 2 * middle.y - eye.y, z: 2 * middle.z - eye.z };

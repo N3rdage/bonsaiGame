@@ -333,6 +333,8 @@ interface Cut {
   readonly z0: number;
   readonly z1: number;
   readonly key: string;
+  /** The axis `a0`..`a1` runs along, when it is not the box's longer one: a window in a building's east or west side, across a box longer in x. */
+  readonly along?: 'x' | 'y';
 }
 
 const EPSILON = 1e-6;
@@ -402,11 +404,58 @@ function box(
 }
 
 /**
- * A box's pieces, `height` tall, around the cuts along its length: full
- * pieces between them, a sill piece under a cut that starts above the floor
- * and a lintel over one that ends below the top.
+ * A box's pieces, `height` tall, around its cuts. Along its length (`cutAlong`):
+ * full pieces between them, a sill piece under a cut that starts above the
+ * floor and a lintel over one that ends below the top. A cut `along` the other
+ * axis then goes through every piece it crosses (`cutAcross`).
  */
 function cutBox(
+  name: string,
+  wash: WashKey,
+  f: Footprint,
+  height: number,
+  cuts: readonly Cut[],
+): Box[] {
+  const length = f.x1 - f.x0 >= f.y1 - f.y0 ? 'x' : 'y';
+  const across = cuts.filter((cut) => cut.along !== undefined && cut.along !== length);
+  const pieces = cutAlong(
+    name,
+    wash,
+    f,
+    height,
+    cuts.filter((cut) => !across.includes(cut)),
+  );
+  return across.reduce<Box[]>((boxes, cut) => boxes.flatMap((b) => cutAcross(b, cut)), pieces);
+}
+
+/**
+ * The box `b` with `cut` (along x or y, from its `z0` to `z1`) taken out of
+ * it: a piece either side of the cut, `<name>.<key>.0` and `.1`, and the
+ * box's parts under and over it in the cut's span, `<name>.sill.<key>` and
+ * `<name>.lintel.<key>`. A box the cut misses is kept whole.
+ */
+function cutAcross(b: Box, cut: Cut): Box[] {
+  const alongX = cut.along === 'x';
+  const [lo, hi] = alongX ? [b.x0, b.x1] : [b.y0, b.y1];
+  const [a0, a1] = [Math.max(cut.a0, lo), Math.min(cut.a1, hi)];
+  if (a0 >= a1 || cut.z0 >= b.z1 || cut.z1 <= b.z0) return [b];
+  const part = (suffix: string, s0: number, s1: number, z0: number, z1: number): Box => ({
+    ...b,
+    ...(alongX ? { x0: s0, x1: s1 } : { y0: s0, y1: s1 }),
+    z0,
+    z1,
+    name: `${b.name}.${suffix}`,
+  });
+  const parts: Box[] = [];
+  if (lo < a0) parts.push(part(`${cut.key}.0`, lo, a0, b.z0, b.z1));
+  if (b.z0 < cut.z0) parts.push(part(`sill.${cut.key}`, a0, a1, b.z0, cut.z0));
+  if (cut.z1 < b.z1) parts.push(part(`lintel.${cut.key}`, a0, a1, cut.z1, b.z1));
+  if (a1 < hi) parts.push(part(`${cut.key}.1`, a1, hi, b.z0, b.z1));
+  return parts;
+}
+
+/** A box's pieces, `height` tall, around the cuts along its length (`cutBox`). */
+function cutAlong(
   name: string,
   wash: WashKey,
   f: Footprint,
@@ -554,14 +603,26 @@ export function furnitureBox(f: Furniture, index: number, room: RoomKey): Box {
  * window or glazed door (`WINDOW_LINKS`): the span of each such window set in
  * `face`, from the sill to the head, keyed `window.<room x of its centre>`,
  * and of each such door prop standing on it, from the floor to `DOOR_HEIGHT`,
- * keyed `door.<room x of its centre>`.
+ * keyed `door.<room x of its centre>`. A window in the building's east or
+ * west `side` opens the roof's box, which stands for the building's
+ * footprint, along y across it, keyed `window.<side>.<room y of its centre>`.
  */
 function faceOpenings(room: Room, face: Furniture): Cut[] {
   if (!FACE_SHEETS.has(face.sheet.key) && !ROOF_SHEETS.has(face.sheet.key)) return [];
   const centres = linkedFaceCentres(room.key);
+  const sideCentres = linkedFaceCentres(room.key, 'y');
   const windows = room.furniture.flatMap((f): Cut[] => {
+    if (f.sheet.key !== WINDOW_SHEET) return [];
+    if (f.side !== undefined) {
+      const centre = f.y + f.h / 2;
+      if (!sideCentres.includes(centre) || !contains(face, f.x, f.y)) return [];
+      if (f.x + f.w > face.x + face.w || f.y + f.h > face.y + face.h) return [];
+      const [a0, a1] = [metres(f.y), metres(f.y + f.h)];
+      const key = `window.${f.side}.${String(centre)}`;
+      return [{ a0, a1, z0: WINDOW_SILL, z1: WINDOW_HEAD, key, along: 'y' }];
+    }
     const centre = f.x + f.w / 2;
-    if (f.sheet.key !== WINDOW_SHEET || !centres.includes(centre)) return [];
+    if (!centres.includes(centre)) return [];
     if (f.x < face.x || f.x + f.w > face.x + face.w) return [];
     const [a0, a1] = [metres(f.x), metres(f.x + f.w)];
     return [{ a0, a1, z0: WINDOW_SILL, z1: WINDOW_HEAD, key: `window.${String(centre)}` }];
