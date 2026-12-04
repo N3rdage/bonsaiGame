@@ -446,6 +446,8 @@ test.describe('the 3D world', () => {
     await expect
       .poll(async () => (await world3d(page)).throughWindows.map((w) => w.opening))
       .toEqual(['window.0', 'window.1']);
+    // The front garden's bicycle and dressing stand in both views, the second a copy of the first.
+    await expect.poll(async () => (await world3d(page)).throughFurniture).toBe(10);
   });
 
   test('the greenhouse glass view is always on', { tag: '@walk' }, async ({ page }) => {

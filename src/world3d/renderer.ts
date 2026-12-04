@@ -364,7 +364,7 @@ interface RoomSet {
    * at the room's pieces, so a window onto the room shows its furniture. They are hidden while the
    * set is the room shown, whose furniture `furnish` stands.
    */
-  furniture: Mesh[];
+  furniture: { readonly mesh: Mesh; readonly matrices: Float32Array }[];
   floorArt: FloorArt | undefined;
   /** The walls' textured meshes and material, by sheet key. */
   readonly wallArt: Map<string, WallArt>;
@@ -430,6 +430,12 @@ function standAll(set: RoomSet): void {
       if (child.name.startsWith('details.')) child.setEnabled(true);
     }
   }
+}
+
+/** Draws `mesh` once at each of `matrices` (16 floats an instance), its bounds taken from where they put it. */
+function placeInstances(mesh: Mesh, matrices: Float32Array): void {
+  mesh.thinInstanceSetBuffer('matrix', matrices, 16, true);
+  mesh.thinInstanceRefreshBoundingInfo(true);
 }
 
 /** A furniture kind's model, one mesh drawn once per piece standing: the pieces' keys it was last set for, and how many. */
@@ -1345,11 +1351,12 @@ export class Renderer {
         continue;
       }
       root.parent = node;
-      // A copy's thin instances come over, its bounds of the instances do not.
+      // A copy shares the set's geometry but not its thin instances: its furniture meshes (named under the copy's root) are given the same.
       if (!real) {
-        for (const mesh of root.getChildMeshes(false)) {
-          if (mesh instanceof Mesh && mesh.thinInstanceCount > 0)
-            mesh.thinInstanceRefreshBoundingInfo(true);
+        const copies = root.getChildMeshes(false);
+        for (const { mesh, matrices } of set.furniture) {
+          const copy = copies.find((other) => other.name === `${root.name}.${mesh.name}`);
+          if (copy instanceof Mesh) placeInstances(copy, matrices);
         }
       }
       const meshes = set.root.getChildMeshes(false).length;
@@ -1496,7 +1503,7 @@ export class Renderer {
   private enter(room: Room, started: number): boolean {
     if (this.shown) {
       this.shown.root.setEnabled(false);
-      for (const mesh of this.shown.furniture) mesh.setEnabled(true);
+      for (const { mesh } of this.shown.furniture) mesh.setEnabled(true);
     }
     for (const { mesh } of this.instanced.values()) mesh.setEnabled(false);
     this.instanced.clear();
@@ -1520,7 +1527,7 @@ export class Renderer {
       set.root.setEnabled(true);
     }
     this.shown = set;
-    for (const mesh of set.furniture) mesh.setEnabled(false);
+    for (const { mesh } of set.furniture) mesh.setEnabled(false);
     this.room = room.key;
     this.fitShadows(set.plan);
     this.setHotspots(room, set.plan);
@@ -2229,20 +2236,19 @@ export class Renderer {
    * has it replaced.
    */
   private standFurniture(set: RoomSet): void {
-    for (const mesh of set.furniture) mesh.dispose();
+    for (const { mesh } of set.furniture) mesh.dispose();
     set.furniture = [...set.stock].map(([kind, pieces]) => {
       const mesh = this.modelMesh(kind).clone(`furniture.${set.root.name}.${kind}`, set.root);
       const matrices = new Float32Array(pieces.length * 16);
       pieces.forEach((piece, n) => {
         instanceMatrix(piece).copyToArray(matrices, n * 16);
       });
-      mesh.thinInstanceSetBuffer('matrix', matrices, 16, true);
-      mesh.thinInstanceRefreshBoundingInfo(true);
+      placeInstances(mesh, matrices);
       mesh.isPickable = false;
       mesh.alwaysSelectAsActiveMesh = true;
       mesh.setEnabled(set !== this.shown);
       this.ink(mesh);
-      return mesh;
+      return { mesh, matrices };
     });
   }
 
