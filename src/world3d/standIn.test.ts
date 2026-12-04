@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { GREENHOUSE_FLOOR } from '../sim/greenhouseFloor';
-import { GREENHOUSE } from '../world/gardenRoom';
+import { GREENHOUSE, ROOMS } from '../world/gardenRoom';
 import { GREENHOUSE_BOUNDS } from '../world/greenhouseRoom';
 import { toBabylon } from './meshes';
-import { metres } from './plan';
-import { STAND_IN_OFFSET, nearSidePlane, standIn } from './standIn';
+import { metres, roomPlan3d } from './plan';
+import { STAND_IN_OFFSET, nearSidePlane, openingHost, standIn } from './standIn';
 
 /** The room's glass ring, metres: the floor's rect grown by the glass band. */
 const glass = {
@@ -13,6 +13,23 @@ const glass = {
   y0: metres(GREENHOUSE_BOUNDS.y),
   y1: metres(GREENHOUSE_BOUNDS.y + GREENHOUSE_BOUNDS.h),
 };
+
+describe('the glass view masks on openings', () => {
+  it('hang from the lintel, else the sill, of the opening', () => {
+    const walls = [{ name: 'wall.1.0' }, { name: 'wall.1.sill.door_garden' }];
+    expect(openingHost(walls, 'door_garden')).toBe('wall.1.sill.door_garden');
+    expect(openingHost([...walls, { name: 'wall.1.lintel.door_garden' }], 'door_garden')).toBe(
+      'wall.1.lintel.door_garden',
+    );
+    expect(openingHost(walls, 'window.0')).toBeUndefined();
+  });
+
+  it('find the greenhouse door under its lintel', () => {
+    const plan = roomPlan3d(ROOMS.greenhouse);
+    expect(plan.openings.map((o) => o.name)).toEqual(['door_garden']);
+    expect(openingHost(plan.walls, 'door_garden')).toBe('wall.1.lintel.door_garden');
+  });
+});
 
 describe('the greenhouse glass stand-in', () => {
   it('lays the garden greenhouse rect on the room floor', () => {
