@@ -355,6 +355,13 @@ const sameRect = (a: Rect, b: Rect): boolean =>
 const contains = (r: Rect, x: number, y: number): boolean =>
   x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
+/** Whether `outer` holds `inner` whole. */
+const holdsRect = (outer: Rect, inner: Rect): boolean =>
+  inner.x >= outer.x &&
+  inner.x + inner.w <= outer.x + outer.w &&
+  inner.y >= outer.y &&
+  inner.y + inner.h <= outer.y + outer.h;
+
 /** A band, a wall of the ring's depth or less, is cut by a door; a building a door stands against is not. */
 const isBand = (r: Rect): boolean => Math.min(r.w, r.h) <= WALL_BAND;
 
@@ -599,6 +606,38 @@ export function furnitureBox(f: Furniture, index: number, room: RoomKey): Box {
 }
 
 /**
+ * Each window piece of `room` in a building's face or side that another room
+ * looks through (`WINDOW_LINKS`), and the cut that opens it from the sill to the
+ * head: along x over the piece's span in a north or south face, keyed
+ * `window.<room x of its centre>`, or along y in an east or west `side`, keyed
+ * `window.<side>.<room y of its centre>`.
+ */
+function linkedWindowCuts(room: Room): { window: Furniture; cut: Cut }[] {
+  const centres = linkedFaceCentres(room.key);
+  const sideCentres = linkedFaceCentres(room.key, 'y');
+  return room.furniture.flatMap((f) => {
+    if (f.sheet.key !== WINDOW_SHEET) return [];
+    const span = { z0: WINDOW_SILL, z1: WINDOW_HEAD };
+    if (f.side !== undefined) {
+      const centre = f.y + f.h / 2;
+      if (!sideCentres.includes(centre)) return [];
+      const key = `window.${f.side}.${String(centre)}`;
+      const cut: Cut = { a0: metres(f.y), a1: metres(f.y + f.h), ...span, key, along: 'y' };
+      return [{ window: f, cut }];
+    }
+    const centre = f.x + f.w / 2;
+    if (!centres.includes(centre)) return [];
+    const cut: Cut = {
+      a0: metres(f.x),
+      a1: metres(f.x + f.w),
+      ...span,
+      key: `window.${String(centre)}`,
+    };
+    return [{ window: f, cut }];
+  });
+}
+
+/**
  * The cuts that open a building face (and the roof's box over the building) where another room looks through its
  * window or glazed door (`WINDOW_LINKS`): the span of each such window set in
  * `face`, from the sill to the head, keyed `window.<room x of its centre>`,
@@ -609,25 +648,17 @@ export function furnitureBox(f: Furniture, index: number, room: RoomKey): Box {
  */
 function faceOpenings(room: Room, face: Furniture): Cut[] {
   if (!FACE_SHEETS.has(face.sheet.key) && !ROOF_SHEETS.has(face.sheet.key)) return [];
-  const centres = linkedFaceCentres(room.key);
-  const sideCentres = linkedFaceCentres(room.key, 'y');
-  const windows = room.furniture.flatMap((f): Cut[] => {
-    if (f.sheet.key !== WINDOW_SHEET) return [];
+  const windows = linkedWindowCuts(room).flatMap(({ window: f, cut }): Cut[] => {
     if (f.side !== undefined) {
-      const centre = f.y + f.h / 2;
-      if (!sideCentres.includes(centre) || !contains(face, f.x, f.y)) return [];
+      if (!contains(face, f.x, f.y)) return [];
       if (f.x + f.w > face.x + face.w || f.y + f.h > face.y + face.h) return [];
-      const [a0, a1] = [metres(f.y), metres(f.y + f.h)];
-      const key = `window.${f.side}.${String(centre)}`;
       // Through the block's full depth: the room seen through the pane is drawn depth-tested inside the block, so any of it left standing would hide that view.
-      return [{ a0, a1, z0: WINDOW_SILL, z1: WINDOW_HEAD, key, along: 'y' }];
+      return [cut];
     }
-    const centre = f.x + f.w / 2;
-    if (!centres.includes(centre)) return [];
     if (f.x < face.x || f.x + f.w > face.x + face.w) return [];
-    const [a0, a1] = [metres(f.x), metres(f.x + f.w)];
-    return [{ a0, a1, z0: WINDOW_SILL, z1: WINDOW_HEAD, key: `window.${String(centre)}` }];
+    return [cut];
   });
+  const centres = linkedFaceCentres(room.key);
   const doors = room.props.flatMap((prop): Cut[] => {
     if (prop.wall === undefined || !centres.includes(prop.x)) return [];
     const half = doorWidth(prop, true) / 2;
@@ -766,6 +797,17 @@ export function roomPlan3d(room: Room): RoomPlan3d {
       key: prop.key,
     };
     open(host.index, host.rect, 'door', prop.key, cut, isGlazedDoor(prop));
+  }
+
+  // A building whose face window another room looks through is cut clean through its footprint's wall at that
+  // window, sill to head, as its face is (`faceOpenings`): the room seen through the pane is drawn depth-tested
+  // inside the footprint, so any of the wall left standing there would show in the pane instead of the room.
+  for (const { window, cut } of linkedWindowCuts(room)) {
+    for (const { rect, index } of walls) {
+      if (!holdsRect(rect, window)) continue;
+      cuts.set(index, [...(cuts.get(index) ?? []), cut]);
+      throughWalls.add(index);
+    }
   }
 
   room.windows.forEach((window, n) => {
