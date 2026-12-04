@@ -25,6 +25,7 @@ import {
   WINDOW_HEAD,
   WINDOW_SILL,
   drawnRect,
+  isGreenhousePiece,
   heightMetres,
   metres,
   roofOf,
@@ -522,5 +523,23 @@ describe('roomPlan3d roofs', () => {
     expect(roof).toMatchObject(foot);
     // No slab is left where the strip lies.
     expect(front.furniture.some((b) => b.name.endsWith('spr_house_roof'))).toBe(false);
+  });
+});
+
+describe('the garden greenhouse', () => {
+  it('names its pieces in the garden plan and no others', () => {
+    const plan = roomPlan3d(ROOMS.garden);
+    const names = [...plan.walls, ...plan.furniture, ...plan.roofs].map((p) => p.name);
+    const glass = names.filter(isGreenhousePiece);
+    expect(glass.some((n) => n.startsWith('roof.'))).toBe(true);
+    expect(glass.some((n) => n.endsWith('spr_greenhouse_face'))).toBe(true);
+    expect(glass.every((n) => n.includes('spr_greenhouse_'))).toBe(true);
+    expect(names.filter((n) => n.includes('spr_greenhouse_') && !glass.includes(n))).toEqual([]);
+  });
+
+  it('leaves the house, the shed and the fences alone', () => {
+    for (const name of ['furniture.0.spr_house_face', 'roof.4.spr_shed_roof', 'wall.3']) {
+      expect(isGreenhousePiece(name)).toBe(false);
+    }
   });
 });

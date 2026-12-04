@@ -504,6 +504,17 @@ function openingOf(name: string, kind: Opening['kind'], f: Footprint, along: Cut
   };
 }
 
+/** Whether the plan piece `name` (a furniture box or a roof, named for its sheet) is part of the garden's greenhouse, the pieces drawn as glass. */
+export function isGreenhousePiece(name: string): boolean {
+  const [kind, index, sheet] = name.split('.');
+  return (
+    (kind === 'furniture' || kind === 'roof') &&
+    index !== undefined &&
+    /^\d+$/.test(index) &&
+    sheet?.startsWith('spr_greenhouse_') === true
+  );
+}
+
 /** The sheets that draw a building's face: 48 px tall, standing on the bottom `WALL_BAND` of their rect. */
 const FACE_SHEETS: ReadonlySet<string> = new Set([
   'spr_house_face',
