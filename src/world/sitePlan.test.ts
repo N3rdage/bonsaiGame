@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GREENHOUSE, HOUSE, ROOMS, SHED } from './gardenRoom';
 import { SITE_PLAN, type PlanRect } from './sitePlan';
-import { WALL_BAND, type Rect, type RoomKey } from './shedRoom';
+import { WALL_BAND, insideWalls, type Rect, type Room, type RoomKey } from './shedRoom';
 
 /** Logical px per metre of the site plan: two 16 px tiles. */
 const METRE = 32;
@@ -29,26 +29,24 @@ const FLOORS: readonly (readonly [RoomKey, PlanRect])[] = [
   ['greenhouse', SITE_PLAN.greenhouse],
 ];
 
-/** Today's floors that differ from the plan: the room's size in metres, and why. An entry fails the test once the room matches the plan. */
-const FLOOR_DIFFERENCES: Partial<Record<RoomKey, { room: Size; reason: string }>> = {
-  shed: {
-    room: { w: 9, h: 4.5 },
-    reason: 'the prototype shed room, 9 x 4.5 m, against the plan building; #783',
-  },
-};
-
 describe('the site plan against the rooms', () => {
-  it('has every room floor equal its plan rect, bar the listed differences', () => {
-    for (const [key, plan] of FLOORS) {
-      const known = FLOOR_DIFFERENCES[key];
-      if (known === undefined) expect(floorOf(key), key).toEqual(sizeOf(plan));
-      else {
-        expect(floorOf(key), `${key}: ${known.reason}`).toEqual(known.room);
-        expect(floorOf(key), `${key} now matches the plan: drop its entry`).not.toEqual(
-          sizeOf(plan),
-        );
-      }
-    }
+  it('has every room floor equal its plan rect', () => {
+    for (const [key, plan] of FLOORS) expect(floorOf(key), key).toEqual(sizeOf(plan));
+  });
+
+  it("puts the shed's south door at the same distance along the wall inside and out", () => {
+    const find = (room: Room) => {
+      const found = room.props.find((p) => p.key === 'door');
+      if (found === undefined) throw new Error(room.key);
+      return found;
+    };
+    const inside = insideWalls(ROOMS.shed);
+    const along = (find(ROOMS.shed).x - inside.x) / METRE;
+    const outside = find(ROOMS.garden);
+    expect(along).toBe(4.5);
+    expect(outside.x / METRE).toBe(along);
+    expect(outside.y + outside.h / 2).toBe(SHED.y + SHED.h);
+    expect(SHED.y + SHED.h).toBe(SITE_PLAN.shed.y * METRE + SITE_PLAN.shed.h * METRE);
   });
 
   it('has the kitchen and hallway fill the lounge-kitchen footprint beside the lounge', () => {

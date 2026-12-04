@@ -28,15 +28,15 @@ export const SITE_PLAN = {
   study: rect(10.5, 0, 15, 4.5),
   bedroom: rect(-3.5, 0, 0, 4.5),
   /** Closed: a building with no room. */
-  garage: rect(-3.5, 4.5, 0, 8),
-  shed: rect(0, 4.5, 5, 8),
+  garage: rect(-3.5, 4.5, 0, 9),
+  shed: rect(0, 4.5, 9, 9),
   /** Freestanding in the back garden's lawn. */
-  greenhouse: rect(10, 9.5, 15, 13),
+  greenhouse: rect(10, 10.5, 15, 14),
   frontGarden: rect(-3.5, -4, 16.5, 0),
   backGarden: {
-    bounds: rect(0, 0, 16.5, 16),
+    bounds: rect(0, 0, 16.5, 17),
     passage: rect(15, 0, 16.5, 4.5),
-    notch: rect(5, 4.5, 16.5, 8),
-    lawn: rect(0, 8, 16.5, 16),
+    notch: rect(9, 4.5, 16.5, 9),
+    lawn: rect(0, 9, 16.5, 17),
   },
 } as const;

@@ -153,9 +153,9 @@ describe('doors', () => {
   it("steps a door in a building's face inside the garden out from that face, not the fence ring", () => {
     // Each face is one band deep, so the landing is 26 px below the door's centre as in a ring band.
     for (const [key, x, y, face] of [
-      ['door', 80, 248, SHED],
+      ['door', 144, 280, SHED],
       ['door_study', 408, 136, HOUSE],
-      ['door_greenhouse', 400, 408, GREENHOUSE],
+      ['door_greenhouse', 400, 440, GREENHOUSE],
     ] as const) {
       const d = wallDoor(GARDEN_ROOM, key);
       expect([d.x, d.y, d.wall], key).toEqual([x, y, 'N']);

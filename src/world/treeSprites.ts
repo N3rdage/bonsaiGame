@@ -28,6 +28,9 @@ export const FLOOR_GRID = {
   rows: 2,
 } as const;
 
+/** The back garden's grid sits this far lower, 5 m, in the lawn: the shed's footprint covers the notch ground the shed room's grid would land on. */
+const GARDEN_GRID_DROP = 160;
+
 /** Each lap round the grid draws this much further back, so the first tree on a spot is in front. */
 export const FLOOR_LAP_DEPTH = 0.01;
 
@@ -37,9 +40,11 @@ export const FLOOR_LAP_DEPTH = 0.01;
  */
 export function floorRows(room: Room): number[] {
   const floor = insideWalls(room);
-  return Array.from({ length: FLOOR_GRID.rows }, (_, r) => FLOOR_GRID.y + r * FLOOR_GRID.dy).filter(
-    (y) => y > floor.y && y <= floor.y + floor.h,
-  );
+  const drop = room.key === 'garden' ? GARDEN_GRID_DROP : 0;
+  return Array.from(
+    { length: FLOOR_GRID.rows },
+    (_, r) => FLOOR_GRID.y + drop + r * FLOOR_GRID.dy,
+  ).filter((y) => y > floor.y && y <= floor.y + floor.h);
 }
 
 /**

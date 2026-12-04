@@ -86,8 +86,8 @@ describe('roomPlan3d walls', () => {
   const cases: [RoomKey, string, Partial<Box> & { side: string }][] = [
     // (384, 48, 16, 176)
     ['shed', 'wall.3', { x0: 12, x1: 12.5, y0: 1.5, y1: 7, z1: WALL_HEIGHT, side: 'E' }],
-    // (512, 0, 16, 512)
-    ['garden', 'wall.3', { x0: 16, x1: 16.5, y0: 0, y1: 16, z1: FENCE_HEIGHT_M, side: 'E' }],
+    // (512, 0, 16, 544)
+    ['garden', 'wall.3', { x0: 16, x1: 16.5, y0: 0, y1: 17, z1: FENCE_HEIGHT_M, side: 'E' }],
     // (624, 96, 16, 128)
     ['frontGarden', 'wall.3', { x0: 19.5, x1: 20, y0: 3, y1: 7, z1: FENCE_HEIGHT_M, side: 'E' }],
     // (432, 48, 16, 176)
@@ -488,7 +488,7 @@ describe('roomPlan3d roofs', () => {
 
   it('pitches a shallow footprint at 30 degrees and caps a deep one', () => {
     const house = roofOver('spr_house_roof');
-    const shed = roofOver('spr_shed_roof');
+    const shed = roofOver('spr_greenhouse_roof');
     expect(house.high - house.low).toBeCloseTo(ROOF_RISE_MAX);
     const half = (shed.y1 - shed.y0) / 2;
     expect((shed.high - shed.low) / half).toBeCloseTo(Math.tan(ROOF_PITCH));

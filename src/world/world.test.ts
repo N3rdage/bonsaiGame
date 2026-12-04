@@ -138,7 +138,7 @@ describe('shed room', () => {
 
   it('takes the shed door to beside the garden door in the garden and the garden door to above the shed door', () => {
     expect(door(SHED_ROOM).target).toEqual({ room: 'garden', door: 'door' });
-    expect(arrival(door(SHED_ROOM))).toEqual({ x: 80, y: 274, facing: 'down' });
+    expect(arrival(door(SHED_ROOM))).toEqual({ x: 144, y: 306, facing: 'down' });
     expect(door(GARDEN_ROOM).target).toEqual({ room: 'shed', door: 'door' });
     const { x, y } = arrival(door(GARDEN_ROOM));
     expect([x, y]).toEqual([240, 190]);
@@ -282,12 +282,12 @@ describe('garden room', () => {
     return p;
   };
 
-  it("is plan B3's back garden, 16.5 x 16 m at 32 px a metre, with its green floor", () => {
-    expect([GARDEN_ROOM.key, GARDEN_ROOM.width, GARDEN_ROOM.height]).toEqual(['garden', 528, 512]);
-    expect(GARDEN_ROOM.bounds).toEqual({ x: 0, y: 0, w: 528, h: 512 });
+  it("is plan B3's back garden, 16.5 x 17 m at 32 px a metre, with its green floor", () => {
+    expect([GARDEN_ROOM.key, GARDEN_ROOM.width, GARDEN_ROOM.height]).toEqual(['garden', 528, 544]);
+    expect(GARDEN_ROOM.bounds).toEqual({ x: 0, y: 0, w: 528, h: 544 });
     expect(GARDEN_ROOM.floor).toBe(0x30502c);
     expect(GARDEN_ROOM.windows).toEqual([]);
-    expect(GARDEN_ROOM.playerStart).toEqual({ x: 80, y: 274 });
+    expect(GARDEN_ROOM.playerStart).toEqual({ x: 144, y: 306 });
     expect(GARDEN_ROOM.playerStart).toEqual({
       x: arrival(door(SHED_ROOM)).x,
       y: arrival(door(SHED_ROOM)).y,
@@ -295,12 +295,12 @@ describe('garden room', () => {
     expect(
       GARDEN_ROOM.props.map((p) => [p.key, p.label, p.prompt, p.x, p.y, p.w, p.h, p.speciesKey]),
     ).toEqual([
-      ['source_juniper', 'Juniper', 'Take Cutting', 80, 472, 24, 24, 'juniper'],
-      ['source_maple', 'Japanese Maple', 'Take Cutting', 112, 472, 24, 24, 'maple'],
-      ['source_pine', 'Pine', 'Take Cutting', 144, 472, 24, 24, 'pine'],
-      ['door', 'Door', 'Back to Shed', 80, 248, 16, 16, undefined],
+      ['source_juniper', 'Juniper', 'Take Cutting', 80, 504, 24, 24, 'juniper'],
+      ['source_maple', 'Japanese Maple', 'Take Cutting', 112, 504, 24, 24, 'maple'],
+      ['source_pine', 'Pine', 'Take Cutting', 144, 504, 24, 24, 'pine'],
+      ['door', 'Door', 'Back to Shed', 144, 280, 16, 16, undefined],
       ['door_study', 'Door', 'To Study', 408, 136, 16, 16, undefined],
-      ['door_greenhouse', 'Door', 'To Greenhouse', 400, 408, 16, 16, undefined],
+      ['door_greenhouse', 'Door', 'To Greenhouse', 400, 440, 16, 16, undefined],
       ['gate', 'Gate', 'To Front Garden', 496, 8, 16, 16, undefined],
     ]);
   });
@@ -308,14 +308,14 @@ describe('garden room', () => {
   it('walls the fence ring and the house, shed and greenhouse footprints, leaving passage, notch and lawn', () => {
     expect([HOUSE, SHED, GREENHOUSE]).toEqual([
       { x: 0, y: 0, w: 480, h: 144 },
-      { x: 0, y: 144, w: 160, h: 112 },
-      { x: 320, y: 304, w: 160, h: 112 },
+      { x: 0, y: 144, w: 288, h: 144 },
+      { x: 320, y: 336, w: 160, h: 112 },
     ]);
     expect(GARDEN_ROOM.walls).toEqual([
       { x: 0, y: 0, w: 528, h: 16 },
-      { x: 0, y: 496, w: 528, h: 16 },
-      { x: 0, y: 0, w: 16, h: 512 },
-      { x: 512, y: 0, w: 16, h: 512 },
+      { x: 0, y: 528, w: 528, h: 16 },
+      { x: 0, y: 0, w: 16, h: 544 },
+      { x: 512, y: 0, w: 16, h: 544 },
       HOUSE,
       SHED,
       GREENHOUSE,
@@ -334,26 +334,26 @@ describe('garden room', () => {
       walkable(512, 100),
     ]).toEqual([true, true, false, false]);
     expect([walkable(496, 15.9), walkable(400, 143.9)]).toEqual([false, false]);
-    // The notch, x 160..512, y 144..256, beside the shed and under the house's back face.
-    expect([walkable(160, 144), walkable(159.9, 200), walkable(300, 143.9)]).toEqual([
+    // The notch, x 288..512, y 144..288, beside the shed and under the house's back face.
+    expect([walkable(288, 144), walkable(287.9, 200), walkable(300, 143.9)]).toEqual([
       true,
       false,
       false,
     ]);
-    // The lawn, y 256..496 inside the west and east fences, round the greenhouse.
+    // The lawn, y 288..528 inside the west and east fences, round the greenhouse.
     expect([
-      walkable(16, 256),
+      walkable(16, 288),
       walkable(15.9, 300),
-      walkable(100, 255.9),
-      walkable(240, 495.9),
-      walkable(240, 496),
+      walkable(100, 287.9),
+      walkable(240, 527.9),
+      walkable(240, 528),
     ]).toEqual([true, false, false, true, false]);
     expect([
-      walkable(319.9, 350),
-      walkable(320, 304),
-      walkable(479.9, 415.9),
-      walkable(300, 416),
-      walkable(480, 350),
+      walkable(319.9, 380),
+      walkable(320, 336),
+      walkable(479.9, 447.9),
+      walkable(300, 448),
+      walkable(480, 380),
     ]).toEqual([true, false, false, true, true]);
   });
 
@@ -386,9 +386,9 @@ describe('garden room', () => {
 
   it('keeps each door in reach of a walk straight up from its landing, stopped by its face however long the key is held', () => {
     for (const [key, from] of [
-      ['door', { x: 80, y: 274 }],
+      ['door', { x: 144, y: 306 }],
       ['door_study', { x: 408, y: 162 }],
-      ['door_greenhouse', { x: 400, y: 434 }],
+      ['door_greenhouse', { x: 400, y: 466 }],
     ] as const) {
       const p = walk(from, { x: 0, y: -1 }, 300);
       const d = door(GARDEN_ROOM, key);
@@ -429,15 +429,15 @@ describe('garden room', () => {
     expect(plants.map((p) => p.key)).toEqual(['source_juniper', 'source_maple', 'source_pine']);
     for (const s of plants) {
       // Below the shed, clear of the south fence's band, 32 px (1 m) apart.
-      expect(s.y + s.h / 2).toBeLessThanOrEqual(496);
+      expect(s.y + s.h / 2).toBeLessThanOrEqual(528);
       expect(s.x + s.w / 2).toBeLessThanOrEqual(SHED.w);
       expect(nearestInteractable({ x: s.x, y: s.y - 9 }, GARDEN_ROOM.props)?.key).toBe(s.key);
       expect(nearestInteractable({ x: s.x, y: s.y + 9 }, GARDEN_ROOM.props)?.key).toBe(s.key);
     }
-    // Straight down from the shed door's landing, the juniper comes in reach before the fence stops the walk.
-    const p = walk({ x: 80, y: 274 }, { x: 0, y: 1 }, 152);
+    // Straight down from the shed door's landing, the pine comes in reach before the fence stops the walk.
+    const p = walk({ x: 144, y: 306 }, { x: 0, y: 1 }, 152);
     expect(walkable(p.x, p.y)).toBe(true);
-    expect(nearestInteractable(p, GARDEN_ROOM.props)?.key).toBe('source_juniper');
+    expect(nearestInteractable(p, GARDEN_ROOM.props)?.key).toBe('source_pine');
   });
 
   it('links the shed door and the garden door both ways', () => {
@@ -454,20 +454,20 @@ describe('garden room', () => {
     expect(GARDEN_ROOM.furniture).toEqual([...EXTERIORS, ...DRESSING]);
     expect(EXTERIORS.map(({ sheet, x, y, w, h, solid }) => [sheet, x, y, w, h, solid])).toEqual([
       [SHEETS.houseRoof, 0, 0, 480, 144, false],
-      [SHEETS.houseFace, 160, 96, 312, 48, false],
+      [SHEETS.houseFace, 288, 96, 184, 48, false],
       [SHEETS.houseCapV, 472, 0, 8, 144, false],
-      [SHEETS.houseWindow, 268, 100, 40, 24, false],
-      [SHEETS.shedRoof, 0, 144, 160, 112, false],
-      [SHEETS.shedFace, 0, 208, 160, 48, false],
-      [SHEETS.greenhouseRoof, 320, 304, 160, 112, true],
-      [SHEETS.greenhouseCap, 320, 304, 160, 8, false],
-      [SHEETS.greenhouseCapV, 320, 304, 8, 64, false],
-      [SHEETS.greenhouseCapV, 472, 304, 8, 64, false],
-      [SHEETS.greenhouseFace, 320, 368, 160, 48, false],
+      [SHEETS.houseWindow, 300, 100, 40, 24, false],
+      [SHEETS.shedRoof, 0, 144, 288, 144, false],
+      [SHEETS.shedFace, 0, 240, 288, 48, false],
+      [SHEETS.greenhouseRoof, 320, 336, 160, 112, true],
+      [SHEETS.greenhouseCap, 320, 336, 160, 8, false],
+      [SHEETS.greenhouseCapV, 320, 336, 8, 64, false],
+      [SHEETS.greenhouseCapV, 472, 336, 8, 64, false],
+      [SHEETS.greenhouseFace, 320, 400, 160, 48, false],
     ]);
     // Only the glass box is solid furniture, through its roof; the house and the shed are wall rects.
     expect(furnitureWalls(EXTERIORS)).toEqual([GREENHOUSE]);
-    // Every piece lies on the 4 px grid (the kitchen window is centred on x 9 m) inside its building's footprint.
+    // Every piece lies on the 4 px grid (the kitchen window is centred on x 10 m) inside its building's footprint.
     for (const f of EXTERIORS) {
       expect([f.x, f.y, f.w, f.h].every((v) => v % 4 === 0)).toBe(true);
       const within = (r: Rect): boolean =>
@@ -1194,14 +1194,14 @@ describe('greenhouse room', () => {
       232, 248, 192, 208,
     ]);
     const back = door(GARDEN_ROOM, 'door_greenhouse');
-    // The bottom band of the greenhouse standing in the garden's lawn, x 320..480, y 304..416.
+    // The bottom band of the greenhouse standing in the garden's lawn, x 320..480, y 336..448.
     const edges = [
       back.x - back.w / 2,
       back.x + back.w / 2,
       back.y - back.h / 2,
       back.y + back.h / 2,
     ];
-    expect(edges).toEqual([392, 408, 400, 416]);
+    expect(edges).toEqual([392, 408, 432, 448]);
     expect(back.target).toEqual({ room: 'greenhouse', door: 'door_garden' });
     expect(d.target).toEqual({ room: 'garden', door: 'door_greenhouse' });
     expect(arrival(back)).toEqual({ x: d.x, y: d.y - 26, facing: 'up' });
@@ -1224,10 +1224,10 @@ describe('greenhouse room', () => {
     for (let i = 0; i < 200; i += 1) p = stepPlayer(p, { x: 0, y: 1 }, GREENHOUSE_ROOM);
     expect([p.x, p.y]).toEqual([240, 191.5]);
     expect(nearestInteractable(p, GREENHOUSE_ROOM.props)?.key).toBe('door_garden');
-    // Garden: straight up from its landing (400, 434) into the glass box's south face, 8.5 px from the door.
-    p = { ...createPlayer(GARDEN_ROOM), x: 400, y: 434 };
+    // Garden: straight up from its landing (400, 466) into the glass box's south face, 8.5 px from the door.
+    p = { ...createPlayer(GARDEN_ROOM), x: 400, y: 466 };
     for (let i = 0; i < 300; i += 1) p = stepPlayer(p, { x: 0, y: -1 }, GARDEN_ROOM);
-    expect([p.x, p.y]).toEqual([400, 416.5]);
+    expect([p.x, p.y]).toEqual([400, 448.5]);
     const d = door(GARDEN_ROOM, 'door_greenhouse');
     expect(Math.hypot(d.x - p.x, d.y - p.y)).toBeCloseTo(8.5, 1);
     expect(nearestInteractable(p, GARDEN_ROOM.props)?.key).toBe('door_greenhouse');

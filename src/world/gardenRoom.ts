@@ -1,9 +1,9 @@
 /**
  * The back garden, as pure data, in plan B3's shape (docs/site-plan/README.md):
  * 1 m is 32 logical px and the house's north-west corner is (0, 0). Its
- * bounding box, x 0..16.5 m and y 0..16 m, is the room; the walkable ground
+ * bounding box, x 0..16.5 m and y 0..17 m, is the room; the walkable ground
  * is the passage beside the study (x 15..16.5 m, y 0..4.5 m), the notch
- * beside the shed (x 5..16.5 m, y 4.5..8 m) and the lawn (y 8..16 m). The
+ * beside the shed (x 9..16.5 m, y 4.5..9 m) and the lawn (y 9..17 m). The
  * house's and the shed's footprints fill the rest of the box and are solid;
  * the freestanding greenhouse stands in the lawn. Everything a door leads to
  * in the house and the outbuildings is a room of its own.
@@ -47,17 +47,17 @@ import { STUDY_ROOM } from './studyRoom';
 /** Logical px per metre of the site plan: two 16 px tiles. */
 const METRE = 32;
 
-/** Plan B3's back garden bounding box, 16.5 x 16 m. */
-const BOUNDS: Rect = { x: 0, y: 0, w: 16.5 * METRE, h: 16 * METRE };
+/** Plan B3's back garden bounding box, 16.5 x 17 m. */
+const BOUNDS: Rect = { x: 0, y: 0, w: 16.5 * METRE, h: 17 * METRE };
 
 /** The house (lounge, hallway and study), x 0..15 m, y 0..4.5 m: solid. */
 export const HOUSE: Rect = { x: 0, y: 0, w: 15 * METRE, h: 4.5 * METRE };
 
-/** The shed, x 0..5 m, y 4.5..8 m: solid. */
-export const SHED: Rect = { x: 0, y: 4.5 * METRE, w: 5 * METRE, h: 3.5 * METRE };
+/** The shed, x 0..9 m, y 4.5..9 m: solid. */
+export const SHED: Rect = { x: 0, y: 4.5 * METRE, w: 9 * METRE, h: 4.5 * METRE };
 
-/** The greenhouse standing in the lawn, x 10..15 m, y 9.5..13 m: a glass box, solid all round. */
-export const GREENHOUSE: Rect = { x: 10 * METRE, y: 9.5 * METRE, w: 5 * METRE, h: 3.5 * METRE };
+/** The greenhouse standing in the lawn, x 10..15 m, y 10.5..14 m: a glass box, solid all round. */
+export const GREENHOUSE: Rect = { x: 10 * METRE, y: 10.5 * METRE, w: 5 * METRE, h: 3.5 * METRE };
 
 /**
  * A run of `sheet` tiled over `r` (roomArt's `furnitureRuns`), drawn over the
@@ -81,16 +81,16 @@ const face = (sheet: Furniture['sheet'], r: Rect, x0: number, x1: number): Furni
 
 /**
  * The kitchen window in the house's back face (B3 row W): 1.2 m wide centred
- * on x 9 m, drawn 40 x 24, its sill 20 px (0.94 m) above the face's foot.
+ * on x 10 m, east of the shed's corner, drawn 40 x 24, its sill 20 px (0.94 m) above the face's foot.
  */
-export const KITCHEN_WINDOW: Rect = { x: 9 * METRE - 20, y: HOUSE.h - 20 - 24, w: 40, h: 24 };
+export const KITCHEN_WINDOW: Rect = { x: 10 * METRE - 20, y: HOUSE.h - 20 - 24, w: 40, h: 24 };
 
 /**
  * The buildings seen from the garden, in Inked at the scale rule's heights
  * (art/inked/garden.mjs): each roof over its whole footprint, drawn first;
  * each face the garden sees 2.4 m (48 px) tall, standing on its footprint's
  * south edge over the roof's lower 32 px: the house's along the notch
- * (x 160..472) with the kitchen window in it, the shed's along the lawn, the
+ * (x 288..472) with the kitchen window in it, the shed's along the lawn, the
  * greenhouse's in the lawn. The house's east wall, along the passage, is
  * edge-on in the three-quarter view, so it shows only its 8 px cap on the
  * footprint's east edge, drawn after the face so it covers the face's last
@@ -121,16 +121,16 @@ export const EXTERIORS: readonly Furniture[] = [
 ];
 
 /** A 0.4375 x 0.375 m rain butt on a stand against the shed's south face, by its west end. */
-export const WATER_BUTT: Furniture = dressing(SHEETS.waterButt, 24, 256, 14, 12, 20);
+export const WATER_BUTT: Furniture = dressing(SHEETS.waterButt, 24, 288, 14, 12, 20);
 
 /** A 1.25 m bench against the house's face, under the kitchen window. */
-export const GARDEN_BENCH: Furniture = dressing(SHEETS.gardenBench, 268, 146, 40, 12, 18);
+export const GARDEN_BENCH: Furniture = dressing(SHEETS.gardenBench, 300, 146, 40, 12, 18);
 
 /** A stone birdbath on the lawn's east edge, by the fence, below the greenhouse's east end. */
-export const BIRD_BATH: Furniture = dressing(SHEETS.birdBath, 488, 440, 14, 14, 18);
+export const BIRD_BATH: Furniture = dressing(SHEETS.birdBath, 488, 472, 14, 14, 18);
 
 /** Three terracotta pots, the large one with a leafy plant and the small one in flower, on the lawn's west edge by the fence. */
-export const TERRACOTTA_POTS: Furniture = dressing(SHEETS.terracottaPots, 20, 360, 28, 14, 12);
+export const TERRACOTTA_POTS: Furniture = dressing(SHEETS.terracottaPots, 20, 392, 28, 14, 12);
 
 /** The lawn's dressing, drawn with the buildings' faces and the player. */
 export const DRESSING: readonly Furniture[] = [
@@ -181,7 +181,7 @@ export const GARDEN_ROOM: Room = {
   windows: [],
   edgeMargin: SHED_ROOM.edgeMargin,
   // The garden is only entered through a door, which sets the spot; this is the shed door's landing.
-  playerStart: { x: 80, y: 274 },
+  playerStart: { x: 144, y: 306 },
   walls: [...ringWalls(BOUNDS), HOUSE, SHED, ...furnitureWalls(EXTERIORS)],
   furniture: [...EXTERIORS, ...DRESSING],
   props: [
@@ -189,9 +189,9 @@ export const GARDEN_ROOM: Room = {
     sourcePlant('juniper', 2.5 * METRE, BED_Y),
     sourcePlant('maple', 3.5 * METRE, BED_Y),
     sourcePlant('pine', 4.5 * METRE, BED_Y),
-    // B3 row 13: in the shed's south face at x 2.5 m, back to just above the shed's door; the
+    // B3 row 13: in the shed's south face at x 4.5 m, back to just above the shed's door; the
     // shed's plank door front-on, seen from outside.
-    door('door', 'Back to Shed', 2.5 * METRE, SHED.y + SHED.h - WALL_BAND / 2, {
+    door('door', 'Back to Shed', 4.5 * METRE, SHED.y + SHED.h - WALL_BAND / 2, {
       wall: 'N',
       target: { room: 'shed', door: 'door' },
       sheet: SHEETS.shedDoor,
