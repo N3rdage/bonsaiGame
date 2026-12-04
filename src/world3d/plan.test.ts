@@ -11,6 +11,7 @@ import {
   WORKBENCH_HEIGHT,
 } from './furnitureModels';
 import { PLAYER_HEIGHT } from './meshes';
+import { viewsFrom } from './windowLinks';
 import {
   ANCHOR_HEIGHT,
   DOOR_HEIGHT,
@@ -130,7 +131,34 @@ describe('roomPlan3d walls', () => {
 
   it('stands the garden buildings at 2.4 m against the edge they touch', () => {
     expect(wallBox('garden', 'wall.4.0')).toMatchObject({ z1: WALL_HEIGHT, side: 'N' });
-    expect(wallBox('garden', 'wall.5')).toMatchObject({ z1: WALL_HEIGHT, side: 'W' });
+    expect(wallBox('garden', 'wall.5.0.window.E.216.0')).toMatchObject({
+      z1: WALL_HEIGHT,
+      side: 'W',
+    });
+  });
+
+  it("opens the garden's building blocks through at each window another room looks through, so nothing of them stands in the pane", () => {
+    const plan = roomPlan3d(ROOMS.garden);
+    const boxes = [...plan.walls, ...plan.furniture];
+    for (const view of viewsFrom('garden', (key) => ROOMS[key])) {
+      const { x0, x1, y0, y1, z0, z1, facing } = view.portal;
+      // The pane's middle, a little way behind it as the garden looks through it.
+      const step = {
+        N: { x: 0, y: -0.2 },
+        S: { x: 0, y: 0.2 },
+        E: { x: 0.2, y: 0 },
+        W: { x: -0.2, y: 0 },
+      }[facing];
+      const at = { x: (x0 + x1) / 2 + step.x, y: (y0 + y1) / 2 + step.y, z: (z0 + z1) / 2 };
+      const inside = boxes.filter(
+        (b) =>
+          b.x0 < at.x && at.x < b.x1 && b.y0 < at.y && at.y < b.y1 && b.z0 < at.z && at.z < b.z1,
+      );
+      expect(
+        inside.map((b) => b.name),
+        `${view.neighbour} ${view.opening}`,
+      ).toEqual([]);
+    }
   });
 });
 

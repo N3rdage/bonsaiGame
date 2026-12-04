@@ -120,7 +120,12 @@ function withoutSharedSurfaces(boxes: readonly Box[]): Surfaces {
   const cut = new Map<Box, Box>();
   const owners = new Map<string, string>();
   for (const box of ranked) {
-    const trimmed = kept.reduce((b, over) => cutBack(b, over), box);
+    // Again until nothing changes: a cut back to one box can bring the end of `box` to where another, earlier kept, begins.
+    let trimmed = box;
+    for (let last: Box | undefined; last !== trimmed;) {
+      last = trimmed;
+      trimmed = kept.reduce((b, over) => cutBack(b, over), trimmed);
+    }
     const owner = kept.find((over) => nested(trimmed, over));
     if (owner !== undefined) {
       owners.set(box.name, owner.name);
