@@ -30,11 +30,11 @@ import {
 // (240, 136), in its top wall, to the front garden at (336, 190). The study's
 // floor is x 160..304, y 64..208: its door_hallway (152, 96) leads back to
 // the hallway at (270, 176); its glass doors, door_garden (232, 216), 48x16 in
-// its bottom wall, to the garden at (344, 162); its spots are study_desk
+// its bottom wall, to the garden at (408, 162); its spots are study_desk
 // (176, 70) on the desk (x 160..192, y 64..80) straight above the hallway
 // door's landing, and study_bookshelf (296, 72.5) on the bookcase's right-hand
 // bay (x 288..304, y 64..80). The greenhouse's door_garden (240, 200), in the
-// centre of its bottom wall, leads to the garden at (336, 434); the garden's
+// centre of its bottom wall, leads to the garden at (400, 434); the garden's
 // door_greenhouse lands in the greenhouse at (240, 174).
 //
 // The bedroom (bedroomRoom.ts, 3D only) is where every sleep wakes, at
@@ -42,17 +42,17 @@ import {
 // door_lounge (280, 192), in its east wall, leads to the lounge at (114, 192),
 // below the lounge's floor lamp (x 114..128, y 162..176).
 //
-// The garden is plan B2's back garden (gardenRoom.ts), 464x512: the house
-// (x 0..416, y 0..144) and the shed (x 0..160, y 144..256) are solid, the
-// greenhouse stands in the lawn (x 256..416, y 304..416), and every garden
+// The garden is plan B2's back garden (gardenRoom.ts), 528x512: the house
+// (x 0..480, y 0..144) and the shed (x 0..160, y 144..256) are solid, the
+// greenhouse stands in the lawn (x 320..480, y 304..416), and every garden
 // door is in a building's face above the player (wall N), its landing 26 px
 // below it. The shed door (80, 248) lands at (80, 274); the study door
-// (344, 136) at (344, 162), the greenhouse door (336, 408) at (336, 434). The
+// (408, 136) at (408, 162), the greenhouse door (400, 408) at (400, 434). The
 // source plants stand along the south fence at y 472, x 80, 112 and 144. The
-// side gate (432, 8), in the passage's north fence, leads to the front garden;
-// the front garden's gate lands at (432, 34). The passage, x 416..448 between
+// side gate (496, 8), in the passage's north fence, leads to the front garden;
+// the front garden's gate lands at (496, 34). The passage, x 480..512 between
 // the house's east face and the east fence, runs down from the gate to the
-// notch, x 160..448 and y 144..256, below the house's back face.
+// notch, x 160..512 and y 144..256, below the house's back face.
 //
 // The front garden's door to the hallway (336, 216) lands in the hallway at
 // (240, 162), below its front door. The front garden is plan
@@ -331,7 +331,7 @@ export async function studyToGarden(page: Page): Promise<Crossing> {
   return throughDoor(page, 'garden');
 }
 
-/** From the garden's study-door landing (344, 162): straight up into the house's back face, and into the study. */
+/** From the garden's study-door landing (408, 162): straight up into the house's back face, and into the study. */
 export async function gardenToStudy(page: Page): Promise<Crossing> {
   await holdUntilNear(page, 'ArrowUp', 'door_study');
   return throughDoor(page, 'study');
@@ -340,13 +340,13 @@ export async function gardenToStudy(page: Page): Promise<Crossing> {
 /**
  * The row a walk along the notch to the study door takes: 2 px below the
  * house's back face (y 144), so the row leg, stopping at most 6.25 px past
- * it, leaves the door (344, 136) at most 16.25 px above the player, and the
+ * it, leaves the door (408, 136) at most 16.25 px above the player, and the
  * door comes in reach at least 11 px either side of it.
  */
 const NOTCH_ROW = 146;
 
 /**
- * From the back garden's gate landing (432, 34): a walkTo leg straight down
+ * From the back garden's gate landing (496, 34): a walkTo leg straight down
  * the passage into the notch to NOTCH_ROW, then left along the house's back
  * face until the study door is in reach, and into the study.
  */
@@ -355,7 +355,7 @@ export async function passageToStudy(page: Page): Promise<Crossing> {
     // The 3D body clears the house's east face only below y 154.86: down to the row y 160, along
     // it to the door's column and up into the back face, which stops it in reach of the door.
     await walkToRow(page, 160);
-    await walkToColumn(page, 344);
+    await walkToColumn(page, 408);
     await holdUntilNear(page, 'ArrowUp', 'door_study');
     return throughDoor(page, 'study');
   }
@@ -413,14 +413,14 @@ export async function shedToGarden(page: Page): Promise<Crossing> {
   return throughDoor(page, 'garden');
 }
 
-/** As SHED_DOOR_ROW for the greenhouse door (336, 408): 16 px below it, the glass box's south face at y 416. */
+/** As SHED_DOOR_ROW for the greenhouse door (400, 408): 16 px below it, the glass box's south face at y 416. */
 const GREENHOUSE_DOOR_ROW = 424;
 
 /** The glass box's south face in the garden. */
 const GREENHOUSE_SOUTH = 416;
 
 /** Where the 3D body starts its walk along the greenhouse's south face: 30 px west of the door, under the face. */
-const GREENHOUSE_APPROACH_X = 306;
+const GREENHOUSE_APPROACH_X = 370;
 
 /**
  * From the shed door's landing, or anywhere in the lawn beside the
@@ -444,7 +444,7 @@ export async function gardenToGreenhouse(page: Page): Promise<Crossing> {
   }
   if ((await playerPx(page)).y < GREENHOUSE_DOOR_ROW) await walkToRow(page, 434);
   const { x } = await playerPx(page);
-  await walkTo(page, GREENHOUSE_DOOR_ROW, x < 336 ? 'right' : 'left', 'door_greenhouse');
+  await walkTo(page, GREENHOUSE_DOOR_ROW, x < 400 ? 'right' : 'left', 'door_greenhouse');
   return throughDoor(page, 'greenhouse');
 }
 
@@ -496,7 +496,7 @@ export async function frontToGate(page: Page): Promise<Crossing> {
   return throughDoor(page, 'garden');
 }
 
-/** From the back garden's gate landing (432, 34): straight up into the passage's north fence, and through the gate. */
+/** From the back garden's gate landing (496, 34): straight up into the passage's north fence, and through the gate. */
 export async function gardenGateToFront(page: Page): Promise<Crossing> {
   await holdUntilNear(page, 'ArrowUp', 'gate');
   return throughDoor(page, 'frontGarden');

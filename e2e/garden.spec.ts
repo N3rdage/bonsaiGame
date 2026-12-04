@@ -21,7 +21,7 @@ import { gardenToShed, throughDoor } from './rooms';
 // garden's door (80, 248), in the shed's south face, back to the shed at
 // (240, 190). Source plants along the south fence on the row y 472: juniper
 // x 80, maple 112, pine 144; a walk along the row y 469 has each in reach
-// from either side. The side gate (432, 8) tops the passage, to the front
+// from either side. The side gate (496, 8) tops the passage, to the front
 // garden (rooms.ts).
 
 /** The row the walks to the source plants take, 3 px above the plants' centres. */
