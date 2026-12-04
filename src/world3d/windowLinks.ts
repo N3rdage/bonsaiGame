@@ -307,6 +307,25 @@ export function outsidePlanes(planes: readonly ClipPlane[], lo: Vec3, hi: Vec3):
   );
 }
 
+/** A plane of the camera's frustum in Babylon's frame, (a, b, c, d), as Babylon's `Frustum.GetPlanes` gives it: a point p is inside where a p.x + b p.y + c p.z + d >= 0. */
+export type FrustumPlane = readonly [number, number, number, number];
+
+/**
+ * Whether any of `portal`'s rectangle can be on screen: false only when its
+ * four corners lie wholly outside one plane of the camera's `frustum`. A
+ * conservative test, so a rectangle across a frustum's corner may count as on
+ * screen, never one in view as off it.
+ */
+export function portalOnScreen(portal: Portal, frustum: readonly FrustumPlane[]): boolean {
+  const corners = [
+    toBabylon({ x: portal.x0, y: portal.y0, z: portal.z0 }),
+    toBabylon({ x: portal.x1, y: portal.y1, z: portal.z0 }),
+    toBabylon({ x: portal.x1, y: portal.y1, z: portal.z1 }),
+    toBabylon({ x: portal.x0, y: portal.y0, z: portal.z1 }),
+  ];
+  return !frustum.some(([a, b, c, d]) => corners.every((p) => a * p.x + b * p.y + c * p.z + d < 0));
+}
+
 /** Whether the camera's cut takes the face named `pieceKey`, or a wall piece ending in it, which the window in it goes with. */
 export function wallCut(cut: readonly string[], pieceKey: string): boolean {
   return cut.some((name) => name === pieceKey || name.endsWith(`.${pieceKey}`));
