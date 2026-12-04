@@ -2275,6 +2275,8 @@ export class Renderer {
     const mesh = this.partsMesh(`model.${kind}`, FURNITURE_MODELS[kind].parts, ORIGIN);
     this.shadows.addShadowCaster(mesh);
     this.ink(mesh);
+    // Off until a room shown stands it (`furnish`): with no instances of its own a source mesh draws once, at the origin.
+    mesh.setEnabled(false);
     this.models.set(kind, mesh);
     if (isPackKind(kind)) {
       this.loadPack(kind).catch((error: unknown) => {
