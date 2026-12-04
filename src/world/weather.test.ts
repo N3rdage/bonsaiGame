@@ -127,7 +127,7 @@ describe('weatherArea', () => {
 
   it("gives the front garden the season's weather over its whole canvas, the road and roofs too", () => {
     expect(isIndoor(FRONT_GARDEN_ROOM)).toBe(false);
-    expect(weatherArea(FRONT_GARDEN_ROOM)).toEqual({ x0: 0, y0: 0, x1: 576, y1: 272 });
+    expect(weatherArea(FRONT_GARDEN_ROOM)).toEqual({ x0: 0, y0: 0, x1: 640, y1: 272 });
     expect(weatherProfile('winter', isIndoor(FRONT_GARDEN_ROOM)).kind).toBe('snow');
   });
 

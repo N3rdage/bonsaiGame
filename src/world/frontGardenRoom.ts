@@ -74,7 +74,7 @@ export const DRIVE: Rect = {
 /**
  * The path, centred on the front door at x 9 m from the kerb to the house:
  * plan B3's paving is 8.6..9.4 m (room x 387.2..412.8), drawn as two whole
- * paving tiles on the tile grid, x 400..432 (8.5..9.5 m).
+ * paving tiles on the tile grid, x 384..416 (8.5..9.5 m).
  */
 export const PATH: Rect = {
   x: siteX(9) - WALL_BAND,
@@ -174,8 +174,8 @@ export const FRONT_GARDEN_FURNITURE: readonly Furniture[] = [
   flat(SHEETS.road, ROAD),
   flat(SHEETS.drive, DRIVE),
   flat(SHEETS.path, PATH),
-  flat(SHEETS.bed, { x: 128, y: BED_Y, w: 256, h: WALL_BAND }),
-  flat(SHEETS.bed, { x: 448, y: BED_Y, w: 160, h: WALL_BAND }),
+  flat(SHEETS.bed, { x: 128, y: BED_Y, w: 240, h: WALL_BAND }),
+  flat(SHEETS.bed, { x: 432, y: BED_Y, w: 176, h: WALL_BAND }),
   face(SHEETS.houseFace, GARAGE_FACE),
   run(SHEETS.rollerDoor, ROLLER_DOOR),
   face(SHEETS.houseFace, HOUSE_FACE),
@@ -197,16 +197,16 @@ export const FRONT_GARDEN_FURNITURE: readonly Furniture[] = [
 ];
 
 /** A 0.5 m planter with a flowering shrub on the house's face, east of the front door's clearance. */
-export const DOOR_PLANTER: Furniture = dressing(SHEETS.frontPlanter, 444, 194, 16, 14, 16);
+export const DOOR_PLANTER: Furniture = dressing(SHEETS.frontPlanter, 428, 194, 16, 14, 16);
 
 /** The same planter under the study's window. */
-export const WINDOW_PLANTER: Furniture = dressing(SHEETS.frontPlanter, 496, 194, 16, 14, 16);
+export const WINDOW_PLANTER: Furniture = dressing(SHEETS.frontPlanter, 504, 194, 16, 14, 16);
 
 /** A wheelie bin on the house's face, west of the passage gate's clearance. */
-export const WHEELIE_BIN: Furniture = dressing(SHEETS.wheelieBin, 576, 192, 14, 16, 20);
+export const WHEELIE_BIN: Furniture = dressing(SHEETS.wheelieBin, 560, 192, 14, 16, 20);
 
 /** A letterbox on its post in the bed by the front fence, east of the path. */
-export const LETTERBOX: Furniture = dressing(SHEETS.letterbox, 440, 114, 10, 8, 24);
+export const LETTERBOX: Furniture = dressing(SHEETS.letterbox, 424, 114, 10, 8, 24);
 
 /** The lawn's dressing, drawn with the faces and the player. */
 export const DRESSING: readonly Furniture[] = [
@@ -236,7 +236,7 @@ export const FRONT_GARDEN_ROOM: Room = {
   walls: ringWalls(FRONT_GARDEN_BOUNDS),
   furniture: [...FRONT_GARDEN_FURNITURE, ...DRESSING],
   props: [
-    // The bicycle leaning on the lawn west of the path, its 54 x 8 footprint centred on (364, 196):
+    // The bicycle leaning on the lawn west of the path, its 54 x 8 footprint centred on (348, 196):
     // 9 px from the path's paving, between the lounge windows and the front door, clear of the front
     // door's landing and in the lawn's southern strip, so the drive, the path and the gate stay clear.
     // It opens the shop.
@@ -244,7 +244,7 @@ export const FRONT_GARDEN_ROOM: Room = {
       key: SHOP_VEHICLE_KEY,
       label: 'Bicycle',
       prompt: 'Go to the shop',
-      x: 364,
+      x: 348,
       y: 196,
       w: 54,
       h: 8,

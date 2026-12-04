@@ -212,9 +212,9 @@ describe('doors', () => {
   it('lands each way through the front door and the side gate (plan B3 rows 6, 10, 11, 12)', () => {
     const front = ROOMS.frontGarden;
     // Row 6, the hallway's front door (240, 136) in its top band: into the front garden just
-    // inside its south edge, 26 px above its door to the hallway (336, 216), facing up.
+    // inside its south edge, 26 px above its door to the hallway (400, 216), facing up.
     expect(landing(front, wallDoor(front, 'door_house'))).toEqual({
-      x: 336,
+      x: 400,
       y: 190,
       facing: 'up',
     });
@@ -224,14 +224,14 @@ describe('doors', () => {
       y: 162,
       facing: 'down',
     });
-    // Row 11, the front garden's gate (544, 216): into the passage just below its gate (496, 8), facing down.
+    // Row 11, the front garden's gate (608, 216): into the passage just below its gate (496, 8), facing down.
     expect(landing(GARDEN_ROOM, wallDoor(GARDEN_ROOM, 'gate'))).toEqual({
       x: 496,
       y: 34,
       facing: 'down',
     });
     // Row 12, the back garden's gate: into the front garden just above its gate, facing up.
-    expect(landing(front, wallDoor(front, 'gate'))).toEqual({ x: 544, y: 190, facing: 'up' });
+    expect(landing(front, wallDoor(front, 'gate'))).toEqual({ x: 608, y: 190, facing: 'up' });
   });
 });
 

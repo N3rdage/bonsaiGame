@@ -861,7 +861,7 @@ describe('hallway room', () => {
     expect([front.x - 8, front.y - 8]).toEqual([232, HALLWAY_BOUNDS.y]);
     expect(front.x).toBe(HALLWAY_BOUNDS.x + HALLWAY_BOUNDS.w / 2);
     expect(front.x - insideWalls(HALLWAY_ROOM).x).toBe(1.5 * 32);
-    expect(arrival(front)).toEqual({ x: 336, y: 190, facing: 'up' });
+    expect(arrival(front)).toEqual({ x: 400, y: 190, facing: 'up' });
     // Rows 5 and 7: each side door in its wall's band, 1 m from the north end.
     const floor = insideWalls(HALLWAY_ROOM);
     expect(door(HALLWAY_ROOM, 'door_lounge').x - 8).toBe(HALLWAY_BOUNDS.x);
@@ -910,13 +910,13 @@ describe('front garden room', () => {
     return p;
   };
 
-  it("is plan B3's front garden, 18 x 4 m at 32 px a metre below a 3 m road, walled by its ring", () => {
-    expect([room.key, room.width, room.height]).toEqual(['frontGarden', 576, 272]);
-    // x −3.5..14.5 m from room x 0; y −4..0 m below the road's 96 px.
-    expect(room.bounds).toEqual({ x: 0, y: 96, w: 576, h: 128 });
-    expect(ROAD).toEqual({ x: 0, y: 0, w: 576, h: 96 });
+  it("is plan B3's front garden, 20 x 4 m at 32 px a metre below a 3 m road, walled by its ring", () => {
+    expect([room.key, room.width, room.height]).toEqual(['frontGarden', 640, 272]);
+    // x −3.5..16.5 m from room x 0; y −4..0 m below the road's 96 px.
+    expect(room.bounds).toEqual({ x: 0, y: 96, w: 640, h: 128 });
+    expect(ROAD).toEqual({ x: 0, y: 0, w: 640, h: 96 });
     expect(room.walls).toEqual(ringWalls(room.bounds));
-    expect(insideWalls(room)).toEqual({ x: 16, y: 112, w: 544, h: 96 });
+    expect(insideWalls(room)).toEqual({ x: 16, y: 112, w: 608, h: 96 });
     expect(room.edgeMargin).toBe(SHED_ROOM.edgeMargin);
     expect([room.windows, room.floor]).toEqual([[], 0x30502c]);
     // Not a placeable room, and no display spots or source plants: its props are its two doors and the shop's bicycle.
@@ -931,7 +931,7 @@ describe('front garden room', () => {
     expect(room.props.find((p) => p.key === 'shop_bicycle')).toMatchObject({
       label: 'Bicycle',
       prompt: 'Go to the shop',
-      x: 284,
+      x: 348,
       y: 196,
       w: 54,
       h: 8,
@@ -939,8 +939,8 @@ describe('front garden room', () => {
     const walked = walk(room.playerStart, { x: -1, y: 0 }, 50);
     expect(nearestInteractable(walked, room.props)?.key).toBe('shop_bicycle');
     // Open lawn between the drive and the path, clear of the south band's doors.
-    expect(284 - 27).toBeGreaterThan(DRIVE.x + DRIVE.w);
-    expect(284 + 27).toBeLessThan(PATH.x);
+    expect(348 - 27).toBeGreaterThan(DRIVE.x + DRIVE.w);
+    expect(348 + 27).toBeLessThan(PATH.x);
     expect(196 + 4).toBeLessThanOrEqual(room.bounds.y + room.bounds.h - 16);
   });
 
@@ -954,17 +954,17 @@ describe('front garden room', () => {
         'door_house',
         'Door',
         'To Hallway',
-        336,
+        400,
         216,
         16,
         16,
         'S',
         { room: 'hallway', door: 'door_front' },
       ],
-      ['gate', 'Gate', 'To Back Garden', 544, 216, 16, 16, 'S', { room: 'garden', door: 'gate' }],
+      ['gate', 'Gate', 'To Back Garden', 608, 216, 16, 16, 'S', { room: 'garden', door: 'gate' }],
     ]);
-    // The front door at x 7 m and the gate at 13.5 m, room x = (m + 3.5) * 32.
-    expect([(7 + 3.5) * 32, (13.5 + 3.5) * 32]).toEqual([336, 544]);
+    // The front door at x 9 m and the gate at 15.5 m, room x = (m + 3.5) * 32.
+    expect([(9 + 3.5) * 32, (15.5 + 3.5) * 32]).toEqual([400, 608]);
     expect(door(room, 'door_house').sheet).toBe(SHEETS.frontDoor);
     expect(door(room, 'gate').sheet).toBe(SHEETS.gate);
     expect(arrival(door(room, 'door_house'))).toEqual({ x: 240, y: 162, facing: 'down' });
@@ -972,42 +972,41 @@ describe('front garden room', () => {
     // The start is the front door's landing: the room is only entered through a door.
     const { x, y } = landing(room, wallDoor(room, 'door_house'));
     expect(room.playerStart).toEqual({ x, y });
-    expect(room.playerStart).toEqual({ x: 336, y: 190 });
+    expect(room.playerStart).toEqual({ x: 400, y: 190 });
   });
 
   it('walks east along the lawn from the front door to the gate and back, each in reach against the south band', () => {
-    let p = walk({ x: 336, y: 190 }, { x: 0, y: 1 }, 100);
-    expect([p.x, p.y]).toEqual([336, 207.5]);
+    let p = walk({ x: 400, y: 190 }, { x: 0, y: 1 }, 100);
+    expect([p.x, p.y]).toEqual([400, 207.5]);
     expect(nearestInteractable(p, room.props)?.key).toBe('door_house');
-    p = walk({ x: 336, y: 190 }, { x: 1, y: 0 }, 400);
+    p = walk({ x: 400, y: 190 }, { x: 1, y: 0 }, 400);
     // Stopped by the east fence's column.
-    expect([p.x, p.y]).toEqual([559.75, 190]);
-    p = walk({ x: 544, y: 190 }, { x: 0, y: 1 }, 100);
+    expect([p.x, p.y]).toEqual([623.75, 190]);
+    p = walk({ x: 608, y: 190 }, { x: 0, y: 1 }, 100);
     expect(nearestInteractable(p, room.props)?.key).toBe('gate');
     // Up toward the road, the fence stops the walk at its band, even at the drive's and the path's gaps.
-    for (const x of [64, 336]) expect(walk({ x, y: 190 }, { x: 0, y: -1 }, 200).y).toBe(112.5);
+    for (const x of [64, 400]) expect(walk({ x, y: 190 }, { x: 0, y: -1 }, 200).y).toBe(112.5);
   });
 
   it('draws the road, the paving, the beds, the faces with the roller door and windows, and the roofs', () => {
     expect(FRONT_GARDEN_FURNITURE.map(({ sheet, x, y, w, h }) => [sheet.key, x, y, w, h])).toEqual([
-      ['spr_road', 0, 0, 576, 96],
+      ['spr_road', 0, 0, 640, 96],
       ['spr_drive', 16, 96, 96, 112],
-      ['spr_path', 320, 96, 32, 112],
-      ['spr_bed', 128, 112, 176, 16],
-      ['spr_bed', 368, 112, 176, 16],
+      ['spr_path', 384, 96, 32, 112],
+      ['spr_bed', 128, 112, 240, 16],
+      ['spr_bed', 432, 112, 176, 16],
       // The 2.4 m faces stand on the south band's bottom edge, y 224, rising to y 176.
       ['spr_house_face', 0, 176, 112, 48],
       ['spr_roller_door', 17.5, 184, 77, 40],
-      ['spr_house_face', 112, 176, 416, 48],
+      ['spr_house_face', 112, 176, 480, 48],
       // Each window 40 x 24, its sill 20 px above the face's foot, as the kitchen window's.
-      ['spr_house_window', 148, 180, 40, 24],
-      ['spr_house_window', 212, 180, 40, 24],
-      ['spr_house_window', 404, 180, 40, 24],
-      ['spr_house_window', 468, 180, 40, 24],
-      ['spr_fence', 528, 208, 48, 16],
-      ['spr_house_roof', 0, 224, 528, 48],
+      ['spr_house_window', 124, 180, 40, 24],
+      ['spr_house_window', 300, 180, 40, 24],
+      ['spr_house_window', 492, 180, 40, 24],
+      ['spr_fence', 592, 208, 48, 16],
+      ['spr_house_roof', 0, 224, 592, 48],
       // The house's east wall, edge-on beside the passage: its cap from the face's top to the canvas's foot.
-      ['spr_house_cap_v', 520, 176, 8, 96],
+      ['spr_house_cap_v', 584, 176, 8, 96],
     ]);
     // The dressing stands sorted on the lawn: two planters, a wheelie bin and a letterbox, each a footprint with the sheet's extra height above it.
     expect(
@@ -1021,25 +1020,25 @@ describe('front garden room', () => {
         sorted,
       ]),
     ).toEqual([
-      ['spr_front_planter', 364, 194, 16, 14, false, true],
-      ['spr_front_planter', 416, 194, 16, 14, false, true],
-      ['spr_wheelie_bin', 496, 192, 14, 16, false, true],
-      ['spr_letterbox', 360, 114, 10, 8, false, true],
+      ['spr_front_planter', 428, 194, 16, 14, false, true],
+      ['spr_front_planter', 504, 194, 16, 14, false, true],
+      ['spr_wheelie_bin', 560, 192, 14, 16, false, true],
+      ['spr_letterbox', 424, 114, 10, 8, false, true],
     ]);
-    // The windows clear the front door's 24 px leaf, x 324..348, and stay inside the house's face.
+    // The windows clear the front door's 24 px leaf, x 388..412, and stay inside the house's face.
     const windows = room.furniture.filter((f) => f.sheet === SHEETS.houseWindow);
     for (const w of windows) {
-      expect(w.x + w.w <= 324 || w.x >= 348).toBe(true);
+      expect(w.x + w.w <= 388 || w.x >= 412).toBe(true);
       expect(w.x >= HOUSE_FACE.x && w.x + w.w <= HOUSE_FACE.x + HOUSE_FACE.w).toBe(true);
     }
     // The drive, x −3.5..0 m, and the path, centred on the front door, run from the kerb to the faces.
     expect(DRIVE.x + DRIVE.w).toBe(3.5 * 32);
     expect(PATH.x + PATH.w / 2).toBe(door(room, 'door_house').x);
     // The garage face, x −3.5..0 m, its 2.4 m roller door centred on x −1.75 m; the house's, 0..13 m.
-    expect([GARAGE_FACE.x, GARAGE_FACE.w, HOUSE_FACE.x, HOUSE_FACE.w]).toEqual([0, 112, 112, 416]);
+    expect([GARAGE_FACE.x, GARAGE_FACE.w, HOUSE_FACE.x, HOUSE_FACE.w]).toEqual([0, 112, 112, 480]);
     expect(ROLLER_DOOR.x + ROLLER_DOOR.w / 2).toBe((-1.75 + 3.5) * 32);
     expect(ROLLER_DOOR.w).toBeCloseTo(2.4 * 32, 0);
-    expect([PASSAGE_FENCE.x, PASSAGE_FENCE.w]).toEqual([528, 48]);
+    expect([PASSAGE_FENCE.x, PASSAGE_FENCE.w]).toEqual([592, 48]);
   });
 });
 
