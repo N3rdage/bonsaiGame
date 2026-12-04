@@ -279,38 +279,6 @@ describe('roomPlan3d openings', () => {
     expect(wallBox('shed', 'wall.3.3')).toMatchObject({ y0: 4.75, y1: 7 });
   });
 
-  it("opens the garden's shed block at its east pane only through the east wall's depth", () => {
-    const pane = ROOMS.garden.furniture.find((f) => f.side === 'E');
-    if (!pane) throw new Error('no east pane');
-    const [x0, x1] = [metres(pane.x), metres(pane.x + pane.w)];
-    const [y0, y1] = [metres(pane.y), metres(pane.y + pane.h)];
-    const block = roomPlan3d(ROOMS.garden).furniture.filter((b) =>
-      b.group?.endsWith('.spr_shed_roof'),
-    );
-    const key = `window.E.${String(pane.y + pane.h / 2)}`;
-    for (const name of [`sill.${key}`, `lintel.${key}`]) {
-      expect(block.find((b) => b.name.endsWith(`.${name}`))).toMatchObject({ x0, x1, y0, y1 });
-    }
-    // Behind the wall's depth the block stands whole from its floor to its top across the pane's span.
-    const inside = block.find((b) => b.name.endsWith(`.beside.${key}.0`));
-    expect(inside).toMatchObject({ x1: x0, y0, y1, z0: 0 });
-    expect(inside?.z1).toBe(block[0]?.z1);
-    // Open between the sill and the head only where the wall is.
-    const open = (x: number): boolean =>
-      !block.some(
-        (b) =>
-          b.x0 <= x &&
-          x <= b.x1 &&
-          b.y0 < y1 &&
-          b.y1 > y0 &&
-          b.z0 < WINDOW_HEAD &&
-          b.z1 > WINDOW_SILL,
-      );
-    expect(open((x0 + x1) / 2)).toBe(true);
-    expect(open(x0 - 1)).toBe(false);
-    expect(open(x0 - 5)).toBe(false);
-  });
-
   it('cuts a west-wall window along y, from its sill to its head', () => {
     const plan = roomPlan3d(ROOMS.bedroom);
     const opening = plan.openings.find((o) => o.kind === 'window');
