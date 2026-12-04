@@ -4,8 +4,8 @@
  * (docs/site-plan/README.md), an indoor display room through the shed's top
  * door. It reuses the shed's conventions (the same canvas, an inset ring of
  * solid walls framed by the dark background): 10.5 x 4.5 m at 1 m to 32 px
- * (the interior is drawn 2 m wider than the house's 5.5 m lounge footprint on
- * the site plan: rooms favour feel over exact scale), the hallway's 3 x 2 m block solid in its north-east corner as the back
+ * (the same size as its footprint on the site plan), the hallway's 3 x 2 m
+ * block solid in its north-east corner as the back
  * garden's house and shed footprints are, the kitchen open below that block
  * with its counter along its south and east walls. Two windows in the
  * lounge's top wall, a third in its bottom wall above the kitchen counter, a fourth in its bottom wall onto the shed, a door drawn on the bottom wall back to the shed, one in
