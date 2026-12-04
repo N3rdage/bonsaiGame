@@ -467,6 +467,22 @@ test.describe('the 3D world', () => {
     await expect.poll(async () => (await world3d(page)).glassView.meshes).toBe(0);
   });
 
+  test(
+    "the bedroom's west window shows the side yard, and no other room does",
+    {
+      tag: '@walk',
+    },
+    async ({ page }) => {
+      await bootWorld(page, '/?lieSeconds=0.5');
+      await waitForRoom(page, 'shed');
+      await skipTutorial(page, true);
+      expect((await world3d(page)).windowStandIn).toEqual({ meshes: 0 });
+      await sleepOneNight(page);
+      await page.waitForFunction(() => window.__bonsai?.world3d?.room === 'bedroom');
+      await expect.poll(async () => (await world3d(page)).windowStandIn.meshes).toBe(2);
+    },
+  );
+
   test("shows the front garden through the study's window", { tag: '@walk' }, async ({ page }) => {
     await bootWorld(page);
     await waitForRoom(page, 'shed');

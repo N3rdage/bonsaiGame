@@ -122,7 +122,8 @@ import {
 import { inFront, nearestSpot, type Picked, type ScreenSpot } from './tap';
 import { roomPlan3d, type Roof, type RoomPlan3d, type WashKey } from './plan';
 import { roofMesh } from './roofMeshes';
-import { nearSidePlane, standIn } from './standIn';
+import { isSideYardWindow, sideYardStandIn } from './sideYard';
+import { nearSidePlane, standIn, type StandIn } from './standIn';
 import { LOOK, OBJECTS, outlineWidthMetres, unitRgb } from './look';
 import { lookLit } from './lookPlugin';
 import { treeMeshData, type WorldMeshData } from './treeMeshes';
@@ -229,6 +230,8 @@ export interface RendererSnapshot {
   readonly bench: { readonly running: boolean; readonly result: BenchResult | null };
   /** The greenhouse's glass view (Menu, Glass view): on or off, and how many meshes it draws in the room shown. */
   readonly glassView: { readonly on: boolean; readonly meshes: number };
+  /** The bedroom window's side-yard view: how many meshes (its mask and its stand-in) the room shown draws, 0 elsewhere. */
+  readonly windowStandIn: { readonly meshes: number };
   /** The neighbour drawn through the room's linked window this frame (windowLinks.ts), null while none is. */
   readonly throughWindow: { readonly room: string; readonly neighbour: string } | null;
   /** Every linked window drawn this frame, in the room's link order. */
@@ -340,6 +343,8 @@ interface RoomSet {
   readonly wallArt: Map<string, WallArt>;
   /** The greenhouse's glass view: the pane masks and the stand-in of the garden; undefined in any other room. */
   glass: GlassParts | undefined;
+  /** The bedroom's window view: a mask on the window's opening and the side yard's stand-in (sideYard.ts); undefined in any other room. Always on. */
+  yard: GlassParts | undefined;
   /** True once the set was disposed, so a texture that loads after it is not laid on it. */
   disposed: boolean;
   /** Sheets whose art is yet to be laid (or to fail); the set is dressed at 0. */
@@ -884,6 +889,7 @@ export class Renderer {
       aheadPending: this.ahead.length,
       bench: this.benchState(),
       glassView: this.glassViewState(),
+      windowStandIn: this.windowStandInState(),
       throughWindow: drawn[0] ? { room: drawn[0].room, neighbour: drawn[0].neighbour } : null,
       throughWindows: drawn,
     };
@@ -1457,6 +1463,7 @@ export class Renderer {
       floorArt: undefined,
       wallArt: new Map(),
       glass: undefined,
+      yard: undefined,
       disposed: false,
       pending: (paintedFloor(room) ? 0 : 1) + inkedWallSheets(room).length,
       started,
@@ -1483,7 +1490,65 @@ export class Renderer {
     this.tile(set, room);
     this.clothe(set, room);
     if (room.key === 'greenhouse') this.glaze(set);
+    this.overlook(set, room.key);
     return set;
+  }
+
+  /** How many side-yard view meshes the room shown draws (the mask and the stand-in), 0 outside the bedroom. */
+  windowStandInState(): { meshes: number } {
+    const yard = this.shown?.yard;
+    return { meshes: yard ? yard.masks.length + 1 : 0 };
+  }
+
+  /**
+   * Gives the bedroom's west window its view of the side yard: a stencil mask filling the window's
+   * opening, hung from the wall piece its detail hangs from (so the camera's cut takes the view with
+   * it), and the stand-in drawn only where the mask wrote the stencil. A clip plane at the wall's
+   * outer face drops whatever lies on the room's side of it.
+   */
+  private overlook(set: RoomSet, room: RoomKey): void {
+    const opening = set.plan.openings.find((o) => isSideYardWindow(room, o.name));
+    if (!opening) return;
+    const piece = set.pieces.get(
+      set.plan.walls.find((w) => w.name.endsWith(`.lintel.${opening.name}`))?.name ??
+        set.plan.walls.find((w) => w.name.endsWith(`.sill.${opening.name}`))?.name ??
+        '',
+    );
+    if (!piece) return;
+    const mask = CreateBox(
+      `window.mask.${opening.name}`,
+      {
+        width: opening.x1 - opening.x0,
+        height: opening.z1 - opening.z0,
+        depth: opening.y1 - opening.y0,
+      },
+      this.scene,
+    );
+    const at = toBabylon({
+      x: (opening.x0 + opening.x1) / 2,
+      y: (opening.y0 + opening.y1) / 2,
+      z: (opening.z0 + opening.z1) / 2,
+    });
+    mask.parent = piece.mesh;
+    mask.position.set(
+      at.x - piece.mesh.position.x,
+      at.y - piece.mesh.position.y,
+      at.z - piece.mesh.position.z,
+    );
+    mask.material = this.maskMaterial;
+    mask.renderingGroupId = MASK_GROUP;
+    mask.isPickable = false;
+    const yard = this.standInMesh(sideYardStandIn(opening), 'window.standIn');
+    yard.parent = set.root;
+    // Nothing on the room's side of the wall's outer face draws: clip slot 6, which the greenhouse's own near-side plane shares, since the two are never in one room.
+    const outer = new Plane(1, 0, 0, -opening.x0);
+    yard.onBeforeRenderObservable.add(() => {
+      this.scene.clipPlane6 = outer;
+    });
+    yard.onAfterRenderObservable.add(() => {
+      this.scene.clipPlane6 = null;
+    });
+    set.yard = { masks: [mask], standIn: yard };
   }
 
   /** Whether the greenhouse's glass shows the garden; takes effect on every room built, shown or kept. */
@@ -1518,7 +1583,8 @@ export class Renderer {
       mask.isPickable = false;
       return [mask];
     });
-    const garden = this.standInMesh();
+    const garden = this.standInMesh(standIn(), 'glass.standIn');
+    this.nearSide(garden);
     garden.parent = set.root;
     set.glass = { masks, standIn: garden };
     this.applyGlass(set);
@@ -1544,8 +1610,8 @@ export class Renderer {
   }
 
   /** The garden's stand-in (standIn.ts) as one vertex-coloured mesh in the greenhouse room's frame: boxes for the lawn, buildings and fences, a cylinder and a cone or ball for each plant. */
-  private standInMesh(): Mesh {
-    const { ground, slabs, sky, plants } = standIn();
+  private standInMesh(data: StandIn, name: string): Mesh {
+    const { ground, slabs, sky, plants } = data;
     const coloured = (mesh: Mesh, hex: number): Mesh => {
       mesh.bakeCurrentTransformIntoVertices();
       const [r, g, b] = unitRgb(hex);
@@ -1588,12 +1654,16 @@ export class Renderer {
     }
     const mesh = Mesh.MergeMeshes(parts, true);
     if (!mesh) throw new Error('the glass view has no stand-in');
-    mesh.name = 'glass.standIn';
+    mesh.name = name;
     mesh.material = this.standInMaterial;
     mesh.renderingGroupId = STAND_IN_GROUP;
     mesh.isPickable = false;
     mesh.alwaysSelectAsActiveMesh = true;
-    // Only what lies beyond the room from the camera draws (standIn.ts `nearSidePlane`); the window views' clip slots 1 to 5 are left alone.
+    return mesh;
+  }
+
+  /** Has the greenhouse's stand-in `mesh` draw only what lies beyond the room from the camera (standIn.ts `nearSidePlane`); the window views' clip slots 1 to 5 are left alone. */
+  private nearSide(mesh: Mesh): void {
     const near = new Plane(0, 0, 0, 0);
     mesh.onBeforeRenderObservable.add(() => {
       const { alpha, beta, radius, target } = this.camera;
@@ -1609,7 +1679,6 @@ export class Renderer {
     mesh.onAfterRenderObservable.add(() => {
       this.scene.clipPlane6 = null;
     });
-    return mesh;
   }
 
   /** The mesh of `draw`, centred on its centre: a box, or its parts merged into one so a building face is one surface with one outline. */
