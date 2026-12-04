@@ -17,6 +17,7 @@ import {
   coneVertexCount,
   cylinderVertexCount,
   roundedBoxVertexCount,
+  torusVertexCount,
 } from './shapes';
 
 /** The kinds of furniture that have a model: the player's placeables, the shed's clutter, the lounge's dressing and the pack's pieces. */
@@ -68,9 +69,13 @@ export interface ModelPart {
   /**
    * What the part's box holds: a rounded or sharp box when absent, else a
    * cylinder, a cone or a ball filling the box, a cylinder or cone standing
-   * on `z0` with its axis along z.
+   * on `z0` with its axis along z; a `tube`, a round bar whose axis runs between two
+   * opposite corners of the box's x-z face (the box's y is its diameter); or a `ring`, a
+   * torus in the x-z plane as wide as the box, its tube the box's y thick.
    */
-  readonly shape?: 'cylinder' | 'cone' | 'ball';
+  readonly shape?: 'cylinder' | 'cone' | 'ball' | 'tube' | 'ring';
+  /** A tube's axis rises from (`x0`, `z0`) to (`x1`, `z1`) when true, falls from (`x0`, `z1`) to (`x1`, `z0`) when false. */
+  readonly rise?: boolean;
   /** A cone's top as wide as this fraction of its base, 0 (a point) when absent. */
   readonly taper?: number;
   /** Rounds a box's edges to this radius, metres, at most half its smallest extent; without it the box is sharp. */
@@ -311,50 +316,56 @@ export const BICYCLE_SCALE = 0.7;
 /**
  * The shop's bicycle as modelled at the scale rule's size (its instance is drawn at
  * `BICYCLE_SCALE` of it): 1.7 m long, 0.25 m across and 1 m tall, two wheels a metre apart and a
- * frame between them, its long side along x. Each wheel is a ring of small balls round a hub,
- * each frame tube a run of them, a saddle and handlebars on top.
+ * frame between them, its long side along x. Each wheel is a torus tyre with two crossed spokes
+ * and a hub, each frame tube a round bar between two joints, a saddle and handlebars on top.
  */
 const BICYCLE_SIZE = { w: 1.7, d: 0.25, h: 1 } as const;
 const WHEEL_RADIUS = 0.35;
 const TYRE = 0.05;
 const TUBE = 0.045;
+const SPOKE = 0.012;
 const BIKE_HUBS = [-0.5, 0.5] as const;
 const BIKE_CRANK: readonly [number, number] = [-0.08, 0.3];
 const BIKE_SEAT: readonly [number, number] = [-0.3, 0.85];
 const BIKE_HEAD: readonly [number, number] = [0.38, 0.88];
 
-/** Rounds away the float dust of a trig position, so a wheel's lowest ball rests on z 0 exactly. */
-const settle = (n: number): number => Math.round(n * 1e6) / 1e6;
-
-/** A run of balls `diameter` across from `from` to `to`, each given as [x, z] in the plane y 0. */
-function rod(
+/** A round bar `diameter` across between two joints, each given as [x, z] in the plane y 0. */
+function bar(
   object: ObjectKey,
   diameter: number,
   from: readonly [number, number],
   to: readonly [number, number],
-): FurniturePart[] {
-  const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / (diameter * 1.3));
-  return Array.from({ length: steps + 1 }, (_, i) => {
-    const t = i / steps;
-    return ball(object, diameter, [
-      settle(from[0] + (to[0] - from[0]) * t),
-      0,
-      settle(from[1] + (to[1] - from[1]) * t - diameter / 2),
-    ]);
-  });
+): FurniturePart {
+  return {
+    object,
+    shape: 'tube',
+    rise: (to[0] - from[0]) * (to[1] - from[1]) >= 0,
+    x0: Math.min(from[0], to[0]),
+    x1: Math.max(from[0], to[0]),
+    y0: -diameter / 2,
+    y1: diameter / 2,
+    z0: Math.min(from[1], to[1]),
+    z1: Math.max(from[1], to[1]),
+  };
 }
 
-/** A wheel centred on x `hx`: sixteen balls of tyre round a brass hub. */
+/** A wheel centred on x `hx`: a torus tyre, two crossed spokes and a brass hub. */
 function wheel(hx: number): FurniturePart[] {
-  const ring = WHEEL_RADIUS - TYRE / 2;
+  // A spoke runs corner to corner of its box, so each end sits `reach` times root 2 from the hub: on the tyre's centre line.
+  const reach = (WHEEL_RADIUS - TYRE / 2) / Math.SQRT2;
   return [
-    ...Array.from({ length: 16 }, (_, i) =>
-      ball('ink', TYRE, [
-        settle(hx + Math.sin((i / 16) * Math.PI * 2) * ring),
-        0,
-        settle(WHEEL_RADIUS - Math.cos((i / 16) * Math.PI * 2) * ring - TYRE / 2),
-      ]),
-    ),
+    {
+      object: 'ink',
+      shape: 'ring',
+      x0: hx - WHEEL_RADIUS,
+      x1: hx + WHEEL_RADIUS,
+      y0: -TYRE / 2,
+      y1: TYRE / 2,
+      z0: 0,
+      z1: 2 * WHEEL_RADIUS,
+    },
+    bar('woodDark', SPOKE, [hx - reach, WHEEL_RADIUS - reach], [hx + reach, WHEEL_RADIUS + reach]),
+    bar('woodDark', SPOKE, [hx - reach, WHEEL_RADIUS + reach], [hx + reach, WHEEL_RADIUS - reach]),
     ball('brass', 0.06, [hx, 0, WHEEL_RADIUS - 0.03]),
   ];
 }
@@ -1023,12 +1034,12 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
     size: BICYCLE_SIZE,
     parts: [
       ...BIKE_HUBS.flatMap(wheel),
-      ...rod('terracotta', TUBE, [BIKE_HUBS[0], WHEEL_RADIUS], BIKE_SEAT),
-      ...rod('terracotta', TUBE, [BIKE_HUBS[0], WHEEL_RADIUS], BIKE_CRANK),
-      ...rod('terracotta', TUBE, BIKE_SEAT, BIKE_CRANK),
-      ...rod('terracotta', TUBE, BIKE_SEAT, BIKE_HEAD),
-      ...rod('terracotta', TUBE, BIKE_CRANK, BIKE_HEAD),
-      ...rod('terracotta', TUBE, BIKE_HEAD, [BIKE_HUBS[1], WHEEL_RADIUS]),
+      bar('terracotta', TUBE, [BIKE_HUBS[0], WHEEL_RADIUS], BIKE_SEAT),
+      bar('terracotta', TUBE, [BIKE_HUBS[0], WHEEL_RADIUS], BIKE_CRANK),
+      bar('terracotta', TUBE, BIKE_SEAT, BIKE_CRANK),
+      bar('terracotta', TUBE, BIKE_SEAT, BIKE_HEAD),
+      bar('terracotta', TUBE, BIKE_CRANK, BIKE_HEAD),
+      bar('terracotta', TUBE, BIKE_HEAD, [BIKE_HUBS[1], WHEEL_RADIUS]),
       block('woodDark', [0.2, 0.1, 0.05], [BIKE_SEAT[0] - 0.03, 0, BIKE_SEAT[1]]),
       block('ink', [PLANK, PLANK, 0.12], [BIKE_HEAD[0], 0, BIKE_HEAD[1]]),
       block('ink', [PLANK, 0.24, PLANK], [BIKE_HEAD[0], 0, BICYCLE_SIZE.h - PLANK]),
@@ -1078,6 +1089,8 @@ function partVertices({ shape, taper, radius, x0, x1, y0, y1, z0, z1 }: Furnitur
   if (shape === 'cylinder') return cylinderVertexCount();
   if (shape === 'cone') return coneVertexCount(undefined, taper);
   if (shape === 'ball') return ballVertexCount();
+  if (shape === 'tube') return cylinderVertexCount();
+  if (shape === 'ring') return torusVertexCount();
   return radius === undefined
     ? SHARP_BOX_VERTICES
     : roundedBoxVertexCount(x1 - x0, z1 - z0, y1 - y0, radius);
