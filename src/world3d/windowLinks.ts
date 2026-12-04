@@ -3,8 +3,8 @@
  * room is built in its own frame: a link pairs one opening of a room with the
  * matching window or door on a neighbour's building face (the face's window
  * frames are the site plan's, at the room's own offsets), and the neighbour is
- * moved so that opening sits exactly behind the room's. Pure; the renderer places and clips the
- * neighbour's set.
+ * moved so that opening sits exactly behind the room's. Pure; the renderer
+ * places and clips the neighbour's set.
  */
 
 import {

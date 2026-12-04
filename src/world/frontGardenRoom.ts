@@ -9,10 +9,11 @@
  * at the drive and the path, which stay solid: the road is never walked), and
  * along the south edge the garage's front face with its roller door (closed,
  * no prop: it leads nowhere yet), the house's front face with the front door
- * and three windows (the lounge's two and the study's one, each where its room's window is), and the passage's fence with the side gate. The faces are
- * 2.4 m (48 px) tall, standing on the south band's bottom edge, so they rise
- * over the lawn's southern 32 px, which the player still walks, drawn in front
- * of them.
+ * and three windows (the lounge's two and the study's one, each where its
+ * room's window is), and the passage's fence with the side gate. The faces
+ * are 2.4 m (48 px) tall, standing on the south band's bottom edge, so they
+ * rise over the lawn's southern 32 px, which the player still walks, drawn in
+ * front of them.
  *
  * The lawn's dressing, none of it solid (`DRESSING`): a planter with a shrub
  * by the front door, east of its clearance, and another under the study's
@@ -249,8 +250,8 @@ export const FRONT_GARDEN_ROOM: Room = {
       w: 54,
       h: 8,
     },
-    // B3 row 10: the front door in the house's front face at x 9 m, centred on the hallway, to the hallway's front door;
-    // its solid panelled leaf front-on, standing on the face's foot.
+    // B3 row 10: the front door in the house's front face at x 9 m, centred on the hallway, to the
+    // hallway's front door; its solid panelled leaf front-on, standing on the face's foot.
     {
       ...southDoor('door_house', 'Door', 'To Hallway', siteX(9)),
       target: { room: 'hallway', door: 'door_front' },
