@@ -50,7 +50,7 @@ import type { Room, RoomKey } from '../world/shedRoom';
 import { RADIUS_DEFAULT, cameraRig, cutNames, cutSpan, cuttable, ease } from './camera';
 import { countDetails, roomDetails, type Detail } from './details';
 import { floorLayout, floorMeshData, type QuadMeshData } from './floorTiles';
-import { furniturePieces, type FurniturePiece } from './furniture';
+import { furnitureByKind, type FurniturePiece } from './furniture';
 import { colourRgb, ghostQuad, type GhostRect } from './ghost';
 import {
   FURNITURE_MODELS,
@@ -251,6 +251,8 @@ export interface RendererSnapshot {
   readonly windowStandIn: { readonly meshes: number };
   /** The neighbour drawn through the room's linked window this frame (windowLinks.ts), null while none is. */
   readonly throughWindow: { readonly room: string; readonly neighbour: string } | null;
+  /** How many furniture instances the drawn windows' neighbours stand, summed over the views. */
+  readonly throughFurniture: number;
   /** Every linked window drawn this frame, in the room's link order. */
   readonly throughWindows: readonly {
     readonly room: string;
@@ -355,6 +357,14 @@ interface RoomSet {
   /** The meshes that cast a shadow, which come off the shadow map's list with the set: the details standing on the floor. */
   readonly casters: Mesh[];
   detailCounts: Readonly<Record<string, number>>;
+  /** The room's modelled pieces by kind (`furnitureByKind`), as the set was built. */
+  readonly stock: ReadonlyMap<FurnitureKind, readonly FurniturePiece[]>;
+  /**
+   * One mesh per kind in `stock`, sharing the kind's model geometry and material and thin-instanced
+   * at the room's pieces, so a window onto the room shows its furniture. They are hidden while the
+   * set is the room shown, whose furniture `furnish` stands.
+   */
+  furniture: Mesh[];
   floorArt: FloorArt | undefined;
   /** The walls' textured meshes and material, by sheet key. */
   readonly wallArt: Map<string, WallArt>;
@@ -893,6 +903,10 @@ export class Renderer {
     const drawn = this.views
       .filter((view) => this.through.get(view)?.root.isEnabled(false) === true)
       .map(({ room, neighbour, opening }) => ({ room, neighbour, opening }));
+    const throughFurniture = [...this.through.values()]
+      .filter(({ root }) => root.isEnabled(false))
+      .flatMap(({ root }) => root.getChildMeshes(false))
+      .reduce((sum, mesh) => sum + (mesh instanceof Mesh ? mesh.thinInstanceCount : 0), 0);
     return {
       room: this.room,
       meshes: this.scene.meshes.filter((mesh) => mesh.isEnabled()).length,
@@ -931,6 +945,7 @@ export class Renderer {
       windowStandIn: this.windowStandInState(),
       throughWindow: drawn[0] ? { room: drawn[0].room, neighbour: drawn[0].neighbour } : null,
       throughWindows: drawn,
+      throughFurniture,
     };
   }
 
@@ -1330,6 +1345,13 @@ export class Renderer {
         continue;
       }
       root.parent = node;
+      // A copy's thin instances come over, its bounds of the instances do not.
+      if (!real) {
+        for (const mesh of root.getChildMeshes(false)) {
+          if (mesh instanceof Mesh && mesh.thinInstanceCount > 0)
+            mesh.thinInstanceRefreshBoundingInfo(true);
+        }
+      }
       const meshes = set.root.getChildMeshes(false).length;
       this.through.set(view, { view, set, node, root, copy: !real, meshes, planes: [] });
       // Bring the world matrices, and so the bounding boxes the culling reads, to the new parent and offset now, not a frame late.
@@ -1472,7 +1494,10 @@ export class Renderer {
    * left are let go; the models stay for the next room that has them.
    */
   private enter(room: Room, started: number): boolean {
-    this.shown?.root.setEnabled(false);
+    if (this.shown) {
+      this.shown.root.setEnabled(false);
+      for (const mesh of this.shown.furniture) mesh.setEnabled(true);
+    }
     for (const { mesh } of this.instanced.values()) mesh.setEnabled(false);
     this.instanced.clear();
     for (const planted of this.trees.values()) this.discardTree(planted);
@@ -1495,6 +1520,7 @@ export class Renderer {
       set.root.setEnabled(true);
     }
     this.shown = set;
+    for (const mesh of set.furniture) mesh.setEnabled(false);
     this.room = room.key;
     this.fitShadows(set.plan);
     this.setHotspots(room, set.plan);
@@ -1511,6 +1537,8 @@ export class Renderer {
       pieces: new Map(),
       casters: [],
       detailCounts: {},
+      stock: furnitureByKind(room),
+      furniture: [],
       floorArt: undefined,
       wallArt: new Map(),
       glass: undefined,
@@ -1538,6 +1566,7 @@ export class Renderer {
     }
     for (const roof of plan.roofs) this.roof(set, roof);
     this.furnishDetails(set, roomDetails(room, plan));
+    this.standFurniture(set);
     this.tile(set, room);
     this.clothe(set, room);
     if (room.key === 'greenhouse') this.glaze(set);
@@ -2165,10 +2194,7 @@ export class Renderer {
     if (room.props.map((prop) => prop.key).join() !== this.hotspotKey) {
       this.setHotspots(room, roomPlan3d(room));
     }
-    const byKind = new Map<FurnitureKind, FurniturePiece[]>();
-    for (const piece of furniturePieces(room)) {
-      byKind.set(piece.kind, [...(byKind.get(piece.kind) ?? []), piece]);
-    }
+    const byKind = furnitureByKind(room);
     for (const [kind, known] of this.instanced) {
       if (byKind.has(kind)) continue;
       known.mesh.setEnabled(false);
@@ -2192,6 +2218,42 @@ export class Renderer {
         instanceMatrix(piece).copyToArray(known.matrices, n * 16);
       });
       known.mesh.thinInstanceSetBuffer('matrix', known.matrices, 16, true);
+    }
+  }
+
+  /**
+   * Gives `set` its furniture, as it stands in the models now: per kind in its stock a mesh on the
+   * kind's source geometry and material, parented to the set's root and thin-instanced at the
+   * room's pieces, so the set's placement, clip planes, culling and copies carry it. It casts no
+   * shadow into the room shown, and is hidden while `set` is that room. A set that had furniture
+   * has it replaced.
+   */
+  private standFurniture(set: RoomSet): void {
+    for (const mesh of set.furniture) mesh.dispose();
+    set.furniture = [...set.stock].map(([kind, pieces]) => {
+      const mesh = this.modelMesh(kind).clone(`furniture.${set.root.name}.${kind}`, set.root);
+      const matrices = new Float32Array(pieces.length * 16);
+      pieces.forEach((piece, n) => {
+        instanceMatrix(piece).copyToArray(matrices, n * 16);
+      });
+      mesh.thinInstanceSetBuffer('matrix', matrices, 16, true);
+      mesh.thinInstanceRefreshBoundingInfo(true);
+      mesh.isPickable = false;
+      mesh.alwaysSelectAsActiveMesh = true;
+      mesh.setEnabled(set !== this.shown);
+      this.ink(mesh);
+      return mesh;
+    });
+  }
+
+  /** Gives every set that stands a `kind` the model that has just arrived, and has the views that drew a copy of such a set made again. */
+  private refurnish(kind: FurnitureKind): void {
+    for (const set of this.sets.values()) {
+      if (!set.stock.has(kind)) continue;
+      this.standFurniture(set);
+      for (const through of [...this.through.values()]) {
+        if (through.set === set && through.copy) this.unlink(through);
+      }
     }
   }
 
@@ -2279,6 +2341,7 @@ export class Renderer {
     } else {
       mesh.setEnabled(false);
     }
+    this.refurnish(kind);
     if (box) this.discard(box);
     this.packed.add(kind);
   }

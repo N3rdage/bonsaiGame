@@ -29,7 +29,12 @@ import {
   STUDY_RUG,
   WASTE_BASKET,
 } from '../world/studyRoom';
-import { FURNITURE_VERTEX_BUDGET, furniturePieces, furnitureVertices } from './furniture';
+import {
+  FURNITURE_VERTEX_BUDGET,
+  furnitureByKind,
+  furniturePieces,
+  furnitureVertices,
+} from './furniture';
 import {
   FURNITURE_MODELS,
   MODELLED_SHEETS,
@@ -537,5 +542,27 @@ describe("the front garden's dressing models", () => {
     // The four of dressing and the shop's bicycle.
     expect(furniturePieces(FRONT_GARDEN_ROOM)).toHaveLength(5);
     for (const f of FRONT_DRESSING) expect(f.solid).toBe(false);
+  });
+});
+
+describe('furnitureByKind', () => {
+  it('groups the shed furniture by kind, every modelled piece once, in the room order', () => {
+    const byKind = furnitureByKind(SHED_ROOM);
+    const pieces = furniturePieces(SHED_ROOM);
+    expect(pieces.length).toBeGreaterThan(0);
+    expect([...byKind.values()].flat()).toHaveLength(pieces.length);
+    for (const [kind, group] of byKind) {
+      expect(group).toEqual(pieces.filter((piece) => piece.kind === kind));
+    }
+  });
+
+  it('includes a neighbour furniture and the pieces the player placed in it', () => {
+    const state = createNewGameState();
+    state.inventory.pedestal = 2;
+    placeItem(state, GREENHOUSE_ROOM, 'pedestal', 224, 128, player);
+    placeItem(state, GREENHOUSE_ROOM, 'pedestal', 256, 128, player);
+    const own = furnitureByKind(GREENHOUSE_ROOM).get('pedestal')?.length ?? 0;
+    expect(furnitureByKind(live(state)).get('pedestal')).toHaveLength(own + 2);
+    expect(furnitureByKind(LOUNGE_ROOM).size).toBeGreaterThan(0);
   });
 });
