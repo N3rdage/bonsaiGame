@@ -41,9 +41,9 @@ describe('roofMesh', () => {
     expect(ridge.every((p) => Math.abs(p.z + 2) < 1e-6)).toBe(true);
   });
 
-  it('keeps a slope to 14 vertices, high on the north (+z) edge and low on the south', () => {
+  it('gives a slope 10 vertices, high on the north (+z) edge and low on the south', () => {
     const v = vertices(slope);
-    expect(v).toHaveLength(14);
+    expect(v).toHaveLength(10);
     for (const p of v) {
       if (p.y > 2.2) expect(p.z).toBeCloseTo(0);
     }
@@ -52,22 +52,38 @@ describe('roofMesh', () => {
     expect(south.every((p) => Math.abs(p.y - 0.4) < 1e-6)).toBe(true);
   });
 
-  it("closes a slope's high north edge with a vertical face from its low to its high", () => {
-    const { center, positions, normals } = roofMesh(slope);
-    const wall = Array.from({ length: positions.length / 3 }, (_, v) => v).filter(
-      (v) => Math.abs((normals[v * 3 + 2] ?? 0) - 1) < 1e-6,
-    );
-    expect(wall).toHaveLength(4);
-    const heights = wall.map((v) => (positions[v * 3 + 1] ?? 0) + center.y);
-    expect(Math.min(...heights)).toBeCloseTo(0.4);
-    expect(Math.max(...heights)).toBeCloseTo(2.25);
-    for (const v of wall) expect((positions[v * 3 + 2] ?? 0) + center.z).toBeCloseTo(0);
+  it("leaves a slope's high north edge open, with no vertical face facing north", () => {
+    const { normals } = roofMesh(slope);
+    for (let v = 0; v < normals.length; v += 3) {
+      expect(normals[v + 2] ?? 0).toBeLessThan(1 - 1e-6);
+    }
   });
 
-  it('gives every vertex a unit normal and every triangle both windings', () => {
+  it('winds a slope so no triangle faces down and its slope face faces up', () => {
+    const { positions, normals, indices } = roofMesh(slope);
+    const at = (i: number) => ({
+      x: positions[(indices[i] ?? 0) * 3] ?? 0,
+      y: positions[(indices[i] ?? 0) * 3 + 1] ?? 0,
+      z: positions[(indices[i] ?? 0) * 3 + 2] ?? 0,
+    });
+    let up = 0;
+    for (let t = 0; t < indices.length; t += 3) {
+      const [a, b, c] = [at(t), at(t + 1), at(t + 2)] as const;
+      // Babylon draws a triangle from the side opposite its cross product, whose y is this.
+      const facingY = -((b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z));
+      expect(facingY).toBeGreaterThan(-1e-9);
+      if ((normals[(indices[t] ?? 0) * 3 + 1] ?? 0) > 0) {
+        expect(facingY).toBeGreaterThan(0);
+        up += 1;
+      }
+    }
+    expect(up).toBe(2);
+  });
+
+  it('gives every vertex a unit normal and a gable every triangle both windings', () => {
     for (const roof of [gable, slope]) {
       const { normals, indices } = roofMesh(roof);
-      expect(indices.length % 6).toBe(0);
+      if (roof === gable) expect(indices.length % 6).toBe(0);
       for (let v = 0; v < normals.length; v += 3) {
         const length = Math.hypot(normals[v] ?? 0, normals[v + 1] ?? 0, normals[v + 2] ?? 0);
         expect(length).toBeCloseTo(1);
