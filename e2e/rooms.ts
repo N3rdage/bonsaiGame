@@ -13,6 +13,7 @@ import {
   walkToRow,
 } from './drive';
 import { landing, wallDoor } from '../src/world/doors';
+import { FRONT_GARDEN_ROOM, SHOP_VEHICLE_KEY } from '../src/world/frontGardenRoom';
 import { GARDEN_ROOM, GREENHOUSE } from '../src/world/gardenRoom';
 
 // Walks between the shed and the house rooms (src/world/*Room.ts, pinned in
@@ -62,7 +63,9 @@ import { GARDEN_ROOM, GREENHOUSE } from '../src/world/gardenRoom';
 // B3's (frontGardenRoom.ts), a 640x272 canvas: the road above y 96, bounds
 // (0, 96) 640x128, its floor x 16..624, y 112..208, and every door in its south
 // band facing up, its landing 26 px above it: door_house (400, 216) at
-// (400, 190), the gate (608, 216) at (608, 190).
+// (400, 190), the gate (608, 216) at (608, 190). The bicycle prop (x 321..375,
+// y 192..200, centred (348, 196)) does not block the player. The routes read
+// these numbers from frontGardenRoom.ts and doors.ts.
 //
 // Every walk ends against a wall or a solid piece of furniture, which stops
 // the player in reach however late the key is released (backlog #81), or is
@@ -525,13 +528,19 @@ export async function hallwayToFrontByInteract(page: Page): Promise<Crossing> {
   return throughDoor(page, 'frontGarden');
 }
 
+/** The front garden's door to the hallway, in the house's front face. */
+const FRONT_DOOR = wallDoor(FRONT_GARDEN_ROOM, 'door_house');
+
+/** The front garden's side gate, in the passage's fence. */
+const FRONT_GATE = wallDoor(FRONT_GARDEN_ROOM, 'gate');
+
 /**
  * From the front garden's door landing (400, 190): right along the lawn to
  * the gate's x 608 (at most 6.25 px past it), then straight down into the
  * south band, the gate in reach, and through it to the back garden's passage.
  */
 export async function frontToGate(page: Page): Promise<Crossing> {
-  await holdUntilAtLeast(page, 'ArrowRight', 'x', 608);
+  await holdUntilAtLeast(page, 'ArrowRight', 'x', FRONT_GATE.x);
   await holdUntilNear(page, 'ArrowDown', 'gate');
   return throughDoor(page, 'garden');
 }
@@ -548,7 +557,7 @@ export async function gardenGateToFront(page: Page): Promise<Crossing> {
  * house's front face, the door in reach, and into the hallway.
  */
 export async function frontToHallway(page: Page): Promise<Crossing> {
-  await holdUntilAtMost(page, 'ArrowLeft', 'x', 400);
+  await holdUntilAtMost(page, 'ArrowLeft', 'x', FRONT_DOOR.x);
   await holdUntilNear(page, 'ArrowDown', 'door_house');
   return throughDoor(page, 'hallway');
 }
@@ -578,7 +587,7 @@ export async function toLoungePedestal(page: Page, pedestal: 1 | 2): Promise<voi
 /**
  * From the shed's start, out of the house to the front garden: up through the
  * lounge door, across the lounge to the hallway and out of the front door,
- * landing at (336, 190).
+ * landing at (400, 190).
  */
 export async function shedToFront(page: Page): Promise<Crossing> {
   await shedToLounge(page);
@@ -588,19 +597,19 @@ export async function shedToFront(page: Page): Promise<Crossing> {
 
 /**
  * From the shed's start: out to the front garden, left along its landing row
- * to the bicycle (284, 196), whose centre comes in reach 20 px along, and
+ * to the bicycle (348, 196), whose centre comes in reach 20 px along, and
  * Interact (on the tap route, the Interact button) opens the shop.
  */
 export async function openShop(page: Page): Promise<void> {
   await shedToFront(page);
-  await walkTo(page, 190, 'left', 'shop_bicycle');
+  await walkTo(page, landing(FRONT_GARDEN_ROOM, FRONT_DOOR).y, 'left', SHOP_VEHICLE_KEY);
   await interact(page);
   await waitFor(page, "the 'shop' panel", () => window.__bonsai?.panel === 'shop');
 }
 
 /**
  * From the bicycle's side in the front garden into the lounge: right along the
- * lawn to the front door's x 336 (at most 6.25 px past it), down into the
+ * lawn to the front door's x 400 (at most 6.25 px past it), down into the
  * house's front face and in, and across the hallway to the lounge door,
  * landing at the lounge's hallway landing (318, 96).
  */
@@ -609,10 +618,10 @@ export async function bicycleToLounge(page: Page): Promise<Crossing> {
     // In the 3D world the bicycle's prompt can win over the door's beside its
     // doorway, so the door may never be the one in reach: to its column and
     // down into the doorway, which takes it.
-    await walkToColumn(page, 336);
+    await walkToColumn(page, FRONT_DOOR.x);
     await intoDoorway(page, 'ArrowDown', 'hallway');
   } else {
-    await holdUntilAtLeast(page, 'ArrowRight', 'x', 336);
+    await holdUntilAtLeast(page, 'ArrowRight', 'x', FRONT_DOOR.x);
     await holdUntilNear(page, 'ArrowDown', 'door_house');
     await throughDoor(page, 'hallway');
   }
