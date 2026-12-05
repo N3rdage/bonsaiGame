@@ -131,7 +131,7 @@ describe('roomPlan3d walls', () => {
 
   it('stands the garden buildings at 2.4 m against the edge they touch', () => {
     expect(wallBox('garden', 'wall.4.0')).toMatchObject({ z1: WALL_HEIGHT, side: 'N' });
-    expect(wallBox('garden', 'wall.5.0.window.E.216.0')).toMatchObject({
+    expect(wallBox('garden', 'wall.5.back.2.window.E.216.0')).toMatchObject({
       z1: WALL_HEIGHT,
       side: 'W',
     });
@@ -158,6 +158,80 @@ describe('roomPlan3d walls', () => {
         inside.map((b) => b.name),
         `${view.neighbour} ${view.opening}`,
       ).toEqual([]);
+    }
+  });
+
+  it("hollows the garden's house and shed behind each face another room looks through, floor to head, a metre either side of each opening", () => {
+    const plan = roomPlan3d(ROOMS.garden);
+    const blocks = [...plan.walls, ...plan.furniture].filter((b) =>
+      /^(wall\.[45]|furniture\.\d+\.spr_(house|shed)_roof)\./.test(b.name),
+    );
+    // The kitchen window, the study's glazed door and the shed's south window, each behind its face's 0.5 m band.
+    const openings = [
+      { name: 'kitchen window', x0: 9.125, x1: 10.375, y0: 0, y1: 4 },
+      { name: 'study door', x0: 12.25, x1: 13.25, y0: 0, y1: 4 },
+      { name: 'shed window', x0: 1.875, x1: 3.125, y0: 4.5, y1: 8.5 },
+    ];
+    for (const o of openings) {
+      const behind = blocks.filter(
+        (b) =>
+          b.x0 < o.x1 + 1 &&
+          b.x1 > o.x0 - 1 &&
+          b.y0 < o.y1 &&
+          b.y1 > o.y0 &&
+          b.z0 < WINDOW_HEAD &&
+          b.z1 > 0,
+      );
+      expect(
+        behind.map((b) => b.name),
+        o.name,
+      ).toEqual([]);
+    }
+    // Over the head the block stands whole, the building's top under its roof.
+    expect(blocks.find((b) => b.name === 'wall.4.back.lintel.hollow')).toMatchObject({
+      x0: 0.5,
+      x1: 14.5,
+      y0: 0,
+      y1: 4,
+      z0: WINDOW_HEAD,
+      z1: WALL_HEIGHT,
+      group: 'wall.4',
+    });
+  });
+
+  it("keeps the garden house's face and the band of its block behind it as they were, cut only at the kitchen window and the study door", () => {
+    const plan = roomPlan3d(ROOMS.garden);
+    const band = (prefix: string): string[] =>
+      [...plan.walls, ...plan.furniture]
+        .filter((b) => b.name.startsWith(prefix) && b.y0 === 4 && b.y1 === 4.5)
+        .map(
+          (b) =>
+            `${b.name.slice(prefix.length)} ${String(b.x0)}..${String(b.x1)} z ${String(b.z0)}..${String(b.z1)}`,
+        );
+    expect(band('furniture.1.spr_house_face')).toEqual([
+      '.0 9..9.125 z 0..2.4',
+      '.sill.window.312 9.125..10.375 z 0..0.9',
+      '.lintel.window.312 9.125..10.375 z 2..2.4',
+      '.3 10.375..12.25 z 0..2.4',
+      '.lintel.door.408 12.25..13.25 z 1.6..2.4',
+      '.5 13.25..14.75 z 0..2.4',
+    ]);
+    expect(band('wall.4')).toEqual([
+      '.0 0..9.125 z 0..2.4',
+      '.sill.window.312 9.125..10.375 z 0..0.9',
+      '.lintel.window.312 9.125..10.375 z 2..2.4',
+      '.3 10.375..12.25 z 0..2.4',
+      '.lintel.door.408 12.25..13.25 z 1.6..2.4',
+      '.5 13.25..15 z 0..2.4',
+    ]);
+    // Its ends stand whole, so neither side of the house shows the hollow.
+    for (const [x0, x1] of [
+      [0, 0.5],
+      [14.5, 15],
+    ]) {
+      expect(plan.walls.filter((w) => w.group === 'wall.4' && w.x0 === x0 && w.x1 === x1)).toEqual([
+        expect.objectContaining({ y0: 0, y1: 4, z0: 0, z1: WALL_HEIGHT }),
+      ]);
     }
   });
 });

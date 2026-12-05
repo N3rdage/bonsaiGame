@@ -76,7 +76,7 @@ export const FLAT_THICKNESS = 0.01;
  * A walkable door is 1 m wide at least (`doorWidth` gives a wider one its art's or its prop's
  * width) and 1.6 m high. The height is a feel number (#506, #516): the player is drawn at 70%,
  * 1.21 m, so a door of the scale rule's 2 m would be 1.65 times their height; 1.6 m is 1.3 times.
- * The wall above it is filled to the wall's height (`cutWall`'s lintel).
+ * The wall above it is filled to the wall's height (`cutBox`'s lintel).
  */
 export const DOOR_WIDTH = 1;
 export const DOOR_HEIGHT = 1.6;
@@ -497,18 +497,6 @@ function cutAlong(
   return pieces;
 }
 
-/** A wall's pieces (`cutBox`), each marked with the room side the wall bounds. */
-function cutWall(
-  name: string,
-  wash: WashKey,
-  f: Footprint,
-  side: WallSide,
-  height: number,
-  cuts: readonly Cut[],
-): WallBox[] {
-  return cutBox(name, wash, f, height, cuts).map((piece) => ({ ...piece, side }));
-}
-
 /** How tall a wall stands: the room style's height for a ring band, a building's 2.4 m otherwise. */
 function wallHeightOf(room: Room, rect: Rect): number {
   const ring = ringWalls(room.bounds).findIndex((r) => sameRect(r, rect));
@@ -671,6 +659,64 @@ function faceOpenings(room: Room, face: Furniture): Cut[] {
   return [...windows, ...doors];
 }
 
+/** Where a building block is hollow (`hollowOf`): the plan y its face's band begins at, and the cut behind it. */
+interface Hollow {
+  readonly back: number;
+  readonly cut: Cut;
+}
+
+/**
+ * The hollow of a building block (the footprint's wall, or its roof's box) whose face, on the block's south
+ * edge, carries a window or glazed door another room looks through (`faceOpenings`). The room seen through the
+ * opening is drawn depth-tested inside the block, so the block must not stand anywhere the camera sees through
+ * the opening: it is a shell. Behind the face's band, from the floor to `WINDOW_HEAD`, the block is open from
+ * end to end and through to its back, `WALL_BAND` left standing at each end. Its face's band keeps only the
+ * openings' own cuts, so the building looks as it did from outside (the camera, south of it, sees its face, its
+ * ends and its roof); the block over the head stays as the building's top under its roof; and the linked room's
+ * own walls bound the view inside.
+ */
+function hollowOf(room: Room, block: Rect): Hollow | undefined {
+  const face = room.furniture.find(
+    (f) =>
+      FACE_SHEETS.has(f.sheet.key) &&
+      holdsRect(block, f) &&
+      near(f.y + f.h, block.y + block.h) &&
+      faceOpenings(room, f).length > 0,
+  );
+  if (face === undefined) return undefined;
+  const { x0, x1 } = footprint(block);
+  const end = metres(WALL_BAND);
+  const cut: Cut = {
+    a0: x0 + end,
+    a1: x1 - end,
+    z0: 0,
+    z1: WINDOW_HEAD,
+    key: 'hollow',
+  };
+  return { back: metres(face.y + face.h - WALL_BAND), cut };
+}
+
+/**
+ * A building block's pieces round its `cuts` (`cutBox`), and when it is `hollow`, in two parts: the face's band,
+ * cut at its openings as the face is, and the rest of the block behind it, `<name>.back`, cut by the hollow and
+ * by any window across it in the building's side.
+ */
+function blockPieces(
+  name: string,
+  wash: WashKey,
+  f: Footprint,
+  height: number,
+  cuts: readonly Cut[],
+  hollow: Hollow | undefined,
+): Box[] {
+  if (hollow === undefined) return cutBox(name, wash, f, height, cuts);
+  const across = cuts.filter((cut) => cut.along === 'y');
+  return [
+    ...cutBox(name, wash, { ...f, y0: hollow.back }, height, cuts),
+    ...cutBox(`${name}.back`, wash, { ...f, y1: hollow.back }, height, [hollow.cut, ...across]),
+  ];
+}
+
 /**
  * The roof over a building's `eaves` box. A gable roof (the back garden's):
  * the ridge runs along the longer axis, rises at `ROOF_PITCH` from the eaves
@@ -766,9 +812,10 @@ export function roomPlan3d(room: Room): RoomPlan3d {
     if (prop.wall === undefined) continue;
     const host = walls.find(({ rect }) => isBand(rect) && contains(rect, prop.x, prop.y));
     if (host === undefined) {
-      // A building whose door another room looks through is cut clean through, with every wall behind it (north of
-      // it), so that room shows behind the door. The pieces of each wall so cut are drawn as one inked mesh (their
-      // `group`), so no outline runs along the cut's edges.
+      // A building whose door another room looks through is cut at the door through its face's band, behind which
+      // it is hollow (`hollowOf`), and every other wall behind it (north of it) is cut through, so that room shows
+      // behind the door. The pieces of each wall so cut are drawn as one inked mesh (their `group`), so no outline
+      // runs along the cut's edges.
       if (!linkedFaceCentres(key).includes(prop.x)) continue;
       const half = doorWidth(prop, true) / 2;
       for (const { rect, index } of walls) {
@@ -799,9 +846,8 @@ export function roomPlan3d(room: Room): RoomPlan3d {
     open(host.index, host.rect, 'door', prop.key, cut, isGlazedDoor(prop));
   }
 
-  // A building whose face window another room looks through is cut clean through its footprint's wall at that
-  // window, sill to head, as its face is (`faceOpenings`): the room seen through the pane is drawn depth-tested
-  // inside the footprint, so any of the wall left standing there would show in the pane instead of the room.
+  // A building whose face window another room looks through is cut at that window, sill to head, as its face is
+  // (`faceOpenings`), and is hollow behind its face (`hollowOf`); a window in its side is cut clean across it.
   for (const { window, cut } of linkedWindowCuts(room)) {
     for (const { rect, index } of walls) {
       if (!holdsRect(rect, window)) continue;
@@ -841,15 +887,19 @@ export function roomPlan3d(room: Room): RoomPlan3d {
       cut.z0 === 0 ? { ...cut, z1: Math.min(cut.z1, height) } : cut,
     );
     const name = `wall.${String(index)}`;
-    const pieces = cutWall(
+    const hollow = ring ? undefined : hollowOf(room, rect);
+    const side = sideOf(rect, bounds);
+    const pieces = blockPieces(
       name,
       wash,
       footprint(drawnRect(room, rect)),
-      sideOf(rect, bounds),
       height,
       wallCuts,
-    );
-    return throughWalls.has(index) ? pieces.map((piece) => ({ ...piece, group: name })) : pieces;
+      hollow,
+    ).map((piece): WallBox => ({ ...piece, side }));
+    return throughWalls.has(index) || hollow !== undefined
+      ? pieces.map((piece) => ({ ...piece, group: name }))
+      : pieces;
   });
 
   const floor = [box('floor', surfaces.floor, footprint(bounds), -FLOOR_THICKNESS, 0, false)];
@@ -864,13 +914,15 @@ export function roomPlan3d(room: Room): RoomPlan3d {
       if (strip) return;
     }
     const faceCuts = faceOpenings(room, piece);
-    if (faceCuts.length > 0) {
-      const parts = cutBox(
+    const hollow = ROOF_SHEETS.has(piece.sheet.key) ? hollowOf(room, piece) : undefined;
+    if (faceCuts.length > 0 || hollow !== undefined) {
+      const parts = blockPieces(
         built.name,
         built.wash,
         { x0: built.x0, x1: built.x1, y0: built.y0, y1: built.y1 },
         built.z1,
         faceCuts,
+        hollow,
       ).map((part) => ({
         ...part,
         solid: built.solid,

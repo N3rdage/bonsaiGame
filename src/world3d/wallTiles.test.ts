@@ -108,7 +108,9 @@ describe('wallLayout, the garden', () => {
   it('lays each fence band on both long faces of its box, the whole 0.75 m', () => {
     const quads = quadsOf(layout('garden', SHEETS.fence));
     const rows = wallRuns(ROOMS.garden).filter((r) => r.sheet.key === SHEETS.fence.key);
-    const plan = roomPlan3d(ROOMS.garden).walls.filter((w) => w.side === 'N' || w.side === 'S');
+    const plan = roomPlan3d(ROOMS.garden).walls.filter(
+      (w) => (w.side === 'N' || w.side === 'S') && w.wash !== 'render',
+    );
     expect(rows.length).toBeGreaterThan(0);
     expect(quads.filter((q) => q.normal.y === 1)).toHaveLength(quads.length / 2);
     expect(quads.every((q) => q.normal.x === 0 && q.normal.z === 0)).toBe(true);
