@@ -63,9 +63,11 @@ import { GARDEN_ROOM, GREENHOUSE } from '../src/world/gardenRoom';
 // B3's (frontGardenRoom.ts), a 640x272 canvas: the road above y 96, bounds
 // (0, 96) 640x128, its floor x 16..624, y 112..208, and every door in its south
 // band facing up, its landing 26 px above it: door_house (400, 216) at
-// (400, 190), the gate (608, 216) at (608, 190). The bicycle prop (x 321..375,
-// y 192..200, centred (348, 196)) does not block the player. The routes read
-// these numbers from frontGardenRoom.ts and doors.ts.
+// (400, 190), the gate (608, 216) at (608, 190). The bicycle prop, centred
+// (348, 196) and 54x8, west of the front door, is solid only in the 3D world
+// (world3d/solids.ts), which stops the body east of it on the landing row, so
+// walks from it go east. The routes read these numbers from frontGardenRoom.ts
+// and doors.ts.
 //
 // Every walk ends against a wall or a solid piece of furniture, which stops
 // the player in reach however late the key is released (backlog #81), or is
