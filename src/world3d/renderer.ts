@@ -81,6 +81,7 @@ import {
 } from './roomCache';
 import { shadowFrustum } from './shadowFrustum';
 import {
+  boxOnScreen,
   outsidePlanes,
   portalOnScreen,
   portalPlanes,
@@ -138,6 +139,7 @@ import {
 } from './plan';
 import { roofMesh } from './roofMeshes';
 import { barMesh, greenhouseGlazing, type Bar } from './glazingBars';
+import { greenhouseInside, type GreenhouseInside } from './greenhouseView';
 import { outdoorTint } from './outdoorTint';
 import { isSideYardWindow, sideYardStandIn } from './sideYard';
 import { nearSidePlane, openingHost, standIn, type StandIn } from './standIn';
@@ -255,6 +257,8 @@ export interface RendererSnapshot {
   readonly throughFurniture: number;
   /** How many of the player's trees the drawn windows' neighbours stand, summed over the views. */
   readonly throughTrees: number;
+  /** The greenhouse's inside seen from the back garden: whether it is drawn this frame, and how many of the player's trees stand in it. */
+  readonly greenhouseInside: { readonly drawn: boolean; readonly trees: number };
   /** Every linked window drawn this frame, in the room's link order. */
   readonly throughWindows: readonly {
     readonly room: string;
@@ -395,6 +399,17 @@ interface Through {
   readonly meshes: number;
   readonly planes: Plane[];
   /** Where the neighbour's trees stand, in the neighbour's frame at the view's offset, apart from the set's root. */
+  readonly holder: TransformNode;
+  readonly trees: Map<number, Planted>;
+}
+
+/** The greenhouse's set drawn inside the back garden's greenhouse glass (greenhouseView.ts): the set's own root under a node at the view's offset, clipped to the view's box. */
+interface Inside {
+  readonly shape: GreenhouseInside;
+  readonly set: RoomSet;
+  readonly node: TransformNode;
+  readonly planes: Plane[];
+  /** Where the greenhouse's trees stand, apart from the set's root. */
   readonly holder: TransformNode;
   readonly trees: Map<number, Planted>;
 }
@@ -595,7 +610,14 @@ export class Renderer {
    */
   private views: WindowView[] = [];
   private readonly through = new Map<WindowView, Through>();
-  private readonly clipped = new WeakMap<AbstractMesh, Through>();
+  private readonly clipped = new WeakMap<AbstractMesh, Through | Inside>();
+  /**
+   * The greenhouse's inside, up while the garden is shown and the greenhouse's set is built: the set's real
+   * root is drawn in the garden's greenhouse, clipped to its box, which leaves out the set's glass walls and
+   * dressing (they lie in the band beyond the floor). The set's garden stand-in and standing details are
+   * hidden while it is up, so none casts a shadow into the garden; `unlinkInside` puts all of it back.
+   */
+  private inside: Inside | undefined;
   /** The camera's view-projection and frustum planes, rewritten each frame to test whether a linked window is on screen. */
   private readonly viewProjection = new Matrix();
   private readonly frustumPlanes = Frustum.GetPlanes(Matrix.Identity());
@@ -927,6 +949,11 @@ export class Renderer {
       .filter(({ root }) => root.isEnabled(false))
       .flatMap(({ root }) => root.getChildMeshes(false))
       .reduce((sum, mesh) => sum + (mesh instanceof Mesh ? mesh.thinInstanceCount : 0), 0);
+    const { inside } = this;
+    const greenhouse = {
+      drawn: inside?.set.root.isEnabled(false) === true,
+      trees: inside?.holder.isEnabled(false) === true ? inside.trees.size : 0,
+    };
     return {
       room: this.room,
       meshes: this.scene.meshes.filter((mesh) => mesh.isEnabled()).length,
@@ -967,6 +994,7 @@ export class Renderer {
       throughWindows: drawn,
       throughFurniture,
       throughTrees,
+      greenhouseInside: greenhouse,
     };
   }
 
@@ -1095,6 +1123,7 @@ export class Renderer {
     const fresh = this.room !== room.key;
     if (fresh) {
       this.unlinkViews();
+      this.unlinkInside();
       this.views = viewsFrom(room.key, roomOf);
     }
     const built = fresh && this.enter(room, started);
@@ -1304,6 +1333,7 @@ export class Renderer {
     const { shown } = this;
     if (!shown) return;
     this.linkViews(shown);
+    this.linkInside(shown);
     // The camera's eye where this frame's render puts it, from its target and angles.
     const { alpha, beta, radius, target } = this.camera;
     const eye = {
@@ -1347,6 +1377,7 @@ export class Renderer {
         mesh.isVisible = !outsidePlanes(kept, lo, hi);
       }
     }
+    this.lookInside(treesOf, season, frustum);
   }
 
   /**
@@ -1404,14 +1435,84 @@ export class Renderer {
     }
   }
 
-  /** Has `mesh` of `through` draw with its view's clip planes while that view is up, and the scene without them after. */
-  private clip(mesh: Mesh, through: Through): void {
+  /**
+   * Stands the greenhouse's set in the back garden's greenhouse once the set is built: its root under a node
+   * at the view's offset, its garden stand-in hidden, its standing details too (they would cast into the
+   * garden's shadow map). Taken down when the set is rebuilt.
+   */
+  private linkInside(shown: RoomSet): void {
+    const set = this.sets.get('greenhouse');
+    if (this.inside && this.inside.set !== set) this.unlinkInside();
+    if (this.inside || shown.plan.key !== 'garden' || !set || set === shown) return;
+    const shape = greenhouseInside(shown.plan);
+    if (!shape) return;
+    standAll(set);
+    const node = new TransformNode('greenhouseInside', this.scene);
+    const at = toBabylon(shape.offset);
+    node.position.set(at.x, at.y, at.z);
+    set.root.parent = node;
+    const holder = new TransformNode('greenhouseInside.trees', this.scene);
+    holder.parent = node;
+    for (const mesh of [set.glass?.standIn, ...set.casters]) mesh?.setEnabled(false);
+    this.inside = { shape, set, node, planes: [], holder, trees: new Map() };
+    // Bring the world matrices, and so the bounding boxes the culling reads, to the new parent and offset now, not a frame late.
+    node.computeWorldMatrix(true);
+    for (const mesh of set.root.getChildMeshes(false)) mesh.computeWorldMatrix(true);
+  }
+
+  /** Draws or hides the greenhouse's inside this frame: hidden while its box is off screen, else every mesh clipped to the box and the trees planted, not casting. */
+  private lookInside(
+    treesOf: (key: RoomKey) => readonly TreeStand[],
+    season: Season,
+    frustum: readonly (readonly [number, number, number, number])[],
+  ): void {
+    const { inside } = this;
+    if (!inside) return;
+    const { shape, set, holder, planes } = inside;
+    const on = boxOnScreen(shape.box, frustum);
+    set.root.setEnabled(on);
+    holder.setEnabled(on);
+    if (!on) return;
+    this.plant(treesOf('greenhouse'), season, inside.trees, holder, false);
+    shape.planes.forEach(([a, b, c, d], i) => {
+      const plane = (planes[i] ??= new Plane(0, 0, 0, 0));
+      plane.normal.set(a, b, c);
+      plane.d = d;
+    });
+    for (const root of [set.root, holder]) {
+      for (const mesh of root.getChildMeshes(false)) {
+        if (!(mesh instanceof Mesh)) continue;
+        this.clip(mesh, inside);
+        const { minimumWorld: lo, maximumWorld: hi } = mesh.getBoundingInfo().boundingBox;
+        mesh.isVisible = !outsidePlanes(shape.planes, lo, hi);
+      }
+    }
+  }
+
+  /** Takes the greenhouse's inside down: the set's root goes back to its own frame, hidden, with everything hidden in it shown again. */
+  private unlinkInside(): void {
+    const { inside } = this;
+    if (!inside) return;
+    this.inside = undefined;
+    const { set, node } = inside;
+    inside.trees.clear();
+    set.root.setEnabled(false);
+    set.root.parent = null;
+    for (const mesh of set.root.getChildMeshes(false)) mesh.isVisible = true;
+    for (const mesh of [set.glass?.standIn, ...set.casters]) mesh?.setEnabled(true);
+    node.dispose();
+  }
+
+  /** Has `mesh` of `through`, a window's view or the greenhouse's inside, draw with its clip planes while that view is up, and the scene without them after. */
+  private clip(mesh: Mesh, through: Through | Inside): void {
     const known = this.clipped.has(mesh);
     this.clipped.set(mesh, through);
     if (known) return;
     mesh.onBeforeRenderObservable.add(() => {
       const owner = this.clipped.get(mesh);
-      if (owner && this.through.get(owner.view) === owner) this.clipScene(owner.planes);
+      if (!owner) return;
+      const up = 'shape' in owner ? this.inside === owner : this.through.get(owner.view) === owner;
+      if (up) this.clipScene(owner.planes);
     });
     mesh.onAfterRenderObservable.add(() => {
       this.clipScene([]);
@@ -1969,6 +2070,7 @@ export class Renderer {
   /** Disposes a set's meshes, taking its casters off the shadow map's list, and the materials only it uses; the shared textures stay. */
   private release(set: RoomSet): void {
     for (const through of [...this.through.values()]) if (through.set === set) this.unlink(through);
+    if (this.inside?.set === set) this.unlinkInside();
     set.disposed = true;
     for (const mesh of set.casters) this.shadows.removeShadowCaster(mesh);
     set.root.dispose();

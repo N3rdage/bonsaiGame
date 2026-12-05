@@ -173,6 +173,8 @@ interface BonsaiTestHook {
     readonly throughFurniture: number;
     /** How many of the player's trees standing in the neighbours the drawn windows and doors show, summed over the views; 0 while none is drawn. */
     readonly throughTrees: number;
+    /** The greenhouse's inside seen through its glass from the back garden (src/world3d/greenhouseView.ts): whether it is drawn this frame, and how many of the player's trees stand in it. */
+    readonly greenhouseInside: { readonly drawn: boolean; readonly trees: number };
     /** Every linked window and door drawn this frame, in the room's link order; empty while none is. */
     readonly throughWindows: readonly {
       readonly room: string;
