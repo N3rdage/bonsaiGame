@@ -1550,7 +1550,7 @@ export class Renderer {
     node.dispose();
   }
 
-  /** Stands `stands`' trees in `planted`, under `parent`: one whose key changed gets new meshes, one that left is disposed, a new one is built. Only the room shown (`casting`) has them cast shadows. */
+  /** Stands `stands`' trees in `planted`, under `parent`: one whose key changed gets new meshes, one that left is disposed, a new one is built. Only the room shown (`casting`) has them cast shadows. Under a `parent`, the world matrices of `parent` and of each tree built, rebuilt or moved are brought up to date before this returns, so the bounding boxes the caller culls with are not a frame late; a tree that stayed put costs nothing. */
   private plant(
     stands: readonly TreeStand[],
     season: Season,
@@ -1564,6 +1564,7 @@ export class Renderer {
       this.discardTree(gone);
       planted.delete(id);
     }
+    const changed: Planted[] = [];
     for (const { tree, key, x, y, z } of stands) {
       let standing = planted.get(tree.id);
       if (!standing) {
@@ -1573,7 +1574,10 @@ export class Renderer {
         planted.set(tree.id, standing);
       }
       const feet = toBabylon({ x, y, z });
-      standing.root.position.set(feet.x, feet.y, feet.z);
+      const { position } = standing.root;
+      const moved = position.x !== feet.x || position.y !== feet.y || position.z !== feet.z;
+      position.set(feet.x, feet.y, feet.z);
+      if (moved || standing.key !== key) changed.push(standing);
       if (standing.key === key) continue;
       for (const part of standing.parts) this.discard(part);
       const root = standing.root;
@@ -1584,6 +1588,12 @@ export class Renderer {
         return mesh;
       });
       standing.key = key;
+    }
+    if (!parent || changed.length === 0) return;
+    parent.computeWorldMatrix(true);
+    for (const { root, parts } of changed) {
+      root.computeWorldMatrix(true);
+      for (const part of parts) part.computeWorldMatrix(true);
     }
   }
 
