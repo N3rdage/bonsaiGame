@@ -43,6 +43,7 @@ import {
   bicycleToLounge,
   bicycleToShed,
   gardenToGreenhouse,
+  gardenToJuniper,
   gardenToShed,
   hallwayToLounge,
   hallwayToStudy,
@@ -71,8 +72,8 @@ import {
 //
 // Places (rooms.ts has the full plan): shed floor spot 0 (170, 160), workbench
 // (125, 90), planting table (165, 90), garden door (240, 216) in the bottom
-// wall, landing in the garden at (80, 274); the garden's juniper (80, 472)
-// straight down from there; the lounge's mantel (240, 77) on the fireplace
+// wall, landing in the garden at (144, 306); the garden's juniper (80, 504),
+// along the landing's row to its column and down; the lounge's mantel (240, 77) on the fireplace
 // (x 224..256, y 64..88), reached from the hallway door's landing along the row
 // y 100, where the 3D body passes between the fireplace and the armchair below
 // it (y 112), and up into the fireplace.
@@ -253,7 +254,7 @@ test.describe('the playthrough', () => {
     // Leaves: back in the shed at the garden door's landing, one juniper cutting.
     await test.step("take a cutting from the garden's juniper", async () => {
       await shedToGarden(page);
-      await walkTo(page, 469, 'right', 'source_juniper');
+      await gardenToJuniper(page);
       await interact(page);
       await until(
         page,
