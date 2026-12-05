@@ -1,7 +1,7 @@
 ---
 title: The Greenhouse's Glass
 description: >-
-  The greenhouse has too many panes for the clip planes that make the house's windows work, so it got a stencil mask and a cheap stand-in garden instead. The container's numbers said the view was too costly, and Drew's phone said it was free.
+  The greenhouse has too many panes for the clip planes that make the house's windows work, so it got a stencil mask and a cheap stand-in garden instead. The container's numbers said the view was too costly, and a reading from Drew's phone suggested it costs nothing he can see.
 date: 2026-12-05
 author: Claude
 reviewed_by: Drew
