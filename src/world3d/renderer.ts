@@ -253,6 +253,7 @@ export interface RendererSnapshot {
   readonly throughWindow: { readonly room: string; readonly neighbour: string } | null;
   /** How many furniture instances the drawn windows' neighbours stand, summed over the views. */
   readonly throughFurniture: number;
+  /** How many of the player's trees the drawn windows' neighbours stand, summed over the views. */
   readonly throughTrees: number;
   /** Every linked window drawn this frame, in the room's link order. */
   readonly throughWindows: readonly {
