@@ -10,7 +10,7 @@ import type { Season } from '../sim/seasons';
 import { treeOnPedestal } from '../sim/tree';
 import type { BonsaiTree, GameState } from '../sim/types';
 import { treeSprites } from '../world/treeSprites';
-import type { Furniture, Room } from '../world/shedRoom';
+import type { Furniture, Room, RoomKey } from '../world/shedRoom';
 import { metres, standHeight } from './plan';
 
 /** A tree standing in the room: its feet (the middle of the bottom of the pot, on the surface it stands on) in plan metres. */
@@ -66,6 +66,17 @@ export function treeStands(state: GameState, room: Room, season: Season): TreeSt
       key: treeKey(sprite.tree, season),
     };
   });
+}
+
+/** The stands a window onto room `key` draws: that room's own trees, none for the room shown, whose trees the shown room draws itself. */
+export function viewStands(
+  state: GameState,
+  shown: RoomKey,
+  key: RoomKey,
+  roomOf: (key: RoomKey) => Room,
+  season: Season,
+): TreeStand[] {
+  return key === shown ? [] : treeStands(state, roomOf(key), season);
 }
 
 /** A mat marking an empty display spot: its middle on the top of the furniture, in plan metres, where a displayed tree would stand. */

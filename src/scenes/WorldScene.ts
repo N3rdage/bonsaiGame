@@ -169,7 +169,7 @@ import { fadeAlpha, fadeMs, type FadePhase } from './sleepFade';
 import type { Facing } from '../world/player';
 import { TapTracker, routeInput, standingSpot } from '../world3d/tap';
 import { bodyRoom, bodyTargets } from '../world3d/solids';
-import { spotMats, treeStands } from '../world3d/trees';
+import { spotMats, treeStands, viewStands } from '../world3d/trees';
 import { World3d, setSurround } from '../world3d/world3d';
 import { MusicPlayer, SoundPlayer } from './audio';
 import type { TitleSceneData, WorldSceneData } from './sceneData';
@@ -1864,6 +1864,7 @@ export class WorldScene extends Phaser.Scene {
       this.ghost && ghostShown(this.ghost, this.viewer.isOpen, this.panel?.modal === true)
         ? { ...this.ghost.rect, ok: this.ghost.check === 'ok' }
         : undefined,
+      (key) => viewStands(state, room.key, key, (k) => this.liveRoomOf(ROOMS[k]), season),
     );
     const on = this.world3d.active;
     if (this.surrounded === on) return;

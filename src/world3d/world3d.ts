@@ -100,6 +100,7 @@ export class World3d {
     gameSeconds = 0,
     carrying = false,
     ghost?: GhostRect,
+    treesOf?: (key: RoomKey) => readonly TreeStand[],
   ): void {
     if (!this.renderer && !this.loading && !this.failed) {
       this.loading = true;
@@ -121,7 +122,7 @@ export class World3d {
     this.renderer?.setTimeOfDay(this.timeOfDayS);
     this.renderer?.setCarrying(carrying);
     this.renderer?.setGhost(ghost);
-    this.renderer?.frame(room, player, trees, mats, season, weather, roomOf, gameSeconds);
+    this.renderer?.frame(room, player, trees, mats, season, weather, roomOf, gameSeconds, treesOf);
     const bench = this.renderer?.benchState().result;
     if (bench && bench !== this.benchShown) {
       this.benchShown = bench;
@@ -238,6 +239,7 @@ export class World3d {
       throughWindow: state?.throughWindow ?? null,
       throughWindows: state?.throughWindows ?? [],
       throughFurniture: state?.throughFurniture ?? 0,
+      throughTrees: state?.throughTrees ?? 0,
     };
   }
 }
