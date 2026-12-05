@@ -505,21 +505,24 @@ test.describe('the 3D world', () => {
       await waitForRoom(page, 'frontGarden');
       await waitForAhead(page);
       expect((await world3d(page)).built).toEqual(expect.arrayContaining(['lounge', 'study']));
-      // The default camera looks north with the house face behind it, cut away: four turns face the face.
-      for (let i = 0; i < 4; i++) await page.keyboard.press('e');
-      await expect
-        .poll(async () =>
-          (await world3d(page)).throughWindows.map((w) => ({
-            room: w.room,
-            neighbour: w.neighbour,
-            opening: w.opening,
-          })),
-        )
-        .toEqual([
-          { room: 'frontGarden', neighbour: 'lounge', opening: 'window.0' },
-          { room: 'frontGarden', neighbour: 'lounge', opening: 'window.1' },
-          { room: 'frontGarden', neighbour: 'study', opening: 'window.0' },
-        ]);
+      const through = async () =>
+        (await world3d(page)).throughWindows.map((w) => ({
+          room: w.room,
+          neighbour: w.neighbour,
+          opening: w.opening,
+        }));
+      // The default camera looks north with the house face behind it, cut away. Turn until the
+      // face is in view; Q turns even with the door, gate or bicycle in reach (E would interact).
+      for (let i = 0; i < 8; i++) {
+        if ((await through()).length >= 3) break;
+        await page.keyboard.press('q');
+        await page.waitForTimeout(500);
+      }
+      await expect.poll(through).toEqual([
+        { room: 'frontGarden', neighbour: 'lounge', opening: 'window.0' },
+        { room: 'frontGarden', neighbour: 'lounge', opening: 'window.1' },
+        { room: 'frontGarden', neighbour: 'study', opening: 'window.0' },
+      ]);
     },
   );
 
