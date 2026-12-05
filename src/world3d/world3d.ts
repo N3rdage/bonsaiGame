@@ -237,6 +237,7 @@ export class World3d {
       outdoorTint: this.renderer?.outdoorTintState() ?? null,
       throughWindow: state?.throughWindow ?? null,
       throughWindows: state?.throughWindows ?? [],
+      throughFurniture: state?.throughFurniture ?? 0,
     };
   }
 }

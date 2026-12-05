@@ -169,6 +169,8 @@ interface BonsaiTestHook {
     readonly outdoorTint: { readonly sky: number; readonly light: number } | null;
     /** The room and the neighbour drawn through its linked window or door this frame (src/world3d/windowLinks.ts); null while none is, as when the camera's cut takes the window's wall. */
     readonly throughWindow: { readonly room: string; readonly neighbour: string } | null;
+    /** How many furniture instances (the neighbours' own pieces and the player's placed ones) the drawn windows and doors show, summed over the views; 0 while none is drawn. */
+    readonly throughFurniture: number;
     /** Every linked window and door drawn this frame, in the room's link order; empty while none is. */
     readonly throughWindows: readonly {
       readonly room: string;

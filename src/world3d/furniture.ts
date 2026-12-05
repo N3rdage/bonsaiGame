@@ -51,6 +51,19 @@ export function furniturePieces(room: Room): FurniturePiece[] {
 }
 
 /**
+ * `room`'s modelled pieces grouped by kind, each kind's pieces in the room's order: what the
+ * room shown stands, and what a neighbour's view through a window stands, its furniture and the
+ * player's placed pieces alike.
+ */
+export function furnitureByKind(room: Room): Map<FurnitureKind, FurniturePiece[]> {
+  const byKind = new Map<FurnitureKind, FurniturePiece[]>();
+  for (const piece of furniturePieces(room)) {
+    byKind.set(piece.kind, [...(byKind.get(piece.kind) ?? []), piece]);
+  }
+  return byKind;
+}
+
+/**
  * The most vertices of modelled furniture one room may draw, instances counted.
  * The shed, the one room with furniture of its own, comes to 11,364; the budget
  * leaves room to dress other rooms, and keeps a room that gains furniture, or a
