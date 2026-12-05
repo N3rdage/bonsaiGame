@@ -240,6 +240,7 @@ export class World3d {
       throughWindows: state?.throughWindows ?? [],
       throughFurniture: state?.throughFurniture ?? 0,
       throughTrees: state?.throughTrees ?? 0,
+      greenhouseInside: state ? { ...state.greenhouseInside } : { drawn: false, trees: 0 },
     };
   }
 }

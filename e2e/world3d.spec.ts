@@ -473,6 +473,33 @@ test.describe('the 3D world', () => {
     await expect.poll(async () => (await world3d(page)).throughTrees).toBeGreaterThan(0);
   });
 
+  test(
+    "shows a tree on a greenhouse pedestal inside the back garden's glass",
+    { tag: '@walk' },
+    async ({ page }) => {
+      const state = createNewGameState();
+      state.placed = [{ id: 0, kind: 'pedestal', room: 'greenhouse', x: 224, y: 128 }];
+      state.nextPlacedId = 1;
+      state.trees = [{ ...createTree('juniper', 'cutting', 0), location: 'displayed:placed_0' }];
+      await page.goto('/');
+      await page.evaluate(
+        (text) => {
+          localStorage.setItem('bonsai.save.1', text);
+        },
+        serializeState(state, new Date(2026, 10, 11, 0, 0)),
+      );
+      await toTitle(page);
+      await continueGame(page);
+      await waitForRoom(page, 'shed');
+      await skipTutorial(page, true);
+      await shedToGarden(page);
+      await waitForRoom(page, 'garden');
+      await expect
+        .poll(async () => (await world3d(page)).greenhouseInside)
+        .toMatchObject({ drawn: true, trees: 1 });
+    },
+  );
+
   test('the greenhouse glass view is always on', { tag: '@walk' }, async ({ page }) => {
     await bootWorld(page);
     await waitForRoom(page, 'shed');

@@ -326,6 +326,24 @@ export function portalOnScreen(portal: Portal, frustum: readonly FrustumPlane[])
   return !frustum.some(([a, b, c, d]) => corners.every((p) => a * p.x + b * p.y + c * p.z + d < 0));
 }
 
+/** Whether any of `box` (the plan's frame, metres) can be on screen: false only when its eight corners lie wholly outside one plane of the camera's `frustum`, conservative as `portalOnScreen` is. */
+export function boxOnScreen(
+  box: {
+    readonly x0: number;
+    readonly x1: number;
+    readonly y0: number;
+    readonly y1: number;
+    readonly z0: number;
+    readonly z1: number;
+  },
+  frustum: readonly FrustumPlane[],
+): boolean {
+  const corners = [box.x0, box.x1].flatMap((x) =>
+    [box.y0, box.y1].flatMap((y) => [box.z0, box.z1].map((z) => toBabylon({ x, y, z }))),
+  );
+  return !frustum.some(([a, b, c, d]) => corners.every((p) => a * p.x + b * p.y + c * p.z + d < 0));
+}
+
 /** Whether the camera's cut takes the face named `pieceKey`, or a wall piece ending in it, which the window in it goes with. */
 export function wallCut(cut: readonly string[], pieceKey: string): boolean {
   return cut.some((name) => name === pieceKey || name.endsWith(`.${pieceKey}`));
