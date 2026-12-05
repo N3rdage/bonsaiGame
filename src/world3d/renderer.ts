@@ -614,8 +614,9 @@ export class Renderer {
   /**
    * The greenhouse's inside, up while the garden is shown and the greenhouse's set is built: the set's real
    * root is drawn in the garden's greenhouse, clipped to its box, which leaves out the set's glass walls and
-   * dressing (they lie in the band beyond the floor). The set's garden stand-in and standing details are
-   * hidden while it is up, so none casts a shadow into the garden; `unlinkInside` puts all of it back.
+   * dressing (they lie in the band beyond the floor). The set's garden stand-in is hidden while it
+   * is up (the real glass is the garden's own); its standing details stay shown and cast into the garden's
+   * shadow map, as in a window's view. `unlinkInside` puts the stand-in back.
    */
   private inside: Inside | undefined;
   /** The camera's view-projection and frustum planes, rewritten each frame to test whether a linked window is on screen. */
@@ -1437,8 +1438,9 @@ export class Renderer {
 
   /**
    * Stands the greenhouse's set in the back garden's greenhouse once the set is built: its root under a node
-   * at the view's offset, its garden stand-in hidden, its standing details too (they would cast into the
-   * garden's shadow map). Taken down when the set is rebuilt.
+   * at the view's offset, its garden stand-in hidden. Its standing details
+   * (the one merged floor mesh in `casters`) stay shown, and as in a window's view still cast into the
+   * garden's shadow map. Taken down when the set is rebuilt.
    */
   private linkInside(shown: RoomSet): void {
     const set = this.sets.get('greenhouse');
@@ -1453,7 +1455,7 @@ export class Renderer {
     set.root.parent = node;
     const holder = new TransformNode('greenhouseInside.trees', this.scene);
     holder.parent = node;
-    for (const mesh of [set.glass?.standIn, ...set.casters]) mesh?.setEnabled(false);
+    set.glass?.standIn.setEnabled(false);
     this.inside = { shape, set, node, planes: [], holder, trees: new Map() };
     // Bring the world matrices, and so the bounding boxes the culling reads, to the new parent and offset now, not a frame late.
     node.computeWorldMatrix(true);
@@ -1499,7 +1501,7 @@ export class Renderer {
     set.root.setEnabled(false);
     set.root.parent = null;
     for (const mesh of set.root.getChildMeshes(false)) mesh.isVisible = true;
-    for (const mesh of [set.glass?.standIn, ...set.casters]) mesh?.setEnabled(true);
+    set.glass?.standIn.setEnabled(true);
     node.dispose();
   }
 
