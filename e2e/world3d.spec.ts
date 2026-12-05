@@ -450,6 +450,29 @@ test.describe('the 3D world', () => {
     await expect.poll(async () => (await world3d(page)).throughFurniture).toBe(10);
   });
 
+  test("shows a tree standing in the lounge through the shed's window", async ({ page }) => {
+    const state = createNewGameState();
+    state.trees = [
+      { ...createTree('juniper', 'cutting', 0), location: 'displayed:lounge_side_table' },
+    ];
+    await page.goto('/');
+    await page.evaluate(
+      (text) => {
+        localStorage.setItem('bonsai.save.1', text);
+      },
+      serializeState(state, new Date(2026, 10, 11, 0, 0)),
+    );
+    await toTitle(page);
+    await continueGame(page);
+    await waitForRoom(page, 'shed');
+    await skipTutorial(page, true);
+    await waitForAhead(page);
+    await expect
+      .poll(async () => (await world3d(page)).throughWindows.map((w) => w.neighbour))
+      .toContain('lounge');
+    await expect.poll(async () => (await world3d(page)).throughTrees).toBeGreaterThan(0);
+  });
+
   test('the greenhouse glass view is always on', { tag: '@walk' }, async ({ page }) => {
     await bootWorld(page);
     await waitForRoom(page, 'shed');

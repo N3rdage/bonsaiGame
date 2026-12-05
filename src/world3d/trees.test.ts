@@ -8,7 +8,7 @@ import { SHED_ROOM, type Room } from '../world/shedRoom';
 import { STUDY_ROOM } from '../world/studyRoom';
 import { floorSpot, treeSprites } from '../world/treeSprites';
 import { DESK_HEIGHT, MANTEL_HEIGHT, heightMetres, metres, roomPlan3d } from './plan';
-import { spotMats, treeKey, treeStands } from './trees';
+import { spotMats, treeKey, treeStands, viewStands } from './trees';
 
 function stateWith(...locations: string[]): GameState {
   const state = createNewGameState();
@@ -141,5 +141,36 @@ describe('treeKey', () => {
     expect(treeKey({ ...tree, name: 'Renamed', location: 'lounge' }, 'spring')).toBe(
       treeKey(tree, 'spring'),
     );
+  });
+});
+
+describe('viewStands', () => {
+  const roomOf = (key: string): Room => (key === 'lounge' ? LOUNGE_ROOM : SHED_ROOM);
+
+  it("stands the neighbour's own trees, keyed for the season, in that room's frame", () => {
+    const state = stateWith('lounge', 'shed', 'displayed:lounge_side_table');
+    const stands = viewStands(state, 'shed', 'lounge', roomOf, 'autumn');
+    expect(stands.map((s) => s.tree.id)).toEqual([0, 2]);
+    expect(stands).toEqual(treeStands(state, LOUNGE_ROOM, 'autumn'));
+    const [first] = state.trees;
+    expect(stands[0]?.key).toBe(first ? treeKey(first, 'autumn') : undefined);
+  });
+
+  it('stands none for the room shown, which draws its own, and none for an empty neighbour', () => {
+    const state = stateWith('lounge', 'shed');
+    expect(viewStands(state, 'lounge', 'lounge', roomOf, 'spring')).toEqual([]);
+    expect(viewStands(state, 'study', 'shed', roomOf, 'spring')).toHaveLength(1);
+    expect(viewStands(stateWith('shed'), 'shed', 'lounge', roomOf, 'spring')).toEqual([]);
+  });
+
+  it("changes a stand's key when the neighbour's tree changes or the season turns", () => {
+    const state = stateWith('lounge');
+    const before = viewStands(state, 'shed', 'lounge', roomOf, 'spring')[0]?.key;
+    const [tree] = state.trees;
+    if (!tree) throw new Error('no tree');
+    state.trees = [{ ...tree, revision: tree.revision + 1 }];
+    const after = viewStands(state, 'shed', 'lounge', roomOf, 'spring')[0]?.key;
+    expect(after).not.toBe(before);
+    expect(viewStands(state, 'shed', 'lounge', roomOf, 'winter')[0]?.key).not.toBe(after);
   });
 });

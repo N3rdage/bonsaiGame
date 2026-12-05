@@ -253,6 +253,7 @@ export interface RendererSnapshot {
   readonly throughWindow: { readonly room: string; readonly neighbour: string } | null;
   /** How many furniture instances the drawn windows' neighbours stand, summed over the views. */
   readonly throughFurniture: number;
+  readonly throughTrees: number;
   /** Every linked window drawn this frame, in the room's link order. */
   readonly throughWindows: readonly {
     readonly room: string;
@@ -392,6 +393,9 @@ interface Through {
   readonly copy: boolean;
   readonly meshes: number;
   readonly planes: Plane[];
+  /** Where the neighbour's trees stand, in the neighbour's frame at the view's offset, apart from the set's root. */
+  readonly holder: TransformNode;
+  readonly trees: Map<number, Planted>;
 }
 
 /** A stand-in mesh's colours before the outdoor light: its vertex colours as built, the range of them that is sky slabs, and the tint (quantised) laid on it now. */
@@ -915,6 +919,9 @@ export class Renderer {
     const drawn = this.views
       .filter((view) => this.through.get(view)?.root.isEnabled(false) === true)
       .map(({ room, neighbour, opening }) => ({ room, neighbour, opening }));
+    const throughTrees = [...this.through.values()]
+      .filter(({ holder }) => holder.isEnabled(false))
+      .reduce((sum, { trees }) => sum + trees.size, 0);
     const throughFurniture = [...this.through.values()]
       .filter(({ root }) => root.isEnabled(false))
       .flatMap(({ root }) => root.getChildMeshes(false))
@@ -958,6 +965,7 @@ export class Renderer {
       throughWindow: drawn[0] ? { room: drawn[0].room, neighbour: drawn[0].neighbour } : null,
       throughWindows: drawn,
       throughFurniture,
+      throughTrees,
     };
   }
 
@@ -1080,6 +1088,7 @@ export class Renderer {
     weather: WeatherField | undefined,
     roomOf: (key: RoomKey) => Room,
     gameSeconds = 0,
+    treesOf: (key: RoomKey) => readonly TreeStand[] = () => [],
   ): void {
     const started = performance.now();
     const fresh = this.room !== room.key;
@@ -1089,7 +1098,7 @@ export class Renderer {
     }
     const built = fresh && this.enter(room, started);
     this.furnish(room);
-    this.plant(trees, season);
+    this.plant(trees, season, this.trees, undefined, true);
     this.lay(mats);
     this.sky(weather);
     this.season = season;
@@ -1121,7 +1130,7 @@ export class Renderer {
       elapsed,
     );
     this.cutAway(plan);
-    this.lookThrough();
+    this.lookThrough(treesOf, season);
     this.fit();
     this.scene.render();
     this.recordBench(now, elapsed, room.key);
@@ -1290,7 +1299,7 @@ export class Renderer {
    * and sun, and the set's own standing details still cast into the shown
    * room's shadow map.
    */
-  private lookThrough(): void {
+  private lookThrough(treesOf: (key: RoomKey) => readonly TreeStand[], season: Season): void {
     const { shown } = this;
     if (!shown) return;
     this.linkViews(shown);
@@ -1310,11 +1319,14 @@ export class Renderer {
       ({ normal, d }) => [normal.x, normal.y, normal.z, d] as const,
     );
     for (const through of this.through.values()) {
-      const { view, root, planes } = through;
+      const { view, root, planes, holder } = through;
       const hidden = wallCut(this.cut, view.pieceKey) || !portalOnScreen(view.portal, frustum);
       const kept = hidden ? undefined : portalPlanes(view.portal, eye);
       root.setEnabled(kept !== undefined);
+      holder.setEnabled(kept !== undefined);
       if (!kept) continue;
+      // The neighbour's trees stand as the shown room's do (rebuilt when their key changes), clipped to the window like the rest of the view and casting no shadow.
+      this.plant(treesOf(view.neighbour), season, through.trees, holder, false);
       kept.forEach(([a, b, c, d], i) => {
         const plane = (planes[i] ??= new Plane(0, 0, 0, 0));
         plane.normal.set(a, b, c);
@@ -1322,6 +1334,12 @@ export class Renderer {
       });
       // A mesh wholly outside the window's view is not drawn at all, so the view costs draw calls only for what shows.
       for (const mesh of root.getChildMeshes(false)) {
+        if (!(mesh instanceof Mesh)) continue;
+        this.clip(mesh, through);
+        const { minimumWorld: lo, maximumWorld: hi } = mesh.getBoundingInfo().boundingBox;
+        mesh.isVisible = !outsidePlanes(kept, lo, hi);
+      }
+      for (const mesh of holder.getChildMeshes(false)) {
         if (!(mesh instanceof Mesh)) continue;
         this.clip(mesh, through);
         const { minimumWorld: lo, maximumWorld: hi } = mesh.getBoundingInfo().boundingBox;
@@ -1366,7 +1384,19 @@ export class Renderer {
         }
       }
       const meshes = set.root.getChildMeshes(false).length;
-      this.through.set(view, { view, set, node, root, copy: !real, meshes, planes: [] });
+      const holder = new TransformNode(`throughTrees.${view.opening}`, this.scene);
+      holder.parent = node;
+      this.through.set(view, {
+        view,
+        set,
+        node,
+        root,
+        copy: !real,
+        meshes,
+        planes: [],
+        holder,
+        trees: new Map(),
+      });
       // Bring the world matrices, and so the bounding boxes the culling reads, to the new parent and offset now, not a frame late.
       node.computeWorldMatrix(true);
       for (const mesh of root.getChildMeshes(false)) mesh.computeWorldMatrix(true);
@@ -1405,6 +1435,7 @@ export class Renderer {
   private unlink(through: Through): void {
     this.through.delete(through.view);
     const { root, node, copy } = through;
+    through.trees.clear();
     if (copy) {
       root.dispose();
     } else {
@@ -1415,33 +1446,40 @@ export class Renderer {
     node.dispose();
   }
 
-  /** Stands `stands`' trees: one whose key changed gets new meshes, one that left is disposed, a new one is built. */
-  private plant(stands: readonly TreeStand[], season: Season): void {
+  /** Stands `stands`' trees in `planted`, under `parent`: one whose key changed gets new meshes, one that left is disposed, a new one is built. Only the room shown (`casting`) has them cast shadows. */
+  private plant(
+    stands: readonly TreeStand[],
+    season: Season,
+    planted: Map<number, Planted>,
+    parent: TransformNode | undefined,
+    casting: boolean,
+  ): void {
     const ids = new Set(stands.map((stand) => stand.tree.id));
-    for (const [id, planted] of this.trees) {
+    for (const [id, gone] of planted) {
       if (ids.has(id)) continue;
-      this.discardTree(planted);
-      this.trees.delete(id);
+      this.discardTree(gone);
+      planted.delete(id);
     }
     for (const { tree, key, x, y, z } of stands) {
-      let planted = this.trees.get(tree.id);
-      if (!planted) {
+      let standing = planted.get(tree.id);
+      if (!standing) {
         const root = new TransformNode(`tree.${String(tree.id)}`, this.scene);
-        planted = { root, parts: [], key: '' };
-        this.trees.set(tree.id, planted);
+        if (parent) root.parent = parent;
+        standing = { root, parts: [], key: '' };
+        planted.set(tree.id, standing);
       }
       const feet = toBabylon({ x, y, z });
-      planted.root.position.set(feet.x, feet.y, feet.z);
-      if (planted.key === key) continue;
-      for (const part of planted.parts) this.discard(part);
-      const root = planted.root;
-      planted.parts = treeMeshData(tree, season).map(({ part, data }) => {
+      standing.root.position.set(feet.x, feet.y, feet.z);
+      if (standing.key === key) continue;
+      for (const part of standing.parts) this.discard(part);
+      const root = standing.root;
+      standing.parts = treeMeshData(tree, season).map(({ part, data }) => {
         const mesh = meshOf(`tree.${String(tree.id)}.${part}`, data, root, this.colourMaterial);
-        this.shadows.addShadowCaster(mesh);
+        if (casting) this.shadows.addShadowCaster(mesh);
         this.ink(mesh);
         return mesh;
       });
-      planted.key = key;
+      standing.key = key;
     }
   }
 
