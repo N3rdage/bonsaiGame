@@ -315,6 +315,9 @@ interface BonsaiTestHook {
           readonly yaw: number;
           readonly pitch: number;
           readonly distance: number;
+          readonly targetX: number;
+          readonly targetY: number;
+          readonly targetZ: number;
           readonly renders: number;
         };
       }
@@ -386,6 +389,8 @@ interface BonsaiViewerHook {
   readonly yaw: number;
   readonly pitch: number;
   readonly distance: number;
+  readonly targetX: number;
+  readonly targetY: number;
   readonly targetZ: number;
   readonly potTier: number;
   readonly renders: number;

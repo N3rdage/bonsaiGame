@@ -100,7 +100,8 @@ export const CAPTION_GAP = 4;
 export function exitLabel(key: CloseKey | undefined): string {
   return withCloseKey('Exit', key);
 }
-export const CAMERA_HELP = 'Drag to rotate  |  Pinch or scroll to zoom  |  Reset button or R';
+export const CAMERA_HELP =
+  'Drag to rotate  |  Right-drag to pan  |  Pinch or scroll to zoom  |  Reset button or R';
 /** Prune mode's note while `isPruneSeason` refuses the game's day (the inspector's `Repot: requires spring`). */
 export const PRUNE_OUT_OF_SEASON = 'Prune: requires winter';
 

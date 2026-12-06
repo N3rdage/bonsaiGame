@@ -79,7 +79,8 @@ The game has sound effects and quiet ambient music, each with its own switch in 
 |-------|--------|
 | Drag (mouse or one finger) | Orbit camera |
 | Pinch, scroll wheel, or the + / − buttons | Zoom |
-| Reset button or R | Reset camera |
+| Right or middle mouse drag, or two fingers moved together | Pan the view; the orbit centre stays within the tree and pot, and the notebook's tree preview pans the same way |
+| Reset button or R | Reset camera, back to the tree's centre |
 | V / W / C / P, or the toolbar's mode buttons | Switch to View / Wire / Clip / Prune mode |
 | Click or tap a numbered hotspot | Perform the current mode's action on that branch or trunk point |
 | Exit button, Esc or Q | Close the viewer |
