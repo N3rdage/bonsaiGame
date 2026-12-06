@@ -80,6 +80,7 @@ import {
   type AheadBuild,
   type RoomChange,
 } from './roomCache';
+import { DepthOffsets } from './depthOffsets';
 import { shadowFrustum } from './shadowFrustum';
 import {
   boxOnScreen,
@@ -613,6 +614,8 @@ export class Renderer {
   private views: WindowView[] = [];
   private readonly through = new Map<WindowView, Through>();
   private readonly clipped = new WeakMap<AbstractMesh, Through | Inside>();
+  /** The polygon offsets laid on materials for a view's draws (`clip`), each lifted after its draw and all once a frame. */
+  private readonly depthOffsets = new DepthOffsets();
   /**
    * The greenhouse's inside, up while the garden is shown and the greenhouse's set is built: the set's real
    * root is drawn in the garden's greenhouse, clipped to its box, with the set's own glass walls left out (the
@@ -1165,6 +1168,9 @@ export class Renderer {
     this.cutAway(plan);
     this.lookThrough(treesOf, season);
     this.fit();
+    // A view's draw that Babylon started but did not finish leaves its offset and clip planes behind for this frame only.
+    this.depthOffsets.liftAll();
+    this.clipScene([]);
     this.scene.render();
     this.recordBench(now, elapsed, room.key);
     if (fresh) {
@@ -1528,26 +1534,20 @@ export class Renderer {
     this.clipped.set(mesh, through);
     if (known) return;
     const offset = viewDepthOffset(mesh.name);
-    let biased: Material | undefined;
+    let laid: Material | undefined;
     mesh.onBeforeRenderObservable.add(() => {
       const owner = this.clipped.get(mesh);
       if (!owner) return;
       const up = 'shape' in owner ? this.inside === owner : this.through.get(owner.view) === owner;
       if (!up) return;
       this.clipScene(owner.planes);
-      biased = mesh.material ?? undefined;
-      if (biased) {
-        biased.zOffset += offset;
-        biased.zOffsetUnits += offset;
-      }
+      laid = mesh.material ?? undefined;
+      if (laid) this.depthOffsets.lay(laid, offset);
     });
     mesh.onAfterRenderObservable.add(() => {
       this.clipScene([]);
-      if (biased) {
-        biased.zOffset -= offset;
-        biased.zOffsetUnits -= offset;
-        biased = undefined;
-      }
+      if (laid) this.depthOffsets.lift(laid);
+      laid = undefined;
     });
   }
 
