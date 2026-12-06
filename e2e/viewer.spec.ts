@@ -19,7 +19,8 @@ async function helpAs(page: Page, line: string): Promise<string> {
   const touch = await page.evaluate(() => 'ontouchstart' in window || navigator.maxTouchPoints > 0);
   return keyProse(line, inputModeFor(touch));
 }
-const CAMERA_LINE = 'Drag to rotate  |  Pinch or scroll to zoom  |  Reset button or R';
+const CAMERA_LINE =
+  'Drag to rotate  |  Right-drag to pan  |  Pinch or scroll to zoom  |  Reset button or R';
 
 // Camera drags, pinch and the wheel are gestures, not shortcuts for a control,
 // so they run the same on every project.

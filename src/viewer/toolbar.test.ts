@@ -111,7 +111,9 @@ describe('toolbar constants', () => {
   it('pins the help lines and caption offsets', () => {
     expect([HELP_WIRE_FROM_BOTTOM, HELP_FROM_BOTTOM]).toEqual([44, 24]);
     expect(CAPTION_GAP).toBe(4);
-    expect(CAMERA_HELP).toBe('Drag to rotate  |  Pinch or scroll to zoom  |  Reset button or R');
+    expect(CAMERA_HELP).toBe(
+      'Drag to rotate  |  Right-drag to pan  |  Pinch or scroll to zoom  |  Reset button or R',
+    );
   });
 
   it('pins the camera column', () => {
