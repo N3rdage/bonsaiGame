@@ -425,6 +425,40 @@ test.describe('viewer camera', () => {
     expect(errors).toEqual([]);
   });
 
+  test('two fingers moved together pan the view, and reset recentres it', async ({ page }) => {
+    const errors = collectErrors(page);
+    await openViewer(page, '/');
+    const { cx, y } = viewport(page);
+    const before = await viewerHook(page);
+
+    const at = (dx: number, dy: number): [Finger, Finger] => [
+      [cx - 40 + dx, y + dy],
+      [cx + 40 + dx, y + dy],
+    ];
+    await pinch(page, at(0, 0), at(60, -40));
+    await page.waitForFunction(
+      ([x, yy, z]) => {
+        const v = window.__bonsai?.viewer;
+        return !!v && (v.targetX !== x || v.targetY !== yy || v.targetZ !== z);
+      },
+      [before.targetX, before.targetY, before.targetZ] as const,
+    );
+    const panned = await viewerHook(page);
+    expect(panned.yaw).toBe(45);
+    expect(panned.pitch).toBe(10);
+    expect(panned.distance).toBe(2.5);
+
+    await press(page, '#viewer-camera [data-camera="reset"]');
+    await page.waitForFunction(() => window.__bonsai?.viewer?.distance === 0.8);
+    const reset = await viewerHook(page);
+    expect(reset.targetX).toBe(before.targetX);
+    expect(reset.targetY).toBe(before.targetY);
+    expect(reset.targetZ).toBe(before.targetZ);
+
+    await closeViewer(page);
+    expect(errors).toEqual([]);
+  });
+
   test('zooms one wheel step per button press', async ({ page }) => {
     const errors = collectErrors(page);
     await openViewer(page, '/');
