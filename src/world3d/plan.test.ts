@@ -606,13 +606,11 @@ describe('roomPlan3d roofs', () => {
     expect(garden.furniture.find((b) => b.name.includes(sheet))?.z1).toBeCloseTo(eaves);
   });
 
-  it('pitches a shallow footprint at 30 degrees and caps a deep one', () => {
-    const house = roofOver('spr_house_roof');
-    const glass = roofOver('spr_greenhouse_roof');
-    expect(house.high - house.low).toBeCloseTo(ROOF_RISE_MAX);
-    const half = (glass.y1 - glass.y0) / 2;
-    expect((glass.high - glass.low) / half).toBeCloseTo(Math.tan(ROOF_PITCH));
-    expect(glass.high - glass.low).toBeLessThan(ROOF_RISE_MAX);
+  it('caps the rise of a deep footprint, the house and the greenhouse alike', () => {
+    for (const sheet of ['spr_house_roof', 'spr_greenhouse_roof']) {
+      const roof = roofOver(sheet);
+      expect(roof.high - roof.low, sheet).toBeCloseTo(ROOF_RISE_MAX);
+    }
   });
 
   it('runs the ridge of a footprint longer north-south along y', () => {

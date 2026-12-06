@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { GREENHOUSE_FLOOR } from '../sim/greenhouseFloor';
 import { GREENHOUSE, ROOMS } from '../world/gardenRoom';
 import { GREENHOUSE_BOUNDS } from '../world/greenhouseRoom';
 import { toBabylon } from './meshes';
@@ -33,15 +32,12 @@ describe('the glass view masks on openings', () => {
 
 describe('the greenhouse glass stand-in', () => {
   it('lays the garden greenhouse rect on the room floor', () => {
-    expect(STAND_IN_OFFSET).toEqual({ x: -5, y: -8 });
-    expect(GREENHOUSE.x + STAND_IN_OFFSET.x * 32).toBe(GREENHOUSE_FLOOR.x);
-    expect(GREENHOUSE.y + STAND_IN_OFFSET.y * 32).toBe(GREENHOUSE_FLOOR.y);
-    expect(GREENHOUSE.x + GREENHOUSE.w + STAND_IN_OFFSET.x * 32).toBe(
-      GREENHOUSE_FLOOR.x + GREENHOUSE_FLOOR.w,
-    );
-    expect(GREENHOUSE.y + GREENHOUSE.h + STAND_IN_OFFSET.y * 32).toBe(
-      GREENHOUSE_FLOOR.y + GREENHOUSE_FLOOR.h,
-    );
+    const b = GREENHOUSE_BOUNDS;
+    expect(STAND_IN_OFFSET).toEqual({ x: -4.5, y: -8 });
+    expect(GREENHOUSE.x + STAND_IN_OFFSET.x * 32).toBe(b.x);
+    expect(GREENHOUSE.y + STAND_IN_OFFSET.y * 32).toBe(b.y);
+    expect(GREENHOUSE.x + GREENHOUSE.w + STAND_IN_OFFSET.x * 32).toBe(b.x + b.w);
+    expect(GREENHOUSE.y + GREENHOUSE.h + STAND_IN_OFFSET.y * 32).toBe(b.y + b.h);
   });
 
   it('has the buildings and the four fences, and no greenhouse', () => {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GREENHOUSE_FLOOR } from '../sim/greenhouseFloor';
 import { ROOMS } from '../world/gardenRoom';
-import { GREENHOUSE_ROOM } from '../world/greenhouseRoom';
+import { DRESSING, GREENHOUSE_BOUNDS, GREENHOUSE_ROOM } from '../world/greenhouseRoom';
 import { FLOOR_LIFT, greenhouseInside } from './greenhouseView';
 import { toBabylon } from './meshes';
 import { metres, roomPlan3d } from './plan';
@@ -18,13 +17,28 @@ const kept = (x: number, y: number, z: number): boolean => {
 };
 
 describe('the greenhouse seen from the garden', () => {
-  it('puts the room floor on the greenhouse footprint', () => {
-    const f = GREENHOUSE_FLOOR;
+  it("puts the room's bounds on the greenhouse footprint", () => {
+    const f = GREENHOUSE_BOUNDS;
     expect(metres(f.x) + offset.x).toBeCloseTo(box.x0, 9);
     expect(metres(f.x + f.w) + offset.x).toBeCloseTo(box.x1, 9);
     expect(metres(f.y) + offset.y).toBeCloseTo(box.y0, 9);
     expect(metres(f.y + f.h) + offset.y).toBeCloseTo(box.y1, 9);
     expect(offset.z).toBe(FLOOR_LIFT);
+  });
+
+  it("keeps the room's whole bounds, hence every piece of dressing, inside the glass box", () => {
+    const b = GREENHOUSE_BOUNDS;
+    expect(kept(metres(b.x) + offset.x + 0.01, metres(b.y) + offset.y + 0.01, 0.5)).toBe(true);
+    expect(
+      kept(metres(b.x + b.w) + offset.x - 0.01, metres(b.y + b.h) + offset.y - 0.01, 0.5),
+    ).toBe(true);
+    for (const piece of DRESSING) {
+      const id = piece.sheet.key;
+      expect(metres(piece.x) + offset.x, id).toBeGreaterThanOrEqual(box.x0 - 1e-9);
+      expect(metres(piece.x + piece.w) + offset.x, id).toBeLessThanOrEqual(box.x1 + 1e-9);
+      expect(metres(piece.y) + offset.y, id).toBeGreaterThanOrEqual(box.y0 - 1e-9);
+      expect(metres(piece.y + piece.h) + offset.y, id).toBeLessThanOrEqual(box.y1 + 1e-9);
+    }
   });
 
   it('meets the two doors', () => {

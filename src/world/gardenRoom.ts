@@ -58,8 +58,8 @@ export const HOUSE: Rect = { x: 0, y: 0, w: 15 * METRE, h: 4.5 * METRE };
 /** The shed, x 0..9 m, y 4.5..9 m: solid. */
 export const SHED: Rect = { x: 0, y: 4.5 * METRE, w: 9 * METRE, h: 4.5 * METRE };
 
-/** The greenhouse standing in the lawn, x 10..15 m, y 10.5..14 m: a glass box, solid all round. */
-export const GREENHOUSE: Rect = { x: 10 * METRE, y: 10.5 * METRE, w: 5 * METRE, h: 3.5 * METRE };
+/** The greenhouse standing in the lawn, x 9..15 m, y 10..14.5 m: a glass box, solid all round. */
+export const GREENHOUSE: Rect = { x: 9 * METRE, y: 10 * METRE, w: 6 * METRE, h: 4.5 * METRE };
 
 /**
  * A run of `sheet` tiled over `r` (roomArt's `furnitureRuns`), drawn over the
@@ -256,11 +256,11 @@ export const GARDEN_ROOM: Room = {
       target: { room: 'study', door: 'door_garden' },
       sheet: SHEETS.doorGlazed,
     }),
-    // B3 row 15: in the greenhouse's south face, standing in the lawn at x 12.5 m.
+    // B3 row 15: in the greenhouse's south face, standing in the lawn at x 12 m.
     door(
       'door_greenhouse',
       'To Greenhouse',
-      12.5 * METRE,
+      12 * METRE,
       GREENHOUSE.y + GREENHOUSE.h - WALL_BAND / 2,
       {
         wall: 'N',

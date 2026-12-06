@@ -1,6 +1,7 @@
 /**
  * The greenhouse, as pure data: new content (the prototype had none), a glass
- * house off the garden, 5 x 3.5 m. An inset ring on the shed's canvas round
+ * house off the garden, 6 x 4.5 m, the size of the garden's glass box (its
+ * paved floor is 5 x 3.5 m, the glass band the rest). An inset ring on the shed's canvas round
  * its 10x7-tile paved floor (`GREENHOUSE_FLOOR`, shared with the save's
  * version 6 migration), drawn in Inked as the house rooms are (roomArt's
  * ROOM_STYLES): its back wall's glass face and its frame rails as caps. No

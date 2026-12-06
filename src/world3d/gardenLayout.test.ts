@@ -76,9 +76,9 @@ describe("the back garden's dressing", () => {
    * greenhouse's west side on the open lawn, and down the passage from the gate to the study.
    */
   const WALKS: readonly (readonly Spot[])[] = [
-    [spotOf('door'), { x: 296, y: 308 }, spotOf('door_study')],
-    [spotOf('door'), { x: 296, y: 308 }, { x: 296, y: 472 }, spotOf('door_greenhouse')],
-    [spotOf('door_study'), { x: 296, y: 308 }, { x: 296, y: 472 }, spotOf('door_greenhouse')],
+    [spotOf('door'), { x: 272, y: 308 }, spotOf('door_study')],
+    [spotOf('door'), { x: 272, y: 308 }, { x: 272, y: 482 }, spotOf('door_greenhouse')],
+    [spotOf('door_study'), { x: 272, y: 308 }, { x: 272, y: 482 }, spotOf('door_greenhouse')],
     [spotOf('gate'), { x: 432, y: 176 }, spotOf('door_study')],
   ];
   const plants = GARDEN_ROOM.props.filter((p) => p.speciesKey !== undefined);

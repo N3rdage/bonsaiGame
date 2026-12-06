@@ -155,7 +155,7 @@ describe('doors', () => {
     for (const [key, x, y, face] of [
       ['door', 144, 280, SHED],
       ['door_study', 408, 136, HOUSE],
-      ['door_greenhouse', 400, 440, GREENHOUSE],
+      ['door_greenhouse', 384, 456, GREENHOUSE],
     ] as const) {
       const d = wallDoor(GARDEN_ROOM, key);
       expect([d.x, d.y, d.wall], key).toEqual([x, y, 'N']);

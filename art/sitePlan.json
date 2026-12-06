@@ -19,7 +19,7 @@
     [0, 0, 15, 4.5],
     [0, 4.5, 9, 9],
     [-3.5, 0, 0, 9],
-    [10, 10.5, 15, 14]
+    [9, 10, 15, 14.5]
   ],
   "garden": {
     "rects": [
@@ -102,7 +102,7 @@
     },
     { "lines": ["BEDROOM", "3.5 X 4.5"], "kind": "house", "rect": [-3.5, 0, 0, 4.5], "scale": 2 },
     { "lines": ["GARAGE", "3.5 X 4.5"], "kind": "garage", "rect": [-3.5, 4.5, 0, 9], "scale": 2 },
-    { "lines": ["GREENHOUSE", "5.0 X 3.5"], "kind": "greenhouse", "rect": [10, 10.5, 15, 14] }
+    { "lines": ["GREENHOUSE", "6.0 X 4.5"], "kind": "greenhouse", "rect": [9, 10, 15, 14.5] }
   ],
   "opens": [{ "x": 7.5, "y": [2, 4.5], "fills": ["house", "kitchen"] }],
   "windows": [
@@ -124,6 +124,6 @@
     { "at": [10.5, 1], "wall": "E", "rows": [7, 8] },
     { "at": [12.75, 4.5], "wall": "S", "rows": [9, 14], "glazed": true },
     { "at": [15.5, 0], "wall": "S", "rows": [11, 12], "gate": true },
-    { "at": [12.5, 14], "wall": "S", "rows": [16, 15] }
+    { "at": [12, 14.5], "wall": "S", "rows": [16, 15] }
   ]
 }

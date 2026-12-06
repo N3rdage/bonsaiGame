@@ -171,13 +171,13 @@ describe('walls', () => {
     // The shed: its iron roof, its weatherboarded face along the lawn (y 240..288).
     expect(summary(SHEETS.shedRoof)).toEqual([18 * 9, 0, 144, 288, 288]);
     expect(summary(SHEETS.shedFace)).toEqual([18, 0, 240, 288, 288]);
-    // The greenhouse: its glass roof, its frame rails on the north (y 336..344), west and east
-    // edges (down to its face's top, y 400), its glass face in the lawn (y 400..448).
-    expect(summary(SHEETS.greenhouseRoof)).toEqual([10 * 7, 320, 336, 480, 448]);
-    expect(summary(SHEETS.greenhouseCap)).toEqual([10, 320, 336, 480, 344]);
-    expect(summary(SHEETS.greenhouseCapV, 320)).toEqual([4, 320, 336, 328, 400]);
-    expect(summary(SHEETS.greenhouseCapV, 472)).toEqual([4, 472, 336, 480, 400]);
-    expect(summary(SHEETS.greenhouseFace)).toEqual([10, 320, 400, 480, 448]);
+    // The greenhouse: its glass roof, its frame rails on the north (y 320..328), west and east
+    // edges (down to its face's top, y 416), its glass face in the lawn (y 416..464).
+    expect(summary(SHEETS.greenhouseRoof)).toEqual([12 * 9, 288, 320, 480, 464]);
+    expect(summary(SHEETS.greenhouseCap)).toEqual([12, 288, 320, 480, 328]);
+    expect(summary(SHEETS.greenhouseCapV, 288)).toEqual([6, 288, 320, 296, 416]);
+    expect(summary(SHEETS.greenhouseCapV, 472)).toEqual([6, 472, 320, 480, 416]);
+    expect(summary(SHEETS.greenhouseFace)).toEqual([12, 288, 416, 480, 464]);
     // Every face is the scale rule's 2.4 m and its tiles 16 wide; every cap 8 px.
     for (const sheet of [SHEETS.houseFace, SHEETS.shedFace, SHEETS.greenhouseFace]) {
       expect(at(sheet).every((r) => r.w === 16 && r.h === BACK_WALL_FACE)).toBe(true);
@@ -500,6 +500,8 @@ describe('walls', () => {
     expect(furniture(SHED_ROOM)).toEqual([['spr_shelf', 268, 52, 24, 20]]);
     // The garden's thirteen buildings' pieces and four of dressing, cut into their tiles but the one-frame kitchen and shed windows (the dressing is sorted, so no run, and the shed's east window is edge-on, so none).
     expect(GARDEN_ROOM.furniture).toHaveLength(17);
-    expect(furniture(GARDEN_ROOM)).toHaveLength(270 + 12 + 9 + 1 + 162 + 18 + 70 + 10 + 8 + 10 + 1);
+    expect(furniture(GARDEN_ROOM)).toHaveLength(
+      270 + 12 + 9 + 1 + 162 + 18 + 108 + 12 + 12 + 12 + 1,
+    );
   });
 });

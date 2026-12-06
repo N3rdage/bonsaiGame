@@ -613,8 +613,8 @@ export class Renderer {
   private readonly clipped = new WeakMap<AbstractMesh, Through | Inside>();
   /**
    * The greenhouse's inside, up while the garden is shown and the greenhouse's set is built: the set's real
-   * root is drawn in the garden's greenhouse, clipped to its box, which leaves out the set's glass walls and
-   * dressing (they lie in the band beyond the floor). The set's garden stand-in is hidden while it
+   * root is drawn in the garden's greenhouse, clipped to its box, with the set's own glass walls left out (the
+   * garden's glass is the one drawn). The set's garden stand-in is hidden while it
    * is up (the real glass is the garden's own); its standing details stay shown and cast into the garden's
    * shadow map, as in a window's view. `unlinkInside` puts the stand-in back.
    */
@@ -1481,10 +1481,20 @@ export class Renderer {
       plane.normal.set(a, b, c);
       plane.d = d;
     });
+    // The room's own glass walls lie just inside the garden's glass faces: the garden's glass is the only one drawn.
+    const walls: AbstractMesh[] = [];
+    for (const wall of set.plan.walls) {
+      const piece = set.pieces.get(wall.name);
+      if (piece) walls.push(piece.mesh);
+    }
     for (const root of [set.root, holder]) {
       for (const mesh of root.getChildMeshes(false)) {
         if (!(mesh instanceof Mesh)) continue;
         this.clip(mesh, inside);
+        if (walls.some((wall) => mesh === wall || mesh.isDescendantOf(wall))) {
+          mesh.isVisible = false;
+          continue;
+        }
         const { minimumWorld: lo, maximumWorld: hi } = mesh.getBoundingInfo().boundingBox;
         mesh.isVisible = !outsidePlanes(shape.planes, lo, hi);
       }

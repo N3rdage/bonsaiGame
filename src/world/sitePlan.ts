@@ -31,7 +31,7 @@ export const SITE_PLAN = {
   garage: rect(-3.5, 4.5, 0, 9),
   shed: rect(0, 4.5, 9, 9),
   /** Freestanding in the back garden's lawn. */
-  greenhouse: rect(10, 10.5, 15, 14),
+  greenhouse: rect(9, 10, 15, 14.5),
   frontGarden: rect(-3.5, -4, 16.5, 0),
   backGarden: {
     bounds: rect(0, 0, 16.5, 17),

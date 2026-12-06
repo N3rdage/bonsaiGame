@@ -9,6 +9,7 @@ import { getSpecies } from '../sim/species';
 import { treeOnPedestal, treesInRoom } from '../sim/tree';
 import type { BonsaiTree, GameState } from '../sim/types';
 import type { Interactable } from './interactables';
+import { GREENHOUSE } from './gardenRoom';
 import { SHED_ROOM, fromPrototype, insideWalls, type Room } from './shedRoom';
 
 /**
@@ -49,14 +50,17 @@ export function floorRows(room: Room): number[] {
 
 /**
  * The grid's columns that lie on the room's floor: all five in every room but
- * the hallway, whose floor (x 192..288) holds the middle three.
+ * the hallway, whose floor (x 192..288) holds the middle three, and the back
+ * garden, whose greenhouse (x 288..480) stands over the last.
  */
 export function floorColumns(room: Room): number[] {
   const floor = insideWalls(room);
   return Array.from(
     { length: FLOOR_GRID.perRow },
     (_, c) => FLOOR_GRID.x + c * FLOOR_GRID.dx,
-  ).filter((x) => x > floor.x && x < floor.x + floor.w);
+  ).filter(
+    (x) => x > floor.x && x < floor.x + floor.w && (room.key !== 'garden' || x < GREENHOUSE.x),
+  );
 }
 
 /** The i-th floor tree's spot and draw depth in the room, wrapping round the grid's spots on its floor. */

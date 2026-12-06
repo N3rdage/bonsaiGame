@@ -1,14 +1,15 @@
 /**
  * The inside of the back garden's greenhouse, seen through its glass. The
  * greenhouse room is built in its own frame; the garden draws that set moved
- * so its paved floor lies on the footprint of the garden's greenhouse (the two
- * doors then meet, both being centred on the south face), and clipped to the
- * box the glass encloses, so only the floor, what stands on it and the trees
- * show: the room's own glass walls and dressing lie in the band outside the
- * floor, beyond the box. Pure; the renderer places and clips the set.
+ * so its bounds, glass band included, lie on the footprint of the garden's
+ * greenhouse (the two doors then meet, both being centred on the south face),
+ * and clipped to the box the glass encloses, so the floor, the dressing, what
+ * stands on it and the trees show; the renderer leaves out the room's own glass
+ * walls, the garden's glass being the one drawn. Pure; the renderer places and
+ * clips the set.
  */
 
-import { GREENHOUSE_FLOOR } from '../sim/greenhouseFloor';
+import { GREENHOUSE_BOUNDS } from '../world/greenhouseRoom';
 import { toBabylon } from './meshes';
 import { metres, type RoomPlan3d } from './plan';
 import type { ClipPlane } from './windowLinks';
@@ -36,7 +37,7 @@ export interface GreenhouseInside {
 }
 
 /**
- * The greenhouse's inside from the garden's `plan`: the room's floor on the
+ * The greenhouse's inside from the garden's `plan`: the room's bounds on the
  * footprint of the garden's greenhouse body, the box up to its roof's ridge;
  * undefined for a plan with no greenhouse.
  */
@@ -45,8 +46,8 @@ export function greenhouseInside(plan: RoomPlan3d): GreenhouseInside | undefined
   const roof = plan.roofs.find((r) => r.name.endsWith('spr_greenhouse_roof'));
   if (!body || !roof) return undefined;
   const offset = {
-    x: body.x0 - metres(GREENHOUSE_FLOOR.x),
-    y: body.y0 - metres(GREENHOUSE_FLOOR.y),
+    x: body.x0 - metres(GREENHOUSE_BOUNDS.x),
+    y: body.y0 - metres(GREENHOUSE_BOUNDS.y),
     z: FLOOR_LIFT,
   };
   const box = { x0: body.x0, x1: body.x1, y0: body.y0, y1: body.y1, z0: FLOOR_LIFT, z1: roof.high };
