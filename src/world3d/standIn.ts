@@ -7,7 +7,6 @@
  * renderer draws the whole of it as one mesh.
  */
 
-import { GREENHOUSE_FLOOR } from '../sim/greenhouseFloor';
 import { GARDEN_ROOM, GREENHOUSE, HOUSE, SHED } from '../world/gardenRoom';
 import { GREENHOUSE_BOUNDS } from '../world/greenhouseRoom';
 import type { Rect } from '../world/shedRoom';
@@ -52,10 +51,10 @@ export function openingHost(
   return named('lintel') ?? named('sill');
 }
 
-/** Where the garden's frame lands in the greenhouse room's, metres: the garden's greenhouse rect onto the room's floor. */
+/** Where the garden's frame lands in the greenhouse room's, metres: the garden's greenhouse rect onto the room's bounds, glass band included. */
 export const STAND_IN_OFFSET = {
-  x: metres(GREENHOUSE_FLOOR.x - GREENHOUSE.x),
-  y: metres(GREENHOUSE_FLOOR.y - GREENHOUSE.y),
+  x: metres(GREENHOUSE_BOUNDS.x - GREENHOUSE.x),
+  y: metres(GREENHOUSE_BOUNDS.y - GREENHOUSE.y),
 } as const;
 
 /** A box of the stand-in: its extents in the room's plan frame (x east, y south, z up) and its flat colour, 0xRRGGBB. */

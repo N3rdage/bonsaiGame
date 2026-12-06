@@ -224,6 +224,12 @@ describe('roomPlan3d walls', () => {
       '.lintel.door.408 12.25..13.25 z 1.6..2.4',
       '.5 13.25..15 z 0..2.4',
     ]);
+    // The greenhouse stands across the kitchen window's x further down the lawn; the window opens only the house.
+    const greenhouse = [...plan.furniture, ...plan.roofs].filter((b) =>
+      b.name.includes('spr_greenhouse'),
+    );
+    expect(greenhouse.length).toBeGreaterThan(0);
+    expect(greenhouse.filter((b) => b.name.includes('window'))).toEqual([]);
     // Its ends stand whole, so neither side of the house shows the hollow.
     for (const [x0, x1] of [
       [0, 0.5],
@@ -606,13 +612,11 @@ describe('roomPlan3d roofs', () => {
     expect(garden.furniture.find((b) => b.name.includes(sheet))?.z1).toBeCloseTo(eaves);
   });
 
-  it('pitches a shallow footprint at 30 degrees and caps a deep one', () => {
-    const house = roofOver('spr_house_roof');
-    const glass = roofOver('spr_greenhouse_roof');
-    expect(house.high - house.low).toBeCloseTo(ROOF_RISE_MAX);
-    const half = (glass.y1 - glass.y0) / 2;
-    expect((glass.high - glass.low) / half).toBeCloseTo(Math.tan(ROOF_PITCH));
-    expect(glass.high - glass.low).toBeLessThan(ROOF_RISE_MAX);
+  it('caps the rise of a deep footprint, the house and the greenhouse alike', () => {
+    for (const sheet of ['spr_house_roof', 'spr_greenhouse_roof']) {
+      const roof = roofOver(sheet);
+      expect(roof.high - roof.low, sheet).toBeCloseTo(ROOF_RISE_MAX);
+    }
   });
 
   it('runs the ridge of a footprint longer north-south along y', () => {

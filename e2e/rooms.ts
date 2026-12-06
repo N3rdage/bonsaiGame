@@ -37,7 +37,7 @@ import { GARDEN_ROOM, GREENHOUSE } from '../src/world/gardenRoom';
 // (176, 70) on the desk (x 160..192, y 64..80) straight above the hallway
 // door's landing, and study_bookshelf (296, 72.5) on the bookcase's right-hand
 // bay (x 288..304, y 64..80). The greenhouse's door_garden (240, 200), in the
-// centre of its bottom wall, leads to the garden at (400, 466); the garden's
+// centre of its bottom wall, leads to the garden at (384, 482); the garden's
 // door_greenhouse lands in the greenhouse at (240, 174).
 //
 // The bedroom (bedroomRoom.ts, 3D only) is where every sleep wakes, at
@@ -47,10 +47,10 @@ import { GARDEN_ROOM, GREENHOUSE } from '../src/world/gardenRoom';
 //
 // The garden is plan B3's back garden (gardenRoom.ts), 528x544: the house
 // (x 0..480, y 0..144) and the shed (x 0..288, y 144..288) are solid, the
-// greenhouse stands in the lawn (x 320..480, y 336..448), and every garden
+// greenhouse stands in the lawn (x 288..480, y 320..464), and every garden
 // door is in a building's face above the player (wall N), its landing 26 px
 // below it. The shed door (144, 280) lands at (144, 306); the study door
-// (408, 136) at (408, 162), the greenhouse door (400, 440) at (400, 466). The
+// (408, 136) at (408, 162), the greenhouse door (384, 456) at (384, 482). The
 // source plants stand along the south fence at y 504, x 80, 112 and 144. The
 // side gate (496, 8), in the passage's north fence, leads to the front garden;
 // the front garden's gate lands at (496, 34). The passage, x 480..528 between

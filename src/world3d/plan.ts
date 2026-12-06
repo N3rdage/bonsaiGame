@@ -644,6 +644,8 @@ function faceOpenings(room: Room, face: Furniture): Cut[] {
       return [cut];
     }
     if (f.x < face.x || f.x + f.w > face.x + face.w) return [];
+    // A window opens only the building it is set in: another building may stand across its x.
+    if (f.y < face.y || f.y + f.h > face.y + face.h) return [];
     return [cut];
   });
   const centres = linkedFaceCentres(room.key);

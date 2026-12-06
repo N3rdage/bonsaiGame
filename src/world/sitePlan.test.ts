@@ -11,10 +11,11 @@ interface Size {
   readonly h: number;
 }
 
-/** A room's walkable floor, metres: its bounds less the wall band each side. */
+/** A room's floor on the plan, metres: its bounds less the wall band each side; the greenhouse's glass band is part of its plan rect. */
 const floorOf = (key: RoomKey): Size => {
+  const band = key === 'greenhouse' ? 0 : WALL_BAND;
   const { w, h } = ROOMS[key].bounds;
-  return { w: (w - 2 * WALL_BAND) / METRE, h: (h - 2 * WALL_BAND) / METRE };
+  return { w: (w - 2 * band) / METRE, h: (h - 2 * band) / METRE };
 };
 
 const sizeOf = (r: PlanRect | Rect, unit = 1): Size => ({ w: r.w / unit, h: r.h / unit });

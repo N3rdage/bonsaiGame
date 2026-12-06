@@ -61,9 +61,10 @@ const orientation = (wall: Wall): 'x' | 'y' => (wall === 'N' || wall === 'S' ? '
 /** Plan metres of a room position (px) along x or y, for a room whose floor is `floor`. */
 const planOf = (key: RoomKey, floor: PlanRect, px: number, axis: 'x' | 'y'): number => {
   const { bounds } = ROOMS[key];
+  const band = key === 'greenhouse' ? 0 : WALL_BAND;
   return axis === 'x'
-    ? floor.x + (px - (bounds.x + WALL_BAND)) / METRE
-    : floor.y + (px - (bounds.y + WALL_BAND)) / METRE;
+    ? floor.x + (px - (bounds.x + band)) / METRE
+    : floor.y + (px - (bounds.y + band)) / METRE;
 };
 
 describe('the site plan drawing agrees with SITE_PLAN', () => {
