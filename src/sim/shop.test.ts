@@ -12,6 +12,7 @@ function makeState(money: number): GameState {
   return {
     day: 0,
     timeOfDayS: 0,
+    room: 'shed',
     money,
     inventory: createInventory(),
     trees: [],

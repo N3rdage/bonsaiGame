@@ -26,8 +26,10 @@ import {
   branchBendTarget,
   createViewerUiState,
   hotspotWorldPoints,
+  nearestHotspot,
   trunkBendWorldAngle,
   uiStripHeight,
+  type ScreenPoint,
   type ViewerUiState,
 } from './hotspots';
 import { VIEWER_FIXTURES, WIRED_BRANCH_ID } from './viewerFixtures';
@@ -52,14 +54,14 @@ describe('viewer ui constants', () => {
   // archive/gamemaker/objects/obj_viewer_3d: Create_0, Step_0, Draw_64.
   it('pins the prototype numbers', () => {
     expect(UI_STRIP_HEIGHT).toBe(60);
-    expect(UI_STRIP_HEIGHT_WIRE).toBe(110);
+    expect(UI_STRIP_HEIGHT_WIRE).toBe(124);
     expect(BRANCH_HOTSPOT_T).toBe(0.7);
     expect(TRUNK_HOTSPOT_COUNT).toBe(4);
     expect(TRUNK_HOTSPOT_T_LO).toBe(0.2);
     expect(TRUNK_HOTSPOT_T_HI).toBe(0.8);
     expect(HOTSPOT_RADIUS).toBe(8);
     expect(HOTSPOT_RADIUS_HOVER).toBe(12);
-    expect(HOTSPOT_HIT_RADIUS).toBe(16);
+    expect(HOTSPOT_HIT_RADIUS).toBe(24);
     expect(HOTSPOT_ALPHA).toBe(0.6);
     expect(HOTSPOT_ALPHA_HOVER).toBe(0.9);
     expect(BEND_SIGN_PROBE_DEG).toBe(5);
@@ -88,7 +90,7 @@ describe('viewer ui constants', () => {
     expect(uiStripHeight('view')).toBe(60);
     expect(uiStripHeight('clip')).toBe(60);
     expect(uiStripHeight('prune')).toBe(60);
-    expect(uiStripHeight('wire')).toBe(110);
+    expect(uiStripHeight('wire')).toBe(124);
   });
 });
 
@@ -284,5 +286,36 @@ describe('hotspot arc fractions', () => {
     [0.2, 0.4, 0.6, 0.8].forEach((t, i) => {
       expect(trunk[i]).toBeCloseTo(t, 12);
     });
+  });
+});
+
+describe('nearestHotspot', () => {
+  it('takes the nearer of two overlapping trunk dots', () => {
+    const a = { x: 100, y: 100 };
+    const b = { x: 100, y: 125 };
+    expect(nearestHotspot([a, b], { x: 100, y: 120 })).toBe(b);
+    expect(nearestHotspot([a, b], { x: 100, y: 105 })).toBe(a);
+  });
+
+  it('takes a nearer trunk dot over an overlapping branch dot', () => {
+    const branch = { x: 100, y: 100, kind: 'branch' };
+    const trunk = { x: 110, y: 100, kind: 'trunk' };
+    expect(nearestHotspot([trunk, branch], { x: 108, y: 100 })).toBe(trunk);
+  });
+
+  it('gives nothing outside the radius and takes the edge itself', () => {
+    const dot = { x: 0, y: 0 };
+    expect(nearestHotspot([dot], { x: HOTSPOT_HIT_RADIUS + 1, y: 0 })).toBeUndefined();
+    expect(nearestHotspot([dot], { x: HOTSPOT_HIT_RADIUS, y: 0 })).toBe(dot);
+  });
+
+  it('gives a tie to the earlier point', () => {
+    const first = { x: 0, y: 0 };
+    const second = { x: 20, y: 0 };
+    expect(nearestHotspot([first, second], { x: 10, y: 0 })).toBe(first);
+  });
+
+  it('gives nothing for an empty list', () => {
+    expect(nearestHotspot<ScreenPoint>([], { x: 0, y: 0 })).toBeUndefined();
   });
 });

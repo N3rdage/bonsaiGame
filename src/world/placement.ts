@@ -133,7 +133,7 @@ export function placedProps(state: GameState, room: Room, carrying: boolean): Pr
 
 /**
  * The furniture placed in `room` as sorted, walk-through pieces over their
- * footprints (roomArt's `furnitureSprites`), each standing its sheet's height
+ * footprints, each standing its sheet's height
  * above its footprint (the 0.6 m pedestal 12 px, the 0.4 m shelf 8 px).
  */
 export function placedFurniture(state: GameState, room: Room): Furniture[] {

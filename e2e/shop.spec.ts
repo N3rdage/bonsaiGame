@@ -1,14 +1,6 @@
 import type { Page } from '@playwright/test';
-import {
-  bootWorld,
-  closePanel,
-  collectErrors,
-  expect,
-  hook,
-  openShop,
-  tapControl,
-  test,
-} from './drive';
+import { bootWorld, closePanel, collectErrors, expect, hook, tapControl, test } from './drive';
+import { openShop } from './rooms';
 
 const SEEDS = ['panel-buy-seed_juniper', 'panel-buy-seed_maple', 'panel-buy-seed_pine'];
 const FURNITURE = ['panel-buy-pedestal', 'panel-buy-floor_shelf'];
@@ -26,7 +18,7 @@ async function buy(page: Page, item: string): Promise<BonsaiTestHook> {
   return h;
 }
 
-test.describe('shop kiosk', () => {
+test.describe('shop', () => {
   test('buys one Clay for $4, greys out what the money no longer covers, and closes', async ({
     page,
   }) => {
@@ -71,20 +63,6 @@ test.describe('shop kiosk', () => {
 
     await closePanel(page);
     await page.waitForFunction(() => window.__bonsai?.panel === '');
-    expect(errors).toEqual([]);
-  });
-
-  // e2e/tap.spec.ts checks the eleven Buy targets are apart and on the canvas.
-  test('sells the three seed packets at $9', async ({ page }) => {
-    const errors = collectErrors(page);
-    await bootWorld(page);
-    await openShop(page);
-    let h = await hook(page);
-    const pine = h.inventory.seed_pine ?? 0;
-    h = await buy(page, 'seed_pine');
-    expect([h.money, h.inventory.seed_pine]).toEqual([91, pine + 1]);
-    h = await buy(page, 'seed_maple');
-    expect([h.money, h.inventory.seed_maple]).toEqual([82, 2]);
     expect(errors).toEqual([]);
   });
 });

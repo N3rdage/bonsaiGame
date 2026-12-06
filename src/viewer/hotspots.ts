@@ -12,6 +12,7 @@
 import { BRANCH_BEND_PER_CLICK, branchPoint, trunkFrameAt } from '../sim/geometry';
 import type { BonsaiTree, Branch, Vec3 } from '../sim/types';
 import type { Rgb } from './potPalette';
+import { MIN_TAP_CSS } from './tapTarget';
 
 export type ViewerMode = 'view' | 'wire' | 'clip' | 'prune';
 /** What a click does in wire mode. */
@@ -36,7 +37,7 @@ export function createViewerUiState(): ViewerUiState {
 /** CSS px at the top of the viewer where a pointer-down never starts a drag (the toolbar). */
 export const UI_STRIP_HEIGHT = 60;
 /** Wire mode adds a sub-row of toggles below the toolbar, so its strip is taller. */
-export const UI_STRIP_HEIGHT_WIRE = 110;
+export const UI_STRIP_HEIGHT_WIRE = 124;
 
 export function uiStripHeight(mode: ViewerMode): number {
   return mode === 'wire' ? UI_STRIP_HEIGHT_WIRE : UI_STRIP_HEIGHT;
@@ -52,8 +53,8 @@ export const TRUNK_HOTSPOT_T_HI = 0.8;
 /** Hotspot circle radius in CSS px, idle and hovered. */
 export const HOTSPOT_RADIUS = 8;
 export const HOTSPOT_RADIUS_HOVER = 12;
-/** The prototype's hover and click distance in px: each hotspot's hit circle. */
-export const HOTSPOT_HIT_RADIUS = 16;
+/** Each hotspot's hover and click circle, `MIN_TAP_CSS` across. */
+export const HOTSPOT_HIT_RADIUS = MIN_TAP_CSS / 2;
 export const HOTSPOT_ALPHA = 0.6;
 export const HOTSPOT_ALPHA_HOVER = 0.9;
 
@@ -73,6 +74,27 @@ export const BEND_SIGN_PROBE_DEG = 5;
 export interface ScreenPoint {
   x: number;
   y: number;
+}
+
+/**
+ * The point whose centre is nearest `tap`, among those within `radius` of it
+ * (inclusive). A tie goes to the earlier point; none in reach gives undefined.
+ */
+export function nearestHotspot<T extends ScreenPoint>(
+  points: readonly T[],
+  tap: ScreenPoint,
+  radius = HOTSPOT_HIT_RADIUS,
+): T | undefined {
+  let best: T | undefined;
+  let bestDistance = Infinity;
+  for (const point of points) {
+    const distance = Math.hypot(point.x - tap.x, point.y - tap.y);
+    if (distance <= radius && distance < bestDistance) {
+      best = point;
+      bestDistance = distance;
+    }
+  }
+  return best;
 }
 
 export interface WorldHotspot {

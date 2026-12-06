@@ -20,12 +20,30 @@ import { addBranch, markDirty } from './tree';
 import type { BonsaiTree, GameState, InventoryKey, PotTier, Rng, SoilTier } from './types';
 
 /**
- * Vigor slowly falls as the pot ages; repotting resets it to 50. Floored so a
+ * Vigor slowly falls as the pot ages; repotting resets it to REPOT_VIGOR. Floored so a
  * neglected tree goes sluggish (growth scales with vigor/50) but never freezes.
  * Time-based like ageDays, so it applies on isolated/skip ticks too.
  */
 export const VIGOR_DRIFT_PER_DAY = 0.2;
 export const VIGOR_FLOOR = 10;
+
+/** A tree is dry below this water level and loses VITALITY_LOSS_DRY a day. */
+export const WATER_DRY_BELOW = 10;
+/** A tree is waterlogged above this water level and loses VITALITY_LOSS_WET a day. */
+export const WATER_WET_ABOVE = 90;
+/**
+ * Water one pour adds, capped at 100. One pour on a tree under the needs-water
+ * line (WATER_NEEDS_BELOW) lands in the good band; a second pour on a wet tree
+ * tips it over WATER_WET_ABOVE.
+ */
+export const WATER_POUR = 40;
+/** Vitality lost a day while dry, and while waterlogged (premium soil halves both). */
+export const VITALITY_LOSS_DRY = 2;
+export const VITALITY_LOSS_WET = 1;
+/** Vitality regained a day while the water level sits between the two thresholds. */
+export const VITALITY_RECOVERY_PER_DAY = 0.3;
+/** The vigor a repot resets a tree to. */
+export const REPOT_VIGOR = 50;
 
 /** Premium soil (soilTier 1) ages slower and softens water-stress penalties. */
 export const PREMIUM_SOIL_DRIFT_MULT = 0.5;
@@ -74,9 +92,9 @@ export function treeDailyTick(
   }
 
   const stressMult = tree.soilTier === 1 ? PREMIUM_SOIL_STRESS_MULT : 1;
-  if (tree.waterLevel < 10) tree.vitality -= 2 * stressMult;
-  else if (tree.waterLevel > 90) tree.vitality -= 1 * stressMult;
-  else tree.vitality = Math.min(100, tree.vitality + 0.3);
+  if (tree.waterLevel < WATER_DRY_BELOW) tree.vitality -= VITALITY_LOSS_DRY * stressMult;
+  else if (tree.waterLevel > WATER_WET_ABOVE) tree.vitality -= VITALITY_LOSS_WET * stressMult;
+  else tree.vitality = Math.min(100, tree.vitality + VITALITY_RECOVERY_PER_DAY);
   tree.vitality = clamp(tree.vitality, 0, 100);
 
   // 0 = dormant (no morphology change this tick).
@@ -125,7 +143,7 @@ export function spawnBranchNaturally(tree: BonsaiTree, rng: Rng = Math.random): 
 }
 
 export function waterTree(tree: BonsaiTree, state: GameState): void {
-  tree.waterLevel = 100;
+  tree.waterLevel = Math.min(100, tree.waterLevel + WATER_POUR);
   tree.lastWateredDay = state.day;
 }
 
@@ -173,7 +191,7 @@ export function repotTree(
 
   tree.potTier = newTier;
   tree.soilTier = soil;
-  tree.vigor = 50; // baseline reset; no full-100 boost
+  tree.vigor = REPOT_VIGOR;
   tree.lastRepotDay = state.day;
   tree.repotsHistory.push({ day: state.day, toTier: newTier, soilTier: soil });
   markDirty(tree);

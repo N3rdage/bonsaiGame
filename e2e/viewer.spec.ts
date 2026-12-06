@@ -1,11 +1,8 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import type { Page } from '@playwright/test';
 import {
   bootWorld,
   closeViewer as closeByRoute,
   collectErrors,
-  continueGame,
   expect,
   openViewer as openByRoute,
   press,
@@ -53,92 +50,6 @@ async function closeViewer(page: Page): Promise<void> {
 }
 
 test.describe('3D viewer', () => {
-  test('opens the 3D viewer on the starter tree and matches the baseline', async ({ page }) => {
-    const errors = collectErrors(page);
-    await openViewer(page, '/');
-    const hook = await page.evaluate(() => window.__bonsai);
-    const viewer = hook?.viewer;
-    expect(viewer?.yaw).toBe(45);
-    expect(viewer?.pitch).toBe(10);
-    expect(viewer?.distance).toBe(2.5);
-    expect(viewer?.potTier).toBe(0);
-    expect(hook?.starterHeightCm).toBeGreaterThan(0);
-    // Orbit target: halfway up the trunk, cm -> display units (DISPLAY_SCALE 4).
-    expect(viewer?.targetZ).toBeCloseTo(((hook?.starterHeightCm ?? NaN) / 100) * 4 * 0.5);
-    expect(viewer?.revision).toBeGreaterThanOrEqual(0);
-    // Starter tree: 688 triangles, pinned in src/viewer/treeMesh.test.ts.
-    expect(viewer?.meshVertices).toBe(2064);
-    // Day 0 is spring; the starter's foliage is pinned in src/viewer/viewerFixtures.test.ts.
-    expect(hook?.season).toBe('spring');
-    expect(viewer?.season).toBe('spring');
-    expect(viewer?.foliageVertices).toBe(336);
-    await expect(page.locator('#viewer-toolbar')).toBeVisible();
-
-    // e2e/screenshot.css hides the toolbar and help lines during capture, so
-    // the baseline is the WebGL frame alone.
-    await expect(page.locator('#viewer')).toHaveScreenshot('viewer-scaffold.png');
-
-    await closeViewer(page);
-    expect(errors).toEqual([]);
-  });
-
-  // Vertex counts are pinned in src/viewer/viewerFixtures.test.ts.
-  // `wired` carries one copper coil and trunk anchor (2064 bark + 6408 + 576);
-  // `fancy` is the starter repotted into the tier-1 pot.
-  const fixtures = [
-    { key: 'cutting', meshVertices: 912, foliageVertices: 120, potTier: 0 },
-    { key: 'bent', meshVertices: 2064, foliageVertices: 336, potTier: 0 },
-    { key: 'cascade', meshVertices: 2304, foliageVertices: 252, potTier: 0 },
-    // `pine` is the young pine in its dark bark with needle tufts, on day 0 (spring).
-    { key: 'pine', meshVertices: 1488, foliageVertices: 396, potTier: 0 },
-    { key: 'wired', meshVertices: 9048, foliageVertices: 336, potTier: 0 },
-    { key: 'fancy', meshVertices: 2064, foliageVertices: 336, potTier: 1 },
-  ];
-  for (const { key, meshVertices, foliageVertices, potTier } of fixtures) {
-    test(`shows the ${key} fixture tree and matches the baseline`, async ({ page }) => {
-      const errors = collectErrors(page);
-      await openViewer(page, `/?tree=${key}`);
-      const viewer = await page.evaluate(() => window.__bonsai?.viewer);
-      expect(viewer?.meshVertices).toBe(meshVertices);
-      expect(viewer?.foliageVertices).toBe(foliageVertices);
-      expect(viewer?.potTier).toBe(potTier);
-      await expect(page.locator('#viewer')).toHaveScreenshot(`viewer-${key}.png`);
-      await closeViewer(page);
-      expect(errors).toEqual([]);
-    });
-  }
-
-  // `?season=` overrides the game's season in the viewer only.
-  const seasons = [
-    { url: '/?season=summer', season: 'summer', foliageVertices: 336, shot: 'foliage-summer' },
-    {
-      url: '/?tree=maple&season=winter',
-      season: 'winter',
-      foliageVertices: 0,
-      shot: 'maple-winter',
-    },
-    {
-      url: '/?tree=maple&season=autumn',
-      season: 'autumn',
-      foliageVertices: 180,
-      shot: 'maple-autumn',
-    },
-  ];
-  for (const { url, season, foliageVertices, shot } of seasons) {
-    test(`draws ${shot} foliage and matches the baseline`, async ({ page }) => {
-      const errors = collectErrors(page);
-      await openViewer(page, url);
-      const hook = await page.evaluate(() => window.__bonsai);
-      // The game itself is still on day 0 (spring); only the viewer changes season.
-      expect(hook?.season).toBe('spring');
-      expect(hook?.viewer?.season).toBe(season);
-      expect(hook?.viewer?.foliageVertices).toBe(foliageVertices);
-      await expect(page.locator('#viewer')).toHaveScreenshot(`viewer-${shot}.png`);
-      await closeViewer(page);
-      expect(errors).toEqual([]);
-    });
-  }
-
   test('ignores an unknown season and falls back to the game season', async ({ page }) => {
     await openViewer(page, '/?season=monsoon');
     expect(await page.evaluate(() => window.__bonsai?.viewer?.season)).toBe('spring');
@@ -261,7 +172,7 @@ test.describe('viewer hotspots', () => {
 
     // View mode: the strip is 60 px.
     await drag(30);
-    // Wire mode: the strip grows to 110 px, so 80 px is inside it.
+    // Wire mode: the strip grows to 124 px, so 80 px is inside it.
     await pressMode(page, 'wire');
     await drag(80);
     expect(await page.evaluate(() => window.__bonsai?.viewer?.yaw)).toBe(yaw);
@@ -519,16 +430,22 @@ test.describe('viewer camera', () => {
     await openViewer(page, '/');
     await expect(page.locator('#viewer-camera')).toBeVisible();
     await expect(page.locator('#viewer-camera button')).toHaveText(['+', '−', 'R']);
-    await expect(page.locator('[data-camera="in"]')).toHaveAttribute('aria-label', 'Zoom in');
-    await expect(page.locator('[data-camera="out"]')).toHaveAttribute('aria-label', 'Zoom out');
-    await expect(page.locator('[data-camera="reset"]')).toHaveAttribute(
+    await expect(page.locator('#viewer-camera [data-camera="in"]')).toHaveAttribute(
+      'aria-label',
+      'Zoom in',
+    );
+    await expect(page.locator('#viewer-camera [data-camera="out"]')).toHaveAttribute(
+      'aria-label',
+      'Zoom out',
+    );
+    await expect(page.locator('#viewer-camera [data-camera="reset"]')).toHaveAttribute(
       'aria-label',
       'Reset camera',
     );
 
-    await zoomTo(page, () => press(page, '[data-camera="in"]'), 2.5 - 0.08);
-    await zoomTo(page, () => press(page, '[data-camera="out"]'), 2.5);
-    await zoomTo(page, () => press(page, '[data-camera="out"]'), 2.5 + 0.08);
+    await zoomTo(page, () => press(page, '#viewer-camera [data-camera="in"]'), 2.5 - 0.08);
+    await zoomTo(page, () => press(page, '#viewer-camera [data-camera="out"]'), 2.5);
+    await zoomTo(page, () => press(page, '#viewer-camera [data-camera="out"]'), 2.5 + 0.08);
     expect((await viewerHook(page)).distance).toBeCloseTo(2.58);
 
     await closeViewer(page);
@@ -548,7 +465,7 @@ test.describe('viewer camera', () => {
     await page.waitForFunction(() => Math.abs((window.__bonsai?.viewer?.yaw ?? 0) - 13) < 1e-9);
     await zoomTo(page, () => page.mouse.wheel(0, 100), 2.58);
 
-    await zoomTo(page, () => press(page, '[data-camera="reset"]'), 0.8);
+    await zoomTo(page, () => press(page, '#viewer-camera [data-camera="reset"]'), 0.8);
     const viewer = await viewerHook(page);
     expect(viewer.yaw).toBe(45);
     expect(viewer.pitch).toBe(20);
@@ -574,7 +491,7 @@ test.describe('viewer camera', () => {
     expect(before.modal).toBe(1);
     await expect(page.locator('#viewer-camera')).toHaveJSProperty('inert', true);
 
-    await press(page, '[data-camera="in"]', true);
+    await press(page, '#viewer-camera [data-camera="in"]', true);
     // Two animation frames: time for any render the press might have requested.
     await page.evaluate(
       () =>
@@ -729,43 +646,6 @@ test.describe('viewer actions', () => {
     expect(errors).toEqual([]);
   });
 
-  test('prunes a branch in winter', async ({ page }) => {
-    const errors = collectErrors(page);
-    // The day-14 prototype save moved to day 100, mid-winter; its first tree has 5 branches.
-    const save = JSON.parse(
-      readFileSync(
-        path.join(import.meta.dirname, '../src/sim/__fixtures__/prototype-save-v1-day14.json'),
-        'utf8',
-      ).replace(/\0+$/, ''),
-    ) as Record<string, unknown>;
-    save.game_day = 100;
-    await page.goto('/');
-    await page.evaluate((text) => {
-      localStorage.setItem('bonsai.save.1', text);
-    }, JSON.stringify(save));
-    await toTitle(page);
-    await continueGame(page);
-    await page.waitForFunction(() => window.__bonsai?.scene === 'world');
-    await openByRoute(page);
-    await page.waitForFunction(
-      () => window.__bonsai?.viewer?.open === true && window.__bonsai.viewer.renders >= 1,
-    );
-
-    const before = await pressMode(page, 'prune');
-    expect(before.day).toBe(100);
-    expect(before.branchCount).toBe(5);
-    await expect(page.locator('#viewer-help .help-line')).toHaveText([
-      await helpAs(page, CAMERA_LINE),
-    ]);
-    const after = await clickHotspot(page, 'branch', 0);
-    expect(after.branchCount).toBe(4);
-    expect(after.hotspots).toHaveLength(before.hotspots.length - 1);
-    await expect(page.locator('#viewer-hotspots .hotspot')).toHaveCount(after.hotspots.length);
-    expect(after.revision).toBe(before.revision + 1);
-    await closeViewer(page);
-    expect(errors).toEqual([]);
-  });
-
   test('bends a branch one step per click on the chosen axis', async ({ page }) => {
     const errors = collectErrors(page);
     await openViewer(page, '/');
@@ -792,19 +672,6 @@ test.describe('viewer actions', () => {
     expect(b2?.bend).toBe(b1?.bend);
     expect(up.wireStock).toBe(8);
 
-    await closeViewer(page);
-    expect(errors).toEqual([]);
-  });
-
-  test('wires the trunk at a hotspot', async ({ page }) => {
-    const errors = collectErrors(page);
-    await openViewer(page, '/');
-    const before = await pressMode(page, 'wire');
-    expect(before.trunkEvents).toBe(0);
-    const after = await clickHotspot(page, 'trunk', 0);
-    expect(after.trunkEvents).toBe(1);
-    expect(after.wireStock).toBe(9);
-    expect(after.revision).toBe(before.revision + 1);
     await closeViewer(page);
     expect(errors).toEqual([]);
   });

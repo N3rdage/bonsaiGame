@@ -70,7 +70,7 @@ describe('toolbar constants', () => {
     expect(TOOLBAR_BG_ALPHA).toBe(0.85);
     expect([INFO_LEFT, INFO_TOP, INFO_LINE_HEIGHT]).toEqual([16, 10, 22]);
     expect([BUTTON_TOP, BUTTON_HEIGHT, MODE_BUTTON_WIDTH, MODE_BUTTON_GAP]).toEqual([
-      12, 36, 84, 8,
+      12, 48, 84, 8,
     ]);
     expect([EXIT_BUTTON_WIDTH, EXIT_GAP, EXIT_RIGHT]).toEqual([100, 16, 20]);
     expect(SELECTED_OUTLINE).toEqual({ r: 100, g: 140, b: 80 });
@@ -81,7 +81,7 @@ describe('toolbar constants', () => {
   });
 
   it('pins the wire sub-row layout', () => {
-    expect([SUBROW_TOP, SUBROW_HEIGHT, SUBROW_GAP, SUBROW_SEPARATOR]).toEqual([64, 28, 8, 24]);
+    expect([SUBROW_TOP, SUBROW_HEIGHT, SUBROW_GAP, SUBROW_SEPARATOR]).toEqual([68, 48, 8, 24]);
     expect(SUBROW_LABEL_WIDTH).toBe(50);
     expect([ACTION_TOGGLE_WIDTH, DIR_TOGGLE_WIDTH, SHOW_TOGGLE_WIDTH]).toEqual([80, 56, 92]);
     expect(LABEL_COLOR).toEqual({ r: 180, g: 180, b: 180 });
@@ -115,7 +115,7 @@ describe('toolbar constants', () => {
   });
 
   it('pins the camera column', () => {
-    expect([CAMERA_BUTTON_SIZE, CAMERA_BUTTON_GAP, CAMERA_BUTTONS_RIGHT]).toEqual([36, 8, 20]);
+    expect([CAMERA_BUTTON_SIZE, CAMERA_BUTTON_GAP, CAMERA_BUTTONS_RIGHT]).toEqual([48, 8, 20]);
     expect(CAMERA_BUTTON_SIZE).toBe(BUTTON_HEIGHT);
     expect(CAMERA_BUTTONS_RIGHT).toBe(EXIT_RIGHT);
     expect(CAMERA_BUTTONS).toEqual([
@@ -131,10 +131,10 @@ describe('toolbar constants', () => {
     const vars = toolbarCssVars();
     expect(vars['--tb-bg']).toBe('rgba(25, 30, 25, 0.85)');
     expect(vars['--tb-mode-width']).toBe('84px');
-    expect(vars['--tb-button-height']).toBe('36px');
+    expect(vars['--tb-button-height']).toBe('48px');
     expect(vars['--tb-button-offset']).toBe('2px');
     expect(vars['--tb-exit-width']).toBe('100px');
-    expect(vars['--tb-camera-size']).toBe('36px');
+    expect(vars['--tb-camera-size']).toBe('48px');
     expect(vars['--tb-camera-gap']).toBe('8px');
     expect(vars['--tb-camera-right']).toBe('20px');
     expect(vars['--tb-selected']).toBe('rgb(100, 140, 80)');
@@ -143,9 +143,9 @@ describe('toolbar constants', () => {
     expect(vars['--tb-toggle-text']).toBe('rgb(180, 200, 170)');
     expect(vars['--tb-toggle-hover']).toBe('rgb(50, 70, 50)');
     expect(vars['--tb-label']).toBe('rgb(180, 180, 180)');
-    // 10 + 2 * 22 = 54, so the sub-row starts at 64.
-    expect(vars['--tb-subrow-offset']).toBe('10px');
-    expect(vars['--tb-subrow-height']).toBe('28px');
+    // The buttons end at 12 + 48 = 60, so the sub-row starts at 68.
+    expect(vars['--tb-subrow-offset']).toBe('8px');
+    expect(vars['--tb-subrow-height']).toBe('48px');
     // 20 px lines: the bottom one's top at 24 from the bottom, the wire one's at 44.
     expect(vars['--tb-help-line']).toBe('20px');
     expect(vars['--tb-help-bottom']).toBe('4px');
@@ -214,7 +214,7 @@ describe('buildToolbarModel', () => {
 
   it('adds the action, bend and show groups in wire + bend', () => {
     const model = buildToolbarModel(starter(), ui({ mode: 'wire', showUnwired: false }), 10, 0);
-    expect(model.height).toBe(110);
+    expect(model.height).toBe(124);
     expect(model.subRow.map((g) => [g.label, g.toggleWidth])).toEqual([
       ['Action:', 80],
       ['Bend:', 56],
@@ -242,7 +242,7 @@ describe('buildToolbarModel', () => {
 
   it('keeps only the action group in wire + remove', () => {
     const model = buildToolbarModel(starter(), ui({ mode: 'wire', wireAction: 'remove' }), 10, 0);
-    expect(model.height).toBe(110);
+    expect(model.height).toBe(124);
     expect(model.subRow).toHaveLength(1);
     expect(model.subRow[0]?.toggles.map((t) => t.selected)).toEqual([false, true]);
   });

@@ -19,12 +19,13 @@ Entries should record:
 
 ## Watering / nutrients
 
-- **Watering is binary.** Click resets water to 100. Real-world: partial watering, soil moisture varies by drainage + pot size, over-watering causes root rot.
+- **Watering is a fixed pour.** Each click adds 40 water (`WATER_POUR`), capped at 100, whatever the pot, soil or species. Real-world: soil moisture varies by drainage and pot size, and over-watering causes root rot.
 - **Fertilizer is a 7-day window.** Boolean "fertilized or not." Real-world: NPK ratios, slow-vs-fast release, depletion curves over weeks, over-fertilizing burns roots.
 - **Soil is a two-tier flag, not a mix.** Basic vs premium akadama (`soil_tier`) modulates vigor-drift rate and water-stress penalties, but it's a single boolean upgrade. Real-world: akadama / lava rock / pumice mix *percentages* tune drainage, water retention and root health independently — a continuous recipe, not one switch.
 
 ## Environment
 
+- **The greenhouse glass shows a flat stand-in of the garden.** Coloured boxes and plants laid out like the garden, not the real garden set. Real-world: the glass shows the actual garden, every plant in it as it is today.
 - **No pests or diseases.** Real-world: spider mites, aphids, scale insects, root rot, powdery mildew — all common and demanding response.
 - **No weather stress.** Real-world: frost damage on tender species, leaf burn from harsh sun, wind desiccation, hail.
 - **No light / shade system.** All locations grow trees identically. Real-world: shade-preferring species suffer in full sun, sun-lovers etiolate in shade.
@@ -42,12 +43,12 @@ Entries should record:
 - **Pruning (removing a branch) is winter-only; clipping is year-round.** The gate is the calendar season, not dormancy: a juniper is not dormant in the game's winter, yet the 3D viewer's Prune mode still refuses in spring, summer and autumn and says `Prune: requires winter`. There is no hard-versus-light prune distinction. Real-world: structural pruning is best done in late winter or early spring, light maintenance pruning through the growing season, and the timing varies by species.
 - **No back-budding.** Hard cuts don't trigger latent buds to break. Real-world: a controlled hard prune is *how* you densify a tree.
 - **No nebari (root flare) modelling.** Trunk base is uniform. Real-world: surface roots are one of the most-judged style criteria.
-- **Species differ only in bark colour and leaf proportions.** Every species draws its leaves with the one foliage sprite, stretched broad for a maple and narrow for a pine, and its bark as one flat colour; the room sprite differs only in trunk colour. Real-world: a palmate maple leaf, a pine's paired needles and a juniper's scale foliage are different shapes, and bark has texture (a pine's plates, a maple's smooth skin) that changes with age.
+- **Species differ only in bark colour and leaf proportions.** Every species draws its leaves with the one foliage texture, stretched broad for a maple and narrow for a pine, and its bark as one flat colour. Real-world: a palmate maple leaf, a pine's paired needles and a juniper's scale foliage are different shapes, and bark has texture (a pine's plates, a maple's smooth skin) that changes with age.
 
 ## Seasons / climate
 
 - **Seasonal timing is global and calendar-locked.** Every tree of a species shifts colour / drops foliage on the same calendar day. Real-world: individual variation by tree health, microclimate, hemisphere.
-- **The garden changes with the season by a colour wash only.** Its grass, fence and the shed's back wall are washed brown in autumn and pale in winter; nothing is swapped, so there is no fallen-leaf litter, no snow cover and no bare ground, and the source plants and the door keep their summer look. Real-world: leaf fall, snow lying, frost on the fence, dormant beds.
+- **The garden shows the season in its weather and its trees only.** Its lawn, fences and walls look the same all year; there is no fallen-leaf litter, no snow cover and no bare ground. Real-world: leaf fall, snow lying, frost on the fence, dormant beds.
 - **Time of day is visual and informational.** A day runs dawn, day, dusk and night over 15 real minutes (`src/sim/timeOfDay.ts`), but nothing depends on the hour: trees drink, grow and earn display revenue once a day as the day turns over at morning, watering works the same at midnight as at noon, and the season is a function of the day alone. Real-world: trees transpire and photosynthesise by daylight, so midday heat dries the soil fastest, evening watering keeps leaves wet overnight and invites fungus, and visitors come to a display by day.
 - **No weather variation.** Spring is spring. Real-world: late frosts, hot summers, dry autumns — each year is different and matters.
 

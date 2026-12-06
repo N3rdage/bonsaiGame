@@ -13,7 +13,9 @@
  * has version 5's shape; the greenhouse shrank to 5 x 3.5 m between them, so
  * a version-5 save passes through `migrateGreenhouseGrid`. Version 7
  * (`SaveFileV7`) adds the time of day (`timeOfDayS`), read as morning (0)
- * from older saves and from a value outside the day.
+ * from older saves and from a value outside the day. Version 8
+ * (`SaveFileV8`) adds the room the player is in (`room`), read as the shed
+ * (`START_ROOM`) from older saves and from a value that is not a room key.
  * Storage is injected (MemorySaveStorage here, localStorage in src/platform)
  * so this module stays free of DOM APIs.
  */
@@ -22,6 +24,7 @@ import { onGreenhouseFloor } from './greenhouseFloor';
 import { createInventory, inventoryAdd } from './inventory';
 import { SPECIES_KEYS } from './species';
 import { STYLE_KEYS } from './styles';
+import { START_ROOM } from './state';
 import { SECONDS_PER_DAY } from './timeOfDay';
 import { DISPLAYED_PREFIX, MAX_TREE_NAME_LENGTH, createTree } from './tree';
 import { tutorialStepFromSave } from './tutorial';
@@ -43,7 +46,7 @@ import type {
   WireRecord,
 } from './types';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 export const SAVE_SLOT_COUNT = 3;
 
 // Size caps on untrusted save text. A save over a count cap or the key cap is
@@ -66,18 +69,20 @@ export const MAX_SAVE_STYLE_TAGS = 32;
 export const MAX_SAVE_KEY_LENGTH = 64;
 
 /**
- * The shape `serializeState` writes. Version 6 was this shape without
- * `timeOfDayS`; version 5 was version 6 with its greenhouse items laid out on
+ * The shape `serializeState` writes. Version 7 was this shape without
+ * `room`; version 6 was version 7 without `timeOfDayS`; version 5 was version 6 with its greenhouse items laid out on
  * the old 22x10 floor; version 4 was version 5 without `placed` and
  * `nextPlacedId`; version 3 was version 4 with the old display keys; version 2
  * was version 3 without `seasonTipShown`.
  */
-export interface SaveFileV7 {
-  version: 7;
+export interface SaveFileV8 {
+  version: 8;
   savedAt: string;
   day: number;
   /** Game seconds into the day, in [0, SECONDS_PER_DAY). */
   timeOfDayS: number;
+  /** The key of the room the player is in. */
+  room: string;
   money: number;
   inventory: Inventory;
   trees: BonsaiTree[];
@@ -136,13 +141,14 @@ export function formatSaveTimestamp(date: Date): string {
   );
 }
 
-/** Writes a version-7 save. `state.paused` is transient and never written; loads start unpaused. */
+/** Writes a version-8 save. `state.paused` is transient and never written; loads start unpaused. */
 export function serializeState(state: GameState, now: Date): string {
-  const file: SaveFileV7 = {
+  const file: SaveFileV8 = {
     version: SAVE_VERSION,
     savedAt: formatSaveTimestamp(now),
     day: state.day,
     timeOfDayS: state.timeOfDayS,
+    room: state.room,
     money: state.money,
     inventory: state.inventory,
     trees: state.trees,
@@ -180,6 +186,7 @@ export function deserializeSave(text: string): GameState {
   if (version === 5) return migrateGreenhouseGrid(readPlacedSave(raw, 'Save v5'));
   if (version === 6) return readPlacedSave(raw, 'Save v6');
   if (version === 7) return readV7Save(raw);
+  if (version === 8) return readV8Save(raw);
   throw new Error(`Unsupported save version: ${String(raw.version)}`);
 }
 
@@ -432,6 +439,8 @@ export function importPrototypeSave(raw: unknown): GameState {
     day: int(raw.game_day, 0),
     // The prototype's clock accumulator was never saved; the game wakes at morning.
     timeOfDayS: 0,
+    // The prototype had one room to be in.
+    room: START_ROOM,
     money: num(raw.money, 0),
     inventory: mergeInventory(raw.inventory),
     trees,
@@ -448,18 +457,20 @@ export function importPrototypeSave(raw: unknown): GameState {
 }
 
 // ---------------------------------------------------------------------------
-// Versions 2 to 7: this port's shape
+// Versions 2 to 8: this port's shape
 
 /**
  * A version-2 save: version 3's fields without `seasonTipShown`, which
  * migrates as false so the tip can still fire once. No version before 5 had
  * placed furniture, so they all load with none; no version before 7 had the
- * time of day, so they all wake at morning.
+ * time of day, so they all wake at morning; no version before 8 had the room,
+ * so they all load in the shed.
  */
 function readV2Save(raw: Record<string, unknown>, where = 'Save v2'): GameState {
   return {
     day: int(raw.day, 0),
     timeOfDayS: 0,
+    room: START_ROOM,
     money: num(raw.money, 0),
     inventory: mergeInventory(raw.inventory),
     trees: coerceTrees(raw.trees, where),
@@ -489,7 +500,7 @@ function placeableKind(v: unknown, where: string): PlaceableKind {
   throw new Error(`${where}: unknown placed kind ${String(v)}`);
 }
 
-/** A version-5, version-6 or version-7 save's fields bar the time of day: version 4 plus the placed furniture. */
+/** A version-5 to version-8 save's fields bar the time of day and the room: version 4 plus the placed furniture. */
 function readPlacedSave(raw: Record<string, unknown>, where: string): GameState {
   const rawPlaced = Array.isArray(raw.placed)
     ? capped(raw.placed, MAX_SAVE_PLACED, `${where} placed`)
@@ -521,11 +532,28 @@ function readPlacedSave(raw: Record<string, unknown>, where: string): GameState 
  * A version-7 save: version 6 plus `timeOfDayS`. A time of day that is not a
  * number or lies outside [0, SECONDS_PER_DAY) loads as morning (0).
  */
-function readV7Save(raw: Record<string, unknown>): GameState {
+function readV7Save(raw: Record<string, unknown>, where = 'Save v7'): GameState {
   const s = num(raw.timeOfDayS, 0);
   return {
-    ...readPlacedSave(raw, 'Save v7'),
+    ...readPlacedSave(raw, where),
     timeOfDayS: s >= 0 && s < SECONDS_PER_DAY ? s : 0,
+  };
+}
+
+/**
+ * A version-8 save: version 7 plus `room`. A room that is not a string, is
+ * empty or is longer than MAX_SAVE_KEY_LENGTH loads as the shed. The sim does
+ * not know the world's rooms, so any other string is kept as written;
+ * WorldScene resumes only the bedroom and loads every other key in the shed.
+ */
+function readV8Save(raw: Record<string, unknown>): GameState {
+  const room = raw.room;
+  return {
+    ...readV7Save(raw, 'Save v8'),
+    room:
+      typeof room === 'string' && room.length > 0 && room.length <= MAX_SAVE_KEY_LENGTH
+        ? room
+        : START_ROOM,
   };
 }
 

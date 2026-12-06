@@ -6,13 +6,12 @@ import { LocalStorageSettingsStorage } from '../platform/localStorageSettingsSto
 import { loadSettings } from '../platform/settings';
 import { SEASONS } from '../sim/seasons';
 import { VIEWER_FIXTURES, isViewerFixtureKey } from '../viewer/viewerFixtures';
-import { ALL_SHEETS, sheetFilter, sheetUrl } from '../world/assets';
 import { parseTimeScale } from '../world/clock';
 import type { TitleSceneData } from './sceneData';
 import { FONT_KEY } from './textStyle';
 
 /**
- * Entry scene: loads the sprite sheets, sound effects and music, creates the one save storage the game
+ * Entry scene: loads the sound effects and music, creates the one save storage the game
  * uses, loads the settings, reads the viewer's test parameters and hands them
  * to the title.
  */
@@ -23,30 +22,17 @@ export class BootScene extends Phaser.Scene {
 
   /**
    * The UI font (src/scenes/textStyle.ts), so no text is drawn in the
-   * fallback first, and the room, prop and player sprite sheets
-   * (src/world/assets.ts) and the sound effects and music loops (src/platform/audio.ts), from
+   * fallback first, and the sound effects and music loops (src/platform/audio.ts), from
    * public/assets under the app's base path.
    */
   preload(): void {
     this.load.font(FONT_KEY, fontUrl, 'woff2');
-    for (const sheet of ALL_SHEETS) {
-      this.load.spritesheet(sheet.key, sheetUrl(import.meta.env.BASE_URL, sheet), {
-        frameWidth: sheet.frameWidth,
-        frameHeight: sheet.frameHeight,
-      });
-    }
     for (const key of [...SOUND_KEYS, ...MUSIC_KEYS]) {
       this.load.audio(key, audioUrl(import.meta.env.BASE_URL, key));
     }
   }
 
   create(): void {
-    // The game's `pixelArt` config loads every texture nearest-filtered; Inked sheets scale smoothly.
-    for (const sheet of ALL_SHEETS) {
-      if (sheetFilter(sheet) === 'linear') {
-        this.textures.get(sheet.key).setFilter(Phaser.Textures.FilterMode.LINEAR);
-      }
-    }
     // `?tree=<fixture>` makes the viewer show a fixture tree instead of the
     // starter, for its screenshot tests; it stays until R4's interactables give
     // a real way to pick a tree.

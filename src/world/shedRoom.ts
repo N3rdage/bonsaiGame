@@ -27,7 +27,7 @@ export interface Rect {
 
 /** The rooms the world can show; also the `location` of a tree on that room's floor. */
 export type RoomKey =
-  'shed' | 'garden' | 'frontGarden' | 'lounge' | 'hallway' | 'study' | 'greenhouse';
+  'shed' | 'garden' | 'frontGarden' | 'lounge' | 'hallway' | 'study' | 'bedroom' | 'greenhouse';
 
 /**
  * The wall a door sits in, named for the side of the player it is on: N is
@@ -70,23 +70,28 @@ export interface Prop {
   readonly speciesKey?: SpeciesKey;
   /** Placed furniture's display spots only (placement.ts `placedProps`): the id of the item the spot is on. */
   readonly placedId?: number;
+  /** The 3D world only, on its seats (seats.ts) and its solid model props (solids.ts `bodyTargets`): the footprint the reach is measured from (interactables.ts `Interactable.edge`). */
+  readonly edge?: Rect;
 }
 
 /**
- * A window in the room's top wall (the house rooms' are new content; the
+ * A window in one of the room's walls (the house rooms' are new content; the
  * shed's is the prototype's): from `x` for `w` logical px along the wall,
  * drawn on its face and not collision; the wall under it still stops the
- * player.
+ * player. `wall` names the side, `'N'` (the top wall) when absent; for `'E'`
+ * and `'W'`, `x` and `w` run along the wall in room y px. Only the top wall's
+ * windows are drawn on the 2D face layer; the 3D walls cut any side's.
  */
 export interface RoomWindow {
   readonly x: number;
   readonly w: number;
+  readonly wall?: 'N' | 'S' | 'E' | 'W';
 }
 
 /**
  * A piece of furniture (the house rooms', new content, or the shed's decor):
  * its sheet drawn from the rect's top-left, one frame the rect's size or a
- * tile repeated over it, baked into the room with the walls (roomArt's
+ * tile repeated over it, drawn with the walls (roomArt's
  * `furnitureRuns`) unless it is `sorted`. A solid piece's rect joins the room's walls.
  */
 export interface Furniture extends Rect {
@@ -94,7 +99,7 @@ export interface Furniture extends Rect {
   readonly solid: boolean;
   /**
    * What the piece stands on and how tall it is, so it casts a shadow on the
-   * floor (roomArt's `castShadows`): `height` logical px (its front face, real
+   * floor (world3d/plan.ts): `height` logical px (its front face, real
    * height x 21.33 px/m) on a footprint of the rect's bottom `foot` px (the
    * whole rect unless given; a piece whose rect is its whole drawn frame
    * stands on the frame's bottom). None for a piece that is `flat` or drawn on
@@ -104,17 +109,23 @@ export interface Furniture extends Rect {
   readonly stands?: { readonly height: number; readonly foot?: number };
   /**
    * Lies flat on the floor (a runner, the kitchen's tiles, the front garden's
-   * road, drive, path and beds): baked with the floor, under the cast
-   * shadows, where every other baked piece is drawn over them.
+   * road, drive, path and beds): drawn with the floor, under every
+   * other piece.
    */
   readonly flat?: boolean;
   /**
-   * Left out of the bake and drawn as its own sprite at its bottom edge's
-   * depth (roomArt's `furnitureSprites`), so the player walks behind and in
-   * front of it: the shed's floor clutter and the house rooms' furniture, each
-   * an Inked sheet standing on its footprint's bottom edge.
+   * Left out of the wall and floor runs (roomArt's `furnitureRuns`) and drawn
+   * as its own piece standing on its footprint's bottom edge, so the player
+   * walks behind and in front of it: the shed's floor clutter and the house
+   * rooms' furniture, each an Inked sheet.
    */
   readonly sorted?: boolean;
+  /**
+   * A window set in its building's east or west side rather than its south
+   * face: its rect lies along that side, `w` the side's depth and `h` the
+   * window's span along y.
+   */
+  readonly side?: 'E' | 'W';
 }
 
 export interface Room {
@@ -135,6 +146,22 @@ export interface Room {
   readonly props: readonly Prop[];
   /** Floor colour, from the room's background layer. */
   readonly floor: number;
+}
+
+/**
+ * A piece of an outdoor room's dressing: its rect is its footprint on the
+ * ground, its sheet's frame `height` px taller. Not solid, so a saved player
+ * is never stranded in it.
+ */
+export function dressing(
+  sheet: Furniture['sheet'],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  height: number,
+): Furniture {
+  return { sheet, x, y, w, h, solid: false, sorted: true, stands: { height } };
 }
 
 /** Other_4's ring is one row of 32 px tiles (`_tw`): each wall is a band that deep, so the player stops at the drawn tile. */
@@ -161,7 +188,7 @@ export function furnitureWalls(furniture: readonly Furniture[]): Rect[] {
 }
 
 /**
- * A display spot (`Use Pedestal`, as obj_pedestal) on a piece of furniture:
+ * A display spot (`Use Pedestal`, as obj_pedestal, unless `name` says what the piece is) on a piece of furniture:
  * its rect runs across `x`..`x + w` (the whole piece by default) from `top`,
  * where the displayed tree's pot stands, down to the piece's front edge. So
  * the tree stands on the rect's top edge as it stood on a pedestal's, the
@@ -175,12 +202,13 @@ export function displaySpot(
   top: number,
   x = on.x,
   w = on.w,
+  name = 'Pedestal',
 ): Prop {
   const h = on.y + on.h - top;
   return {
     key,
-    label: 'Pedestal',
-    prompt: 'Use Pedestal',
+    label: name,
+    prompt: `Use ${name}`,
     x: x + w / 2,
     y: top + h / 2,
     w,
@@ -231,9 +259,10 @@ export function prop(
  * obj_game_controller Draw_0's decor: `sheet`'s one frame, its bottom-centre
  * origin (each sprite's `.yy`) at prototype (px, py), so the rect is the
  * frame at its logical size (sheetPxPerLogical) standing on that foot point.
- * Not solid: the prototype's decor was draw-only, with no collision, and a
- * solid shelf against the top wall would block the walk up from the left half
- * of the shed along y 66. A piece standing on the floor is `sorted` against
+ * Not solid: the rect is the whole drawn frame, top face and all, so a solid
+ * piece would wall off several times the floor it stands on (a solid shelf
+ * against the top wall would block the walk along y 66), and a piece in a
+ * corner or on a wall is where a saved tree or player could stand. A piece standing on the floor is `sorted` against
  * the player; the shelf stays in the bake. Each stands `height` logical px
  * tall (art/inked/shed.mjs's real heights at 21.33 px/m) on the rest of its
  * frame below that.
@@ -253,32 +282,81 @@ function decor(sheet: Sheet, px: number, py: number, sorted: boolean, height: nu
   };
 }
 
+const SHED_FURNITURE: readonly Furniture[] = [
+  // Each against a wall or in a corner, the middle of the floor left open: the 0.6 m shelf on
+  // the back wall under the window, the 1.5 m tool rack in its north-east corner, the hose reel
+  // beside them, the 0.3 m can and the bucket on the east wall, the storage unit on the west
+  // wall, and the lawnmower and the wheelbarrow along the south wall either side of the door.
+  decor(SHEETS.shelf, 560, 144, false, 12),
+  decor(SHEETS.tools, 732, 136, true, 32),
+  decor(SHEETS.hoseReel, 620, 152, true, 16),
+  decor(SHEETS.wateringCan, 752, 256, true, 6),
+  decor(SHEETS.bucket, 756, 304, true, 8),
+  // Pots and bags on open shelves, 0.375 m deep and 1.5 m long along the west wall. The only
+  // solid decor: its rect is its footprint, not a frame with a top face above it, so the body
+  // stops where the shelves are drawn. The lawnmower and the wheelbarrow are `decor` frames with
+  // their top faces, which a solid rect would wall off to three times their floor.
+  {
+    sheet: SHEETS.storage,
+    x: 96,
+    y: 144,
+    w: 12,
+    h: 48,
+    solid: true,
+    stands: { height: 30 },
+    sorted: true,
+  },
+  decor(SHEETS.lawnmower, 252, 416, true, 20),
+  decor(SHEETS.wheelbarrow, 712, 416, true, 12),
+];
+
+/**
+ * The room x of the shed's south window's centre in the back garden: plan x
+ * 2.5 m (32 px a metre), the window of the shed's south wall seen from the
+ * lawn. The garden's pane on the shed's south face and the window in this
+ * room both read it.
+ */
+export const SHED_WINDOW_CX = 2.5 * 32;
+
+/**
+ * The room y of the shed's east window's centre in the back garden: plan y
+ * 6.75 m, the middle of the shed's east wall (y 4.5..9 m), onto the notch. The
+ * garden's pane on the shed's east side and the window in this room both read it.
+ */
+export const SHED_EAST_WINDOW_CY = 6.75 * 32;
+
+/** Where the plan's x 0 is in this room's px: the inner edge of the ring's west wall. */
+const SHED_PLAN_X0 = 96;
+
+/** Where the plan's y 0 is in this room's px: the ring's north wall's inner edge is the shed's north wall, plan y 4.5 m. */
+const SHED_PLAN_Y0 = SHED_BOUNDS.y + WALL_BAND - 4.5 * 32;
+
 export const SHED_ROOM: Room = {
   key: 'shed',
   width: WIDTH,
   height: HEIGHT,
   bounds: SHED_BOUNDS,
   // Draw_73's spr_window, 56 px wide, centred at prototype x 560 in the top
-  // wall: 32 px centred on 280, drawn on the back wall's face (roomArt's windowRuns).
-  windows: [{ x: 264, w: 32 }],
+  // wall: 32 px centred on 280, on the back wall's face (roomArt's windowRuns).
+  windows: [
+    { x: 264, w: 32 },
+    // In the south wall, west of the door and the lawnmower: plan x 2.0..3.0, onto the lawn.
+    { wall: 'S', x: SHED_PLAN_X0 + SHED_WINDOW_CX - 16, w: 32 },
+    // In the east wall, over the can and the bucket, both lower than its sill: plan y 6.25..7.25, onto the notch.
+    { wall: 'E', x: SHED_PLAN_Y0 + SHED_EAST_WINDOW_CY - 16, w: 32 },
+  ],
   // Step_0: clamp(x, 8, room_width - 8), against the room's bounds.
   edgeMargin: fromPrototype(8),
   playerStart: { x: fromPrototype(480), y: fromPrototype(270) },
   // Other_4: solid all round; the door is drawn on the bottom wall, not cut into it.
-  walls: ringWalls(SHED_BOUNDS),
-  // The workshop's working furniture is its props; this is Draw_0's clutter.
-  furniture: [
-    // The 0.6 m shelf, the 1.5 m spade and rake, the 0.3 m can, the 0.6 m pots and sack.
-    decor(SHEETS.shelf, 440, 174, false, 12),
-    decor(SHEETS.tools, 212, 352, true, 28),
-    decor(SHEETS.wateringCan, 706, 256, true, 6),
-    decor(SHEETS.potStack, 706, 388, true, 12),
-    decor(SHEETS.sack, 300, 384, true, 12),
-  ],
+  walls: [...ringWalls(SHED_BOUNDS), ...furnitureWalls(SHED_FURNITURE)],
+  // The workshop's working furniture is its props; this is Draw_0's clutter and the storage and tools.
+  furniture: SHED_FURNITURE,
   props: [
-    prop('workbench', 'Workbench', 'Make Pot', 250, 180, 40, 20),
-    prop('planting_table', 'Planting', 'Plant Cutting', 330, 180, 32, 20),
-    prop('shop_kiosk', 'Shop', 'Shop', 250, 290, 28, 24),
+    // The two benches stand against the back wall from the north-west corner: 1.75 m and 1.5 m
+    // long, 0.625 m deep.
+    prop('workbench', 'Workbench', 'Make Pot', 248, 148, 56, 20),
+    prop('planting_table', 'Planting', 'Plant Cutting', 360, 148, 48, 20),
     // rm_shed's two pedestals (shed_main, shed_window) moved to the lounge;
     // saves before version 4 migrate their trees there (save.ts).
     // inst_52E224DC: a 32x32 door with its origin top-left at (464, 416), on the

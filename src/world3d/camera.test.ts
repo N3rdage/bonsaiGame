@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROOMS } from '../world/gardenRoom';
+import { HOUSE_FACE } from '../world/frontGardenRoom';
 import type { RoomKey } from '../world/shedRoom';
 import {
   BETA_MAX,
@@ -20,8 +21,9 @@ import {
   pressRoute,
   segmentCrossesBox,
 } from './camera';
-import { playerFeet } from './meshes';
-import { roomPlan3d } from './plan';
+import { AVATAR_SCALE } from './character';
+import { PLAYER_HEIGHT, playerFeet } from './meshes';
+import { ROOF_OVERHANG, roomPlan3d } from './plan';
 
 const DEG = Math.PI / 180;
 /** The heading of a camera standing on each side of the room: alpha puts it at (cos, -sin) in (east, south). */
@@ -109,39 +111,108 @@ describe('ease', () => {
 });
 
 describe('CameraGesture', () => {
-  it('turns by a one-pointer drag and takes no more than two pointers', () => {
+  const setup = (): { rig: CameraRig; gesture: CameraGesture } => {
     const rig = new CameraRig();
-    const gesture = new CameraGesture(rig);
+    return { rig, gesture: new CameraGesture(rig) };
+  };
+
+  it('turns by a one-finger drag', () => {
+    const { rig, gesture } = setup();
     const start = rig.alpha;
-    expect(gesture.down(1, 100, 100)).toBe(true);
+    expect(gesture.down(1, 100, 100, 'camera')).toBe('drag');
     gesture.move(1, 150, 100);
     expect(rig.alpha).toBeLessThan(start);
     const beta = rig.beta;
     gesture.move(1, 150, 140);
     expect(rig.beta).toBeLessThan(beta);
-    expect(gesture.down(2, 0, 0)).toBe(true);
-    expect(gesture.down(3, 0, 0)).toBe(false);
-    gesture.up(1);
-    gesture.up(2);
-    expect(gesture.has(1)).toBe(false);
+    expect(gesture.up(1)).toBe('drag');
+    expect(gesture.held).toBe(false);
   });
 
-  it('zooms by a pinch and does not turn', () => {
-    const rig = new CameraRig();
-    const gesture = new CameraGesture(rig);
-    gesture.down(1, 100, 100);
-    gesture.down(2, 200, 100);
-    const alpha = rig.alpha;
+  it('leaves the camera alone while a finger is the stick', () => {
+    const { rig, gesture } = setup();
+    expect(gesture.down(1, 100, 100, 'stick')).toBe('stick');
+    gesture.move(1, 150, 140);
+    expect(rig.alpha).toBe(new CameraRig().alpha);
+    expect(rig.beta).toBe(new CameraRig().beta);
+    expect(gesture.up(1)).toBe('stick');
+  });
+
+  it.each([
+    ['one finger on each half', 'stick', 'camera'],
+    ['both on the right', 'camera', 'camera'],
+    ['both on the left', 'stick', 'stick'],
+    ['a button first, ground second', 'button', 'camera'],
+    ['a button second', 'camera', 'button'],
+  ] as const)('zooms by a pinch and does not turn: %s', (_name, first, second) => {
+    const { rig, gesture } = setup();
+    gesture.down(1, 100, 100, first);
+    expect(gesture.down(2, 200, 100, second)).toBe('pinch');
+    const { alpha, beta } = rig;
     gesture.move(2, 300, 100);
     expect(rig.radius).toBeCloseTo(RADIUS_DEFAULT / 2);
-    expect(rig.alpha).toBe(alpha);
     gesture.move(2, 150, 100);
     expect(rig.radius).toBeGreaterThan(RADIUS_DEFAULT / 2);
+    gesture.move(1, 90, 300);
+    expect(rig.alpha).toBe(alpha);
+    expect(rig.beta).toBe(beta);
   });
 
-  it('ignores a pointer it does not hold', () => {
-    const rig = new CameraRig();
-    new CameraGesture(rig).move(7, 10, 10);
+  it('stays a pinch, with nothing turned or tapped, until every finger is up', () => {
+    const { rig, gesture } = setup();
+    gesture.down(1, 100, 100, 'camera');
+    gesture.down(2, 200, 100, 'camera');
+    expect(gesture.up(1)).toBe('pinch');
+    gesture.move(2, 260, 180);
+    expect(rig.alpha).toBe(new CameraRig().alpha);
+    expect(gesture.down(1, 100, 100, 'camera')).toBe('ignored');
+    expect(gesture.up(2)).toBe('pinch');
+    expect(gesture.up(1)).toBeUndefined();
+    expect(gesture.down(3, 10, 10, 'camera')).toBe('drag');
+  });
+
+  it('holds a press on a button without turning the camera or being the stick', () => {
+    const { rig, gesture } = setup();
+    expect(gesture.down(1, 100, 100, 'button')).toBe('button');
+    expect(gesture.held).toBe(true);
+    gesture.move(1, 200, 200);
+    expect(rig.alpha).toBe(new CameraRig().alpha);
+    expect(rig.beta).toBe(new CameraRig().beta);
+    expect(gesture.pinching).toBe(false);
+    expect(gesture.up(1)).toBe('button');
+  });
+
+  it('makes a button and a finger on bare ground a pinch until both are up', () => {
+    const { rig, gesture } = setup();
+    expect(gesture.down(1, 100, 100, 'button')).toBe('button');
+    expect(gesture.pinching).toBe(false);
+    expect(gesture.down(2, 200, 100, 'camera')).toBe('pinch');
+    expect(gesture.pinching).toBe(true);
+    gesture.move(2, 300, 100);
+    expect(rig.radius).toBeCloseTo(RADIUS_DEFAULT / 2);
+    expect(gesture.up(2)).toBe('pinch');
+    expect(gesture.pinching).toBe(true);
+    expect(gesture.up(1)).toBe('pinch');
+    expect(gesture.pinching).toBe(false);
+  });
+
+  it('is not pinching for a lone drag or stick', () => {
+    const { gesture } = setup();
+    gesture.down(1, 0, 0, 'camera');
+    gesture.move(1, 10, 10);
+    expect(gesture.pinching).toBe(false);
+    gesture.up(1);
+    gesture.down(2, 0, 0, 'stick');
+    expect(gesture.pinching).toBe(false);
+  });
+
+  it('ignores a third finger and a pointer it does not hold', () => {
+    const { rig, gesture } = setup();
+    gesture.down(1, 0, 0, 'camera');
+    gesture.down(2, 100, 0, 'camera');
+    expect(gesture.down(3, 0, 0, 'camera')).toBe('ignored');
+    expect(gesture.up(3)).toBeUndefined();
+    gesture.move(7, 10, 10);
     expect(rig.alpha).toBeCloseTo(-Math.PI / 2);
   });
 });
@@ -215,6 +286,7 @@ describe('cutNames', () => {
     const plan = {
       ...roomPlan3d(ROOMS.garden),
       walls: [],
+      roofs: [],
       furniture: [
         piece('between', 9, 11, 2.4),
         piece('beside', 20, 11, 2.4),
@@ -227,26 +299,139 @@ describe('cutNames', () => {
     expect(cutNames(plan, view(HEADING.N), player)).toEqual(['behind']);
     expect(cutNames(plan, view(HEADING.E), player)).toEqual([]);
   });
+
+  it('cuts by the player drawn at 70% of full size, not by the full-size figure', () => {
+    const piece = (name: string, x0: number, y0: number, z1: number) => ({
+      name,
+      wash: 'render' as const,
+      x0,
+      x1: x0 + 2,
+      y0,
+      y1: y0 + 0.5,
+      z0: 0,
+      z1,
+      solid: true,
+    });
+    const plan = {
+      ...roomPlan3d(ROOMS.garden),
+      walls: [],
+      roofs: [],
+      furniture: [piece('between', 9, 11, 2.4), piece('fence', 9, 11.6, 0.5)],
+    };
+    const player = { x: 10, y: 10, z: 0 };
+    expect(cutNames(plan, view(HEADING.S), player, PLAYER_HEIGHT * AVATAR_SCALE)).toEqual([
+      'between',
+    ]);
+  });
+
+  it('cuts a roof over the line from the camera to the player, whole from the floor up', () => {
+    const roof = (name: string, x0: number, y0: number) => ({
+      name,
+      wash: 'tile' as const,
+      x0,
+      x1: x0 + 2,
+      y0,
+      y1: y0 + 2,
+      low: 2.25,
+      high: 3,
+      form: { kind: 'gable', axis: 'x' } as const,
+    });
+    const plan = {
+      ...roomPlan3d(ROOMS.garden),
+      walls: [],
+      furniture: [],
+      roofs: [roof('between', 9, 10.5), roof('beside', 20, 11), roof('behind', 9, 7)],
+    };
+    const player = { x: 10, y: 10, z: 0 };
+    expect(cutNames(plan, view(HEADING.S), player)).toEqual(['between']);
+    expect(cutNames(plan, view(HEADING.N), player)).toEqual(['behind']);
+    expect(cutNames(plan, view(HEADING.E), player)).toEqual([]);
+  });
+
+  it('does not cut a roof the line clips only at its overhang, which would leave its building flat-topped', () => {
+    const roof = (name: string, x0: number) => ({
+      name,
+      wash: 'tile' as const,
+      x0,
+      x1: x0 + 2,
+      y0: 10.5,
+      y1: 12.5,
+      low: 2.25,
+      high: 3,
+      form: { kind: 'gable', axis: 'x' } as const,
+    });
+    const plan = {
+      ...roomPlan3d(ROOMS.garden),
+      walls: [],
+      furniture: [],
+      roofs: [roof('overhang', 10 - ROOF_OVERHANG / 2), roof('building', 10 - 1)],
+    };
+    expect(cutNames(plan, view(HEADING.S), { x: 10, y: 10, z: 0 })).toEqual(['building']);
+  });
 });
 
 describe('pressRoute', () => {
-  const press = { world3d: true, touch: true, left: true, stickHeld: false };
+  const press = { world3d: true, touch: true, left: true };
 
   it('is the stick in the 2D world, whatever the press', () => {
     expect(pressRoute({ ...press, world3d: false, touch: false, left: false })).toBe('stick');
-    expect(pressRoute({ ...press, world3d: false, stickHeld: true })).toBe('stick');
   });
 
-  it('makes the first touch on the left half the stick', () => {
+  it('makes a touch on the left half the stick', () => {
     expect(pressRoute(press)).toBe('stick');
-  });
-
-  it('gives a left-half touch to the camera while the stick is held', () => {
-    expect(pressRoute({ ...press, stickHeld: true })).toBe('camera');
   });
 
   it('gives a touch on the right half and the mouse to the camera', () => {
     expect(pressRoute({ ...press, left: false })).toBe('camera');
     expect(pressRoute({ ...press, touch: false })).toBe('camera');
+  });
+});
+
+describe('cutNames on the front garden', () => {
+  const plan = roomPlan3d(ROOMS.frontGarden);
+  const faces = plan.furniture.filter((piece) => piece.group !== undefined);
+  const view = (alpha: number) => ({ alpha, beta: 55 * DEG, radius: RADIUS_DEFAULT });
+  const nearFace = { x: 200, y: HOUSE_FACE.y - 12 };
+
+  it('stands the house face while the camera looks south at it from the lawn', () => {
+    expect(faces.length).toBeGreaterThan(0);
+    for (const alpha of [HEADING.N, HEADING.N + TURN_STEP, HEADING.N - TURN_STEP]) {
+      const cut = cutNames(plan, view(alpha), playerFeet(nearFace));
+      for (const piece of faces) expect(cut).not.toContain(piece.group);
+    }
+  });
+
+  it('cuts the house face by its one name when the camera is behind it', () => {
+    const cut = cutNames(plan, view(HEADING.S), playerFeet(nearFace));
+    for (const piece of faces) expect(cut).toContain(piece.group);
+    for (const piece of faces) expect(cut).not.toContain(piece.name);
+  });
+});
+
+describe('cutNames on the back garden', () => {
+  const plan = roomPlan3d(ROOMS.garden);
+  const view = (alpha: number, beta = 55 * DEG) => ({ alpha, beta, radius: RADIUS_DEFAULT });
+  const door = ROOMS.garden.props.find((p) => p.key === 'door_study');
+  const atDoor = { x: door?.x ?? 0, y: 160 };
+  const headings = Array.from({ length: 8 }, (_, n) => n * TURN_STEP);
+  const fence = (name: string) => name === 'wall.0' || name.startsWith('wall.0.');
+
+  it('never cuts the low north fence, cut through behind the study door, from any heading', () => {
+    // Beside the fence east of the house, a camera low over it looks across it at the body's middle.
+    for (const spot of [atDoor, { x: 424, y: 24 }, { x: 456, y: 32 }]) {
+      for (const alpha of headings) {
+        for (const beta of [55 * DEG, BETA_MAX]) {
+          const height = PLAYER_HEIGHT * AVATAR_SCALE;
+          const cut = cutNames(plan, view(alpha, beta), playerFeet(spot), height);
+          expect(cut.some(fence)).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('cuts the house wall behind the study door by its one name when the camera is behind the house', () => {
+    const cut = cutNames(plan, view(HEADING.N), playerFeet(atDoor));
+    expect(cut).toContain('wall.4');
+    expect(cut.some((name) => name.startsWith('wall.4.'))).toBe(false);
   });
 });

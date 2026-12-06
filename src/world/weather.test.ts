@@ -121,13 +121,13 @@ describe('weatherArea', () => {
     expect(weatherArea(SHED_ROOM)).toEqual({ x0: 80, y0: 48, x1: 384, y1: 208 });
     expect(weatherArea(SHED_ROOM)).toEqual(SHED_WEATHER_AREA);
     // B3's back garden's bounding box, buildings included.
-    expect(weatherArea(GARDEN_ROOM)).toEqual({ x0: 0, y0: 0, x1: 464, y1: 512 });
+    expect(weatherArea(GARDEN_ROOM)).toEqual({ x0: 0, y0: 0, x1: 528, y1: 544 });
     expect(WEATHER_MARGIN).toBe(12);
   });
 
   it("gives the front garden the season's weather over its whole canvas, the road and roofs too", () => {
     expect(isIndoor(FRONT_GARDEN_ROOM)).toBe(false);
-    expect(weatherArea(FRONT_GARDEN_ROOM)).toEqual({ x0: 0, y0: 0, x1: 576, y1: 272 });
+    expect(weatherArea(FRONT_GARDEN_ROOM)).toEqual({ x0: 0, y0: 0, x1: 640, y1: 272 });
     expect(weatherProfile('winter', isIndoor(FRONT_GARDEN_ROOM)).kind).toBe('snow');
   });
 
@@ -135,7 +135,7 @@ describe('weatherArea', () => {
     expect(isIndoor(SHED_ROOM)).toBe(true);
     expect(isIndoor(GARDEN_ROOM)).toBe(false);
     for (const [room, area] of [
-      [LOUNGE_ROOM, { x0: 144, y0: 48, x1: 432, y1: 208 }],
+      [LOUNGE_ROOM, { x0: 80, y0: 48, x1: 432, y1: 208 }],
       [HALLWAY_ROOM, { x0: 176, y0: 128, x1: 288, y1: 208 }],
       [STUDY_ROOM, { x0: 144, y0: 48, x1: 304, y1: 208 }],
       [GREENHOUSE_ROOM, { x0: 144, y0: 64, x1: 320, y1: 192 }],

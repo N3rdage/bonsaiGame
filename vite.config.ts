@@ -50,9 +50,20 @@ export default defineConfig({
       workbox: {
         // woff2: the self-hosted UI font (src/scenes/textStyle.ts), so text draws in it offline.
         // wav: the sound effects (public/assets/audio), so the game sounds the same offline.
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2,wav}'],
+        // glb: the player's 3D body and its clips (src/world3d/player, imported as hashed assets), so the 3D world has its player offline.
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2,wav,glb}'],
         // Phaser alone is over a megabyte; the default 2 MB cap would silently skip it.
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        // Babylon's glTF loader, texture loaders and material classes pull in lazy chunks the game
+        // never fetches: the GLBs load with skipMaterials, every texture is a PNG, and no PBR or
+        // OpenPBR material is made. Measured by recording the 3D world's script requests
+        // (shed plus the rooms built ahead). Precaching them only costs install bytes.
+        globIgnores: [
+          '**/assets/{pbr,openpbr}*.js',
+          '**/assets/{basis,dds,env,exr,hdr,ies,ktx,tga}TextureLoader-*.js',
+          '**/assets/{animationGroup,glTFLoaderAnimation}.pure-*.js',
+          '**/assets/{brdfTextureTools,cubemapToSphericalPolynomial,dumpTools.pure,textureProcessor}*.js',
+        ],
         // Only a file Vite named with a content hash may skip its revision. The plugin's default
         // skips everything under assets/, which is also where public/assets/ lands: the sprite
         // sheets and sounds keep their names when their content changes, and with no revision a
@@ -66,6 +77,9 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: true,
     chunkSizeWarningLimit: 2000,
+    // A model file is fetched (renderer.ts), and the page's connect-src does not allow data: URLs,
+    // so the small ones must not be inlined; everything else keeps Vite's 4 kB default.
+    assetsInlineLimit: (file, content) => (file.endsWith('.glb') ? false : content.length < 4096),
     rolldownOptions: {
       output: {
         // Phaser changes rarely; keeping it in its own chunk lets browsers cache it across app updates.

@@ -1,4 +1,6 @@
 import { test as base, type Page } from '@playwright/test';
+import { BODY_HALF } from '../src/world3d/move';
+import { pixels } from '../src/world3d/plan';
 
 export { expect } from '@playwright/test';
 
@@ -28,10 +30,57 @@ export function collectErrors(page: Page): string[] {
   return errors;
 }
 
+/** The half-extent of the box the player collides with, px: the drawn body's while the 3D world is on, 0 (a point) in 2D. A wall-limited wait adds it, since the body stops that far short of the wall. */
+export async function bodyHalf(page: Page): Promise<number> {
+  return (await hook(page)).world3d?.on === true ? BODY_HALF : 0;
+}
+
 export async function hook(page: Page): Promise<BonsaiTestHook> {
   const h = await page.evaluate(() => window.__bonsai);
   if (!h) throw new Error('hook missing');
   return h;
+}
+
+/** How long a wait for the game to show something may take. The config's hang guard for `expect`, and the run-through's `until`. */
+const WAIT_MS = 60_000;
+
+/**
+ * Waits in the page for `predicate` to hold, for at most WAIT_MS, so no wait
+ * runs on to the test's own limit. On timeout throws what it was waiting for
+ * and where the game is: the player's feet in room px, the room, what is in
+ * reach and the open panel.
+ */
+export async function waitFor<Arg = undefined>(
+  page: Page,
+  what: string,
+  predicate: (arg: Arg) => unknown,
+  arg?: Arg,
+): Promise<void> {
+  try {
+    await page.waitForFunction(predicate as (a: unknown) => unknown, arg, { timeout: WAIT_MS });
+  } catch (err) {
+    const where = await page
+      .evaluate((scale) => {
+        const h = window.__bonsai;
+        const feet = h?.world3d?.player;
+        const at = feet ? `(${String(feet.x * scale)}, ${String(feet.y * scale)})` : 'unplaced';
+        return `player at ${at}, room=${h?.room ?? '?'}, near='${h?.near ?? '?'}', panel='${h?.panel ?? '?'}'`;
+      }, pixels(1))
+      .catch(() => 'the page is gone');
+    throw new Error(`Timed out waiting for ${what}: ${where}.`, { cause: err });
+  }
+}
+
+/** The player's feet in room px, from the 3D world's plan metres (`world3d.player`), the unit the routes, doors and rects are written in. Waits for the 3D world to place the player, since it loads after the world scene is ready. */
+export async function playerPx(page: Page): Promise<{ x: number; y: number }> {
+  await waitFor(
+    page,
+    'the 3D world to place the player',
+    () => window.__bonsai?.world3d?.player != null,
+  );
+  const feet = (await hook(page)).world3d?.player;
+  if (!feet) throw new Error('the 3D world lost the player position');
+  return { x: pixels(feet.x), y: pixels(feet.y) };
 }
 
 /** A logical point on the 480x270 canvas in page px, through the canvas's bounding box. */
@@ -75,7 +124,7 @@ async function phaser(page: Page, key: string, id: string): Promise<void> {
 
 export async function toTitle(page: Page, url = '/'): Promise<void> {
   await page.goto(url);
-  await page.waitForFunction(() => window.__bonsai?.scene === 'title');
+  await waitFor(page, 'the title scene', () => window.__bonsai?.scene === 'title');
 }
 
 export const startNewGame = (page: Page): Promise<void> => phaser(page, 'Enter', 'new');
@@ -89,14 +138,16 @@ export const confirmOverwrite = (page: Page, yes: boolean): Promise<void> =>
 /** Opens the title's Settings panel: S, or its `Settings (S)` button on the tap route. */
 export async function openSettingsFromTitle(page: Page): Promise<void> {
   await phaser(page, 's', 'settings');
-  await page.waitForFunction(() => window.__bonsai?.panel === 'settings');
+  await waitFor(page, "the 'settings' panel", () => window.__bonsai?.panel === 'settings');
 }
 
 /** Title, New Game, world. Each test has a fresh browser context, so no saves: New Game starts slot 1. */
 export async function bootWorld(page: Page, url = '/'): Promise<void> {
   await toTitle(page, url);
   await startNewGame(page);
-  await page.waitForFunction(
+  await waitFor(
+    page,
+    'the world scene ready',
     () => window.__bonsai?.ready === true && window.__bonsai.scene === 'world',
   );
 }
@@ -108,7 +159,7 @@ export const openViewer = (page: Page): Promise<void> => phaser(page, 'v', 'view
 /** Opens the HUD menu panel by tap. */
 export async function openMenu(page: Page): Promise<void> {
   await tapControl(page, 'menu');
-  await page.waitForFunction(() => window.__bonsai?.panel === 'menu');
+  await waitFor(page, "the 'menu' panel", () => window.__bonsai?.panel === 'menu');
 }
 
 /** A HUD menu row by tap on the tap route, else its `key`. */
@@ -131,27 +182,32 @@ export const sleepOneNight = (page: Page): Promise<void> => menuRow(page, 'z', '
 /** Starts placement mode in the greenhouse: P, or the menu's Place item row on the tap route. */
 export async function startPlacing(page: Page): Promise<void> {
   await menuRow(page, 'p', 'menu-place');
-  await page.waitForFunction(() => window.__bonsai?.placing !== undefined);
+  await waitFor(page, 'placement mode', () => window.__bonsai?.placing !== undefined);
 }
 
 /** Switches placement mode to the next kind in stock: P, or the menu's Next row on the tap route. */
 export async function nextPlacingKind(page: Page): Promise<void> {
   const before = (await hook(page)).placing?.kind;
   await menuRow(page, 'p', 'menu-place-next');
-  await page.waitForFunction((k) => window.__bonsai?.placing?.kind !== k, before);
+  await waitFor(
+    page,
+    'the next placement kind',
+    (k) => window.__bonsai?.placing?.kind !== k,
+    before,
+  );
 }
 
 /** Leaves placement mode: Escape, or the menu's Stop placing row on the tap route. */
 export async function stopPlacing(page: Page): Promise<void> {
   await menuRow(page, 'Escape', 'menu-place');
-  await page.waitForFunction(() => window.__bonsai?.placing === undefined);
+  await waitFor(page, 'placement mode to end', () => window.__bonsai?.placing === undefined);
 }
 
 /** Opens the HUD menu and taps its Settings row (it has no key), on every project. */
 export async function openSettingsFromMenu(page: Page): Promise<void> {
   await openMenu(page);
   await tapControl(page, 'menu-settings');
-  await page.waitForFunction(() => window.__bonsai?.panel === 'settings');
+  await waitFor(page, "the 'settings' panel", () => window.__bonsai?.panel === 'settings');
 }
 
 /** Uses the prop in range: E, or the Interact button on the tap route. */
@@ -171,8 +227,15 @@ export const pickPanelSlot = (page: Page, n: number): Promise<void> =>
 // 20 px interact reach (INTERACT_RANGE), and once parked a garden walk on the
 // far fence until the test budget ran out (N3rdage/agentic-gaming#81).
 
-/** A leg that takes this long has failed; the test budget stays for the rest. */
-const LEG_BUDGET_MS = 20_000;
+/**
+ * A leg that takes this many world steps (20 s of game time at the world's
+ * 60 Hz) has failed; the test budget stays for the rest. It counts the
+ * world's own steps (`window.__bonsai.frames`), not wall time: a slow
+ * renderer runs few steps a second (the 3D world on a software-GL CI runner
+ * runs about 15, so a long garden walk takes 20 s of wall time), and a leg
+ * that is still walking has not failed.
+ */
+const LEG_BUDGET_STEPS = 1200;
 /** A held key that moves the player for neither this many frames nor this long is pinned against a wall. */
 const STALL = { frames: 30, ms: 500 };
 /** How long a leg waits after its keyup for the world step that shows where the player stopped. */
@@ -187,7 +250,7 @@ type Goal =
   | { until: 'row'; row: number; down: boolean }
   /** Until `x` reaches `column`. */
   | { until: 'column'; column: number; right: boolean }
-  /** Until `near` is `key`. */
+  /** Until `near` is `key`, or the room changes. */
   | { until: 'near'; key: string };
 
 interface Stop {
@@ -210,9 +273,11 @@ interface LegArgs {
   readonly arrow: keyof typeof ARROWS;
   readonly keyCode: number;
   readonly goal: Goal;
-  readonly legMs: number;
+  readonly legSteps: number;
   readonly stall: { readonly frames: number; readonly ms: number };
   readonly stopMs: number;
+  /** Room px to the metre, for the hook's plan metres. */
+  readonly pxPerMetre: number;
 }
 
 /**
@@ -228,9 +293,10 @@ async function leg(page: Page, arrow: keyof typeof ARROWS, goal: Goal): Promise<
     arrow,
     keyCode: ARROWS[arrow],
     goal,
-    legMs: LEG_BUDGET_MS,
+    legSteps: LEG_BUDGET_STEPS,
     stall: STALL,
     stopMs: STOP_MS,
+    pxPerMetre: pixels(1),
   };
   try {
     return await page.evaluate(
@@ -244,10 +310,19 @@ async function leg(page: Page, arrow: keyof typeof ARROWS, goal: Goal): Promise<
           };
           const at = (): Stop | undefined => {
             const h = window.__bonsai;
-            return h && { x: h.player.x, y: h.player.y, near: h.near, room: h.room };
+            const feet = h?.world3d?.player;
+            if (!h || !feet) return undefined;
+            return {
+              x: feet.x * a.pxPerMetre,
+              y: feet.y * a.pxPerMetre,
+              near: h.near,
+              room: h.room,
+            };
           };
           const start = performance.now();
+          const startSteps = window.__bonsai?.frames ?? 0;
           let before = at() ?? { x: NaN, y: NaN, near: '', room: '' };
+          const startRoom = before.room;
           let sameFrames = 0;
           let sameSince = start;
           send('keydown');
@@ -259,8 +334,11 @@ async function leg(page: Page, arrow: keyof typeof ARROWS, goal: Goal): Promise<
               requestAnimationFrame(tick);
               return;
             }
+            // A door walked through in the 3D world ends the leg too, before it walks on through the next.
+            const through = pos.room !== startRoom;
             const reached =
-              a.goal.until === 'row'
+              through ||
+              (a.goal.until === 'row'
                 ? a.goal.down
                   ? pos.y >= a.goal.row
                   : pos.y <= a.goal.row
@@ -268,7 +346,7 @@ async function leg(page: Page, arrow: keyof typeof ARROWS, goal: Goal): Promise<
                   ? a.goal.right
                     ? pos.x >= a.goal.column
                     : pos.x <= a.goal.column
-                  : pos.near === a.goal.key;
+                  : pos.near === a.goal.key);
             if (pos.x === before.x && pos.y === before.y) {
               sameFrames += 1;
             } else {
@@ -276,7 +354,7 @@ async function leg(page: Page, arrow: keyof typeof ARROWS, goal: Goal): Promise<
               sameSince = now;
             }
             const stalled = sameFrames >= a.stall.frames && now - sameSince >= a.stall.ms;
-            if (!reached && !stalled && now - start < a.legMs) {
+            if (!reached && !stalled && h.frames - startSteps < a.legSteps) {
               before = pos;
               requestAnimationFrame(tick);
               return;
@@ -317,7 +395,7 @@ async function leg(page: Page, arrow: keyof typeof ARROWS, goal: Goal): Promise<
  * frame's steps (6.25 px) past its goal (see `leg`), so the row leg lands
  * within 6.25 px of the row and the along leg inside the 20 px reach; nothing
  * is nudged afterwards. A walk that cannot arrive (pinned on a wall for 30
- * frames and 500 ms, or 20 s on one leg) throws with where the player
+ * frames and 500 ms, or 1200 world steps on one leg) throws with where the player
  * stopped instead of running out the test's budget.
  *
  * Every walk is recorded as a `walk` annotation on its test, and on CI as a
@@ -345,7 +423,8 @@ export async function walkTo(
   };
 
   const h = await hook(page);
-  let at: Stop = { x: h.player.x, y: h.player.y, near: h.near, room: h.room };
+  const feet = await playerPx(page);
+  let at: Stop = { x: feet.x, y: feet.y, near: h.near, room: h.room };
   let rowOvershoot: number | undefined;
   if (at.y !== y) {
     const down = at.y < y;
@@ -355,6 +434,10 @@ export async function walkTo(
       down,
     });
     at = vertical.stop;
+    if (at.room !== h.room) {
+      record(rowOvershoot);
+      return;
+    }
     if (!vertical.reached) throw fail(`never reached row ${String(y)}`, at);
     rowOvershoot = down ? at.y - y : y - at.y;
   }
@@ -365,6 +448,10 @@ export async function walkTo(
 
   const along = await leg(page, dx === 'left' ? 'ArrowLeft' : 'ArrowRight', { until: 'near', key });
   at = along.stop;
+  if (at.room !== h.room) {
+    record(rowOvershoot);
+    return;
+  }
   if (!along.reached) throw fail(`never came in reach walking ${dx}`, at);
   if (at.near !== key) throw fail(`carried out of reach walking ${dx}`, at);
   record(rowOvershoot, Math.abs(at.x - along.before.x));
@@ -372,7 +459,7 @@ export async function walkTo(
 
 /** Walks straight up or down to row `y`, stopping at most 6.25 px past it (see `leg`), facing the way it walked. */
 export async function walkToRow(page: Page, y: number): Promise<void> {
-  const down = (await hook(page)).player.y < y;
+  const down = (await playerPx(page)).y < y;
   const { reached, stop } = await leg(page, down ? 'ArrowDown' : 'ArrowUp', {
     until: 'row',
     row: y,
@@ -385,7 +472,7 @@ export async function walkToRow(page: Page, y: number): Promise<void> {
 
 /** Walks straight left or right to column `x`, stopping at most 6.25 px past it (see `leg`), facing the way it walked. */
 export async function walkToColumn(page: Page, x: number): Promise<void> {
-  const right = (await hook(page)).player.x < x;
+  const right = (await playerPx(page)).x < x;
   const { reached, stop } = await leg(page, right ? 'ArrowRight' : 'ArrowLeft', {
     until: 'column',
     column: x,
@@ -409,10 +496,19 @@ export type Arrow = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
  * past its target; these walks were written to avoid that.)
  */
 export async function holdUntilNear(page: Page, arrow: Arrow, key: string): Promise<void> {
-  if ((await hook(page)).near === key) return;
+  const { near, room } = await hook(page);
+  if (near === key) return;
   await page.keyboard.down(arrow);
-  await page.waitForFunction((k) => window.__bonsai?.near === k, key);
-  await page.keyboard.up(arrow);
+  try {
+    await waitFor(
+      page,
+      `${key} in reach holding ${arrow}`,
+      ([k, r]) => window.__bonsai?.near === k || window.__bonsai?.room !== r,
+      [key, room] as const,
+    );
+  } finally {
+    await page.keyboard.up(arrow);
+  }
 }
 
 /** Holds `arrow` (up or left) until the player's coordinate on `axis` is at most `max`; a late release ends at the wall. */
@@ -422,12 +518,20 @@ export async function holdUntilAtMost(
   axis: 'x' | 'y',
   max: number,
 ): Promise<void> {
+  const { room } = await hook(page);
   await page.keyboard.down(arrow);
-  await page.waitForFunction(([a, limit]) => (window.__bonsai?.player[a] ?? NaN) <= limit, [
-    axis,
-    max,
-  ] as const);
-  await page.keyboard.up(arrow);
+  try {
+    await waitFor(
+      page,
+      `${axis} at most ${String(max)} holding ${arrow}`,
+      ([a, limit, r, scale]) =>
+        (window.__bonsai?.world3d?.player?.[a] ?? NaN) * scale <= limit ||
+        window.__bonsai?.room !== r,
+      [axis, max, room, pixels(1)] as const,
+    );
+  } finally {
+    await page.keyboard.up(arrow);
+  }
 }
 
 /** Holds `arrow` (down or right) until the player's coordinate on `axis` is at least `min`; a late release ends at the wall. */
@@ -437,18 +541,30 @@ export async function holdUntilAtLeast(
   axis: 'x' | 'y',
   min: number,
 ): Promise<void> {
+  const { room } = await hook(page);
   await page.keyboard.down(arrow);
-  await page.waitForFunction(([a, limit]) => (window.__bonsai?.player[a] ?? -Infinity) >= limit, [
-    axis,
-    min,
-  ] as const);
-  await page.keyboard.up(arrow);
+  try {
+    await waitFor(
+      page,
+      `${axis} at least ${String(min)} holding ${arrow}`,
+      ([a, limit, r, scale]) =>
+        (window.__bonsai?.world3d?.player?.[a] ?? -Infinity) * scale >= limit ||
+        window.__bonsai?.room !== r,
+      [axis, min, room, pixels(1)] as const,
+    );
+  } finally {
+    await page.keyboard.up(arrow);
+  }
 }
 
 /** Interacts with the tree in range (on the floor or a pedestal) and waits for its inspector. */
 export async function openInspector(page: Page): Promise<void> {
   await interact(page);
-  await page.waitForFunction(() => window.__bonsai?.panel.startsWith('tree:') === true);
+  await waitFor(
+    page,
+    "a tree's inspector",
+    () => window.__bonsai?.panel.startsWith('tree:') === true,
+  );
 }
 
 /**
@@ -459,39 +575,41 @@ export async function openInspector(page: Page): Promise<void> {
 export const inspectorAction = (page: Page, id: string): Promise<void> =>
   tapControl(page, `panel-${id}`);
 
-/** Walks from the shed's start down to the kiosk's row and left to it, then opens the shop. */
-export async function openShop(page: Page): Promise<void> {
-  await walkTo(page, 145, 'left', 'shop_kiosk');
-  await interact(page);
-  await page.waitForFunction(() => window.__bonsai?.panel === 'shop');
-}
-
 /** Walks up to the planting table's row and left to it (from right of it), then opens the Plant panel. */
 export async function openPlanting(page: Page): Promise<void> {
   await walkTo(page, 90, 'left', 'planting_table');
   await interact(page);
-  await page.waitForFunction(() => window.__bonsai?.panel === 'plant');
+  await waitFor(page, "the 'plant' panel", () => window.__bonsai?.panel === 'plant');
 }
 
 /** Opens Granny's notebook: J, or its `Notebook (J)` HUD button on the tap route. */
 export async function openNotebook(page: Page): Promise<void> {
   await phaser(page, 'j', 'notebook');
-  await page.waitForFunction(() => window.__bonsai?.panel === 'notebook');
+  await waitFor(page, "the 'notebook' panel", () => window.__bonsai?.panel === 'notebook');
 }
 
 /** Taps the notebook's `< Prev` or `Next >` (no keys, as in the prototype) and waits for the page to change. */
 export async function turnNotebookPage(page: Page, id: 'panel-prev' | 'panel-next'): Promise<void> {
   const before = (await hook(page)).notebook?.indicator;
   await tapControl(page, id);
-  await page.waitForFunction((b) => window.__bonsai?.notebook?.indicator !== b, before);
+  await waitFor(
+    page,
+    'the notebook page to change',
+    (b) => window.__bonsai?.notebook?.indicator !== b,
+    before,
+  );
 }
 
 /** Taps the tutorial corner panel's Skip, then the confirmation's Skip (`confirm`) or Cancel. */
 export async function skipTutorial(page: Page, confirm: boolean): Promise<void> {
   await tapControl(page, 'tutorial-skip');
-  await page.waitForFunction(() => window.__bonsai?.panel === 'tutorial-skip');
+  await waitFor(
+    page,
+    "the 'tutorial-skip' panel",
+    () => window.__bonsai?.panel === 'tutorial-skip',
+  );
   await tapControl(page, confirm ? 'panel-skip' : 'panel-cancel');
-  await page.waitForFunction(() => window.__bonsai?.panel === '');
+  await waitFor(page, 'the panel to close', () => window.__bonsai?.panel === '');
 }
 
 /** Types `name` into the Rename panel's DOM input and taps its Save row. */
@@ -504,22 +622,26 @@ export async function fillRename(page: Page, name: string): Promise<void> {
 export async function pickUpTree(page: Page): Promise<void> {
   await openInspector(page);
   await inspectorAction(page, 'pickup');
-  await page.waitForFunction(() => window.__bonsai?.panel === '');
+  await waitFor(page, 'the panel to close', () => window.__bonsai?.panel === '');
 }
 
 /** Interacts with the empty pedestal in range and taps its panel's Place row. */
 export async function placeTree(page: Page): Promise<void> {
   await interact(page);
-  await page.waitForFunction(() => window.__bonsai?.panel.startsWith('pedestal:') === true);
+  await waitFor(
+    page,
+    "a pedestal's panel",
+    () => window.__bonsai?.panel.startsWith('pedestal:') === true,
+  );
   await tapControl(page, 'panel-place');
-  await page.waitForFunction(() => window.__bonsai?.panel === '');
+  await waitFor(page, 'the panel to close', () => window.__bonsai?.panel === '');
 }
 
 /** Opens the HUD menu and taps Put down. */
 export async function putDownTree(page: Page): Promise<void> {
   await openMenu(page);
   await tapControl(page, 'menu-putdown');
-  await page.waitForFunction(() => window.__bonsai?.panel === '');
+  await waitFor(page, 'the panel to close', () => window.__bonsai?.panel === '');
 }
 
 // Viewer: DOM controls.

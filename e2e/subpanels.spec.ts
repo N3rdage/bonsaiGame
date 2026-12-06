@@ -105,7 +105,8 @@ test.describe('tree inspector sub-panels', () => {
     await inspectStarter(page);
     let h = await hook(page);
     expect(h.inspected?.name).toBe("Granny's");
-    const player = h.player;
+    const player = h.world3d?.player;
+    expect(player).toBeTruthy();
 
     await inspectorAction(page, 'rename');
     await page.waitForFunction(() => window.__bonsai?.panel === 'rename:0');
@@ -114,7 +115,7 @@ test.describe('tree inspector sub-panels', () => {
     await page.locator('#rename-input').pressSequentially('ewasdv123');
     h = await hook(page);
     expect([h.panel, h.viewer?.open, h.activeSlot]).toEqual(['rename:0', false, 1]);
-    expect(h.player).toEqual(player);
+    expect(h.world3d?.player).toEqual(player);
 
     await fillRename(page, 'Kaede');
     await page.waitForFunction(() => window.__bonsai?.panel === '');

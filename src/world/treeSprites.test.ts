@@ -1,31 +1,23 @@
 import { describe, expect, it } from 'vitest';
+import { deserializeSave, serializeState } from '../sim/save';
 import { createNewGameState } from '../sim/state';
 import { createTree } from '../sim/tree';
-import type { BonsaiTree, GameState, PlacedItem } from '../sim/types';
-import { PLAYER_FEET, sheetPxPerLogical } from './assets';
-import { ROOMS } from './gardenRoom';
-import { GREENHOUSE_ROOM } from './greenhouseRoom';
+import type { BonsaiTree, GameState } from '../sim/types';
+import { sheetPxPerLogical } from './assets';
 import { nearestInteractable } from './interactables';
 import { HALLWAY_ROOM } from './hallwayRoom';
 import { FIREPLACE, LOUNGE_ROOM, SIDE_TABLE } from './loungeRoom';
-import { placedProps } from './placement';
-import { PEDESTAL_EMPTY_LABEL, PEDESTAL_LABEL_DY } from './roomArt';
-import { SHED_ROOM, hitsWall, insideWalls, type Room } from './shedRoom';
+import { landing, type WallDoor } from './doors';
+import { GARDEN_ROOM } from './gardenRoom';
+import { SHED_ROOM, WALL_BAND, hitsWall, insideWalls, type Room } from './shedRoom';
 import { BOOKSHELF, DESK, STUDY_ROOM } from './studyRoom';
 import {
-  DISPLAY_LABEL_DEPTH,
-  DISPLAY_LABEL_JOIN,
-  displayLabels,
-  type DisplayLabel,
   FLOOR_GRID,
   FLOOR_LAP_DEPTH,
   floorColumns,
   floorRows,
   floorSpot,
-  SPRITE_MAX_PX,
-  SPRITE_MIN_PX,
   TREE_PROMPT,
-  spriteSize,
   treeLabel,
   treeSprites,
   treeTargets,
@@ -100,7 +92,7 @@ describe('tree sprites', () => {
     // top; each piece's front edge plus 0.5 for the depth, so in front of the piece's sprite.
     expect(at(LOUNGE_ROOM)).toEqual([
       [1, 'lounge_mantel', 240, 66, 88.5],
-      [0, 'lounge_side_table', 168, 68, 80.5],
+      [0, 'lounge_side_table', 104, 68, 80.5],
     ]);
     expect(at(STUDY_ROOM)).toEqual([
       [2, 'study_desk', 176, 60, 80.5],
@@ -159,6 +151,25 @@ describe('tree sprites', () => {
     }
   });
 
+  it('puts the back garden floor trees on open lawn: out of every building, the fence band, the doors and their landings', () => {
+    const floor = insideWalls(GARDEN_ROOM);
+    const doors = GARDEN_ROOM.props.filter((p): p is WallDoor => p.wall !== undefined);
+    const landings = doors.map((d) => landing(GARDEN_ROOM, d));
+    const spots = floorRows(GARDEN_ROOM).length * floorColumns(GARDEN_ROOM).length;
+    expect(spots).toBeGreaterThan(0);
+    for (let i = 0; i < spots; i += 1) {
+      const { x, y } = floorSpot(i, GARDEN_ROOM);
+      const where = `spot ${String(i)} (${String(x)}, ${String(y)})`;
+      const onFloor = x > floor.x && x < floor.x + floor.w && y > floor.y && y <= floor.y + floor.h;
+      expect(onFloor, where).toBe(true);
+      expect(hitsWall(GARDEN_ROOM, x, y - 1), where).toBe(false);
+      expect(nearestInteractable({ x, y }, GARDEN_ROOM.props), where).toBeUndefined();
+      for (const near of [...doors, ...landings]) {
+        expect(Math.hypot(near.x - x, near.y - y), where).toBeGreaterThan(WALL_BAND);
+      }
+    }
+  });
+
   it('draws no displayed tree in the shed, which has no display spots', () => {
     expect(treeSprites(stateWith('displayed:lounge_mantel'), SHED_ROOM)).toEqual([]);
   });
@@ -172,15 +183,6 @@ describe('tree sprites', () => {
     const [starter] = treeSprites(createNewGameState(), SHED_ROOM);
     expect(starter?.label).toBe("Granny's");
     expect(starter && at(starter)).toEqual([170, 160]);
-  });
-
-  it('scales the sprite from trunk height: 25 cm is 24 px, clamped', () => {
-    expect(spriteSize(25)).toBe(24);
-    expect(spriteSize(12.5)).toBe(12);
-    expect(spriteSize(8)).toBe(SPRITE_MIN_PX);
-    expect(spriteSize(2)).toBe(12);
-    expect(spriteSize(50)).toBe(48);
-    expect(spriteSize(200)).toBe(SPRITE_MAX_PX);
   });
 
   it('labels an unnamed tree with its species display name', () => {
@@ -199,81 +201,37 @@ describe('tree sprites', () => {
     const near = nearestInteractable({ x: 170, y: 140 }, [...LOUNGE_ROOM.props, ...targets]);
     expect(near?.key).toBe('tree:0');
   });
-});
 
-describe('display labels', () => {
-  /** The greenhouse with `placed` down, as the scene's live room has it. */
-  function greenhouse(state: GameState, ...placed: PlacedItem[]): Room {
-    state.placed = placed;
-    return {
-      ...GREENHOUSE_ROOM,
-      props: [...GREENHOUSE_ROOM.props, ...placedProps(state, GREENHOUSE_ROOM, false)],
-    };
-  }
-  const pedestal: PlacedItem = { id: 0, kind: 'pedestal', room: 'greenhouse', x: 240, y: 128 };
-  const shelf: PlacedItem = { id: 1, kind: 'floor_shelf', room: 'greenhouse', x: 288, y: 128 };
-  const show = (labels: DisplayLabel[]) => labels.map((l) => [l.x, l.y, l.text, l.empty]);
-
-  it('gives an empty floor shelf one `(empty)`, centred under both its spots', () => {
-    const state = stateWith();
-    const labels = displayLabels(state, greenhouse(state, shelf));
-    // The spots' centres are 296 and 312, 16 px apart; their centre y is 136.
-    expect(show(labels)).toEqual([[304, 136 + PEDESTAL_LABEL_DY, PEDESTAL_EMPTY_LABEL, true]]);
-  });
-
-  it("gives a shelf with one tree that tree's name alone, on either spot", () => {
-    for (const key of ['placed_1', 'placed_1_2']) {
-      const state = stateWith(`displayed:${key}`);
-      expect(show(displayLabels(state, greenhouse(state, shelf)))).toEqual([
-        [304, 151, 'T0', false],
-      ]);
-    }
-  });
-
-  it("joins a shelf's two trees' names, left spot first", () => {
-    const state = stateWith('displayed:placed_1_2', 'displayed:placed_1');
-    expect(show(displayLabels(state, greenhouse(state, shelf)))).toEqual([
-      [304, 151, `T1${DISPLAY_LABEL_JOIN}T0`, false],
-    ]);
-  });
-
-  it('gives a placed pedestal and a built-in pedestal one label each', () => {
-    const state = stateWith('displayed:placed_0');
-    expect(show(displayLabels(state, greenhouse(state, pedestal)))).toEqual([
-      [248, 151, 'T0', false],
-    ]);
-    const spots = LOUNGE_ROOM.props.filter((p) => p.pedestalKey !== undefined);
-    expect(spots).toHaveLength(2);
-    expect(show(displayLabels(stateWith('displayed:lounge_mantel'), LOUNGE_ROOM))).toEqual(
-      spots.map((p) => [
-        p.x,
-        p.y + PEDESTAL_LABEL_DY,
-        p.pedestalKey === 'lounge_mantel' ? 'T0' : PEDESTAL_EMPTY_LABEL,
-        p.pedestalKey !== 'lounge_mantel',
-      ]),
+  it('puts the trees of a save made before the lounge grew on the lounge spots, each on its own furniture', () => {
+    const text = serializeState(
+      stateWith('displayed:lounge_mantel', 'displayed:lounge_side_table'),
+      new Date(0),
     );
-  });
-
-  it("keeps a room's labels apart when a shelf's spots are 16 px apart", () => {
-    // Caveat at the world label size: under 4 px a character, plus the plate's padding.
-    const width = (l: DisplayLabel) => l.text.length * 4 + 4;
-    const layouts = [[], ['displayed:placed_0'], ['displayed:placed_0', 'displayed:placed_1']];
-    for (const trees of layouts) {
-      const state = stateWith(...trees);
-      const labels = displayLabels(state, greenhouse(state, pedestal, shelf));
-      expect(labels).toHaveLength(2);
-      const [a, b] = labels;
-      if (!a || !b) throw new Error('two labels');
-      expect(Math.abs(a.x - b.x)).toBeGreaterThan((width(a) + width(b)) / 2);
+    const saved = (JSON.parse(text) as { trees: { location: string }[] }).trees.map(
+      (t) => t.location,
+    );
+    expect(saved).toEqual(['displayed:lounge_mantel', 'displayed:lounge_side_table']);
+    const sprites = treeSprites(deserializeSave(text), LOUNGE_ROOM);
+    expect(sprites.map((s) => [s.tree.id, s.pedestalKey])).toHaveLength(2);
+    for (const [id, key, piece] of [
+      [0, 'lounge_mantel', FIREPLACE],
+      [1, 'lounge_side_table', SIDE_TABLE],
+    ] as const) {
+      const spot = LOUNGE_ROOM.props.find((p) => p.pedestalKey === key);
+      const sprite = sprites.find((s) => s.pedestalKey === key);
+      expect(sprite?.tree.id, key).toBe(id);
+      // The spot and the tree drawn on it are over the piece the spot belongs to.
+      for (const x of [spot?.x, sprite?.x]) {
+        expect(x).toBeGreaterThanOrEqual(piece.x);
+        expect(x).toBeLessThanOrEqual(piece.x + piece.w);
+      }
+      expect(spot?.y).toBeGreaterThanOrEqual(piece.y);
+      expect(spot?.y).toBeLessThanOrEqual(piece.y + piece.h);
     }
-  });
-
-  it('draws the labels over the player and every sorted piece in any room', () => {
-    const state = stateWith('displayed:placed_0');
-    const labels = displayLabels(state, greenhouse(state, pedestal, shelf));
-    expect(labels.every((l) => l.depth === DISPLAY_LABEL_DEPTH)).toBe(true);
-    for (const room of Object.values(ROOMS)) {
-      expect(DISPLAY_LABEL_DEPTH).toBeGreaterThan(room.bounds.y + room.bounds.h + PLAYER_FEET);
-    }
+    // Both spots keep their prop keys.
+    expect(LOUNGE_ROOM.props.filter((p) => p.pedestalKey).map((p) => p.key)).toEqual([
+      'pedestal_1',
+      'pedestal_2',
+    ]);
   });
 });

@@ -446,11 +446,64 @@ export function addWireCoil(list: TriangleList, tree: BonsaiTree, branch: Branch
   addWireAnchor(list, tree, branch, wireR, WIRE_RGB);
 }
 
+/** Options of `buildTreeMesh`. */
+export interface TreeMeshOptions {
+  /**
+   * Draw a coil up the trunk from its base to the highest bend in
+   * `trunk.movement`. The sim keeps no trunk wire, so this is for a picture
+   * of wiring (the notebook's preview) and is off for the world and the
+   * inspector.
+   */
+  readonly trunkWire?: boolean;
+}
+
+/** Radius of a trunk coil's wire, as a fraction of the trunk's base radius. */
+export const TRUNK_WIRE_FRACTION = 0.1;
+/** Turns the trunk coil makes per cm of the trunk it covers. */
+const TRUNK_WIRE_TURNS_PER_CM = 0.4;
+
+/**
+ * Wire helix up the trunk from its base to the highest `movement` y, riding on
+ * the bark through `trunkFrameAt` and built as `addWireCoil` builds a
+ * branch's. Nothing is added while the trunk has no movement.
+ */
+export function addTrunkWireCoil(list: TriangleList, tree: BonsaiTree): void {
+  const { trunk } = tree;
+  const top = Math.max(0, ...trunk.movement.map((m) => m.y));
+  if (top <= 0 || trunk.heightCm <= 0) return;
+  const reach = clamp(top / trunk.heightCm, 0, 1);
+  const wireR = Math.max(
+    WIRE_MIN_RADIUS,
+    (trunk.girthMm / 1000 / 2) * DISPLAY_SCALE * TRUNK_WIRE_FRACTION,
+  );
+  const turns = Math.max(1, top * TRUNK_WIRE_TURNS_PER_CM);
+  const segs = Math.max(WIRE_MIN_SEGS, Math.ceil(turns * WIRE_SEGS_PER_TURN));
+  const lengthWorld = ((reach * trunk.heightCm) / 100) * DISPLAY_SCALE;
+  const radialSpeed = turns * 2 * Math.PI;
+  const tube = new Tube(list, WIRE_RGB);
+  let basis: RingBasis | undefined;
+  for (let i = 0; i <= segs; i++) {
+    const s = i / segs;
+    const t = s * reach;
+    const { centre, tangent } = helixSample(
+      trunkFrameAt(tree, t),
+      s * turns * 360,
+      trunkRadiusAt(trunk, t) + wireR,
+      0,
+      lengthWorld,
+      radialSpeed,
+    );
+    basis = basis ? transportBasis(basis.u, tangent) : referenceBasis(tangent);
+    tube.ring(centre, buildRingWithBasis(centre, wireR, WIRE_RING_SEGMENTS, basis.u, basis.v));
+  }
+}
+
 /**
  * The trunk, then each branch in order (bark, then its wire if wired), as one
- * triangle list, in the species' bark colours.
+ * triangle list, in the species' bark colours; with `trunkWire`, the trunk's
+ * coil last.
  */
-export function buildTreeMesh(tree: BonsaiTree): MeshArrays {
+export function buildTreeMesh(tree: BonsaiTree, options: TreeMeshOptions = {}): MeshArrays {
   const list = new TriangleList();
   const bark = speciesBark(tree.speciesKey);
   buildTrunk(list, tree, bark.trunk);
@@ -458,5 +511,6 @@ export function buildTreeMesh(tree: BonsaiTree): MeshArrays {
     buildBranchBark(list, tree, branch, bark.branch);
     if (branch.wired) addWireCoil(list, tree, branch);
   }
+  if (options.trunkWire === true) addTrunkWireCoil(list, tree);
   return list.build();
 }

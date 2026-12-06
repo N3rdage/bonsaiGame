@@ -15,6 +15,8 @@
 import { PANEL_STYLE } from '../scenes/textStyle';
 import {
   REPOT_COOLDOWN_DAYS,
+  WATER_DRY_BELOW,
+  WATER_WET_ABOVE,
   fertilizeTree,
   repotCheck,
   skipTimeCost,
@@ -30,7 +32,7 @@ import { TUTORIAL_SKIP_WEEK, TUTORIAL_WATER, tutorialAdvanceIf } from '../sim/tu
 import type { BonsaiTree, GameState, Rng } from '../sim/types';
 import type { CloseKey } from './closeKey';
 import { treeLabel } from './treeSprites';
-import type { UiMetrics } from './uiScale';
+import { controlPitch, type UiMetrics } from './uiScale';
 
 /** Days the Skip button fast-forwards. */
 export const SKIP_DAYS = 7;
@@ -95,11 +97,11 @@ const hitHalf = (ui: UiMetrics): number => Math.max(ui.hit, ui.body) / 2;
 /**
  * Centres of the two button rows (care and carrying, then the sub-panels):
  * the second as close over the footer as its tap targets allow, at least
- * 18 px; the first `max(14, hit)` above it, so the rows' targets never overlap.
+ * 18 px; the first `max(14, hit + gap)` above it, so the rows' targets are a gap apart.
  */
 export function inspectorButtonRows(ui: UiMetrics): readonly [number, number] {
   const second = INSPECTOR_FOOTER_Y - Math.max(18, Math.ceil(ui.label / 2 + hitHalf(ui)));
-  return [second - Math.max(14, ui.hit), second];
+  return [second - Math.max(14, controlPitch(ui)), second];
 }
 
 /**
@@ -132,6 +134,8 @@ export interface InspectorBar {
   readonly max: 100;
   readonly text: string;
   readonly color: number;
+  /** Ticks drawn across the track, in bar units (Water marks its dry and soaking lines). */
+  readonly marks: readonly number[];
   readonly x: number;
   readonly y: number;
   readonly trackX: number;
@@ -206,16 +210,17 @@ export function inspectorPanel(tree: BonsaiTree, state: GameState, ui: UiMetrics
   const score = scoreTree(tree);
   const bars = (
     [
-      ['Vitality', tree.vitality, 0x78c864],
-      ['Water', tree.waterLevel, 0x64a0dc],
-      ['Vigor', tree.vigor, 0xdcb450],
-    ] as const
-  ).map(([label, value, color], i) => ({
+      ['Vitality', tree.vitality, 0x78c864, []],
+      ['Water', tree.waterLevel, 0x64a0dc, [WATER_DRY_BELOW, WATER_WET_ABOVE]],
+      ['Vigor', tree.vigor, 0xdcb450, []],
+    ] as readonly (readonly [string, number, number, readonly number[]])[]
+  ).map(([label, value, color, marks], i) => ({
     label,
     value,
     max: 100 as const,
     text: `${String(Math.floor(value))}/100`,
     color,
+    marks,
     x: LEFT,
     y: barsTop + i * line,
     trackX: BAR_TRACK_X,

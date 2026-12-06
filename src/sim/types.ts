@@ -236,6 +236,12 @@ export interface GameState {
    * 0 is morning, where a new game starts and every sleep ends. Saved from version 7.
    */
   timeOfDayS: number;
+  /**
+   * The key of the room the player is in (the world's `RoomKey`, kept a plain
+   * string so the sim needs nothing from the world). A new game starts in
+   * START_ROOM (state.ts). Saved from version 8.
+   */
+  room: string;
   money: number;
   inventory: Inventory;
   trees: BonsaiTree[];

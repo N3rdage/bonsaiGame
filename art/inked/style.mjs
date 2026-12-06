@@ -51,15 +51,12 @@ export const WASHES = {
   runner: [76, 128, 92],
   studyPaper: [184, 196, 208],
   parquet: [178, 116, 86],
+  // The lounge's seating: the sofa's upholstery and the armchair's.
+  sofa: [184, 90, 72],
+  armchair: [90, 138, 106],
   // The 3D viewer's textures are tinted by each species' colours: these are chosen to land near neutral.
   bark: [185, 175, 163],
   leaf: [199, 199, 186],
-  // The gardens' season washes, laid over the whole baked garden at runtime
-  // (src/world/palette.ts mirrors these): spring's fresh green, autumn's
-  // browning, winter's frost. Summer has none.
-  lawnSpring: [200, 226, 150],
-  lawnAutumn: [200, 140, 80],
-  frost: [236, 240, 244],
   // The weather's particles, drawn live (src/world/weather.ts by way of
   // palette.ts), the prototype's colours: spring petals, summer fireflies,
   // autumn leaves, winter snow, and the indoor rooms' dust motes.
@@ -115,6 +112,8 @@ export const WEAR_BY_WASH = {
   top: 'wood',
   terracotta: 'pot',
   rug: 'cloth',
+  sofa: 'cloth',
+  armchair: 'cloth',
   runner: 'cloth',
   cream: 'cloth',
 };

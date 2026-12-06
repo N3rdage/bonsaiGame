@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { textWidthEm } from '../scenes/caveatMetrics';
 import { inkPadding } from '../scenes/textStyle';
 import { describe, expect, it } from 'vitest';
+import { WATER_DRY_BELOW, WATER_POUR, WATER_WET_ABOVE } from '../sim/growth';
 import { deserializeSave } from '../sim/save';
 import { createNewGameState } from '../sim/state';
 import { TUTORIAL_DONE, TUTORIAL_SKIP_WEEK, TUTORIAL_TRAIN, TUTORIAL_WATER } from '../sim/tutorial';
@@ -35,6 +36,7 @@ import {
   textHeight,
   estimatedBox,
   hitRect,
+  rectsGap,
   rectsOverlap,
   type UiMetrics,
   type UiRect,
@@ -86,6 +88,11 @@ describe('inspector panel model', () => {
       ['Vitality', '100/100'],
       ['Water', '50/100'],
       ['Vigor', '50/100'],
+    ]);
+    expect(m.bars.map((b) => [b.label, [...b.marks]])).toEqual([
+      ['Vitality', []],
+      ['Water', [WATER_DRY_BELOW, WATER_WET_ABOVE]],
+      ['Vigor', []],
     ]);
     expect(m.buttons.map((b) => b.label)).toEqual([
       'Water',
@@ -352,7 +359,7 @@ describe('inspector layout', () => {
       [30, 160, 78, 100, 184],
     ]);
     expect([m.score.x, m.score.y]).toEqual([240, INSPECTOR_TOP]);
-    expect(inspectorButtonRows(PHONE_UI)).toEqual([202, 233]);
+    expect(inspectorButtonRows(PHONE_UI)).toEqual([192, 232]);
     expect([m.footer.x, m.footer.y]).toEqual([30, 254]);
     expect(INSPECTOR_LEFT_COLUMN).toEqual({ x: 30, w: 200 });
     expect(INSPECTOR_SCORE_COLUMN).toEqual({ x: 240, w: 210 });
@@ -426,7 +433,7 @@ describe('inspector layout', () => {
       for (const m of models) {
         const hits = [...m.buttons.map(buttonHit), closeHit];
         hits.forEach((a, i) => {
-          for (const b of hits.slice(i + 1)) expect(rectsOverlap(a, b)).toBe(false);
+          for (const b of hits.slice(i + 1)) expect(rectsGap(a, b)).toBeGreaterThanOrEqual(ui.gap);
           for (const l of lines(m)) expect(rectsOverlap(a, lineBox(l))).toBe(false);
         });
       }
@@ -434,7 +441,7 @@ describe('inspector layout', () => {
 
     it('stacks the rows: stats, notes, the bars under them, then the buttons and the footer', () => {
       const [button, second] = inspectorButtonRows(ui);
-      expect(second - button).toBe(Math.max(14, ui.hit));
+      expect(second - button).toBe(Math.max(14, ui.hit + ui.gap));
       for (const m of models) {
         const top = [...m.stats, ...m.notes].map((l) => l.y);
         for (let i = 1; i < top.length; i++) {
@@ -508,11 +515,11 @@ describe('inspector layout', () => {
 });
 
 describe('inspector actions', () => {
-  it('waters to 100 and advances the Water tutorial step', () => {
+  it('pours one measure and advances the Water tutorial step', () => {
     const { state, tree } = starter();
     expect(state.tutorialStep).toBe(TUTORIAL_WATER);
     expect(inspectorAction(state, tree, 'water')).toBe(true);
-    expect(tree.waterLevel).toBe(100);
+    expect(tree.waterLevel).toBe(50 + WATER_POUR);
     expect(state.tutorialStep).toBe(TUTORIAL_SKIP_WEEK);
   });
 

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { WAKE_SPOT } from '../src/world/bedroomRoom';
 import { menuPanel } from '../src/world/menu';
 import { cssPerLogical, uiMetrics } from '../src/world/uiScale';
 import {
@@ -8,8 +9,12 @@ import {
   dragLogical,
   expect,
   hook,
+  loadGame,
   openMenu,
   openViewer,
+  saveGame,
+  skipTutorial,
+  sleepOneNight,
   tapControl,
   test,
 } from './drive';
@@ -17,9 +22,6 @@ import {
 // The menu by tap is what these tests test, so it is tapped on every project.
 
 const ids = (h: BonsaiTestHook): string[] => h.controls.map((c) => c.id);
-/** The room's controls on a new game: the HUD buttons and the tutorial's Skip. */
-const HUD = ['view', 'notebook', 'menu', 'tutorial-skip'];
-
 /** Waits two animation frames, so a key just pressed has reached the scene. */
 async function nextFrames(page: Page): Promise<void> {
   await page.evaluate(
@@ -34,57 +36,7 @@ async function nextFrames(page: Page): Promise<void> {
   );
 }
 
-async function saveByMenu(page: Page): Promise<void> {
-  await openMenu(page);
-  await tapControl(page, 'menu-save');
-  await page.waitForFunction(() => window.__bonsai?.toast === 'Saved to slot 1');
-}
-
 test.describe('world menu', () => {
-  test('opens the panel and saves by tap', async ({ page }) => {
-    const errors = collectErrors(page);
-    await bootWorld(page);
-    expect(ids(await hook(page))).toEqual(HUD);
-    await openMenu(page);
-    expect(ids(await hook(page))).toEqual([
-      ...HUD,
-      'menu-inventory',
-      'menu-sleep',
-      'menu-sleep-week',
-      'menu-save',
-      'menu-load',
-      'menu-settings',
-      'menu-title',
-    ]);
-
-    await tapControl(page, 'menu-save');
-    await page.waitForFunction(() => window.__bonsai?.toast === 'Saved to slot 1');
-    const h = await hook(page);
-    expect(h.slots.map((s) => s.slot)).toEqual([1]);
-    expect(h.panel).toBe('');
-    expect(ids(h)).toEqual(HUD);
-    expect(errors).toEqual([]);
-  });
-
-  test('loads the save by tap and restarts the world from it', async ({ page }) => {
-    const errors = collectErrors(page);
-    await bootWorld(page);
-    await saveByMenu(page);
-    // Keyboard movement on every project; the joystick drag is tested in world.spec.ts.
-    await page.keyboard.down('ArrowRight');
-    await page.waitForFunction(() => (window.__bonsai?.player.x ?? 0) > 260);
-    await page.keyboard.up('ArrowRight');
-
-    await openMenu(page);
-    await tapControl(page, 'menu-load');
-    await page.waitForFunction(() => window.__bonsai?.player.x === 240);
-    const h = await hook(page);
-    expect(h.scene).toBe('world');
-    expect(h.activeSlot).toBe(1);
-    expect(h.panel).toBe('');
-    expect(errors).toEqual([]);
-  });
-
   test('Load on an empty slot opens the slot picker and stays in the world', async ({ page }) => {
     const errors = collectErrors(page);
     await bootWorld(page);
@@ -111,13 +63,13 @@ test.describe('world menu', () => {
     // A press outside the panel closes it and starts no joystick, so the drag
     // that follows (well past the 4 px dead zone) walks nobody.
     await openMenu(page);
-    expect((await hook(page)).player.x).toBe(240);
+    const before = (await hook(page)).world3d?.player;
+    expect(before).toBeTruthy();
     await dragLogical(page, 240, 135, 60);
     await page.waitForFunction(() => window.__bonsai?.panel === '');
     const h = await hook(page);
     expect(h.scene).toBe('world');
-    expect(h.player.x).toBe(240);
-    expect(h.player.y).toBe(135);
+    expect(h.world3d?.player).toEqual(before);
     expect(errors).toEqual([]);
   });
 
@@ -158,10 +110,12 @@ test.describe('world menu', () => {
     const errors = collectErrors(page);
     await bootWorld(page);
     await openMenu(page);
+    const before = (await hook(page)).world3d?.player;
+    expect(before).toBeTruthy();
     // Inside the panel's background, above its first row (menuPanel() and
     // menuItems() in src/world/menu.ts at this screen's UI metrics: on the
-    // desktop the panel starts at y 16, Inventory at 35; on the phone at 28, its
-    // first row's tap target at 31).
+    // desktop the panel starts at y 16, Inventory at 35; on the phone at 34, its
+    // first row's tap target 6 px under the Menu button's).
     const box = await page.locator('#game canvas').boundingBox();
     if (!box) throw new Error('no canvas');
     const ui = uiMetrics(
@@ -177,41 +131,7 @@ test.describe('world menu', () => {
     await dragLogical(page, x, y, 60);
     const h = await hook(page);
     expect(h.panel).toBe('menu');
-    expect(h.player.x).toBe(240);
-    expect(h.player.y).toBe(135);
-    expect(errors).toEqual([]);
-  });
-
-  test('Title by tap goes back to the title, which offers Continue', async ({ page }) => {
-    const errors = collectErrors(page);
-    await bootWorld(page);
-    await saveByMenu(page);
-    await openMenu(page);
-    await tapControl(page, 'menu-title');
-    await page.waitForFunction(() => window.__bonsai?.scene === 'title');
-    const h = await hook(page);
-    expect(ids(h)).toEqual(['new', 'continue', 'load', 'settings']);
-    expect(h.panel).toBe('');
-    expect(errors).toEqual([]);
-  });
-
-  test('Sleep by tap and by Z moves the day and its badge', async ({ page }) => {
-    const errors = collectErrors(page);
-    await bootWorld(page);
-    const day = (await hook(page)).day;
-    await openMenu(page);
-    await tapControl(page, 'menu-sleep');
-    await page.waitForFunction((d) => window.__bonsai?.day === d + 1, day);
-    let h = await hook(page);
-    expect(h.panel).toBe('');
-    expect(h.hud).toContain(`Day ${String(day + 1)}  |`);
-    expect(h.toast).toBe(`Day ${String(day + 1)}`);
-
-    await page.keyboard.press('z');
-    await page.waitForFunction((d) => window.__bonsai?.day === d + 2, day);
-    h = await hook(page);
-    expect(h.hud).toContain(`Day ${String(day + 2)}  |`);
-    expect(h.toast).toBe(`Day ${String(day + 2)}`);
+    expect(h.world3d?.player).toEqual(before);
     expect(errors).toEqual([]);
   });
 
@@ -238,6 +158,59 @@ test.describe('world menu', () => {
     h = await hook(page);
     expect(ids(h)).not.toContain('menu-sleep');
     expect(h.day).toBe(day);
+    expect(errors).toEqual([]);
+  });
+
+  test('Sleep fades out, wakes the player in the bedroom beside the bed and fades in', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await bootWorld(page);
+    await skipTutorial(page, true);
+    const day = (await hook(page)).day;
+    await sleepOneNight(page);
+    await page.waitForFunction(() => window.__bonsai?.fade != null);
+    await page.waitForFunction(
+      () => window.__bonsai?.fade === null && window.__bonsai.room === 'bedroom',
+      undefined,
+      { timeout: 30_000 },
+    );
+    const h = await hook(page);
+    expect(h.day).toBe(day + 1);
+    expect(h.playerRoomPx).toEqual({ x: WAKE_SPOT.x, y: WAKE_SPOT.y });
+    expect(h.timeOfDay).toBeLessThan(0.01);
+    expect(errors).toEqual([]);
+  });
+
+  test('a save made in the bedroom loads there, at the wake spot', async ({ page }) => {
+    const errors = collectErrors(page);
+    await bootWorld(page);
+    await skipTutorial(page, true);
+    await sleepOneNight(page);
+    await page.waitForFunction(
+      () => window.__bonsai?.fade === null && window.__bonsai.room === 'bedroom',
+      undefined,
+      { timeout: 30_000 },
+    );
+    await saveGame(page);
+    await page.waitForFunction(() => window.__bonsai?.toast.startsWith('Saved to slot') === true);
+    // Off the wake spot, so the load is seen to put the player back on it.
+    await page.keyboard.down('ArrowDown');
+    await page.waitForFunction(({ x, y }) => {
+      const p = window.__bonsai?.playerRoomPx;
+      return p !== undefined && (p.x !== x || p.y !== y);
+    }, WAKE_SPOT);
+    await page.keyboard.up('ArrowDown');
+    await loadGame(page);
+    await page.waitForFunction(({ x, y }) => {
+      const h = window.__bonsai;
+      return (
+        h?.ready === true &&
+        h.room === 'bedroom' &&
+        h.playerRoomPx?.x === x &&
+        h.playerRoomPx.y === y
+      );
+    }, WAKE_SPOT);
     expect(errors).toEqual([]);
   });
 

@@ -45,6 +45,39 @@
       #viewer.open {
         display: block;
       }
+      /* The notebook's preview: the same canvas, placed and sized inline to a rect of the page. */
+      #viewer.preview {
+        display: block;
+        inset: auto;
+        width: auto;
+        height: auto;
+      }
+      /* Spin, zoom and reset along the bottom of the preview; left, top and width are set inline. */
+      #notebook-preview-camera {
+        position: fixed;
+        z-index: 12;
+        display: none;
+        justify-content: center;
+        gap: var(--tb-preview-gap);
+        font: 18px monospace;
+      }
+      #notebook-preview-camera.open {
+        display: flex;
+      }
+      #notebook-preview-camera button {
+        box-sizing: border-box;
+        width: var(--tb-preview-size);
+        height: var(--tb-preview-size);
+        padding: 0;
+        border: 1px solid var(--tb-border);
+        background: var(--tb-fill);
+        color: var(--tb-text);
+        font: inherit;
+        cursor: pointer;
+      }
+      #notebook-preview-camera button:hover {
+        background: var(--tb-fill-hover);
+      }
       /* Toolbar sizes and colours are custom properties set from src/viewer/toolbar.ts. */
       #viewer-toolbar {
         position: fixed;
@@ -86,8 +119,11 @@
       #viewer-camera {
         position: fixed;
         right: var(--tb-camera-right);
-        top: 50%;
-        transform: translateY(-50%);
+        /* Centred on the viewport, but never up under the toolbar strip. */
+        top: max(
+          calc(50% - (3 * var(--tb-camera-size) + 2 * var(--tb-camera-gap)) / 2),
+          calc(var(--tb-height) + var(--tb-camera-gap))
+        );
         z-index: 12;
         display: none;
         flex-direction: column;
@@ -218,7 +254,7 @@
         pointer-events: auto;
         cursor: pointer;
       }
-      /* Where a branch and a trunk hotspot overlap (a short viewport), the branch takes the tap. */
+      /* Drawing order only: a tap where hit circles overlap goes to the nearest centre (nearestHotspot in hotspots.ts). */
       #viewer-hotspots .hotspot[data-kind='branch'] {
         z-index: 1;
       }
@@ -321,6 +357,21 @@
       }
       #rotate-prompt.open {
         display: flex;
+      }
+      /* No WebGL (src/platform/webgl.ts): a plain message over the page, above even the rotate prompt. */
+      #webgl-message {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        box-sizing: border-box;
+        background: #3e3632;
+        color: #f2eada;
+        font: 20px sans-serif;
+        text-align: center;
       }
       #rotate-prompt .detail {
         color: #bcb4a8;

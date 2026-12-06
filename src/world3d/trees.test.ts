@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { createNewGameState } from '../sim/state';
 import { createTree } from '../sim/tree';
 import type { GameState } from '../sim/types';
+import { ROOMS } from '../world/gardenRoom';
 import { LOUNGE_ROOM } from '../world/loungeRoom';
-import { SHED_ROOM } from '../world/shedRoom';
+import { SHED_ROOM, type Room } from '../world/shedRoom';
+import { STUDY_ROOM } from '../world/studyRoom';
 import { floorSpot, treeSprites } from '../world/treeSprites';
-import { heightMetres, metres } from './plan';
-import { treeKey, treeStands } from './trees';
+import { DESK_HEIGHT, MANTEL_HEIGHT, heightMetres, metres, roomPlan3d } from './plan';
+import { spotMats, treeKey, treeStands, viewStands } from './trees';
 
 function stateWith(...locations: string[]): GameState {
   const state = createNewGameState();
@@ -47,12 +49,74 @@ describe('treeStands', () => {
     expect(onFloor?.z).toBe(0);
   });
 
+  it('stands the mantel tree at 0.8 m and the desk tree at 0.65 m', () => {
+    const mantel = treeStands(stateWith('displayed:lounge_mantel'), LOUNGE_ROOM, 'spring');
+    const desk = treeStands(stateWith('displayed:study_desk'), STUDY_ROOM, 'spring');
+    expect(MANTEL_HEIGHT).toBe(0.8);
+    expect(DESK_HEIGHT).toBe(0.65);
+    expect(mantel[0]?.z).toBe(MANTEL_HEIGHT);
+    expect(desk[0]?.z).toBe(DESK_HEIGHT);
+  });
+
+  it.each(Object.values(ROOMS).filter((room) => room.props.some((p) => p.pedestalKey)))(
+    '$key: each displayed tree stands on the top of the box under it, not floating or inside it',
+    (room) => {
+      const spots = room.props.flatMap((p) => (p.pedestalKey ? [p.pedestalKey] : []));
+      const stands = treeStands(
+        stateWith(...spots.map((spot) => `displayed:${spot}`)),
+        room,
+        'spring',
+      );
+      expect(stands).toHaveLength(spots.length);
+      const boxes = roomPlan3d(room).furniture.filter((b) => b.z1 - b.z0 > 0.1);
+      for (const stand of stands) {
+        const under = boxes.filter(
+          (b) => b.x0 <= stand.x && stand.x < b.x1 && b.y0 <= stand.y && stand.y < b.y1,
+        );
+        expect(under.length).toBeGreaterThan(0);
+        expect(stand.z).toBeCloseTo(Math.max(...under.map((b) => b.z1)), 9);
+      }
+    },
+  );
+
   it('stands exactly the trees the 2D world draws, and none for an empty room', () => {
     const state = stateWith('displayed:lounge_mantel', 'lounge', 'displayed:lounge_side_table');
     expect(treeStands(state, LOUNGE_ROOM, 'spring').map((s) => s.tree.id)).toEqual(
       treeSprites(state, LOUNGE_ROOM).map((s) => s.tree.id),
     );
     expect(treeStands(stateWith(), LOUNGE_ROOM, 'spring')).toEqual([]);
+  });
+});
+
+describe('spotMats', () => {
+  const at = (room: Room, pedestalKey: string): { x: number; y: number } => {
+    const spot = room.props.find((p) => p.pedestalKey === pedestalKey);
+    if (!spot) throw new Error(`no spot ${pedestalKey}`);
+    return { x: metres(spot.x), y: metres(spot.y) };
+  };
+
+  it('marks each empty spot of the lounge in the middle of the spot, on the top of its furniture', () => {
+    const mats = spotMats(stateWith(), LOUNGE_ROOM);
+    expect(mats).toEqual([
+      { key: 'lounge_mantel', ...at(LOUNGE_ROOM, 'lounge_mantel'), z: MANTEL_HEIGHT },
+      { key: 'lounge_side_table', ...at(LOUNGE_ROOM, 'lounge_side_table'), z: heightMetres(8) },
+    ]);
+  });
+
+  it('marks each empty spot of the study on the desk and the bookcase', () => {
+    expect(spotMats(stateWith(), STUDY_ROOM)).toEqual([
+      { key: 'study_desk', ...at(STUDY_ROOM, 'study_desk'), z: DESK_HEIGHT },
+      { key: 'study_bookshelf', ...at(STUDY_ROOM, 'study_bookshelf'), z: heightMetres(12) },
+    ]);
+  });
+
+  it('marks no spot that holds a tree, and no room without spots', () => {
+    const state = stateWith('displayed:lounge_side_table');
+    expect(spotMats(state, LOUNGE_ROOM).map((m) => m.key)).toEqual(['lounge_mantel']);
+    expect(
+      spotMats(stateWith('displayed:lounge_mantel', 'displayed:lounge_side_table'), LOUNGE_ROOM),
+    ).toEqual([]);
+    expect(spotMats(stateWith(), SHED_ROOM)).toEqual([]);
   });
 });
 
@@ -77,5 +141,36 @@ describe('treeKey', () => {
     expect(treeKey({ ...tree, name: 'Renamed', location: 'lounge' }, 'spring')).toBe(
       treeKey(tree, 'spring'),
     );
+  });
+});
+
+describe('viewStands', () => {
+  const roomOf = (key: string): Room => (key === 'lounge' ? LOUNGE_ROOM : SHED_ROOM);
+
+  it("stands the neighbour's own trees, keyed for the season, in that room's frame", () => {
+    const state = stateWith('lounge', 'shed', 'displayed:lounge_side_table');
+    const stands = viewStands(state, 'shed', 'lounge', roomOf, 'autumn');
+    expect(stands.map((s) => s.tree.id)).toEqual([0, 2]);
+    expect(stands).toEqual(treeStands(state, LOUNGE_ROOM, 'autumn'));
+    const [first] = state.trees;
+    expect(stands[0]?.key).toBe(first ? treeKey(first, 'autumn') : undefined);
+  });
+
+  it('stands none for the room shown, which draws its own, and none for an empty neighbour', () => {
+    const state = stateWith('lounge', 'shed');
+    expect(viewStands(state, 'lounge', 'lounge', roomOf, 'spring')).toEqual([]);
+    expect(viewStands(state, 'study', 'shed', roomOf, 'spring')).toHaveLength(1);
+    expect(viewStands(stateWith('shed'), 'shed', 'lounge', roomOf, 'spring')).toEqual([]);
+  });
+
+  it("changes a stand's key when the neighbour's tree changes or the season turns", () => {
+    const state = stateWith('lounge');
+    const before = viewStands(state, 'shed', 'lounge', roomOf, 'spring')[0]?.key;
+    const [tree] = state.trees;
+    if (!tree) throw new Error('no tree');
+    state.trees = [{ ...tree, revision: tree.revision + 1 }];
+    const after = viewStands(state, 'shed', 'lounge', roomOf, 'spring')[0]?.key;
+    expect(after).not.toBe(before);
+    expect(viewStands(state, 'shed', 'lounge', roomOf, 'winter')[0]?.key).not.toBe(after);
   });
 });

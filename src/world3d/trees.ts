@@ -1,16 +1,17 @@
 /**
  * Where the 3D world stands its trees, as pure data: the same trees on the
- * same spots the 2D world draws (src/world/treeSprites.ts), turned into plan
+ * spots src/world/treeSprites.ts lays out, turned into plan
  * metres (plan.ts's frame: x east, y south, z up from the floor). The tree's
  * shape is not decided here: the renderer builds it from the tree viewer's
  * mesh builders, so a tree is one model in both.
  */
 
 import type { Season } from '../sim/seasons';
+import { treeOnPedestal } from '../sim/tree';
 import type { BonsaiTree, GameState } from '../sim/types';
 import { treeSprites } from '../world/treeSprites';
-import type { Furniture, Room } from '../world/shedRoom';
-import { DEFAULT_FURNITURE_HEIGHT, heightMetres, metres } from './plan';
+import type { Furniture, Room, RoomKey } from '../world/shedRoom';
+import { metres, standHeight } from './plan';
 
 /** A tree standing in the room: its feet (the middle of the bottom of the pot, on the surface it stands on) in plan metres. */
 export interface TreeStand {
@@ -40,7 +41,7 @@ const contains = (f: Furniture, x: number, y: number): boolean =>
 function surfaceAt(room: Room, x: number, y: number): number {
   const heights = room.furniture
     .filter((f) => f.flat !== true && contains(f, x, y))
-    .map((f) => (f.stands ? heightMetres(f.stands.height) : DEFAULT_FURNITURE_HEIGHT));
+    .map(standHeight);
   return Math.max(0, ...heights);
 }
 
@@ -65,4 +66,40 @@ export function treeStands(state: GameState, room: Room, season: Season): TreeSt
       key: treeKey(sprite.tree, season),
     };
   });
+}
+
+/** The stands a window onto room `key` draws: that room's own trees, none for the room shown, whose trees the shown room draws itself. */
+export function viewStands(
+  state: GameState,
+  shown: RoomKey,
+  key: RoomKey,
+  roomOf: (key: RoomKey) => Room,
+  season: Season,
+): TreeStand[] {
+  return key === shown ? [] : treeStands(state, roomOf(key), season);
+}
+
+/** A mat marking an empty display spot: its middle on the top of the furniture, in plan metres, where a displayed tree would stand. */
+export interface SpotMat {
+  /** The spot's `pedestalKey`. */
+  readonly key: string;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+/** A mat for every display spot of `room` (a prop with a `pedestalKey`) that holds no tree, at the stand a tree there would have. */
+export function spotMats(state: GameState, room: Room): SpotMat[] {
+  return room.props.flatMap((spot) =>
+    spot.pedestalKey === undefined || treeOnPedestal(state, spot.pedestalKey) !== undefined
+      ? []
+      : [
+          {
+            key: spot.pedestalKey,
+            x: metres(spot.x),
+            y: metres(spot.y),
+            z: surfaceAt(room, spot.x, spot.y),
+          },
+        ],
+  );
 }

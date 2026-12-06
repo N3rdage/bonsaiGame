@@ -11,12 +11,20 @@ import base from './playwright.config';
 const ALT_PORT = 4174;
 const url = `http://localhost:${String(ALT_PORT)}`;
 
-if (base.webServer === undefined || Array.isArray(base.webServer)) {
+if (Array.isArray(base.webServer)) {
   throw new Error('playwright.config.ts must define one webServer');
 }
 
-export default defineConfig({
-  ...base,
-  use: { ...base.use, baseURL: url },
-  webServer: { ...base.webServer, command: `npm run preview -- --port ${String(ALT_PORT)}`, url },
-});
+// With E2E_BASE_URL set the main config serves nothing itself and tests the site it was given;
+// there is no port to move, so this file passes it through unchanged.
+export default base.webServer === undefined
+  ? base
+  : defineConfig({
+      ...base,
+      use: { ...base.use, baseURL: url },
+      webServer: {
+        ...base.webServer,
+        command: `npm run preview -- --port ${String(ALT_PORT)}`,
+        url,
+      },
+    });

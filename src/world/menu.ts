@@ -1,13 +1,13 @@
 /**
  * Layout of the world HUD: the badge, the View tree and Notebook buttons, the toast and the
  * Menu button with its panel (Put down while carrying, Place item or Stop placing and Next in a
- * room that takes furniture, Inventory, Sleep, Sleep a week, Save, Load, Settings, Title), the
+ * room that takes furniture, Inventory, Sleep, Sleep a week, Save, Load, Settings, Benchmark and Room times while the 3D world is on, Title), the
  * carry line, in logical px on the 480x270
  * canvas. Pure data; WorldScene draws it.
  */
 
 import { withCloseKey } from './closeKey';
-import { estimatedBox, estimatedHudBox, hitRect, type UiMetrics } from './uiScale';
+import { controlPitch, estimatedBox, estimatedHudBox, hitRect, type UiMetrics } from './uiScale';
 
 /** Top-right anchor of the HUD badge (text origin 1, 0). */
 export const HUD_BADGE = { right: 472, top: 2 } as const;
@@ -30,6 +30,8 @@ export const MENU_ROW_SPACING = 16;
 
 /** Top-right anchor of the `Carrying: <label>` line under the badge (text origin 1, 0). */
 export const CARRY_TEXT = { right: 472, top: 14 } as const;
+/** Top-right anchor of the time-of-day line under the carry line (text origin 1, 0). */
+export const TIME_TEXT = { right: 472, top: 26 } as const;
 
 export type MenuItemId =
   | 'putdown'
@@ -41,6 +43,8 @@ export type MenuItemId =
   | 'save'
   | 'load'
   | 'settings'
+  | 'bench'
+  | 'times'
   | 'title';
 
 /** What the panel's leading rows depend on: a carried tree, and the placement mode. */
@@ -87,13 +91,15 @@ function entries(o: MenuOptions): readonly { id: MenuItemId; label: string }[] {
   return [
     ...lead,
     ...ITEMS,
+    { id: 'bench', label: 'Benchmark' },
+    { id: 'times', label: 'Room times' },
     { id: 'title', label: withCloseKey('Title', o.escapeReaches ? 'Esc' : undefined) },
   ];
 }
 
-/** The row pitch: MENU_ROW_SPACING, or the tap target where that is taller. */
+/** The row pitch: MENU_ROW_SPACING, or the tap target and its gap where that is taller. */
 export function menuRowPitch(ui: UiMetrics): number {
-  return Math.max(MENU_ROW_SPACING, ui.hit);
+  return Math.max(MENU_ROW_SPACING, controlPitch(ui));
 }
 
 /** The bottom of the `Menu` button's tap target, from its estimated text box. */
@@ -115,7 +121,7 @@ function viewButtonHitTop(ui: UiMetrics): number {
  * its top lowered to just above the Menu button's tap target and its height
  * grown to hold rows of `ui`'s pitch, the rows centred in it. Where one column
  * would reach View tree's tap target, the rows split evenly into as many
- * MENU_PANEL.w wide columns as keep it clear, and the panel hugs them.
+ * columns as keep it clear, and the panel hugs them.
  */
 function layout(
   options: MenuOptions,
@@ -123,9 +129,12 @@ function layout(
 ): { y: number; h: number; top: number; perColumn: number; xs: number[]; w: number } {
   const count = entries(options).length;
   const pitch = menuRowPitch(ui);
-  const minTop = Math.max(MENU_PANEL.y + MENU_PAD, menuButtonHitBottom(ui));
+  const minTop = Math.max(MENU_PANEL.y + MENU_PAD, menuButtonHitBottom(ui) + ui.gap / 2);
   const y = Math.max(MENU_PANEL.y, minTop - MENU_PAD);
-  const fit = Math.max(1, Math.floor((viewButtonHitTop(ui) - y - 2 * MENU_PAD) / pitch));
+  const fit = Math.max(
+    1,
+    Math.floor((viewButtonHitTop(ui) - ui.gap / 2 - y - 2 * MENU_PAD) / pitch),
+  );
   const columns = Math.ceil(count / fit);
   const perColumn = Math.ceil(count / columns);
   const rowsH = perColumn * pitch;
@@ -136,9 +145,9 @@ function layout(
 
 /**
  * The left edge of each column's labels and the panel's width. A column is
- * MENU_PANEL.w wide at least; where a label's tap target (its text grown to
- * `ui.hit`) would reach into the next column's, the next column moves right
- * until the targets only touch, so no two rows share a tap.
+ * as wide as its labels' tap targets (the text grown to
+ * `ui.hit`), and the next column starts right of them
+ * `ui.gap` on, so no two rows share a tap.
  */
 function columnXs(
   rows: readonly { label: string }[],
@@ -158,13 +167,13 @@ function columnXs(
       overhang = Math.max(overhang, (grown - w) / 2);
       reach = Math.max(reach, (w + grown) / 2);
     }
-    const x = c === 0 ? first : Math.max(first + c * MENU_PANEL.w, right + overhang);
+    const x = c === 0 ? first : right + overhang + ui.gap;
     xs.push(x);
     right = x + reach;
   }
-  // One column keeps MENU_PANEL.w; several grow to hold the last column's labels.
+  // One column keeps MENU_PANEL.w; several hug the last column's labels.
   const w = columns === 1 ? MENU_PANEL.w : right + MENU_ROW_INSET - MENU_PANEL.x;
-  return { xs, w: Math.max(MENU_PANEL.w * columns, w) };
+  return { xs, w };
 }
 
 /** The open panel's rectangle: MENU_PANEL, lower, taller and wider where `ui`'s rows need it. */

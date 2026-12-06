@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { LANDING_MARGIN, PLAYER_HALF, landing, wallDoor, type WallDoor } from './doors';
-import { PLAYER_FEET, PLAYER_SCALE, SHEETS } from './assets';
+import { PLAYER_FEET, SHEETS, sheetPxPerLogical } from './assets';
 import { GARDEN_ROOM, GREENHOUSE, HOUSE, ROOMS, SHED } from './gardenRoom';
 import { GREENHOUSE_ROOM } from './greenhouseRoom';
 import { HALLWAY_ROOM } from './hallwayRoom';
 import { HALLWAY_BLOCK, LOUNGE_ROOM } from './loungeRoom';
-import { INTERACT_RANGE } from './interactables';
+import { DOOR_SLACK, INTERACT_RANGE, nearestInteractable } from './interactables';
 import type { Facing } from './player';
-import { SHED_ROOM, type Rect, type Room, type Wall } from './shedRoom';
+import { SHED_ROOM, hitsWall, type Rect, type Room, type Wall } from './shedRoom';
 import { STUDY_ROOM } from './studyRoom';
+import { START_ROOM } from '../sim/state';
 
 const INWARD: Record<Wall, Facing> = { N: 'down', S: 'up', E: 'left', W: 'right' };
 
 /** The player sprite's drawn width, logical px. */
-const SPRITE_W = SHEETS.player.frameWidth * PLAYER_SCALE;
+const SPRITE_W = SHEETS.player.frameWidth / sheetPxPerLogical(SHEETS.player);
 
 const doors = Object.values(ROOMS).flatMap((room) =>
   room.props.flatMap((p) => (p.target ? [{ room, door: wallDoor(room, p.key) }] : [])),
@@ -32,8 +33,17 @@ function inward(door: WallDoor, at: { x: number; y: number }): boolean {
 }
 
 describe('doors', () => {
+  it("sets the player down out of the door's reach, for a point and for the 3D body", () => {
+    expect(DOOR_SLACK).toBeLessThan(LANDING_MARGIN);
+    for (const { room, door } of doors) {
+      const at = landing(room, door);
+      expect(nearestInteractable(at, [door]), `${room.key}.${door.key}`).toBeUndefined();
+      expect(nearestInteractable(at, [door], 50), `${room.key}.${door.key}`).toBeUndefined();
+    }
+  });
+
   it('gives every door a wall and a target door in the target room that leads back', () => {
-    expect(doors).toHaveLength(16);
+    expect(doors).toHaveLength(18);
     for (const { room, door } of doors) {
       const name = `${room.key}.${door.key}`;
       const target = door.target;
@@ -83,11 +93,13 @@ describe('doors', () => {
       'frontGarden.gate:S',
       'lounge.door:S',
       'lounge.door_hallway:E',
+      'lounge.door_bedroom:W',
       'hallway.door_lounge:W',
       'hallway.door_front:N',
       'hallway.door_study:E',
       'study.door_hallway:W',
       'study.door_garden:S',
+      'bedroom.door_lounge:E',
       'greenhouse.door_garden:S',
     ]);
   });
@@ -141,9 +153,9 @@ describe('doors', () => {
   it("steps a door in a building's face inside the garden out from that face, not the fence ring", () => {
     // Each face is one band deep, so the landing is 26 px below the door's centre as in a ring band.
     for (const [key, x, y, face] of [
-      ['door', 80, 248, SHED],
-      ['door_study', 344, 136, HOUSE],
-      ['door_greenhouse', 336, 408, GREENHOUSE],
+      ['door', 144, 280, SHED],
+      ['door_study', 408, 136, HOUSE],
+      ['door_greenhouse', 384, 456, GREENHOUSE],
     ] as const) {
       const d = wallDoor(GARDEN_ROOM, key);
       expect([d.x, d.y, d.wall], key).toEqual([x, y, 'N']);
@@ -188,7 +200,7 @@ describe('doors', () => {
     expect([gate.label, gate.prompt, gate.x, gate.y, gate.w, gate.h, gate.wall]).toEqual([
       'Gate',
       'To Front Garden',
-      432,
+      496,
       8,
       16,
       16,
@@ -200,9 +212,9 @@ describe('doors', () => {
   it('lands each way through the front door and the side gate (plan B3 rows 6, 10, 11, 12)', () => {
     const front = ROOMS.frontGarden;
     // Row 6, the hallway's front door (240, 136) in its top band: into the front garden just
-    // inside its south edge, 26 px above its door to the hallway (336, 216), facing up.
+    // inside its south edge, 26 px above its door to the hallway (400, 216), facing up.
     expect(landing(front, wallDoor(front, 'door_house'))).toEqual({
-      x: 336,
+      x: 400,
       y: 190,
       facing: 'up',
     });
@@ -212,13 +224,44 @@ describe('doors', () => {
       y: 162,
       facing: 'down',
     });
-    // Row 11, the front garden's gate (544, 216): into the passage just below its gate (432, 8), facing down.
+    // Row 11, the front garden's gate (608, 216): into the passage just below its gate (496, 8), facing down.
     expect(landing(GARDEN_ROOM, wallDoor(GARDEN_ROOM, 'gate'))).toEqual({
-      x: 432,
+      x: 496,
       y: 34,
       facing: 'down',
     });
     // Row 12, the back garden's gate: into the front garden just above its gate, facing up.
-    expect(landing(front, wallDoor(front, 'gate'))).toEqual({ x: 544, y: 190, facing: 'up' });
+    expect(landing(front, wallDoor(front, 'gate'))).toEqual({ x: 608, y: 190, facing: 'up' });
+  });
+});
+
+describe('the lounge', () => {
+  it('keeps both doors and their landings in place, on open floor inside its outline', () => {
+    expect(LOUNGE_ROOM.bounds).toEqual({ x: 80, y: 48, w: 368, h: 176 });
+    const toShed = wallDoor(LOUNGE_ROOM, 'door');
+    const toHallway = wallDoor(LOUNGE_ROOM, 'door_hallway');
+    expect([toShed.x, toShed.y, toShed.wall]).toEqual([240, 216, 'S']);
+    expect([toHallway.x, toHallway.y, toHallway.wall]).toEqual([344, 96, 'E']);
+    const landings = [landing(LOUNGE_ROOM, toShed), landing(LOUNGE_ROOM, toHallway)];
+    expect(landings).toEqual([
+      { x: 240, y: 190, facing: 'up' },
+      { x: 318, y: 96, facing: 'left' },
+    ]);
+    for (const at of [LOUNGE_ROOM.playerStart, ...landings]) {
+      for (const dx of [-PLAYER_HALF, PLAYER_HALF]) {
+        for (const dy of [-PLAYER_HALF, PLAYER_HALF]) {
+          expect(
+            hitsWall(LOUNGE_ROOM, at.x + dx, at.y + dy),
+            `${String(at.x)},${String(at.y)}`,
+          ).toBe(false);
+        }
+      }
+    }
+  });
+});
+
+describe('the saved room', () => {
+  it('is the shed in a new game and in every save from before version 8', () => {
+    expect(START_ROOM).toBe(SHED_ROOM.key);
   });
 });

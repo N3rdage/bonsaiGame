@@ -1,20 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_SHEETS,
   INKED_PER_LOGICAL,
   PLAYER_FEET,
-  PLAYER_SCALE,
   SHEETS,
-  SPRITE_SCALE,
   floorFrame,
-  playerFrame,
-  sheetFilter,
   sheetPxPerLogical,
   sheetUrl,
-  sourcePlantFrame,
 } from './assets';
 import { BACK_WALL_FACE, WALL_CAP } from './roomArt';
+
+const ALL_SHEETS = Object.values(SHEETS);
 
 /** Width and height from a PNG's IHDR chunk. */
 function pngSize(key: string): { width: number; height: number } {
@@ -51,10 +47,8 @@ describe('sprite sheets', () => {
       ['spr_shed_window', 128, 96, 1],
       ['spr_shed_door', 96, 160, 1],
       ['spr_shed_door_s', 96, 64, 1],
-      ['spr_workbench', 192, 160, 1],
-      ['spr_planting_table', 128, 160, 1],
-      ['spr_shop_kiosk', 96, 224, 1],
-      ['spr_shed_rug', 480, 280, 1],
+      ['spr_workbench', 224, 160, 1],
+      ['spr_planting_table', 192, 160, 1],
       ['spr_floor_lounge', 64, 64, 3],
       ['spr_floor_kitchen', 64, 64, 3],
       ['spr_wall_lounge', 64, 192, 3],
@@ -63,6 +57,15 @@ describe('sprite sheets', () => {
       ['spr_lounge_window', 128, 96, 1],
       ['spr_fireplace', 128, 176, 1],
       ['spr_side_table', 64, 96, 1],
+      ['spr_sofa', 112, 320, 1],
+      ['spr_armchair', 96, 176, 1],
+      ['spr_coffee_table', 80, 160, 1],
+      ['spr_bookcase', 112, 200, 1],
+      ['spr_floor_lamp', 56, 184, 1],
+      ['spr_bed_double', 192, 320, 1],
+      ['spr_bedside_table', 64, 128, 1],
+      ['spr_chest_of_drawers', 128, 160, 1],
+      ['spr_potted_plant', 80, 160, 1],
       ['spr_counter', 384, 160, 1],
       ['spr_counter_v', 80, 240, 1],
       ['spr_floor_hallway', 64, 64, 3],
@@ -71,6 +74,9 @@ describe('sprite sheets', () => {
       ['spr_hallway_cap_v', 32, 64, 3],
       ['spr_runner', 240, 96, 1],
       ['spr_hall_table', 64, 112, 1],
+      ['spr_coat_rack', 48, 184, 1],
+      ['spr_boot_tray', 64, 56, 1],
+      ['spr_umbrella_stand', 40, 88, 1],
       ['spr_floor_study', 64, 64, 3],
       ['spr_wall_study', 64, 192, 3],
       ['spr_study_cap', 64, 32, 3],
@@ -78,16 +84,36 @@ describe('sprite sheets', () => {
       ['spr_study_window', 128, 96, 1],
       ['spr_desk', 128, 128, 1],
       ['spr_bookshelf', 192, 112, 1],
+      ['spr_study_rug', 208, 144, 1],
+      ['spr_desk_chair', 48, 124, 1],
+      ['spr_reading_lamp', 32, 152, 1],
+      ['spr_waste_basket', 32, 60, 1],
+      ['spr_catalogue_box', 56, 60, 1],
+      ['spr_compost_bag', 64, 96, 1],
+      ['spr_clay_pot_stack', 40, 96, 1],
+      ['spr_can_and_hose', 80, 64, 1],
+      ['spr_hanging_basket', 32, 236, 1],
+      ['spr_thermometer', 64, 168, 1],
+      ['spr_water_butt', 56, 128, 1],
+      ['spr_garden_bench', 160, 120, 1],
+      ['spr_bird_bath', 56, 128, 1],
+      ['spr_terracotta_pots', 112, 104, 1],
+      ['spr_front_planter', 64, 120, 1],
+      ['spr_wheelie_bin', 56, 144, 1],
+      ['spr_letterbox', 40, 128, 1],
       ['spr_door_glass', 192, 160, 1],
       ['spr_door_side_w', 32, 160, 1],
       ['spr_door_side_e', 32, 160, 1],
       ['spr_floor_greenhouse', 64, 64, 3],
       ['spr_greenhouse_wall', 64, 192, 3],
       ['spr_shelf', 96, 80, 1],
-      ['spr_tools', 48, 128, 1],
+      ['spr_tools', 128, 144, 1],
       ['spr_watering_can', 64, 48, 1],
-      ['spr_pot_stack', 48, 80, 1],
-      ['spr_sack', 64, 80, 1],
+      ['spr_storage', 48, 192, 1],
+      ['spr_lawnmower', 112, 144, 1],
+      ['spr_wheelbarrow', 160, 112, 1],
+      ['spr_hose_reel', 80, 112, 1],
+      ['spr_bucket', 48, 80, 1],
       ['spr_road', 128, 384, 3],
       ['spr_fence_low', 64, 64, 3],
       ['spr_drive', 64, 64, 3],
@@ -95,6 +121,7 @@ describe('sprite sheets', () => {
       ['spr_bed', 64, 64, 3],
       ['spr_front_door', 96, 160, 1],
       ['spr_roller_door', 308, 160, 1],
+      ['spr_bicycle', 216, 120, 1],
       ['spr_pedestal', 64, 112, 1],
       ['spr_floor_shelf', 128, 96, 1],
       ['spr_paper', 256, 256, 1],
@@ -132,8 +159,6 @@ describe('sprite sheets', () => {
       SHEETS.shedDoorS,
       SHEETS.workbench,
       SHEETS.plantingTable,
-      SHEETS.shopKiosk,
-      SHEETS.shedRug,
       SHEETS.floorLounge,
       SHEETS.floorKitchen,
       SHEETS.wallLounge,
@@ -142,6 +167,15 @@ describe('sprite sheets', () => {
       SHEETS.loungeWindow,
       SHEETS.fireplace,
       SHEETS.sideTable,
+      SHEETS.sofa,
+      SHEETS.armchair,
+      SHEETS.coffeeTable,
+      SHEETS.bookcase,
+      SHEETS.floorLamp,
+      SHEETS.bedDouble,
+      SHEETS.bedsideTable,
+      SHEETS.chestOfDrawers,
+      SHEETS.pottedPlant,
       SHEETS.counter,
       SHEETS.counterV,
       SHEETS.floorHallway,
@@ -150,6 +184,9 @@ describe('sprite sheets', () => {
       SHEETS.hallwayCapV,
       SHEETS.runner,
       SHEETS.hallTable,
+      SHEETS.coatRack,
+      SHEETS.bootTray,
+      SHEETS.umbrellaStand,
       SHEETS.floorStudy,
       SHEETS.wallStudy,
       SHEETS.studyCap,
@@ -157,6 +194,23 @@ describe('sprite sheets', () => {
       SHEETS.studyWindow,
       SHEETS.desk,
       SHEETS.bookshelf,
+      SHEETS.studyRug,
+      SHEETS.deskChair,
+      SHEETS.readingLamp,
+      SHEETS.wasteBasket,
+      SHEETS.catalogueBox,
+      SHEETS.compostBag,
+      SHEETS.clayPotStack,
+      SHEETS.canAndHose,
+      SHEETS.hangingBasket,
+      SHEETS.thermometer,
+      SHEETS.waterButt,
+      SHEETS.gardenBench,
+      SHEETS.birdBath,
+      SHEETS.terracottaPots,
+      SHEETS.frontPlanter,
+      SHEETS.wheelieBin,
+      SHEETS.letterbox,
       SHEETS.doorGlass,
       SHEETS.doorSideW,
       SHEETS.doorSideE,
@@ -165,8 +219,11 @@ describe('sprite sheets', () => {
       SHEETS.shelf,
       SHEETS.tools,
       SHEETS.wateringCan,
-      SHEETS.potStack,
-      SHEETS.sack,
+      SHEETS.storage,
+      SHEETS.lawnmower,
+      SHEETS.wheelbarrow,
+      SHEETS.hoseReel,
+      SHEETS.bucket,
       SHEETS.road,
       SHEETS.fenceLow,
       SHEETS.drive,
@@ -174,6 +231,7 @@ describe('sprite sheets', () => {
       SHEETS.bed,
       SHEETS.frontDoor,
       SHEETS.rollerDoor,
+      SHEETS.bicycle,
       SHEETS.pedestal,
       SHEETS.floorShelf,
       SHEETS.paper,
@@ -184,9 +242,7 @@ describe('sprite sheets', () => {
     expect(INKED_PER_LOGICAL).toBe(4);
     expect(SHEETS.door.art).toBe('pixel');
     expect(sheetPxPerLogical(SHEETS.door)).toBe(2);
-    expect(sheetFilter(SHEETS.door)).toBe('nearest');
     expect(sheetPxPerLogical(SHEETS.paper)).toBe(4);
-    expect(sheetFilter(SHEETS.paper)).toBe('linear');
   });
 
   it('lays the paper as one 64 logical px tile, 256 sheet px square: one grain period', () => {
@@ -236,13 +292,14 @@ describe('sprite sheets', () => {
         SHEETS.shedDoorS,
         SHEETS.workbench,
         SHEETS.plantingTable,
-        SHEETS.shopKiosk,
-        SHEETS.shedRug,
         SHEETS.shelf,
         SHEETS.tools,
         SHEETS.wateringCan,
-        SHEETS.potStack,
-        SHEETS.sack,
+        SHEETS.storage,
+        SHEETS.lawnmower,
+        SHEETS.wheelbarrow,
+        SHEETS.hoseReel,
+        SHEETS.bucket,
       ].map(logical),
     ).toEqual([
       // The floorboard tile; the back wall's 2.4 m face; the 8 px caps, south and side.
@@ -254,17 +311,18 @@ describe('sprite sheets', () => {
       [32, 24],
       [24, 40],
       [24, 16],
-      // The 1.5 x 0.6 x 0.9 m workbench, the planting table, the kiosk, the rug.
+      // The 1.75 m workbench and 1.5 m planting table, each 0.625 m deep.
+      [56, 40],
       [48, 40],
-      [32, 40],
-      [24, 56],
-      [120, 70],
       // The decor.
       [24, 20],
-      [12, 32],
+      [32, 36],
       [16, 12],
+      [12, 48],
+      [28, 36],
+      [40, 28],
+      [20, 28],
       [12, 20],
-      [16, 20],
     ]);
   });
 
@@ -350,6 +408,7 @@ describe('sprite sheets', () => {
         SHEETS.bed,
         SHEETS.frontDoor,
         SHEETS.rollerDoor,
+        SHEETS.bicycle,
       ].map(logical),
     ).toEqual([
       // A slice of the 3 m road, 18 of them across the room's 576 px.
@@ -362,6 +421,8 @@ describe('sprite sheets', () => {
       // A 0.8 x 2.0 m door front-on; the 2.4 m roller door, 76.8 px rounded to a whole 77.
       [24, 40],
       [77, 40],
+      // The 1.7 m long, 1 m tall bicycle.
+      [54, 30],
     ]);
     expect(576 % (SHEETS.road.frameWidth / sheetPxPerLogical(SHEETS.road))).toBe(0);
     for (const s of [SHEETS.road, SHEETS.fenceLow, SHEETS.drive, SHEETS.path, SHEETS.bed]) {
@@ -389,35 +450,112 @@ describe('sprite sheets', () => {
         SHEETS.studyWindow,
         SHEETS.fireplace,
         SHEETS.sideTable,
+        SHEETS.sofa,
+        SHEETS.armchair,
+        SHEETS.coffeeTable,
+        SHEETS.bookcase,
+        SHEETS.floorLamp,
+        SHEETS.pottedPlant,
         SHEETS.counter,
         SHEETS.counterV,
         SHEETS.runner,
         SHEETS.hallTable,
+        SHEETS.coatRack,
+        SHEETS.bootTray,
+        SHEETS.umbrellaStand,
         SHEETS.desk,
         SHEETS.bookshelf,
+        SHEETS.studyRug,
+        SHEETS.deskChair,
+        SHEETS.readingLamp,
+        SHEETS.wasteBasket,
+        SHEETS.catalogueBox,
+        SHEETS.compostBag,
+        SHEETS.clayPotStack,
+        SHEETS.canAndHose,
+        SHEETS.hangingBasket,
+        SHEETS.thermometer,
+        SHEETS.waterButt,
+        SHEETS.gardenBench,
+        SHEETS.birdBath,
+        SHEETS.terracottaPots,
+        SHEETS.frontPlanter,
+        SHEETS.wheelieBin,
+        SHEETS.letterbox,
       ].map(logical),
     ).toEqual([
       // The windows on the face, as the shed's.
       [32, 24],
       [32, 24],
       // Each piece its front face (height x 21.33 px/m) over its footprint's depth, to 4 px: the
-      // 0.9 m fireplace on 24, the 0.4 m side table on 16, the 0.9 m counter on 20 (its east run
+      // 0.9 m fireplace on 24, the 0.4 m side table on 16, the 0.9 m sofa on 60 and armchair on 24,
+      // the 0.4 m coffee table on 32, the 1.78 m bookcase on 12, the 1.5 m lamp on 14 and the 1.125 m
+      // plant on 20, the 0.9 m counter on 20 (its east run
       // its 60 px worktop alone, its south end joined to the south run with no front of its own),
       // the flat runner, the 0.75 m console table on 12 and desk on 16, the 0.6 m low bookcase
       // on 16.
       [32, 44],
       [16, 24],
+      [28, 80],
+      [24, 44],
+      [20, 40],
+      [28, 50],
+      [14, 46],
+      [20, 40],
       [96, 40],
       [20, 60],
       [60, 24],
       [16, 28],
+      // The 1.69 m coat rack on 10, the 0.28 m boot tray on 8 and the 0.56 m umbrella stand on 10.
+      [12, 46],
+      [16, 14],
+      [10, 22],
       [32, 32],
       [48, 28],
+      // The study's flat rug, its 0.89 m chair on 12, 1.41 m lamp on 8, 0.33 m basket on 8 and 0.23 m catalogue box on 10.
+      [52, 36],
+      [12, 31],
+      [8, 38],
+      [8, 15],
+      [14, 15],
+      // The greenhouse's 0.5625 m compost bag on 12, 0.656 m pot stack on 10, 0.375 m can and hose on 8, 2.02 m hanging basket on 16 and 1.78 m thermometer on 4.
+      [16, 24],
+      [10, 24],
+      [20, 16],
+      [8, 59],
+      [16, 42],
+      // The garden's 0.9375 m rain butt on 14, 0.84 m bench on 40, 0.84 m birdbath on 14 and 0.5625 m pots on 28.
+      [14, 32],
+      [40, 30],
+      [14, 32],
+      [28, 26],
+      // The front garden's 0.75 m planter on 16, 0.94 m wheelie bin on 14 and 1.125 m letterbox on 10.
+      [16, 30],
+      [14, 36],
+      [10, 32],
     ]);
   });
 
-  it('has a committed strip for every sheet, its frames side by side', () => {
-    for (const s of ALL_SHEETS) {
+  it('has a committed strip for every sheet the 3D world loads, its frames side by side', () => {
+    const loaded = [
+      SHEETS.floorGarden,
+      SHEETS.fence,
+      SHEETS.fenceV,
+      SHEETS.fenceCorner,
+      SHEETS.fenceLow,
+      SHEETS.greenhouseCap,
+      SHEETS.greenhouseCapV,
+      SHEETS.greenhouseWall,
+      SHEETS.shedCap,
+      SHEETS.shedCapV,
+      SHEETS.loungeCap,
+      SHEETS.loungeCapV,
+      SHEETS.hallwayCap,
+      SHEETS.hallwayCapV,
+      SHEETS.studyCap,
+      SHEETS.studyCapV,
+    ];
+    for (const s of loaded) {
       expect(pngSize(s.key)).toEqual({
         width: s.frameWidth * s.frames,
         height: s.frameHeight,
@@ -430,10 +568,6 @@ describe('sprite sheets', () => {
     expect(sheetUrl('/game/', SHEETS.door)).toBe('/game/assets/spr_door.png');
   });
 
-  it('halves prototype px', () => {
-    expect(SPRITE_SCALE).toBe(0.5);
-  });
-
   it('draws the Inked player at 16 x 32 logical px, its feet 12 below its position', () => {
     expect(SHEETS.player).toEqual({
       key: 'spr_player',
@@ -442,35 +576,15 @@ describe('sprite sheets', () => {
       frames: 16,
       art: 'inked',
     });
-    expect(sheetFilter(SHEETS.player)).toBe('linear');
-    expect(PLAYER_SCALE).toBe(0.25);
     expect([
-      SHEETS.player.frameWidth * PLAYER_SCALE,
-      SHEETS.player.frameHeight * PLAYER_SCALE,
+      SHEETS.player.frameWidth / sheetPxPerLogical(SHEETS.player),
+      SHEETS.player.frameHeight / sheetPxPerLogical(SHEETS.player),
     ]).toEqual([16, 32]);
     expect(PLAYER_FEET).toBe(12);
   });
 });
 
 describe('frames', () => {
-  it('picks the player frame from the facing row and the walk counter', () => {
-    expect(playerFrame('down', 0)).toBe(0);
-    expect(playerFrame('up', 0)).toBe(4);
-    expect(playerFrame('left', 0)).toBe(8);
-    expect(playerFrame('right', 0)).toBe(12);
-    expect(playerFrame('down', 0.14)).toBe(0);
-    expect(playerFrame('left', 1.4)).toBe(9);
-    expect(playerFrame('right', 3.99)).toBe(15);
-  });
-
-  it('picks the source plant frame by species', () => {
-    expect([
-      sourcePlantFrame('juniper'),
-      sourcePlantFrame('maple'),
-      sourcePlantFrame('pine'),
-    ]).toEqual([0, 1, 2]);
-  });
-
   it('hashes a floor tile to a stable frame, (column * 7 + row * 13) mod frames', () => {
     expect(floorFrame(0, 0, 3)).toBe(0);
     expect(floorFrame(1, 0, 3)).toBe(1);

@@ -22,6 +22,8 @@ export interface SoundManager {
 export class SoundPlayer {
   /** The last key handed to the sound manager after the gate, or '' (the hook's `lastSound`). */
   lastSound = '';
+  /** The last 16 keys played other than footsteps (the hook's `recentSounds`), oldest first. */
+  readonly recent: SoundKey[] = [];
   /** How many plays passed the gate, so a caller can tell whether an action made a sound. */
   plays = 0;
 
@@ -33,6 +35,8 @@ export class SoundPlayer {
   play(key: SoundKey): void {
     if (!audioAllowed(this.settings(), 'sound')) return;
     this.lastSound = key;
+    if (key !== 'footstep') this.recent.push(key);
+    if (this.recent.length > 16) this.recent.shift();
     this.plays += 1;
     try {
       this.manager.play(key);

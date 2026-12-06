@@ -12,6 +12,8 @@
  * Ported from archive/gamemaker/scripts/scr_tutorial/scr_tutorial.gml.
  */
 
+import { WATER_DRY_BELOW, WATER_POUR } from './growth';
+import { WATER_NEEDS_BELOW } from './tree';
 import type { GameState } from './types';
 
 export const TUTORIAL_DONE = -1;
@@ -85,7 +87,7 @@ export function tutorialStepBody(step: number): string {
 export function tutorialStepFlavour(step: number): string {
   switch (step) {
     case TUTORIAL_WATER:
-      return 'Bonsai dry out faster than houseplants - small pots, lots of leaf surface for their soil volume. Watch the Water bar in the inspector; below 30 the tree starts to suffer. A click of Water tops it back to 100.';
+      return `Bonsai dry out faster than houseplants - small pots, lots of leaf surface for their soil volume. Watch the Water bar in the inspector; it wants water below ${String(WATER_NEEDS_BELOW)} and the tree suffers below ${String(WATER_DRY_BELOW)}. Each click of Water pours in ${String(WATER_POUR)}. The marks on the bar show the dry and soaking lines.`;
     case TUTORIAL_SKIP_WEEK:
       return "Real bonsai is a slow craft - you might wait a season for a branch to thicken. Skip 7d fast-forwards a week of care, costing fertilizer (it stands in for the daily attention you'd be giving the tree).";
     case TUTORIAL_TRAIN:
@@ -95,7 +97,7 @@ export function tutorialStepFlavour(step: number): string {
     case TUTORIAL_PLANT:
       return 'A cutting needs a pot to live in. The planting table at the workbench takes one cutting and one pot and creates a new tree at sapling size (8cm). Fancy pots cost more but earn more daily revenue when the tree is on display.';
     case TUTORIAL_DONE:
-      return 'Granny would be proud. The basic care, training, and propagation loop is yours now. Try selling a tree once it scores well, or buying a fancier pot from the shop kiosk. The notebook stays - flip back here any time with J.';
+      return 'Granny would be proud. The basic care, training, and propagation loop is yours now. Try selling a tree once it scores well, or taking the bicycle out the front to the shop for a fancier pot. The notebook stays - flip back here any time with J.';
   }
   return '';
 }

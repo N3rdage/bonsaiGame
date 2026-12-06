@@ -1,7 +1,7 @@
-# Deploys the built game to Azure Static Web Apps.
-#   push to main        -> production
+# Gives every pull request a preview of the built game on Azure Static Web Apps.
 #   pull_request opened -> a preview environment, URL commented on the PR
 #   pull_request closed -> preview environment removed
+# What reaches the live site after a merge is release.yml's job, not this file's.
 # Skips cleanly when AZURE_STATIC_WEB_APPS_API_TOKEN is not set (forks, or before infra exists).
 #
 # Two jobs on purpose (security audit 2026-11-14). `build` runs `npm ci` and the build, which
@@ -11,8 +11,6 @@
 name: Deploy
 
 on:
-  push:
-    branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, closed]
 
@@ -20,13 +18,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-${{ github.event.pull_request.number || github.ref }}
+  group: deploy-${{ github.event.pull_request.number }}
   cancel-in-progress: false
 
 jobs:
   build:
     name: Build (no secrets)
-    if: github.event_name == 'push' || github.event.action != 'closed'
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -75,7 +73,7 @@ jobs:
 
       - name: Deploy
         if: steps.token.outputs.present == 'true'
-        uses: Azure/static-web-apps-deploy@1a947af9992250f3bc2e68ad0754c0b0c11566c9 # v1
+        uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1 branch head; the v1 tag does not declare skip_api_build
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
           repo_token: ${{ secrets.GITHUB_TOKEN }}
@@ -91,7 +89,7 @@ jobs:
 
   close-preview:
     name: Remove preview environment
-    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    if: github.event.action == 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -107,7 +105,7 @@ jobs:
 
       - name: Close
         if: steps.token.outputs.present == 'true'
-        uses: Azure/static-web-apps-deploy@1a947af9992250f3bc2e68ad0754c0b0c11566c9 # v1
+        uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1 branch head; the v1 tag does not declare skip_api_build
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
           action: close

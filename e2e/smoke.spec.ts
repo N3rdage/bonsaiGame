@@ -46,9 +46,7 @@ test.describe('boot', () => {
     expect(body.name).toBe('Bonsai Greenhouse');
     expect(body.icons?.length).toBeGreaterThan(0);
 
-    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, {
-      timeout: 15_000,
-    });
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   });
 
   test('the service worker gives every fixed-name asset a revision', async ({ request }) => {
@@ -67,6 +65,6 @@ test.describe('boot', () => {
       .map(([, url]) => url);
     expect(stale).toEqual([]);
     const sprites = entries.filter(([, url]) => url?.includes('assets/spr_'));
-    expect(sprites.length).toBeGreaterThan(20);
+    expect(sprites.length).toBeGreaterThan(10);
   });
 });

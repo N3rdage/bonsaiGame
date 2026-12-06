@@ -30,7 +30,7 @@ describe('wire-removal modal constants', () => {
     expect(MODAL_TITLE_COLOR).toEqual({ r: 255, g: 255, b: 255 });
     expect(MODAL_DETAIL_COLOR).toEqual({ r: 220, g: 220, b: 220 });
     expect([MODAL_TITLE_TOP, MODAL_DETAIL_TOP]).toEqual([18, 60]);
-    expect([MODAL_BUTTON_WIDTH, MODAL_BUTTON_HEIGHT]).toEqual([120, 36]);
+    expect([MODAL_BUTTON_WIDTH, MODAL_BUTTON_HEIGHT]).toEqual([120, 48]);
     expect([MODAL_BUTTON_GAP, MODAL_BUTTON_BOTTOM]).toEqual([24, 20]);
     expect([MODAL_CANCEL_LABEL, MODAL_REMOVE_LABEL]).toEqual(['Cancel', 'Remove']);
   });
@@ -47,7 +47,7 @@ describe('wire-removal modal constants', () => {
       '--modal-title-top': '18px',
       '--modal-detail-top': '60px',
       '--modal-button-width': '120px',
-      '--modal-button-height': '36px',
+      '--modal-button-height': '48px',
       '--modal-button-gap': '24px',
       '--modal-button-bottom': '20px',
     });

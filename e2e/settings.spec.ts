@@ -20,7 +20,7 @@ const PANEL_CONTROLS = [
   'panel-weather',
   'panel-sound',
   'panel-music',
-  'panel-world3d',
+  'panel-timespeed',
   'panel-close',
 ];
 
@@ -48,7 +48,7 @@ test.describe('settings', () => {
       weather: true,
       sound: true,
       music: true,
-      world3d: false,
+      timeSpeed: 1,
     });
     await openSettingsFromTitle(page);
     let h = await hook(page);
@@ -68,7 +68,7 @@ test.describe('settings', () => {
       weather: false,
       sound: true,
       music: true,
-      world3d: false,
+      timeSpeed: 1,
     });
     expect(errors).toEqual([]);
   });
@@ -82,7 +82,8 @@ test.describe('settings', () => {
     await page.waitForFunction(() => window.__bonsai?.panel === '');
 
     await bootWorld(page);
-    const before = (await hook(page)).player;
+    const before = (await hook(page)).world3d?.player;
+    expect(before).toBeTruthy();
     expect((await hook(page)).settings.weather).toBe(false);
     await openSettingsFromMenu(page);
     expect(ids(await hook(page))).toEqual(PANEL_CONTROLS);
@@ -92,7 +93,7 @@ test.describe('settings', () => {
     await page.waitForFunction(() => window.__bonsai?.panel === '');
     const h = await hook(page);
     expect(h.settings.weather).toBe(true);
-    expect(h.player).toEqual(before);
+    expect(h.world3d?.player).toEqual(before);
     expect(errors).toEqual([]);
   });
 
@@ -108,7 +109,7 @@ test.describe('settings', () => {
       weather: true,
       sound: false,
       music: true,
-      world3d: false,
+      timeSpeed: 1,
     });
     await closePanel(page);
     await page.waitForFunction(() => window.__bonsai?.panel === '');
@@ -121,7 +122,7 @@ test.describe('settings', () => {
       weather: true,
       sound: false,
       music: true,
-      world3d: false,
+      timeSpeed: 1,
     });
     await openSettingsFromTitle(page);
     const h = await hook(page);
@@ -142,7 +143,7 @@ test.describe('settings', () => {
       weather: true,
       sound: true,
       music: false,
-      world3d: false,
+      timeSpeed: 1,
     });
     await closePanel(page);
     await page.waitForFunction(() => window.__bonsai?.panel === '');
@@ -155,7 +156,7 @@ test.describe('settings', () => {
       weather: true,
       sound: true,
       music: false,
-      world3d: false,
+      timeSpeed: 1,
     });
     await openSettingsFromTitle(page);
     const h = await hook(page);

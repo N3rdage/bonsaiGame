@@ -24,13 +24,6 @@ interface BonsaiTestHook {
   /** Both scenes: whether the UI font (src/scenes/textStyle.ts) was loaded and registered before the scene drew its text. */
   readonly fontLoaded: boolean;
   readonly scene: string;
-  /** Device pixels per logical pixel the scene's camera renders at (canvas width / 480); 1 would mean the camera is not fitted. */
-  readonly zoom: number;
-  /**
-   * World only: the world camera. `zoom` is the world zoom factor on top of the device zoom (1.25 on a phone-sized
-   * viewport, else 1), `scrollX` and `scrollY` the view's top-left in room units (logical px of the 480x270 room).
-   */
-  readonly camera?: { readonly zoom: number; readonly scrollX: number; readonly scrollY: number };
   /** World: the season of the game day at the last publish. Title: ''. */
   readonly season: string;
   /** World: the game day at the last publish (the day clock moves it). Title: -1. */
@@ -44,18 +37,44 @@ interface BonsaiTestHook {
   readonly paused: boolean;
   /** The 3D tree viewer, once the scene has created it. */
   readonly viewer?: BonsaiViewerHook;
-  /** Key of the room the world is showing, 'shed', 'garden', 'frontGarden', 'lounge', 'hallway', 'study' or 'greenhouse'; '' on the title. */
+  /** Key of the room the world is showing, 'shed', 'garden', 'frontGarden', 'lounge', 'hallway', 'study', 'bedroom' or 'greenhouse'; '' on the title. */
   readonly room: string;
-  /** World only: the 3D world (Settings, 3D world (preview)): `on` once Babylon is drawing, its `room` (null while off), the scene's mesh count and the player's feet in plan metres (x east, y south, z up). */
+  /** World only: the 2D player's position in the room, room px (the game state's own, not the drawn body's). */
+  readonly playerRoomPx?: { readonly x: number; readonly y: number };
+  /** World only: the half of a sleep's fade under way, 'out' (going to black) or 'in' (coming back); null when no fade is under way or it has finished. */
+  readonly fade?: 'out' | 'in' | null;
+  /** World only: the 3D world: `on` once Babylon is drawing, its `room` (null while off), the scene's mesh count and the player's feet in plan metres (x east, y south, z up). */
   readonly world3d?: {
     readonly on: boolean;
     readonly room:
-      'shed' | 'garden' | 'frontGarden' | 'lounge' | 'hallway' | 'study' | 'greenhouse' | null;
+      | 'shed'
+      | 'garden'
+      | 'frontGarden'
+      | 'lounge'
+      | 'hallway'
+      | 'study'
+      | 'bedroom'
+      | 'greenhouse'
+      | null;
     readonly meshes: number;
     /** The trees standing in the room (each a pot, a trunk and, in season, foliage meshes), as many as the 2D world draws there; 0 while off. */
     readonly trees: number;
-    /** The room's furniture drawn with thin instances: each model kind ('pedestal', 'floor_shelf', 'shelf', 'tools', 'watering_can', 'pot_stack', 'sack') and how many pieces of it stand; a kind with none is absent, and the record is empty while off. */
+    /** The mats marking the room's empty display spots (a stone stand on each spot with no tree); 0 while off. */
+    readonly spotMats: number;
+    /** The placement ghost drawn on the floor (footprint top-left and size in room px, and whether the item can go there); undefined while not placing, under a modal panel and while off. */
+    readonly ghost?:
+      | {
+          readonly x: number;
+          readonly y: number;
+          readonly w: number;
+          readonly h: number;
+          readonly ok: boolean;
+        }
+      | undefined;
+    /** The room's furniture drawn with thin instances: each model kind ('pedestal', 'floor_shelf', 'shelf', 'tools', 'watering_can', 'storage', 'lawnmower') and how many pieces of it stand; a kind with none is absent, and the record is empty while off. */
     readonly instances: Readonly<Record<string, number>>;
+    /** The furniture kinds drawn from a pack model ('side_table', 'desk', 'low_bookcase') whose file has loaded, sorted; a kind not yet loaded is drawn as a plain box. */
+    readonly packed: readonly string[];
     readonly player: { readonly x: number; readonly y: number; readonly z: number } | null;
     /** The camera's heading (alpha, radians; -pi/2 is south of the player), pitch from vertical (beta) and distance (radius, metres), eased toward what the player asked for; the session's own values while the renderer is not up. */
     readonly camera: { readonly alpha: number; readonly beta: number; readonly radius: number };
@@ -63,10 +82,18 @@ interface BonsaiTestHook {
     readonly cut: readonly string[];
     /** The way the player faces in the plan, radians (0 east, pi/2 south), from its last step; 0 while off. */
     readonly facing: number;
-    /** The model standing for the player ('character': the skinned gardener), null while off. */
+    /** The model standing for the player ('character': the loaded, skinned KayKit Rogue), null while off. */
     readonly playerModel: 'character' | null;
-    /** How much of each clip the player's pose is made of now, 0 to 1 and summing to 1 (idle at rest, walk walking, between while they cross-fade); both 0 while off. */
-    readonly clips: { readonly idle: number; readonly walk: number };
+    /** True once the player's body (its model and clips) has loaded and stands in the room; false before and while off. */
+    readonly bodyLoaded: boolean;
+    /** How much of each locomotion clip the player's pose is made of now, 0 to 1 and summing to 1 (idle at rest, walk walking, run at full speed, between while they cross-fade); all 0 while off. */
+    readonly clips: { readonly idle: number; readonly walk: number; readonly run: number };
+    /** How much of the player's upper body is the carry clip (Holding_A), 0 to 1: 1 while a tree is carried, 0 while off. */
+    readonly carry: number;
+    /** The player's clip name of the one-shot under way ('interact', 'pickUp', 'lieDown', 'lieIdle', 'lieStandUp', 'sitDown', 'sitIdle' or 'sitStandUp'), null between them and while off. */
+    readonly shot: string | null;
+    /** The lounge seat the player's body is at, from the start of its sit to the end of its stand-up; null otherwise and while off. */
+    readonly seated: 'sofa' | 'armchair' | null;
     /** True while something casts a shadow onto the floor (the player always does); false while off. */
     readonly shadows: boolean;
     /** The sun's shadow map: `fixed` while its frustum is the one fitted to the room (not refitted to the casters, so it cannot change as the camera or the player moves), its texel `size`, `bias` and `normalBias`, and the frustum's `window` (left, right, bottom, top, minZ, maxZ in metres); zeros while off. */
@@ -79,20 +106,81 @@ interface BonsaiTestHook {
     };
     /** The polygon offset the Inked floor and wall art draws with over the boxes it dresses (negative: toward the camera); 0 before the floor's art has loaded and while off. */
     readonly artDepthOffset: number;
-    /** True while the lit meshes are lit through the viewer's stepped toon ramp and inked with its outline; false while off. */
-    readonly toon: boolean;
-    /** The key of the sheet the 3D floor's Inked tiles are cut from ('spr_floor_shed' in the shed), null until its texture has loaded and while off. */
+    /** True while the lit meshes are lit through the look's soft ramp and hemisphere fill and inked; false while off. */
+    readonly inked: boolean;
+    /** The key of the sheet the 3D floor's Inked tiles are cut from ('spr_floor_garden' in the garden), or of the painted surface it wears ('paint.wood' in the shed), null until its texture has loaded and while off. */
     readonly floorSheet: string | null;
-    /** The keys of the sheets the 3D walls, caps and fences are cut from that have loaded, sorted ('spr_shed_cap', 'spr_shed_cap_v', 'spr_shed_wall' in the shed); empty until then and while off. */
+    /** The keys of the sheets the 3D walls, caps and fences are cut from that have loaded, and 'paint.wallpaper' where the walls are papered, sorted ('paint.wallpaper', 'spr_shed_cap', 'spr_shed_cap_v' in the shed); empty until then and while off. */
     readonly wallSheets: readonly string[];
+    /** How many surfaces the 3D world's paint cache has painted (wallpaper, wood, tiles) since the renderer started: all of them at start, so a room's first visit adds none; 0 while off. */
+    readonly painted: number;
+    /** How long painting them took at start-up, ms; 0 while off. */
+    readonly paintMs: number;
     /** How many modelled details the room has of each kind (the shed's `{ door: 2, window: 1 }`, the garden's `{ door: 1, planting: 3 }`); empty while off. */
     readonly details: Readonly<Record<string, number>>;
     /** The kind of weather drawn ('petals', 'fireflies', 'leaves' or 'snow': the season's, outdoors, with the weather setting on), null indoors, with the setting off, or while off. */
     readonly weather: string | null;
     /** The id of the last prop a tap or click picked (the same id the 2D world's interactables carry), null before any. */
     readonly picked: string | null;
-    /** Each prop's hotspot id and the screen point of its middle in game px (480 x 270), where a tap picks it; empty while off. */
-    readonly hotspots: readonly { readonly id: string; readonly x: number; readonly y: number }[];
+    /** Each prop's hotspot id, the screen point of its middle and the size (w, h) of the rectangle its box covers, in game px (480 x 270); a tap in the box picks it, and so does a touch tap within the UI's tap target (`ui.hit`) of the middle; empty while off. */
+    readonly hotspots: readonly {
+      readonly id: string;
+      readonly x: number;
+      readonly y: number;
+      readonly w: number;
+      readonly h: number;
+    }[];
+    /** The keys of the room sets the renderer keeps, shown and hidden, sorted: the room shown, those built ahead behind its doors and those visited before; empty while off. */
+    readonly built: readonly string[];
+    /** The last 20 changes of room the renderer drew, oldest first: the room, `first` (true when the change built the room's meshes, its first visit or one after the room's own data changed; false when it showed the set kept from an earlier visit), `ms` from the start of the change's frame to the end of its render, and for a built room `dressedMs`, the same clock when its floor and wall sheets had all been laid (absent until then); empty while off. */
+    readonly roomChanges: readonly {
+      readonly room: string;
+      readonly first: boolean;
+      readonly ms: number;
+      readonly dressedMs?: number;
+    }[];
+    /** The latest 20 rooms built hidden ahead behind the shown room's doors, oldest first, each with the ms its build took; the renderer builds one only once the player has stood still for 200 ms, and the log is empty while off. */
+    readonly aheadBuilds: readonly { readonly room: string; readonly ms: number }[];
+    /** How many rooms behind the shown room's doors are still queued to be built ahead (one a frame, once the player has stood still for 200 ms); 0 while off. */
+    readonly aheadPending: number;
+    /** The benchmark (Menu, Benchmark): `running` from the tap until the result is in (2 s warm-up, 12 s of frames), then `result`: frames drawn, fps, median, 95th percentile and worst frame ms, draw calls a frame (mean and max), the canvas's render size, the device pixel ratio, the user agent and the room; `result` is null before a run and while off. */
+    readonly bench: {
+      readonly running: boolean;
+      readonly result: {
+        readonly frames: number;
+        readonly fps: number;
+        readonly medianMs: number;
+        readonly p95Ms: number;
+        readonly worstMs: number;
+        readonly drawCalls: number;
+        readonly drawCallsMax: number;
+        readonly width: number;
+        readonly height: number;
+        readonly dpr: number;
+        readonly userAgent: string;
+        readonly room: string;
+      } | null;
+    };
+    /** The greenhouse's glass view: `on`, always true, and `meshes`, how many meshes (the stand-in of the garden and the stencil masks) it draws in the room shown, 0 outside the greenhouse. */
+    readonly glassView: { readonly on: boolean; readonly meshes: number };
+    /** The bedroom window's view of the side yard (src/world3d/sideYard.ts), always on: `meshes`, how many meshes (its stencil mask and its stand-in) the room shown draws, 0 in any other room. */
+    readonly windowStandIn: { readonly meshes: number };
+    /** The outdoor tint laid on the stand-ins seen through glass (src/world3d/outdoorTint.ts), quantised: the sky's 0xRRGGBB and the light level; null before the first frame. */
+    readonly outdoorTint: { readonly sky: number; readonly light: number } | null;
+    /** The room and the neighbour drawn through its linked window or door this frame (src/world3d/windowLinks.ts); null while none is, as when the camera's cut takes the window's wall. */
+    readonly throughWindow: { readonly room: string; readonly neighbour: string } | null;
+    /** How many furniture instances (the neighbours' own pieces and the player's placed ones) the drawn windows and doors show, summed over the views; 0 while none is drawn. */
+    readonly throughFurniture: number;
+    /** How many of the player's trees standing in the neighbours the drawn windows and doors show, summed over the views; 0 while none is drawn. */
+    readonly throughTrees: number;
+    /** The greenhouse's inside seen through its glass from the back garden (src/world3d/greenhouseView.ts): whether it is drawn this frame, and how many of the player's trees stand in it. */
+    readonly greenhouseInside: { readonly drawn: boolean; readonly trees: number };
+    /** Every linked window and door drawn this frame, in the room's link order; empty while none is. */
+    readonly throughWindows: readonly {
+      readonly room: string;
+      readonly neighbour: string;
+      readonly opening: string;
+    }[];
   };
   /** World only: the current room's `bounds`, the outer edge of its wall ring (top-left and size, logical px); the floor is the band's 16 px inside it. */
   readonly roomBounds?: {
@@ -110,10 +198,6 @@ interface BonsaiTestHook {
   }[];
   /** World only: the key of the door in the current room the player was set down beside on entering it (one of `doors`), or '' in the room the world started in. */
   readonly arrivedBeside?: string;
-  /** The 2D player in logical px (feet position) and its facing: 'right', 'left', 'down' or 'up'. */
-  readonly player: { readonly x: number; readonly y: number; readonly facing: string };
-  /** World only: the room's sorted furniture, each sheet key and its depth (its bottom edge); the player's depth is its y + 12. */
-  readonly sortedDecor?: readonly { readonly sheet: string; readonly depth: number }[];
   /** World only: the furniture placed in the current room, its footprint (top-left, logical px) and its display spot keys. */
   readonly placed?: readonly {
     readonly id: number;
@@ -144,6 +228,14 @@ interface BonsaiTestHook {
   readonly placingVisible?: boolean;
   /** The world HUD badge text (it is drawn only while the viewer is closed). */
   readonly hud: string;
+  /** World only: the small time-of-day line under the HUD badge ('Dusk', or 'Dusk  2x' above 1x speed). */
+  readonly timeLine?: string;
+  /** World only: how far through the day it is, in [0, 1); 0 is morning. */
+  readonly timeOfDay?: number;
+  /** World only: the phase of the day, 'dawn', 'day', 'dusk' or 'night'. */
+  readonly phase?: string;
+  /** World only: the Settings panel's time speed (1, 2 or 4), the multiplier on the day clock. */
+  readonly timeSpeed?: number;
   /** Fixed 60 Hz world steps run so far; the world does not step while the viewer is open. */
   readonly frames: number;
   /** Save slot the world saves to (F5) and loads from (F9); 0 on the title. */
@@ -169,10 +261,13 @@ interface BonsaiTestHook {
     readonly weather: boolean;
     readonly sound: boolean;
     readonly music: boolean;
+    readonly timeSpeed: number;
   };
   /** Both scenes: the last sound effect key the scene's SoundPlayer asked Phaser to play after the Sound gate, or ''. It does not prove audio came out (the e2e suite has no audio device). */
   readonly lastSound: string;
-  /** World only: the ambient loop the world's MusicPlayer is playing after the Music gate ('shed', 'garden', 'house' for the lounge, hallway and study, 'viewer' while the 3D viewer is open), or '' with Music off; absent on the title, which plays no music. Like `lastSound`, it does not prove audio came out. */
+  /** World only: the last 16 sound effect keys played after the Sound gate, footsteps left out, oldest first; it lets a test see a sound a later footstep has overwritten in `lastSound`. */
+  readonly recentSounds?: readonly string[];
+  /** World only: the ambient loop the world's MusicPlayer is playing after the Music gate ('shed', 'garden', 'house' for the lounge, hallway, study and bedroom, 'viewer' while the 3D viewer is open), or '' with Music off; absent on the title, which plays no music. Like `lastSound`, it does not prove audio came out. */
   readonly track?: string;
   /** World only: whether the world's MusicPlayer holds its loops paused (the game paused under the rotate prompt, or the page hidden); absent on the title. */
   readonly musicPaused?: boolean;
@@ -188,6 +283,8 @@ interface BonsaiTestHook {
     readonly name: string;
     readonly location: string;
   }[];
+  /** World: `scoreTree(t).total` for every tree in the state, in `treeLocations` order, derived at each publish. Title: empty. */
+  readonly treeScores: readonly number[];
   /** World: the game state's inventory counts by InventoryKey ('fertilizer', 'wire', ...). Title: every count 0. */
   readonly inventory: Readonly<Record<string, number>>;
   /** World: `state.tutorialStep` (0 Water, 1 Skip a week, ..., -1 done). Title: -1. */
@@ -196,9 +293,32 @@ interface BonsaiTestHook {
   readonly tutorialLabel?: string;
   /** World only: the first-dormancy season tip the corner panel holds ('Winter: Japanese Maple is dormant. ...'), '' when none. */
   readonly seasonTip?: string;
-  /** World only: the open notebook page's indicator ('Page 1 / 6'), title and badge ('done', 'in progress', 'not yet', '' on Seasons and the finale); undefined while the notebook is closed. */
+  /** World only: the open notebook page's indicator ('Page 1 / 13', or '13 pages' on the contents page), title, badge ('done', 'in progress', 'not yet', '' off the tutorial's step pages) and section ('tutorial', 'seasons', 'numbers', 'care', 'scoring', 'styles', 'wiring' or 'contents'), and on a Styles page its `style` key, on a Wiring page its `wiring` part ('trunk' or 'branch') and, on an example page, the `example` index and, while its 3D tree is drawn, the tree's `preview` camera (`yaw` and `pitch` in degrees, `distance`, and `renders`, the viewer's frame count); undefined while the notebook is closed. */
   readonly notebook?:
-    { readonly indicator: string; readonly title: string; readonly badge: string } | undefined;
+    | {
+        readonly indicator: string;
+        readonly title: string;
+        readonly badge: string;
+        readonly section:
+          | 'tutorial'
+          | 'seasons'
+          | 'numbers'
+          | 'care'
+          | 'scoring'
+          | 'styles'
+          | 'wiring'
+          | 'contents';
+        readonly style?: string;
+        readonly wiring?: 'trunk' | 'branch';
+        readonly example?: number;
+        readonly preview?: {
+          readonly yaw: number;
+          readonly pitch: number;
+          readonly distance: number;
+          readonly renders: number;
+        };
+      }
+    | undefined;
   /** World only: the open Inventory panel's sections ('Resources', 'Seeds', 'Cuttings') with the labels and counts they list (zeros hidden); undefined while it is closed. */
   readonly inventorySections?:
     | readonly {
@@ -229,8 +349,6 @@ interface BonsaiTestHook {
     | undefined;
   /** World: `state.money`. Title: 0. */
   readonly money: number;
-  /** World: the ambient weather's kind ('motes', 'petals', 'fireflies', 'leaves', 'snow') and particle count while it steps and draws; undefined while the setting is off, under the viewer and on the title. */
-  readonly weather?: { readonly kind: string; readonly count: number } | undefined;
   /**
    * Every tappable Phaser control on screen, by id, with its centre in logical px (480x270); empty under the viewer.
    * Includes the tree inspector's enabled buttons 'panel-water', 'panel-fertilise', 'panel-skip', 'panel-pickup'
@@ -239,11 +357,11 @@ interface BonsaiTestHook {
    * 'panel-rename-save', 'panel-style-<key>', 'panel-style-none' and 'panel-sell'; 'panel-place' (an empty pedestal's
    * panel while carrying) and 'menu-putdown' (the HUD menu while carrying); 'notebook' (the HUD's Notebook (J)) and
    * 'tutorial-skip' (the tutorial corner panel's Skip, with no modal open) or, while it holds the season tip,
-   * 'tip-dismiss' (its Got it) in Skip's place, and its 'tutorial-more' (More / Less) while the panel is the compact form and the HUD menu is closed (an open menu keeps the box folded, so the toggle is hidden); the notebook's 'panel-prev' and 'panel-next'
+   * 'tip-dismiss' (its Got it) in Skip's place, and its 'tutorial-more' (More / Less) while the panel is the compact form and the HUD menu is closed (an open menu keeps the box folded, so the toggle is hidden); the notebook's 'panel-prev', 'panel-next', 'panel-contents' (on every page but the contents) 'notebook-section-<key>' (a contents row) and, on an example page of a style or a wiring part, 'notebook-example-<i>' (a chip for each other example of the same style or part)
    * (enabled ones) and the Skip confirmation's 'panel-cancel' and 'panel-skip'; Plant's
    * 'panel-select-<species>' (unselected cuttings), 'panel-select-seed-<species>' (unselected seeds), 'panel-fancy' and 'panel-soil' (while shown) and 'panel-plant' (while enabled);
    * 'menu-settings' (the HUD menu's Settings row), 'menu-inventory' (its Inventory (I) row), 'menu-sleep' and 'menu-sleep-week' (its Sleep (Z) and Sleep a week rows), and the Settings panel's 'panel-fullscreen' (only where the browser offers
-   * fullscreen), 'panel-weather', 'panel-sound', 'panel-music', 'panel-world3d' and 'panel-close', in the world and on the title (whose menu button is 'settings').
+   * fullscreen), 'panel-weather', 'panel-sound', 'panel-music', 'panel-timespeed' and 'panel-close', in the world and on the title (whose menu button is 'settings').
    * `hit` is the control's tap target (the rect the scene gave Phaser's setInteractive) in logical px, top-left and
    * size: its text box grown to the UI metrics' `hit` (src/world/uiScale.ts) and kept inside the canvas.
    */

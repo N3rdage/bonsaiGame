@@ -12,14 +12,69 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Three stages. `static` lints, typechecks, runs the unit tests and builds once. `e2e` runs the
-# browser suite against that one build, split across runners because it is the slow part: every
-# walk is paced by real frames on software GL, and the suite runs once on desktop and again by
-# touch on a phone. `checks` is the single required check; it passes only when both passed.
-# Tests tagged @walk are left out here and run on main from walk-tests.yml instead.
+# The checks a pull request must pass: `changes` looks at which files the change touches,
+# `static` lints, typechecks, runs the unit tests and builds, and `checks` is the single
+# required check. No browser test runs here. After a merge, release.yml plays the game on the
+# staging deployment, and a build goes live only when that passes.
+#
+# What runs for what (the rules are in the `changes` job, and anything they do not name runs):
+#   - text and repository housekeeping only (the blog, docs, Markdown, the archive, files under
+#     .github other than this one): nothing. No tool here reads those files; Prettier ignores
+#     Markdown and the blog.
+#   - everything else: `static`.
 jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      static: ${{ steps.classify.outputs.static }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # A pull request is checked out as its merge with the base, whose first parent is the
+          # base: two commits are enough to compare them. A push compares with the commit before.
+          fetch-depth: 2
+
+      - name: Classify the changed files
+        id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # --no-renames lists a moved file under both its old and its new name, so moving code
+          # into a docs folder still counts as a code change.
+          if [ "$EVENT" = "pull_request" ]; then
+            files=$(git diff --no-renames --name-only HEAD^1 HEAD) || files=UNKNOWN
+          elif git fetch --quiet --depth=1 origin "$BEFORE" 2>/dev/null; then
+            files=$(git diff --no-renames --name-only "$BEFORE" HEAD) || files=UNKNOWN
+          else
+            files=UNKNOWN
+          fi
+          static=false
+          if [ -z "$files" ] || [ "$files" = "UNKNOWN" ]; then
+            echo "Could not list the changed files: running the checks."
+            static=true
+          fi
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              UNKNOWN) ;;
+              .github/workflows/ci.yml) static=true; echo "static  $f" ;;
+              blog/* | docs/* | archive/* | .github/* | .claude-memory/* | *.md | LICENSE)
+                echo "nothing $f" ;;
+              *) static=true; echo "static  $f" ;;
+            esac
+          done <<EOF_FILES
+          $files
+          EOF_FILES
+          echo "static: $static"
+          echo "static=$static" >> "$GITHUB_OUTPUT"
+
   static:
     name: Lint, typecheck, unit tests, build
+    needs: changes
+    if: needs.changes.outputs.static == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -48,88 +103,24 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Upload build
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: dist
-          path: dist/
-          if-no-files-found: error
-          retention-days: 7
-
-  e2e:
-    name: Browser tests (${{ matrix.name }})
-    needs: static
-    runs-on: ubuntu-latest
-    # A slice takes a few minutes; the limit leaves room for a slow runner without hiding a hang.
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: chromium 1 of 2
-            args: --project=chromium --shard=1/2
-          - name: chromium 2 of 2
-            args: --project=chromium --shard=2/2
-          - name: s22-landscape 1 of 3
-            args: --project=s22-landscape --shard=1/3
-          - name: s22-landscape 2 of 3
-            args: --project=s22-landscape --shard=2/3
-          - name: s22-landscape 3 of 3
-            args: --project=s22-landscape --shard=3/3
-          # The two portrait projects run only the rotate prompt's tests.
-          - name: portrait
-            args: --project=mobile --project=s22-portrait
-          # The whole loop in one long test. --no-deps: the config makes it wait for the other
-          # four projects so it never shares a machine with them; here it has its own.
-          - name: parity
-            args: --project=s22-landscape-parity --no-deps
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install
-        run: npm ci
-
-      - name: Fetch the build
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: dist
-          path: dist
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-
-      - name: Browser tests
-        env:
-          E2E_ARGS: ${{ matrix.args }}
-        # Unquoted on purpose: the value is this file's own matrix entry, several arguments.
-        # Tests tagged @walk (long real-time walks) run in walk-tests.yml on a schedule, not here.
-        run: npm run test:e2e -- $E2E_ARGS --grep-invert @walk
-
-      - name: Upload Playwright report
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: playwright-report-${{ strategy.job-index }}
-          path: playwright-report/
-          retention-days: 7
-
   checks:
-    # The required check: its name must not change without changing the ruleset.
+    # The required check: its name must not change without changing the ruleset. The name says
+    # e2e, but no browser test runs here; the quick checks on staging are release.yml's.
     name: Lint, typecheck, test, build, e2e
-    needs: [static, e2e]
+    needs: [changes, static]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every stage passed
+      - name: Every stage that had to run passed
         env:
+          CHANGES: ${{ needs.changes.result }}
+          WANT_STATIC: ${{ needs.changes.outputs.static }}
           STATIC: ${{ needs.static.result }}
-          E2E: ${{ needs.e2e.result }}
         run: |
-          echo "static: $STATIC, e2e: $E2E"
-          [ "$STATIC" = "success" ] && [ "$E2E" = "success" ]
+          echo "changes: $CHANGES (static wanted: $WANT_STATIC)"
+          echo "static: $STATIC"
+          # The stage may be skipped only when `changes` succeeded and said it was not needed.
+          # Anything else that is not a success fails the check.
+          [ "$CHANGES" = "success" ]
+          if [ "$WANT_STATIC" = "false" ]; then [ "$STATIC" = "skipped" ]; else [ "$STATIC" = "success" ]; fi

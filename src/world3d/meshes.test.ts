@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { ROOMS } from '../world/gardenRoom';
 import type { RoomKey } from '../world/shedRoom';
-import { fromBabylon, hotspotSpecs, meshSpecs, playerFeet, roomPx, toBabylon } from './meshes';
+import {
+  fromBabylon,
+  hotspotSpecs,
+  meshDraws,
+  meshSpecs,
+  playerFeet,
+  roomPx,
+  toBabylon,
+  surfaceOwners,
+  type MeshSpec,
+} from './meshes';
 import { WALL_HEIGHT, roomPlan3d } from './plan';
 
 const KEYS = Object.keys(ROOMS) as RoomKey[];
@@ -36,7 +46,10 @@ describe('meshSpecs', () => {
   it.each(KEYS)('%s: lists the floor, walls and furniture, none empty', (key) => {
     const plan = roomPlan3d(ROOMS[key]);
     const specs = meshSpecs(plan);
-    expect(specs.length).toBeGreaterThanOrEqual(plan.floor.length + plan.furniture.length);
+    const unmodelled = plan.furniture.filter(
+      (box) => box.model === undefined && box.group === undefined,
+    );
+    expect(specs.length).toBeGreaterThanOrEqual(plan.floor.length + unmodelled.length);
     for (const spec of specs) {
       expect(spec.width).toBeGreaterThan(0);
       expect(spec.height).toBeGreaterThan(0);
@@ -52,9 +65,12 @@ describe('meshSpecs', () => {
   it('draws the front garden faces at the wall height and hides the band wall beneath them', () => {
     const plan = roomPlan3d(ROOMS.frontGarden);
     const specs = meshSpecs(plan);
-    const faces = specs.filter((s) => s.name.endsWith('_face'));
-    expect(faces).toHaveLength(2);
-    for (const face of faces) expect(face.height).toBe(WALL_HEIGHT);
+    const faces = specs.filter((s) => s.name.includes('_face'));
+    // The house's face is in pieces round its linked windows, the garage's one.
+    expect(
+      new Set(faces.map((s) => s.name.replace(/(\.\d+|\.(sill|lintel)\.[\w.]+)$/, ''))).size,
+    ).toBe(2);
+    expect(Math.max(...faces.map((s) => s.height))).toBe(WALL_HEIGHT);
     expect(specs.filter((s) => s.name.startsWith('wall.')).length).toBeLessThan(plan.walls.length);
   });
 });
@@ -99,5 +115,107 @@ describe('hotspotSpecs', () => {
     const bench = ROOMS.shed.props.find((p) => p.key === 'workbench');
     const spec = hotspotSpecs(roomPlan3d(ROOMS.shed)).find((s) => s.key === 'workbench');
     expect(spec && roomPx(spec.center)).toEqual({ x: bench?.x, y: bench?.y });
+  });
+});
+
+type Triple = readonly [number, number, number];
+
+interface Extent {
+  readonly name: string;
+  readonly lo: Triple;
+  readonly hi: Triple;
+}
+
+const AXES = ['x', 'y', 'z'] as const;
+const TOLERANCE = 1e-6;
+const MIN_OVERLAP_AREA = 1e-4;
+
+function extentOf(s: MeshSpec): Extent {
+  const { x, y, z } = s.center;
+  return {
+    name: s.name,
+    lo: [x - s.width / 2, y - s.height / 2, z - s.depth / 2],
+    hi: [x + s.width / 2, y + s.height / 2, z + s.depth / 2],
+  };
+}
+
+const lies = (p: Extent, q: Extent): boolean =>
+  AXES.every(
+    (_, i) =>
+      (p.lo[i] ?? 0) >= (q.lo[i] ?? 0) - TOLERANCE && (p.hi[i] ?? 0) <= (q.hi[i] ?? 0) + TOLERANCE,
+  );
+
+/** How far two boxes overlap along an axis; negative when they are apart. */
+const overlap = (a: Extent, b: Extent, i: number): number =>
+  Math.min(a.hi[i] ?? 0, b.hi[i] ?? 0) - Math.max(a.lo[i] ?? 0, b.lo[i] ?? 0);
+
+/**
+ * The faults of a room's drawn boxes, in the renderer's frame (y up): a box
+ * nested in another, or two boxes whose faces a camera above can see (every
+ * side and every top, never an underside) lie in one plane facing one way and
+ * overlap in area, which the depth test fights over.
+ */
+function surfaceFaults(specs: readonly MeshSpec[]): string[] {
+  const extents = specs.map(extentOf);
+  const faults: string[] = [];
+  extents.forEach((a, n) => {
+    for (const b of extents.slice(n + 1)) {
+      if (lies(a, b) || lies(b, a)) faults.push(`${a.name} is nested with ${b.name}`);
+      AXES.forEach((axis, i) => {
+        const area = [0, 1, 2]
+          .filter((other) => other !== i)
+          .reduce((product, other) => product * Math.max(0, overlap(a, b, other)), 1);
+        if (area < MIN_OVERLAP_AREA) return;
+        if (Math.abs((a.hi[i] ?? 0) - (b.hi[i] ?? 0)) < TOLERANCE) {
+          faults.push(`${a.name} and ${b.name} share a face looking +${axis}`);
+        }
+        if (axis !== 'y' && Math.abs((a.lo[i] ?? 0) - (b.lo[i] ?? 0)) < TOLERANCE) {
+          faults.push(`${a.name} and ${b.name} share a face looking -${axis}`);
+        }
+      });
+    }
+  });
+  return faults;
+}
+
+describe('meshSpecs surfaces', () => {
+  it.each(KEYS)('%s: draws no box nested in, or coplanar with, another', (key) => {
+    expect(surfaceFaults(meshSpecs(roomPlan3d(ROOMS[key])))).toEqual([]);
+  });
+
+  it("names the drawn box that stands for each box left out: the garden's building walls for their roofs and faces", () => {
+    const plan = roomPlan3d(ROOMS.garden);
+    const drawn = new Set(meshSpecs(plan).map((spec) => spec.name));
+    const owners = surfaceOwners(plan);
+    expect(owners.get('furniture.1.spr_house_face.0')).toBe('wall.4.0');
+    expect(owners.get('furniture.0.spr_house_roof.0')).toBe('wall.4.0');
+    expect(owners.get('furniture.5.spr_shed_face.0')).toMatch(/^wall\.5\./);
+    for (const [left, owner] of owners) {
+      expect(drawn.has(left)).toBe(false);
+      expect(drawn.has(owner)).toBe(true);
+    }
+  });
+});
+
+describe('meshDraws', () => {
+  it.each(KEYS)('%s: draws every box of meshSpecs once, each name once', (key) => {
+    const plan = roomPlan3d(ROOMS[key]);
+    const draws = meshDraws(plan);
+    expect(new Set(draws.map((d) => d.name)).size).toBe(draws.length);
+    expect(draws.flatMap((d) => d.parts.map((p) => p.name))).toEqual(
+      meshSpecs(plan).map((s) => s.name),
+    );
+  });
+
+  it('draws the house face as one mesh over all its pieces, and a lone box as itself', () => {
+    const plan = roomPlan3d(ROOMS.frontGarden);
+    const group = plan.furniture.find((b) => b.group !== undefined)?.group;
+    const face = meshDraws(plan).find((d) => d.name === group);
+    expect(face?.parts.length).toBeGreaterThan(1);
+    expect(face?.height).toBe(WALL_HEIGHT);
+    expect(face?.center.y).toBeCloseTo(WALL_HEIGHT / 2);
+    const [floor] = meshDraws(plan);
+    expect(floor?.parts).toHaveLength(1);
+    expect(floor?.parts[0]?.name).toBe(floor?.name);
   });
 });

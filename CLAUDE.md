@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Bonsai Greenhouse is a cozy bonsai-growing sim, being rewritten as an installable **TypeScript web game** (Vite, Phaser for 2D rooms, Three.js for the 3D viewer, PWA). The GameMaker prototype it grew from is preserved, whole and frozen, in `archive/gamemaker/`. The rewrite is in progress; `TODO.md` is the roadmap of what is still to do.
+Bonsai Greenhouse is a cozy bonsai-growing sim, being rewritten as an installable **TypeScript web game** (Vite, Phaser for the HUD and UI, Babylon.js for the 3D world, Three.js for the 3D tree viewer, PWA). The GameMaker prototype it grew from is preserved, whole and frozen, in `archive/gamemaker/`. The rewrite is in progress; `TODO.md` is the roadmap of what is still to do.
 
 Read in this order for anything non-trivial:
 
@@ -25,28 +25,28 @@ A controlling agent builds this game on a schedule, with Drew reviewing PRs and 
 
 ## Build / run / test
 
-Node 22 (`.nvmrc`). All gates run locally and in CI (`.github/workflows/ci.yml`); a PR is not reviewable until they are green.
+Node 22 (`.nvmrc`). The gates of `npm run check` run locally and in CI (`.github/workflows/ci.yml`); a PR is not reviewable until they are green. No browser test is one of them: after a merge the release runs a few quick browser checks on staging, and that decides what reaches production (`.github/workflows/release.yml`).
 
 ```
 npm ci
 npm run dev            # Vite dev server
 npm run check          # lint + format:check + typecheck + unit tests + build
-npm run build && npm run test:e2e   # Playwright against the production build
+npm run build && npm run test:e2e -- <one spec or test>   # Playwright against the production build
 ```
 
 - `npm run lint` is ESLint with typescript-eslint's strict type-checked configs. Fix the code, not the rule, unless the rule is wrong for the whole project, in which case change it in its own PR with the reasoning.
 - `npm run test` is Vitest. Unit tests sit beside the code as `*.test.ts`. The simulation under `src/sim/` is pure TypeScript with no Phaser import, so it is fully unit-testable; keep it that way.
-- `npm run test:e2e` is Playwright. Browser tests read game state through `window.__bonsai`, a small read-only test hook published by scenes (typed in `src/vite-env.d.ts`). Extend it additively when a test needs to see something; never scrape pixels.
-- `npm run test:e2e:alt` when 4173 is held by a stale preview server: the same suite through `playwright.alt.config.ts`, which imports the main config and moves only the port to 4174 (the orchestrator sandbox refuses an `E2E_PORT=4174` prefix; humans may still use it on `npm run test:e2e`). Default 4173; CI uses the default.
+- `npm run test:e2e` is Playwright. Browser tests read game state through `window.__bonsai`, a small read-only test hook published by scenes (typed in `src/vite-env.d.ts`). Extend it additively when a test needs to see something; never scrape pixels. Each spec covers one area; run the one you are working on, never all of them (on a machine without a graphics card the 3D tests are slow, and nothing else runs them all either). The release runs only the quick ones, `smoke`, `csp` and `title`: a check added to those must stay quick and must not depend on walking the 3D world in real time. `e2e/parity.spec.ts` is the run-through, the whole game played by touch in one test; `.github/workflows/run-through.yml` plays it on the live site once a night on a runner with a real graphics chip (`E2E_GPU=1`), as a report that gates nothing. Change it only when a backlog issue asks. `E2E_BASE_URL` points a run at a site that is already served, with no local preview server, and records it on video; the release uses it on staging.
+- `npm run test:e2e:alt` when 4173 is held by a stale preview server: the same suite through `playwright.alt.config.ts`, which imports the main config and moves only the port to 4174 (the orchestrator sandbox refuses an `E2E_PORT=4174` prefix; humans may still use it on `npm run test:e2e`). Default 4173.
 - The build must stay installable: the PWA manifest and service worker are configured in `vite.config.ts`. The e2e suite checks both.
-- Deploys: `.github/workflows/deploy-swa.yml` pushes `main` to Azure Static Web Apps and gives every PR a preview URL. It skips cleanly without the deploy token. It builds in one job with no secrets and deploys in a second that never runs npm, so package code cannot read the deploy token.
+- Releases: after a merge, `.github/workflows/release.yml` builds `main`, deploys it to the Static Web App's `staging` environment, checks that the host sends the security headers, runs the quick checks there in one browser (boot, install, the content policy and the title screen, about a minute), and deploys the same build to production only if that passes. A red Release run means production is still on the build before it; fixing it comes before new work. `.github/workflows/deploy-swa.yml` gives every PR a preview URL. Both skip cleanly without the deploy token, and in both the jobs that run npm hold no secret while the jobs that hold the deploy token never run npm, so package code cannot read it.
 
 ## Layout
 
-- `src/main.ts` boots Phaser. `src/scenes/` holds Phaser scenes (world, UI). `src/sim/` is the simulation: pure, deterministic, no rendering or browser imports; `src/sim/types.ts` is its data model and `src/sim/__fixtures__/` holds real prototype saves for the importer tests. `src/platform/` is the thin browser-facing layer (storage adapters). `src/viewer/` is the Three.js tree viewer.
+- `src/main.ts` boots Phaser. `src/scenes/` holds the Phaser scenes (boot, title, and the world scene's HUD and UI). `src/world/` is the pure room data, movement and input the world scene runs on; `src/world3d/` draws that world in 3D with Babylon.js. `src/sim/` is the simulation: pure, deterministic, no rendering or browser imports; `src/sim/types.ts` is its data model and `src/sim/__fixtures__/` holds real prototype saves for the importer tests. `src/platform/` is the thin browser-facing layer (storage adapters). `src/viewer/` is the Three.js tree viewer.
 - `e2e/` Playwright specs. `public/` static assets including `staticwebapp.config.json`, which Vite copies into `dist/`.
 - `archive/gamemaker/` the prototype. Read it, do not edit it.
-- `art/` source pixel art, the Python scripts that generate placeholder sprites, and `sheets.mjs` (`npm run art:sheets`), which packs the prototype's sprite frames into the sheets under `public/assets/`.
+- `art/` the deterministic scripts that generate the committed assets under `public/assets/`: the Inked textures (`npm run art:garden`, `art:shed`, `art:house-caps` and the other room scripts, `art:viewer`), the furniture models (`art:furniture`), the sounds (`art:sounds`) and the music (`art:music`). `art/README.md` lists them.
 - `blog/` the dev blog. `docs/` decision records.
 
 ## Blog (`blog/`)
@@ -72,4 +72,4 @@ Posts in `blog/` follow the shared syndication contract; the single source of tr
 ## Known rough edges (don't treat as bugs to fix incidentally)
 
 - Only junipers can be grown from cuttings. Every species grows from seed: seeds are taken from the garden's source plants in autumn (sharing the cuttings' limit and recovery) or bought as $9 packets in the shop, and sown at the planting table.
-- Fancy pots give 1.25x display revenue; their only look is the 2D tree sprite's celadon pot with feet and sheen (and the 3D viewer's pot colours).
+- Fancy pots give 1.25x display revenue; their only look is the glazed celadon pot colour, in the 3D world and in the tree viewer.

@@ -84,6 +84,20 @@ describe('SoundPlayer', () => {
     });
     expect(manager.played).toEqual(['click']);
   });
+
+  it('keeps the last 16 sounds played, footsteps and gated plays left out, oldest first', () => {
+    const settings: Settings = { ...DEFAULT_SETTINGS };
+    const player = new SoundPlayer(stub(), () => settings);
+    player.play('door');
+    player.play('footstep');
+    settings.sound = false;
+    player.play('coin');
+    settings.sound = true;
+    expect(player.recent).toEqual(['door']);
+    for (let i = 0; i < 16; i += 1) player.play('water');
+    expect(player.recent).toHaveLength(16);
+    expect(player.recent).not.toContain('door');
+  });
 });
 
 /** A fake loop that records its state and volume. */

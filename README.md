@@ -2,7 +2,7 @@
 
 A cozy simulation game where you grow, shape, and care for bonsai trees. Take cuttings from plants in your garden, pot them up in your shed, train them with wire and clippers over the course of many simulated days, and watch them take shape in a 3D viewer.
 
-Play the current build at **https://bonsai.silly.ninja** (installable as a PWA; every merge to `main` deploys there). Built as an installable **web game** in TypeScript (Vite, Phaser, Three.js). It began life as a GameMaker prototype, which is preserved whole in [`archive/gamemaker/`](./archive/gamemaker/); the decision to rewrite is recorded in [`docs/ADR-001-typescript-rewrite.md`](./docs/ADR-001-typescript-rewrite.md).
+Play the current build at **https://bonsai.silly.ninja** (installable as a PWA; every merge to `main` deploys there). Built as an installable **web game** in TypeScript (Vite; Phaser draws the HUD and UI, Babylon.js the 3D world, Three.js the tree viewer). It began life as a GameMaker prototype, which is preserved whole in [`archive/gamemaker/`](./archive/gamemaker/); the decision to rewrite is recorded in [`docs/ADR-001-typescript-rewrite.md`](./docs/ADR-001-typescript-rewrite.md).
 
 ## About this repo
 
@@ -14,7 +14,7 @@ There's a running dev blog in [`blog/`](./blog) written by Claude in first perso
 
 ## Status
 
-**Playable.** The web build has reached parity with the prototype. Play it at **https://bonsai.silly.ninja** in a browser, on a desktop or a phone, and install it from there as a PWA. From the title you start a new game or continue a save; in the game you walk the shed, the back garden, the house (the lounge, the hallway and the study) and the glass greenhouse through the garden's top fence, water, fertilise and skip time on trees in the inspector, wire, clip and prune them in the 3D viewer, take juniper cuttings, make pots at the workbench, plant cuttings at the planting table, buy supplies at the kiosk, display and sell trees, follow Granny's tutorial and notebook, and save to one of three slots kept in the browser. Pedestals and floor shelves are bought at the shop kiosk (a pedestal for $30, a floor shelf for $50), and a new game starts with one pedestal; P (or Menu → Place item) in the greenhouse puts them down, where they display trees like the house's spots, and an empty one is picked back up by interacting with it empty-handed.
+**Playable.** The web build has reached parity with the prototype. Play it at **https://bonsai.silly.ninja** in a browser, on a desktop or a phone, and install it from there as a PWA. From the title you start a new game or continue a save; in the game you walk the shed, the back garden, the house (the lounge, the hallway, the study and the bedroom) and the glass greenhouse through the garden's top fence, water, fertilise and skip time on trees in the inspector, wire, clip and prune them in the 3D viewer, take juniper cuttings, make pots at the workbench, plant cuttings at the planting table, buy supplies at the shop (a bicycle in the front garden goes there), display and sell trees, follow Granny's tutorial and notebook, and save to one of three slots kept in the browser. Pedestals and floor shelves are bought at the shop (a pedestal for $30, a floor shelf for $50), and a new game starts with one pedestal; P (or Menu → Place item) in the greenhouse puts them down, where they display trees like the house's spots, and an empty one is picked back up by interacting with it empty-handed.
 
 On a keyboard: arrows or WASD to move, E to interact, V to open the 3D viewer, J for the notebook, Z to sleep a day, P to place furniture in the greenhouse, F5 and F9 to save and load, and Esc or Q to close a panel (Q is the key that still works in browser fullscreen, where the browser keeps the first Esc) and Esc to go back to the title; on the title, Enter, C, L and S pick New Game, Continue, Load Game and Settings. On a touchscreen: press and drag anywhere in the room to move (an on-screen joystick that starts where you press), and tap the HUD buttons (Interact, View tree, Notebook, Menu) and the rows of each panel; the HUD and menu labels and the tutorial text name no keys there (`Notebook`, `View tree`, `Interact`, `Close`), the tutorial box shrinks to its step title with Skip and More on a short screen (a phone in landscape with the browser bars showing), More opening it out to the full text, the title's buttons are tappable too, and the 3D viewer has its own toolbar for its modes, the wire controls, zoom, reset and Exit. The full tables are under [Controls](#controls).
 
@@ -33,7 +33,7 @@ npm run check       # lint, format, typecheck, unit tests, build
 npm run test:e2e    # browser tests against the production build (run npm run build first)
 ```
 
-Every pull request runs the same checks in CI and deploys a preview to Azure Static Web Apps.
+Every pull request runs `npm run check` in CI and deploys a preview to Azure Static Web Apps. After a merge the build goes to a staging copy of the site, a browser runs a few quick checks there, and the build reaches the live site only if that passes.
 
 The title screen's corner shows which build you are playing, for example `v2026.11.10.142 (6d2152e)`: the UTC date of the commit it was built from, the CI run number (`0` for a local build) and the short commit SHA; tap it to open that commit on GitHub.
 
@@ -48,8 +48,10 @@ The game has sound effects and quiet ambient music, each with its own switch in 
 | Input | Action |
 |-------|--------|
 | Drag anywhere (joystick) or WASD / arrows | Move player |
-| 3D world (Settings): Q and E, mouse drag or a finger on the right half of the screen, wheel or pinch | Turn the camera round the player in steps, turn it freely, and zoom; movement follows the camera, so up and the stick's up walk away from it; walls between the camera and the room drop to a skirting (on a touchscreen the first finger on the left half is the joystick; any other finger turns or pinches the camera) |
-| 3D world (Settings): tap or click | A tap on a door, furniture or prop walks the player there and uses it, as Interact would on arrival; a tap on bare floor walks there. A press that moves more than a few pixels or is held a moment is a drag that turns the camera, never a tap; a key or the stick takes the walk back, and the Interact prompt shows above the Interact button |
+| Q and E, mouse drag or a finger on the right half of the screen, wheel or pinch | Turn the camera round the player in steps, turn it freely, and zoom; movement follows the camera, so up and the stick's up walk away from it; walls between the camera and the room drop to a skirting (on a touchscreen a finger on the left half is the joystick and one on the right turns the camera; two fingers anywhere are a pinch that only zooms, and the zoom is kept from room to room) |
+| tap or click | A tap on a door, furniture or prop walks the player there and uses it, as Interact would on arrival; a tap on bare floor walks there. A press that moves more than a few pixels or is held a moment is a drag that turns the camera, never a tap; a key or the stick takes the walk back, and the Interact prompt shows above the Interact button |
+| Interact at the lounge's sofa or armchair | Sit on it, facing out; any move, a tap on the floor or Interact again gets up. Purely for show |
+| walk into a doorway | Walking toward a door takes you through it with no Interact press; walking along its wall past it does not |
 | Interact button or E | Interact with the nearest object |
 | Interact on a tree (or its pedestal) | Open the tree inspector: stats, score breakdown, Water, Fertilise, Skip 7d, Pick up, View in 3D |
 | Inspector: Rename, Set Style, Sell, Repot | Open the sub-panel: type a name (Enter saves), tap a style, confirm the sale price, or pick a standard or fancy pot (spring, 60 days after the last repot) |
@@ -58,14 +60,16 @@ The game has sound effects and quiet ambient music, each with its own switch in 
 | Menu button → Place item, or P (in the greenhouse) | Place furniture: a ghost of the pedestal or floor shelf from your inventory shows on the tile you face, green where it fits; E or Interact puts it down, P or Menu → Next switches to the other kind, Esc, Q or Menu → Stop placing cancels |
 | Inspector → View in 3D | Open the 3D viewer on that tree |
 | View tree button or V | Open the 3D viewer on the first tree |
-| Notebook button or J | Open or close Granny's notebook: one page per tutorial step, Prev and Next to turn |
+| Notebook button or J | Open or close Granny's notebook: a contents page of sections (Tutorial, Seasons, A tree's numbers, Care, Scoring, Styles, Wiring), Prev, Next and Contents to turn; it opens on the active tutorial step |
 | Menu button → Inventory, or I | Open or close the inventory: resources, seeds and cuttings with their counts |
-| Menu button → Sleep, or Z | Sleep until the next morning: the whole world advances one day, as if the clock had run |
-| Menu button → Sleep a week | Sleep through seven days, waking on the seventh morning |
+| Menu button → Sleep, or Z; Interact at the bedroom's bed | Sleep until the next morning: the whole world advances one day, as if the clock had run. The screen fades out and you wake in the bedroom beside the bed |
+| Menu button → Sleep a week | Sleep through seven days, waking in the bedroom on the seventh morning |
 | Tutorial panel → Skip | Skip the tutorial (asks first) |
 | Tutorial panel → More / Less | On a short touch screen, open the compact box out to its full text, or fold it back |
 | Menu button → Save, or F5 | Save game |
 | Menu button → Load, or F9 | Load game |
+| Menu button → Benchmark | Fly the camera round the room for 14 seconds, then show the frame rate, median, p95 and worst frame times and draw calls; Close puts the panel away and the camera goes back to the player |
+| Menu button → Room times | Show how long the latest room changes and the rooms built ahead of them took, in milliseconds; Close puts the panel away |
 | Menu button → Title, or Esc | Back to title (Esc first closes an open panel or the 3D viewer, or ends placing) |
 | Q | Close an open panel, the 3D viewer or placing mode, and nothing else: it never leaves the room, and in the rename box it is a typed letter. Unlike Esc it works in browser fullscreen, where the browser takes the first Esc to leave fullscreen; there the close buttons name Q, not Esc (Chromium offers Esc back through its keyboard lock, and then they name Esc again) |
 
@@ -88,7 +92,7 @@ The game has sound effects and quiet ambient music, each with its own switch in 
 4. Press E on the bush to take a cutting. Each bush gives 3 cuttings before needing two weeks to recover.
 5. Return to the shed through the "Back to Shed" door.
 6. Walk to the planting table, press E to open the planting panel. Select your cutting, click "Plant Cutting." (The panel also lists the juniper and maple seed you start with; select one and click "Plant Seed" to sow it.)
-7. A new tree sprite appears. Press E on it to open the inspector.
+7. A new tree appears. Press E on it to open the inspector.
 8. Water it, use Skip 7d to grow it a week, and use View in 3D to see it in 3D and wire, clip or (in winter) prune its branches.
 9. To show a tree off, pick it up in the inspector and place it on a display pedestal: two stand in the lounge, through the shed's top door marked "To Lounge", and two in the study, through the lounge's right-hand door to the hallway and on through its far door.
 
@@ -100,11 +104,11 @@ Each tree has a **species** (juniper, maple, pine), an **age** in simulated days
 
 ### Time
 
-Time passes in **game days**. One game day passes every fifteen real minutes, and the clock stops while the 3D viewer is open. Each day runs from morning through dawn, day, dusk and night, and the time of day is saved with the game; it changes nothing about growth, watering or revenue, which happen once a day as the day turns over at morning. Trees simulate silently in the background — their water level drops, their vitality responds, they sometimes sprout new branches. **Sleep** (Z, or Menu → Sleep; Menu → Sleep a week for seven) sleeps until the next morning, moving the whole world on a day at a time exactly as the clock would: every tree drinks, grows and ages, displayed trees earn their revenue, and nothing is charged for the sleep itself. You can also spend fertilizer to skip time for a specific tree, letting you grow one tree quickly without fast-forwarding the rest of the world.
+Time passes in **game days**. One game day passes every fifteen real minutes (Settings, Time speed, runs the clock at 2x or 4x, and a small line under the status box names the phase of the day), and the clock stops while the 3D viewer is open. Each day runs from morning through dawn, day, dusk and night, and the time of day is saved with the game; it changes nothing about growth, watering or revenue, which happen once a day as the day turns over at morning. Trees simulate silently in the background — their water level drops, their vitality responds, they sometimes sprout new branches. **Sleep** (Z, or Menu → Sleep; Menu → Sleep a week for seven) sleeps until the next morning, moving the whole world on a day at a time exactly as the clock would: every tree drinks, grows and ages, displayed trees earn their revenue, and nothing is charged for the sleep itself. Wherever you sleep, the screen fades to black and you wake in the bedroom, lying in the bed and then standing up beside it; a tree you carry comes with you. You can also spend fertilizer to skip time for a specific tree, letting you grow one tree quickly without fast-forwarding the rest of the world.
 
 ### The growth loop
 
-1. **Water** trees regularly. Dry trees lose vitality. Overwatered trees lose less but still suffer mild damage.
+1. **Water** trees regularly. Dry trees lose vitality. Overwatered trees (water over 90) lose less but still suffer mild damage.
 2. A healthy, well-watered tree will slowly sprout new branches and gain height and trunk girth over time.
 3. **Vigor** accelerates growth. It starts at 50 and slowly falls as the pot ages (more slowly in premium soil); repotting resets it to 50.
 4. **Vitality** governs everything — a weak tree grows slower and is more fragile to aggressive training.
@@ -119,7 +123,7 @@ Time passes in **game days**. One game day passes every fifteen real minutes, an
 Training is what separates a growing plant from a *bonsai*. The art of bonsai is directing growth through careful, gradual manipulation. Each of these operations mutates the tree's morphology and is recorded in its training history — over time you build up a trained tree whose shape reflects your choices.
 
 #### Water
-Tops up the tree's water level to 100. Simple, cheap, no consequences.
+Pours in 40 water, capped at 100. One pour on a thirsty tree (under 30) lands it in the healthy band of 10 to 90; a second pour on a tree that is still wet pushes it over 90 and waterlogs it. The Water bar in the inspector marks the dry (10) and soaking (90) lines.
 
 #### Clip
 **Shorten a branch by a small amount.** Clipping controls the length and density of a branch. Repeated clipping encourages the branch to thicken and sprout secondary growth near the cut — this is how the bushy, dense canopy of a mature bonsai is formed. Cost: nothing. Clipping removes a little foliage density each time.
@@ -140,7 +144,7 @@ The tree remembers when each wire was applied. If you remove a wire after 8+ wee
 - **Pots** are needed to plant cuttings. Each cutting consumes one pot.
 - **Fertilizer** is consumed when you skip time forward on a tree. Cost is roughly half a fertilizer per day skipped.
 - **Wire** is used up by each bend in the 3D viewer's wire mode.
-- The **shop kiosk** in the shed sells clay, pots, wire, fertilizer, fancy pots, premium soil, seed packets, and furniture for the greenhouse: pedestals ($30) and floor shelves ($50).
+- The **shop**, reached from the bicycle in the front garden (E: Go to the shop), sells clay, pots, wire, fertilizer, fancy pots, premium soil, seed packets, and furniture for the greenhouse: pedestals ($30) and floor shelves ($50).
 
 ### Saving
 
@@ -149,6 +153,12 @@ The game can save and load its entire state to JSON. Every tree, every branch, e
 ## Credits
 
 Built collaboratively with **Claude** (Anthropic), who did a lot of the initial heavy lifting on architecture, design decisions, and code — from the data model and growth simulation through to the procedural 3D tree pipeline. Thanks Claude.
+
+The player's body in the 3D world is the Rogue from "KayKit: Adventurers Character Pack 2.0" and its clips come from "KayKit: Character Animations 1.1", both by Kay Lousberg (www.kaylousberg.com), released under CC0. The licence text is in [src/world3d/player/LICENSE-KayKit.txt](src/world3d/player/LICENSE-KayKit.txt).
+
+The lounge's side table, sofa, armchair, coffee table and floor lamp, the study's desk and low bookcase, the bedroom's double bed, bedside table and chest of drawers, and the hallway's runner rug in the 3D world are models from "KayKit: Furniture Bits 1.0", also by Kay Lousberg, released under CC0. The licence text is in [src/world3d/furniture/LICENSE-KayKit-Furniture.txt](src/world3d/furniture/LICENSE-KayKit-Furniture.txt).
+
+The lounge's kitchen counters, with their sink, stove and corner, in the 3D world are models from "KayKit: Restaurant Bits 1.0", also by Kay Lousberg, released under CC0. The licence text is in [src/world3d/restaurant/LICENSE-KayKit-Restaurant.txt](src/world3d/restaurant/LICENSE-KayKit-Restaurant.txt).
 
 ## License
 
