@@ -25,6 +25,17 @@ import {
   targetZForTree,
   zoomCamera,
 } from './camera';
+import { trunkFrames } from '../sim/geometry';
+import { createTree } from '../sim/tree';
+import type { BonsaiTree } from '../sim/types';
+
+/** A bare juniper trunk `heightCm` tall, with a trunk bend toward +x at each of `bends` (cm). */
+function trunk(heightCm: number, bends: number[] = []): BonsaiTree {
+  const tree = createTree('juniper', 'seed', 0);
+  tree.trunk.heightCm = heightCm;
+  for (const y of bends) tree.trunk.movement.push({ y, angleDeg: 0 });
+  return tree;
+}
 
 describe('orbit camera constants (obj_viewer_3d)', () => {
   it('pins the prototype numbers', () => {
@@ -134,9 +145,25 @@ describe('orbit camera', () => {
     expect(spinCamera(spinCamera(cam, 1), -1)).toEqual(cam);
   });
 
-  it('targets halfway up the trunk in display units', () => {
-    expect(targetZForTree(20)).toBeCloseTo(0.4);
-    expect(targetZForTree(0)).toBe(0);
+  it('targets halfway up a straight trunk in display units', () => {
+    expect(targetZForTree(trunk(20))).toBeCloseTo(0.4);
+    expect(targetZForTree(trunk(0))).toBe(0);
+  });
+
+  it('targets halfway between the top of the curl and the tip of a trunk that hangs below its pot', () => {
+    // Nine 20-degree bends at the foot curl the trunk over and straight down.
+    const tree = trunk(
+      30,
+      Array.from({ length: 9 }, (_, i) => i + 1),
+    );
+    const heights = trunkFrames(tree).map((f) => f.pos.z);
+    const top = Math.max(...heights);
+    const tip = heights.at(-1) ?? 0;
+    expect(top).toBeGreaterThan(0);
+    expect(tip).toBe(Math.min(...heights));
+    expect(tip).toBeLessThan(-0.5);
+    expect(targetZForTree(tree)).toBeCloseTo((top + tip) / 2);
+    expect(targetZForTree(tree)).toBeLessThan(0);
   });
 
   it('places the eye along +x at yaw 0 pitch 0', () => {

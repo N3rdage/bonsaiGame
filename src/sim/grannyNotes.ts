@@ -101,13 +101,19 @@ interface Build {
   branches: readonly (readonly [number, number])[];
   /** [height cm, angle degrees] of each trunk bend. */
   bends?: readonly (readonly [number, number])[];
+  /** Trunk height and girth, 30 cm and 40 mm unless given. */
+  heightCm?: number;
+  girthMm?: number;
 }
 
 /** A well-proportioned juniper (taper, proportion and foliage all in the sweet spot) that targets `key`. */
-function build(key: StyleKey, { branches, bends = [] }: Build): BonsaiTree {
+function build(
+  key: StyleKey,
+  { branches, bends = [], heightCm = 30, girthMm = 40 }: Build,
+): BonsaiTree {
   const tree = createTree('juniper', 'seed', 0);
-  tree.trunk.heightCm = 30;
-  tree.trunk.girthMm = 40;
+  tree.trunk.heightCm = heightCm;
+  tree.trunk.girthMm = girthMm;
   tree.trunk.taper = TAPER_TARGET;
   tree.foliageDensity = 0.5;
   tree.targetStyle = key;
@@ -118,6 +124,33 @@ function build(key: StyleKey, { branches, bends = [] }: Build): BonsaiTree {
 
 /** Four branches climbing the trunk, one side after another. */
 const STAIRS = [5, 12, 20, 27] as const;
+
+/**
+ * The good cascade: 40 cm, because a 30 cm trunk cannot both clear the pot's
+ * rim and the stand and drop far enough below the soil. Five bends near the
+ * foot carry it out level over the rim, four more past the stand turn it down.
+ */
+const CASCADE_EXAMPLE: Build = {
+  heightCm: 40,
+  girthMm: 45,
+  branches: [
+    [7, 0],
+    [16, 180],
+    [27, 90],
+    [36, 270],
+  ],
+  bends: [
+    [1, 0],
+    [2, 0],
+    [3, 0],
+    [4, 0],
+    [5, 0],
+    [17, 0],
+    [20, 0],
+    [23, 0],
+    [26, 0],
+  ],
+};
 
 function example(
   kind: 'good' | 'bad',
@@ -244,21 +277,8 @@ export function styleNote(key: StyleKey): StyleNote {
           example(
             'good',
             'Hanging down',
-            'Bend after bend near the foot, all the same way, until the top hangs below the pot. Just like a tree on a cliff.',
-            build(key, {
-              branches: b([0, 180, 90, 270]),
-              bends: [
-                [1, 0],
-                [2, 0],
-                [3, 0],
-                [4, 0],
-                [5, 0],
-                [6, 0],
-                [7, 0],
-                [8, 0],
-                [9, 0],
-              ],
-            }),
+            'A long trunk, bent all the same way: out over the rim first, then down past the pot and the stand until the top hangs well below. Just like a tree on a cliff.',
+            build(key, CASCADE_EXAMPLE),
           ),
           example(
             'bad',
