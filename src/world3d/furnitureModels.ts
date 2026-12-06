@@ -526,8 +526,14 @@ const DESK_CHAIR_SIZE = { w: 0.375, d: 0.375, h: CHAIR_TOP } as const;
 /** The reading lamp: 0.25 m across and 1.40625 m tall (8 px, 30 tall), a round foot, a brass pole and a shade. */
 const READING_LAMP_SIZE = { w: 0.25, d: 0.25, h: 1.40625 } as const;
 
-/** The waste-paper basket: 0.25 m across and 0.328125 m tall (8 px, 7 tall), a wicker pot with a dark mouth and a crumpled sheet in it. */
+/**
+ * The waste-paper basket: 0.25 m across and 0.328125 m tall (8 px, 7 tall), a wicker pot with its
+ * rim at `WASTE_BASKET_RIM`, a dark mouth standing just proud of the rim's cap (a mouth level with
+ * it fights it in a pinwheel) and a crumpled sheet in it, whose top is the piece's top.
+ */
 const WASTE_BASKET_SIZE = { w: 0.25, d: 0.25, h: 0.328125 } as const;
+const WASTE_BASKET_RIM = 0.29;
+const WASTE_BASKET_PAPER = 0.07;
 
 /** The catalogue box: 0.4375 x 0.3125 m and 0.234375 m tall (14 x 10 px, 5 tall), a cardboard box with a stack of three catalogues on it. */
 const CATALOGUE_BOX_SIZE = { w: 0.4375, d: 0.3125, h: 0.234375 } as const;
@@ -643,10 +649,10 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
     size: UMBRELLA_STAND_SIZE,
     parts: [
       column('glaze', [0.3, 0.4], [0, 0, 0]),
-      column('ink', [0.31, 0.03], [0, 0, 0.37]),
+      column('ink', [0.26, 0.008], [0, 0, 0.398]),
       slat('woodDark', [0.03, 0.03, 0.52], [-0.06, -0.03, 0.0425]),
       column('umbrellaBlue', [0.1, 0.3], [-0.06, -0.03, 0.24], 0.1),
-      slat('woodDark', [0.03, 0.03, 0.4], [0.06, 0.04, 0.04]),
+      slat('woodDark', [0.03, 0.03, 0.42], [0.06, 0.04, 0.04]),
       column('umbrellaRed', [0.1, 0.24], [0.06, 0.04, 0.2], 0.1),
     ],
   },
@@ -695,9 +701,9 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
   waste_basket: {
     size: WASTE_BASKET_SIZE,
     parts: [
-      column('wicker', [0.24, 0.328125], [0, 0, 0]),
-      column('ink', [0.2, 0.01], [0, 0, 0.318125]),
-      ball('cream', 0.09, [0.02, 0, 0.23]),
+      column('wicker', [0.24, WASTE_BASKET_RIM], [0, 0, 0]),
+      column('ink', [0.2, 0.008], [0, 0, WASTE_BASKET_RIM - 0.002]),
+      ball('cream', WASTE_BASKET_PAPER, [0.02, 0, WASTE_BASKET_SIZE.h - WASTE_BASKET_PAPER]),
     ],
   },
   catalogue_box: {
@@ -721,7 +727,7 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
   clay_pot_stack: {
     size: POT_STACK_SIZE,
     parts: [0, 1, 2, 3].flatMap((i) => [
-      column('terracotta', [0.25, i === 3 ? 0.20625 : 0.2], [0, 0, i * 0.15]),
+      column('terracotta', [0.25, i === 3 ? 0.20625 : 0.19], [0, 0, i * 0.15]),
       column('terracotta', [0.3125, 0.04], [0, 0, i * 0.15 + 0.16]),
     ]),
   },
@@ -947,7 +953,7 @@ export const FURNITURE_MODELS: Readonly<Record<FurnitureKind, FurnitureModel>> =
   bucket: {
     size: BUCKET_SIZE,
     parts: [
-      column('stone', [0.33, 0.3], [0, 0, 0]),
+      column('stone', [0.33, 0.29], [0, 0, 0]),
       column('stone', [0.36, 0.03], [0, 0, 0.27]),
       slat('ink', [0.37, 0.02, 0.02], [0, 0, BUCKET_SIZE.h - 0.02]),
     ],
