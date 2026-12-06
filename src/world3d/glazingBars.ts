@@ -1,8 +1,10 @@
 /**
- * The glazing bars of the back garden's greenhouse, as pure data in the plan's frame (metres): the
- * mullions up its four walls, the sill and eaves rails round them, and the rafters on the two roof
- * planes with the ridge. The renderer draws them as the dark frame of the glass; the door's
- * opening in the south face is left clear.
+ * The glazing bars of the back garden's greenhouse, as pure data in the plan's frame (metres): a
+ * Victorian frame of tall narrow panes. The four walls carry mullions, a rail part-way up and the
+ * sill and eaves rails; the roof carries rafters on both planes, a purlin along each, the ridge, and
+ * a crest of short uprights with a finial post at each gable end. The door in the south face is
+ * glazed in the same dark frame: two jambs, a head and a mid rail, with the wall's own bars kept
+ * clear of its opening.
  */
 
 import { toBabylon } from './meshes';
@@ -12,7 +14,17 @@ import { DOOR_HEIGHT, DOOR_WIDTH, type Roof, type RoomPlan3d } from './plan';
 export const BAR_THICKNESS = 0.045;
 
 /** The most the bars of a run stand apart, centre to centre, metres: each run is divided into equal bays of at most this. */
-export const BAR_SPACING = 0.7;
+export const BAR_SPACING = 0.4;
+
+/** How high the rail across the walls and the door's mid rail run, metres. */
+export const RAIL_HEIGHT = 0.9;
+
+/** How far the crest's uprights and the finial posts stand above the ridge, metres. */
+export const CREST_HEIGHT = 0.12;
+export const FINIAL_HEIGHT = 0.32;
+
+/** The width of a finial's cross-piece, metres. */
+export const FINIAL_CROSS = 0.18;
 
 export interface Point3 {
   readonly x: number;
@@ -44,9 +56,11 @@ export interface GlazingSpec {
 export interface GlazingBars {
   /** The north, east and west walls'. */
   readonly body: readonly Bar[];
-  /** The south wall's, the face with the door. */
+  /** The south wall's, the face with the door, clear of the door's opening. */
   readonly face: readonly Bar[];
-  /** The roof's rafters and ridge. */
+  /** The door's own frame in the south face: jambs, head and mid rail. */
+  readonly door: readonly Bar[];
+  /** The roof's rafters, purlins and ridge, and the crest above the ridge. */
   readonly roof: readonly Bar[];
 }
 
@@ -65,27 +79,41 @@ export function glazingBars(spec: GlazingSpec): GlazingBars {
   const h = BAR_THICKNESS / 2;
   const [x0, x1, y0, y1] = [spec.x0 + h, spec.x1 - h, spec.y0 + h, spec.y1 - h];
   const [sill, head] = [h, spec.height - h];
-  const inDoor = (x: number): boolean => x + h > door.x0 && x - h < door.x1;
+  const mullion = (x: number, y: number, z0 = 0): Bar =>
+    bar({ x, y, z: z0 }, { x, y, z: spec.height });
+  const alongX = (xa: number, xb: number, y: number, z: number): Bar =>
+    bar({ x: xa, y, z }, { x: xb, y, z });
+  const alongY = (x: number, ya: number, yb: number, z: number): Bar =>
+    bar({ x, y: ya, z }, { x, y: yb, z });
 
   const north = [
-    ...stations(x0, x1).map((x) => bar({ x, y: y0, z: 0 }, { x, y: y0, z: spec.height })),
-    bar({ x: x0, y: y0, z: sill }, { x: x1, y: y0, z: sill }),
-    bar({ x: x0, y: y0, z: head }, { x: x1, y: y0, z: head }),
+    ...stations(x0, x1).map((x) => mullion(x, y0)),
+    ...[sill, RAIL_HEIGHT, head].map((z) => alongX(x0, x1, y0, z)),
   ];
   const sides = [x0, x1].flatMap((x) => [
     ...stations(y0, y1)
       .slice(1, -1)
-      .map((y) => bar({ x, y, z: 0 }, { x, y, z: spec.height })),
-    bar({ x, y: y0, z: sill }, { x, y: y1, z: sill }),
-    bar({ x, y: y0, z: head }, { x, y: y1, z: head }),
+      .map((y) => mullion(x, y)),
+    ...[sill, RAIL_HEIGHT, head].map((z) => alongY(x, y0, y1, z)),
   ]);
+
+  // The door's jambs stand just outside its opening, so none of the wall's bars crosses it; the
+  // mullions that would fall in it carry on above its head.
+  const [left, right] = [door.x0 - h, door.x1 + h];
+  const jambTop = door.height + h;
+  const overDoor = (x: number): boolean => x + h > door.x0 - 2 * h && x - h < door.x1 + 2 * h;
   const face = [
-    ...stations(x0, x1)
-      .filter((x) => !inDoor(x))
-      .map((x) => bar({ x, y: y1, z: 0 }, { x, y: y1, z: spec.height })),
-    bar({ x: x0, y: y1, z: sill }, { x: door.x0, y: y1, z: sill }),
-    bar({ x: door.x1, y: y1, z: sill }, { x: x1, y: y1, z: sill }),
-    bar({ x: x0, y: y1, z: head }, { x: x1, y: y1, z: head }),
+    ...stations(x0, x1).map((x) =>
+      overDoor(x) ? mullion(x, y1, door.height + BAR_THICKNESS) : mullion(x, y1),
+    ),
+    ...[sill, RAIL_HEIGHT].flatMap((z) => [alongX(x0, left, y1, z), alongX(right, x1, y1, z)]),
+    alongX(x0, x1, y1, head),
+  ];
+  const doorFrame = [
+    bar({ x: left, y: y1, z: 0 }, { x: left, y: y1, z: jambTop }),
+    bar({ x: right, y: y1, z: 0 }, { x: right, y: y1, z: jambTop }),
+    alongX(left, right, y1, jambTop),
+    alongX(left, right, y1, RAIL_HEIGHT),
   ];
 
   const { axis } = roof.form;
@@ -94,13 +122,42 @@ export function glazingBars(spec: GlazingSpec): GlazingBars {
   const [a0, a1] = axis === 'x' ? [roof.x0, roof.x1] : [roof.y0, roof.y1];
   const [c0, c1] = axis === 'x' ? [roof.y0, roof.y1] : [roof.x0, roof.x1];
   const middle = (c0 + c1) / 2;
-  const rafters = stations(a0 + h, a1 - h).flatMap((along) => [
-    bar(at(along, c0, roof.low), at(along, middle, roof.high)),
-    bar(at(along, c1, roof.low), at(along, middle, roof.high)),
+  const rungs = stations(a0 + h, a1 - h);
+  const rafters = rungs.flatMap((a) => [
+    bar(at(a, c0, roof.low), at(a, middle, roof.high)),
+    bar(at(a, c1, roof.low), at(a, middle, roof.high)),
   ]);
   const ridge = bar(at(a0, middle, roof.high), at(a1, middle, roof.high));
+  // A purlin runs along each plane half way up its slope.
+  const half = (roof.low + roof.high) / 2;
+  const purlins = [(c0 + middle) / 2, (middle + c1) / 2].map((c) =>
+    bar(at(a0 + h, c, half), at(a1 - h, c, half)),
+  );
+  // The crest: an upright at every other rafter under a low rail along the ridge, and a taller
+  // finial post with a cross-piece at each gable end.
+  const crestTop = roof.high + CREST_HEIGHT;
+  const finialTop = roof.high + FINIAL_HEIGHT;
+  const crest = [
+    ...rungs
+      .slice(1, -1)
+      .filter((_, i) => i % 2 === 1)
+      .map((a) => bar(at(a, middle, roof.high), at(a, middle, crestTop))),
+    bar(at(a0 + h, middle, crestTop), at(a1 - h, middle, crestTop)),
+  ];
+  const finials = [a0 + h, a1 - h].flatMap((a) => [
+    bar(at(a, middle, roof.high), at(a, middle, finialTop)),
+    bar(
+      at(a, middle - FINIAL_CROSS / 2, finialTop - 0.07),
+      at(a, middle + FINIAL_CROSS / 2, finialTop - 0.07),
+    ),
+  ]);
 
-  return { body: [...north, ...sides], face, roof: [...rafters, ridge] };
+  return {
+    body: [...north, ...sides],
+    face,
+    door: doorFrame,
+    roof: [...rafters, ridge, ...purlins, ...crest, ...finials],
+  };
 }
 
 /** The pieces of the garden's greenhouse the bars hang from, by plan name, and the bars. */

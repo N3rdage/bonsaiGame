@@ -1869,7 +1869,7 @@ export class Renderer {
     if (!glazing) return;
     const { bodyName, faceName, roofName, bars } = glazing;
     this.hangBars(set, bodyName, bars.body);
-    this.hangBars(set, faceName, bars.face);
+    this.hangBars(set, faceName, [...bars.face, ...bars.door]);
     this.hangBars(set, roofName, bars.roof);
   }
 
