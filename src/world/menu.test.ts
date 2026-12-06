@@ -3,17 +3,15 @@ import { hudText } from './hud';
 import {
   CARRY_TEXT,
   HUD_BADGE,
-  INTERACT_BUTTON,
   MENU_BUTTON,
   MENU_PANEL,
   MENU_ROW_SPACING,
-  NOTEBOOK_BUTTON,
   TIME_TEXT,
   TOAST_X,
-  VIEW_BUTTON,
   menuItems,
   menuPanel,
   menuRowPitch,
+  useCircle,
   type MenuOptions,
 } from './menu';
 import {
@@ -46,6 +44,7 @@ describe('world HUD menu layout', () => {
     const ids = (o: MenuOptions) => menuItems(o, DESKTOP_UI).map((i) => i.id);
     expect(ids(opts(false))).toEqual([
       'inventory',
+      'notebook',
       'sleep',
       'sleep-week',
       'save',
@@ -55,13 +54,14 @@ describe('world HUD menu layout', () => {
       'times',
       'title',
     ]);
-    expect(menuItems(opts(false), DESKTOP_UI)[6]?.label).toBe('Benchmark');
-    expect(menuItems(opts(false), DESKTOP_UI)[7]?.label).toBe('Room times');
+    expect(menuItems(opts(false), DESKTOP_UI)[7]?.label).toBe('Benchmark');
+    expect(menuItems(opts(false), DESKTOP_UI)[8]?.label).toBe('Room times');
   });
 
-  it('has Inventory, Sleep, Sleep a week, Save, Load, Settings and Title, in that order', () => {
+  it('has Inventory, Notebook, Sleep, Sleep a week, Save, Load, Settings and Title, in that order', () => {
     expect(menuItems(opts(false), DESKTOP_UI).map((i) => [i.id, i.label])).toEqual([
       ['inventory', 'Inventory (I)'],
+      ['notebook', 'Notebook (J)'],
       ['sleep', 'Sleep (Z)'],
       ['sleep-week', 'Sleep a week'],
       ['save', 'Save (F5)'],
@@ -77,6 +77,7 @@ describe('world HUD menu layout', () => {
     expect(menuItems(opts(true), DESKTOP_UI).map((i) => [i.id, i.label])).toEqual([
       ['putdown', 'Put down'],
       ['inventory', 'Inventory (I)'],
+      ['notebook', 'Notebook (J)'],
       ['sleep', 'Sleep (Z)'],
       ['sleep-week', 'Sleep a week'],
       ['save', 'Save (F5)'],
@@ -124,16 +125,16 @@ describe('world HUD menu layout', () => {
       const last = (items[perColumn - 1]?.y ?? 0) + pitch / 2;
       expect(first - panel.y).toBe(panel.y + panel.h - last);
       expect(first - panel.y).toBe(3);
-      expect(panel.y + panel.h).toBeLessThanOrEqual(270 - PHONE_UI.hit);
+      expect(panel.y + panel.h).toBeLessThanOrEqual(270);
     }
   });
 
-  it('splits its rows into three columns on the phone, column by column, hugging the labels', () => {
+  it('splits its rows into columns on the phone, column by column, hugging the labels', () => {
     for (const carrying of [false, true]) {
       const items = menuItems(opts(carrying), PHONE_UI);
-      const perColumn = carrying ? 4 : 3;
+      const perColumn = carrying ? 4 : 5;
       const xs = [...new Set(items.map((i) => i.x))];
-      expect(xs).toHaveLength(3);
+      expect(xs).toHaveLength(carrying ? 3 : 2);
       expect(items.map((i) => i.x)).toEqual(items.map((_, i) => xs[Math.floor(i / perColumn)]));
       expect(items[perColumn]?.y).toBe(items[0]?.y);
       expect(xs[0]).toBe(MENU_PANEL.x + 6);
@@ -142,10 +143,10 @@ describe('world HUD menu layout', () => {
   });
 
   it('is MENU_PANEL with rows MENU_ROW_SPACING apart at the desktop scale', () => {
-    expect(menuPanel(opts(true), DESKTOP_UI)).toEqual({ ...MENU_PANEL, h: 166 });
-    expect(menuPanel(opts(false), DESKTOP_UI)).toEqual({ ...MENU_PANEL, h: 150 });
+    expect(menuPanel(opts(true), DESKTOP_UI)).toEqual({ ...MENU_PANEL, h: 182 });
+    expect(menuPanel(opts(false), DESKTOP_UI)).toEqual({ ...MENU_PANEL, h: 166 });
     expect(menuItems(opts(false), DESKTOP_UI).map((i) => i.y)).toEqual([
-      27, 43, 59, 75, 91, 107, 123, 139, 155,
+      27, 43, 59, 75, 91, 107, 123, 139, 155, 171,
     ]);
     expect(menuRowPitch(PHONE_UI)).toBe(PHONE_UI.hit + PHONE_UI.gap);
   });
@@ -181,7 +182,7 @@ describe('world HUD menu layout', () => {
     expect(MENU_BUTTON.left + 'Menu'.length * GLYPH_W).toBeLessThan(TOAST_X);
   });
 
-  it('stays inside the room, clear of the badge and the View tree button, at either scale', () => {
+  it('stays inside the room, clear of the badge and the bottom edge, at either scale', () => {
     for (const ui of [DESKTOP_UI, PHONE_UI]) {
       const panel = menuPanel(opts(true), ui);
       const right = panel.x + panel.w;
@@ -195,8 +196,6 @@ describe('world HUD menu layout', () => {
       const badgeLeft = HUD_BADGE.right - badge.length * GLYPH_W;
       expect(badgeLeft).toBeGreaterThan(right);
       expect(badgeLeft).toBeGreaterThan(TOAST_X + 'Could not save to slot 3'.length * GLYPH_W);
-      // Clear of View tree's tap target too, which grows up from the bottom edge.
-      expect(Math.min(VIEW_BUTTON.bottom - LINE_H, 270 - ui.hit)).toBeGreaterThan(bottom);
     }
   });
 
@@ -235,11 +234,7 @@ describe('world HUD menu layout', () => {
     escapeReaches: true,
   };
 
-  it('lays 10, 11 and 12 rows out column by column on the phone, clear of View tree', () => {
-    const viewTop = hitRect(
-      estimatedHudBox('View tree (V)', VIEW_BUTTON.left, VIEW_BUTTON.bottom, 0, 1, PHONE_UI),
-      PHONE_UI.hit,
-    ).y;
+  it('lays 11, 12 and 13 rows out column by column on the phone, inside the canvas', () => {
     const cases: [MenuOptions, number, number][] = [
       [{ carrying: false, placeable: true, placing: false, escapeReaches: true }, 3, 4],
       [{ carrying: true, placeable: true, placing: false, escapeReaches: true }, 3, 4],
@@ -254,7 +249,7 @@ describe('world HUD menu layout', () => {
         3,
         4,
       ],
-      [longest, 3, 4],
+      [longest, 3, 5],
     ];
     for (const [o, columns, perColumn] of cases) {
       const panel = menuPanel(o, PHONE_UI);
@@ -264,7 +259,7 @@ describe('world HUD menu layout', () => {
       expect(xs).toHaveLength(columns);
       expect(items.map((i) => i.x)).toEqual(items.map((_, i) => xs[Math.floor(i / perColumn)]));
       expect(items[perColumn]?.y).toBe(items[0]?.y);
-      expect(panel.y + panel.h + PHONE_UI.gap).toBeLessThanOrEqual(viewTop);
+      expect(panel.y + panel.h + PHONE_UI.gap).toBeLessThanOrEqual(270);
       for (const item of items) {
         const box = estimatedBox(item.label, item.x, item.y, 0, 0.5, PHONE_UI);
         expect(box.x + box.w).toBeLessThanOrEqual(panel.x + panel.w);
@@ -281,26 +276,32 @@ describe('world HUD menu layout', () => {
       expect(panel.h).toBe(items.length * MENU_ROW_SPACING + 6);
       expect(panel.h).toBeGreaterThan(MENU_PANEL.h);
       expect(items.every((i) => i.x === MENU_PANEL.x + 6)).toBe(true);
-      expect(panel.y + panel.h).toBeLessThan(VIEW_BUTTON.bottom - LINE_H);
+      expect(panel.y + panel.h).toBeLessThan(270);
     }
   });
+});
 
-  it('puts the Notebook button beside View tree, clear of it and of Interact', () => {
-    const right = NOTEBOOK_BUTTON.left + 'Notebook (J)'.length * GLYPH_W;
-    expect(NOTEBOOK_BUTTON.bottom).toBe(VIEW_BUTTON.bottom);
-    expect(NOTEBOOK_BUTTON.left).toBeGreaterThan(
-      VIEW_BUTTON.left + 'View tree (V)'.length * GLYPH_W,
-    );
-    expect(right).toBeLessThan(INTERACT_BUTTON.right - 'Interact (E)'.length * GLYPH_W);
+describe('the round Use button', () => {
+  it('is bigger than a tap target, inside the canvas and clear of its edges', () => {
+    for (const ui of [
+      DESKTOP_UI,
+      PHONE_UI,
+      uiMetrics(cssPerLogical(800, 360), true),
+      uiMetrics(cssPerLogical(711, 273), true),
+    ]) {
+      const c = useCircle(ui);
+      expect(2 * c.r).toBeGreaterThanOrEqual(ui.hit);
+      expect(c.x + c.r + Math.max(ui.gap, 6)).toBeLessThanOrEqual(480);
+      expect(c.y + c.r + Math.max(ui.gap, 6)).toBeLessThanOrEqual(270);
+      expect(c.y - c.r).toBeGreaterThan(HUD_BADGE.top + 3 * LINE_H);
+    }
+    expect(2 * useCircle(PHONE_UI).r).toBe(Math.round(PHONE_UI.hit * 1.5));
   });
 
-  it('puts the Interact button bottom-right, clear of the View tree button and the badge', () => {
-    const left = INTERACT_BUTTON.right - 'Interact (E)'.length * GLYPH_W;
-    expect(INTERACT_BUTTON.right).toBeLessThanOrEqual(480);
-    expect(INTERACT_BUTTON.bottom).toBeLessThanOrEqual(270);
-    expect(left).toBeGreaterThan(VIEW_BUTTON.left + 'View tree (V)'.length * GLYPH_W);
-    expect(INTERACT_BUTTON.bottom - LINE_H).toBeGreaterThan(HUD_BADGE.top + LINE_H);
-    expect(left).toBeGreaterThan(panelRight);
+  it('keeps clear of the menu panel on the phone', () => {
+    const c = useCircle(PHONE_UI);
+    const panel = menuPanel(opts(true), PHONE_UI);
+    expect(c.x - c.r).toBeGreaterThan(panel.x + panel.w);
   });
 });
 

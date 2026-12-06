@@ -35,11 +35,11 @@ import {
   CARRY_TEXT,
   HUD_BADGE,
   TIME_TEXT,
-  INTERACT_BUTTON,
   MENU_BUTTON,
-  NOTEBOOK_BUTTON,
+  MENU_HOLD_MS,
+  USE_CAPTION_GAP,
+  useCircle,
   TOAST_X,
-  VIEW_BUTTON,
   menuItems,
   menuPanel,
 } from '../world/menu';
@@ -182,6 +182,7 @@ import {
   fontLoaded,
   hudStyle,
   labelStyle,
+  worldLabelStyle,
 } from './textStyle';
 
 /** The plan heading the sleeper wakes facing (east, out into the room): the wake spot's facing as the 3D body turns. */
@@ -244,10 +245,10 @@ const BAR_H = 6;
  * src/sim/save.ts and the storage from boot). Settings opens the Settings
  * panel (src/world/settingsPanel.ts) as a modal.
  *
- * Within range of a prop the player shows its prompt and an Interact button
+ * Within range of a prop the player shows its prompt and a round Use button
  * (E); interacting opens a modal panel (obj_ui_panel) over the dimmed room.
  * While a modal is open the player does not move and the room's keys, Menu and
- * View tree do nothing; Escape, Q or Close closes it (Q is a letter in the rename box). F9 on an empty or
+ * the V key do nothing; Escape, Q or Close closes it (Q is a letter in the rename box). F9 on an empty or
  * unreadable slot opens the Load Game slot picker as such a panel.
  *
  * Trees are drawn from their `location` (src/world/treeSprites.ts): on the
@@ -265,7 +266,7 @@ const BAR_H = 6;
  *
  * While the tutorial runs, its corner panel (src/world/tutorialPanel.ts) sits
  * in the HUD under the badge, redrawn on any publish after the step or the
- * modal state changed it; its Skip opens a confirmation. J or `Notebook (J)`
+ * modal state changed it; its Skip opens a confirmation. J, the menu's `Notebook (J)` or a long press on Menu
  * opens Granny's notebook (src/world/notebook.ts), whose Prev and Next reopen
  * it on the new page. I or the menu's `Inventory (I)` opens the read-only
  * Inventory panel (src/world/inventoryPanel.ts).
@@ -317,8 +318,6 @@ export class WorldScene extends Phaser.Scene {
   private keys!: MoveKeys;
   private player!: PlayerState;
   private hud!: Phaser.GameObjects.Text;
-  private viewButton!: Phaser.GameObjects.Text;
-  private notebookButton!: Phaser.GameObjects.Text;
   /** The tutorial corner panel's parts, the model they show (JSON, '' for none) and its button (Skip or Got it) while enabled. */
   private tutorialParts: HudPart[] = [];
   private tutorialDrawn = '';
@@ -331,8 +330,11 @@ export class WorldScene extends Phaser.Scene {
   /** The notebook page shown while it is open; scene state, never saved. */
   private notebookPage = 0;
   private menuButton!: Phaser.GameObjects.Text;
-  private interactButton!: Phaser.GameObjects.Text;
-  /** The prompt over the Interact button. */
+  /** The small `hold: Notebook` line under the Menu button, by touch only. */
+  private menuHint!: Phaser.GameObjects.Text;
+  /** The Use button's circle and label, and its caption: what Use will do. */
+  private useDisc!: Phaser.GameObjects.Arc;
+  private useLabel!: Phaser.GameObjects.Text;
   private hudPrompt!: Phaser.GameObjects.Text;
   private carryText!: Phaser.GameObjects.Text;
   private timeLine!: Phaser.GameObjects.Text;
@@ -440,55 +442,8 @@ export class WorldScene extends Phaser.Scene {
       .setDepth(HUD_DEPTH);
     this.refreshTargets();
     this.refreshNear();
-    this.viewButton = this.hudButton(
-      VIEW_BUTTON.left,
-      VIEW_BUTTON.bottom,
-      'View tree (V)',
-      () => {
-        this.openViewer();
-      },
-      0,
-      1,
-      hud,
-    );
-    this.notebookButton = this.hudButton(
-      NOTEBOOK_BUTTON.left,
-      NOTEBOOK_BUTTON.bottom,
-      'Notebook (J)',
-      () => {
-        this.toggleNotebook();
-      },
-      0,
-      1,
-      hud,
-    );
-    this.menuButton = this.hudButton(
-      MENU_BUTTON.left,
-      MENU_BUTTON.top,
-      'Menu',
-      () => {
-        if (this.panel?.modal) return;
-        if (this.panel) this.closePanel();
-        else this.openMenu();
-      },
-      0,
-      0,
-      hud,
-    );
-    this.interactButton = this.hudButton(
-      INTERACT_BUTTON.right,
-      INTERACT_BUTTON.bottom,
-      'Interact (E)',
-      () => {
-        this.interact();
-      },
-      1,
-      1,
-      hud,
-    );
-    this.hudPrompt = this.text(INTERACT_BUTTON.right, INTERACT_BUTTON.bottom, '', hud)
-      .setOrigin(1, 1)
-      .setDepth(HUD_DEPTH);
+    this.menuButton = this.createMenuButton(hud);
+    this.createUseButton();
     this.toast = this.text(TOAST_X, 2, '', hud).setDepth(HUD_DEPTH);
 
     const keyboard = this.input.keyboard;
@@ -726,13 +681,118 @@ export class WorldScene extends Phaser.Scene {
     return button;
   }
 
-  /** On a resize, after the cameras are refitted: the new tap target size on the HUD's buttons, then a publish. */
+  /**
+   * The `Menu` button: a tap opens or closes the menu, a press held for MENU_HOLD_MS
+   * opens the Notebook instead (and its release does nothing). By touch a small
+   * line under it says so. A pinch does neither.
+   */
+  private createMenuButton(
+    style: Phaser.Types.GameObjects.Text.TextStyle,
+  ): Phaser.GameObjects.Text {
+    const button = this.text(MENU_BUTTON.left, MENU_BUTTON.top, 'Menu', style)
+      .setOrigin(0, 0)
+      .setDepth(HUD_DEPTH);
+    this.menuHint = this.text(
+      MENU_BUTTON.left,
+      MENU_BUTTON.top + button.displayHeight,
+      'hold: Notebook',
+      worldLabelStyle(this.ui),
+    )
+      .setOrigin(0, 0)
+      .setDepth(HUD_DEPTH)
+      .setVisible(false);
+    let held = false;
+    let timer: Phaser.Time.TimerEvent | undefined;
+    const cancel = (): void => {
+      timer?.remove();
+      timer = undefined;
+    };
+    setHitArea(button, this.ui.hit)
+      .on('pointerdown', () => {
+        held = false;
+        cancel();
+        timer = this.time.delayedCall(MENU_HOLD_MS, () => {
+          timer = undefined;
+          if (this.cameraGesture.pinching) return;
+          held = true;
+          this.sfx.tap(() => {
+            this.toggleNotebook();
+          });
+        });
+      })
+      .on('pointerout', cancel)
+      .on('pointerupoutside', cancel)
+      .on('pointerup', () => {
+        cancel();
+        if (held) {
+          held = false;
+          return;
+        }
+        if (this.cameraGesture.pinching) return;
+        this.sfx.tap(() => {
+          if (this.panel?.modal) return;
+          if (this.panel) this.closePanel();
+          else this.openMenu();
+        });
+      });
+    return button;
+  }
+
+  /**
+   * The round Use button (src/world/menu.ts `useCircle`), its "Use" label and, above it, the
+   * caption saying what it will do; update() shows them while something is in reach.
+   */
+  private createUseButton(): void {
+    const c = useCircle(this.ui);
+    this.useDisc = this.add
+      .circle(c.x, c.y, c.r, PANEL_STYLE.paper)
+      .setStrokeStyle(2, PANEL_STYLE.ink)
+      .setDepth(HUD_DEPTH)
+      .setInteractive(
+        new Phaser.Geom.Circle(c.r, c.r, c.r),
+        (area: Phaser.Geom.Circle, x: number, y: number) => Phaser.Geom.Circle.Contains(area, x, y),
+      )
+      .on('pointerup', () => {
+        // Phaser emits this before the scene's pointerup, so a finger lifting over the button in a pinch lands here.
+        if (this.cameraGesture.pinching) return;
+        this.sfx.tap(() => {
+          this.interact();
+        });
+      });
+    this.useLabel = this.text(c.x, c.y, 'Use', bodyStyle(this.ui))
+      .setOrigin(0.5)
+      .setDepth(HUD_DEPTH);
+    this.hudPrompt = this.text(c.x + c.r, c.y - c.r - USE_CAPTION_GAP, '', hudStyle(this.ui))
+      .setOrigin(1, 1)
+      .setDepth(HUD_DEPTH);
+  }
+
+  /** The Use button's circle, centre and tap target, for the test hook. */
+  private useControl(): {
+    id: string;
+    x: number;
+    y: number;
+    hit: { x: number; y: number; w: number; h: number };
+  } {
+    const c = useCircle(this.ui);
+    return {
+      id: 'interact',
+      x: c.x,
+      y: c.y,
+      hit: { x: c.x - c.r, y: c.y - c.r, w: 2 * c.r, h: 2 * c.r },
+    };
+  }
+
+  /** On a resize, after the cameras are refitted: the new tap target size on the HUD's buttons and the Use button's new size, then a publish. */
   private readonly onResize = (): void => {
     this.ui = { ...this.ui, hit: sceneUi(this).hit, gap: sceneUi(this).gap };
-    const buttons = [this.viewButton, this.notebookButton, this.menuButton, this.interactButton];
-    for (const button of [...buttons, this.tutorialButton?.text, this.tutorialToggle?.text]) {
+    for (const button of [this.menuButton, this.tutorialButton?.text, this.tutorialToggle?.text]) {
       if (button) setHitArea(button, this.ui.hit);
     }
+    const c = useCircle(this.ui);
+    this.useDisc.setPosition(c.x, c.y).setRadius(c.r);
+    if (this.useDisc.input) this.useDisc.input.hitArea = new Phaser.Geom.Circle(c.r, c.r, c.r);
+    this.useLabel.setPosition(c.x, c.y);
     this.publishHook();
   };
 
@@ -844,6 +904,9 @@ export class WorldScene extends Phaser.Scene {
     const actions = {
       inventory: () => {
         this.toggleInventory();
+      },
+      notebook: () => {
+        this.toggleNotebook();
       },
       sleep: () => {
         this.goToSleep(1);
@@ -1402,7 +1465,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * E or the Interact button: while placing, the ghost's kind goes down.
+   * E or the Use button: while placing, the ghost's kind goes down.
    * Otherwise a floor tree or an occupied pedestal opens the tree's
    * inspector, an empty pedestal the Display Pedestal panel, a door
    * leads to its room, a source plant gives a cutting, the bicycle opens the
@@ -1659,6 +1722,12 @@ export class WorldScene extends Phaser.Scene {
     this.showToast(`Placed ${PLACEABLES[kind].label}`);
   }
 
+  /** The Use button's caption: the prompt, without its `E: ` key hint by touch. */
+  private captionText(): string {
+    const text = this.prompt();
+    return currentInputMode() === 'touch' ? text.replace(/^E: /, '') : text;
+  }
+
   /** The prompt over the player: the placement's (Place <label>, or why not) while placing, else the near target's. */
   private prompt(): string {
     if (this.placing && this.ghost) {
@@ -1773,16 +1842,14 @@ export class WorldScene extends Phaser.Scene {
     this.carryText.setVisible(!viewerOpen && this.carryText.text !== '');
     this.toast.setVisible(this.toast.text !== '');
     this.menuButton.setVisible(!viewerOpen && !modal);
-    this.notebookButton.setVisible(!viewerOpen && !modal);
-    this.interactButton.setVisible(showInteract);
-    const hudPrompt = showInteract && this.world3d.active;
-    this.hudPrompt
-      .setText(hudPrompt ? this.prompt() : '')
-      .setPosition(
-        INTERACT_BUTTON.right,
-        this.interactButton.y - this.interactButton.displayHeight - 2,
-      )
-      .setVisible(hudPrompt);
+    // The hold hint shows by touch, while the menu is shut.
+    this.menuHint.setVisible(
+      !viewerOpen && !modal && !this.panel && currentInputMode() === 'touch',
+    );
+    this.useDisc.setVisible(showInteract);
+    this.useLabel.setVisible(showInteract);
+    const caption = showInteract && this.world3d.active ? this.captionText() : '';
+    this.hudPrompt.setText(caption).setVisible(caption !== '');
     if (viewerOpen) {
       this.joystick = undefined;
       this.accumulatorMs = 0;
@@ -2003,7 +2070,7 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * The 3D viewer on `viewTree`: the inspector's View in 3D passes its tree;
-   * View tree (V) and the V key show the first tree, or the `?tree=` fixture.
+   * the V key shows the first tree, or the `?tree=` fixture.
    */
   private openViewer(viewTree = this.viewTree): void {
     const { overrides, state } = this.ctx;
@@ -2017,8 +2084,10 @@ export class WorldScene extends Phaser.Scene {
     this.carryText.setVisible(false);
     this.timeLine.setVisible(false);
     this.menuButton.setVisible(false);
-    this.notebookButton.setVisible(false);
-    this.interactButton.setVisible(false);
+    this.menuHint.setVisible(false);
+    this.useDisc.setVisible(false);
+    this.useLabel.setVisible(false);
+    this.hudPrompt.setVisible(false);
     this.publishHook();
   }
 
@@ -2031,22 +2100,14 @@ export class WorldScene extends Phaser.Scene {
     };
     const rows = this.panel?.buttons.map((b) => at(b.id, b.text)) ?? [];
     if (this.panel?.modal) return rows;
-    const interact = this.near || this.placing ? [at('interact', this.interactButton)] : [];
+    const interact = this.near || this.placing ? [this.useControl()] : [];
     const tutorial = this.tutorialButton
       ? [at(this.tutorialButton.id, this.tutorialButton.text)]
       : [];
     const toggle = this.tutorialToggle
       ? [at(this.tutorialToggle.id, this.tutorialToggle.text)]
       : [];
-    return [
-      at('view', this.viewButton),
-      at('notebook', this.notebookButton),
-      at('menu', this.menuButton),
-      ...interact,
-      ...tutorial,
-      ...toggle,
-      ...rows,
-    ];
+    return [at('menu', this.menuButton), ...interact, ...tutorial, ...toggle, ...rows];
   }
 
   private readonly publishHook = (): void => {

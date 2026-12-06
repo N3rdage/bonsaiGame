@@ -144,14 +144,7 @@ async function pickAction(page: Page, random: () => number): Promise<Action> {
     walk,
     menuRow('menu-inventory', 'the inventory'),
     menuRow('menu-settings', 'Settings'),
-    {
-      label: "open Granny's notebook and close it",
-      run: async () => {
-        await tapControl(page, 'notebook');
-        await waitFor(page, "the 'notebook' panel", () => window.__bonsai?.panel === 'notebook');
-        await closeAll(page);
-      },
-    },
+    menuRow('menu-notebook', "Granny's notebook"),
   ];
   const { near } = await hook(page);
   if (near !== '') {

@@ -1,24 +1,47 @@
 /**
- * Layout of the world HUD: the badge, the View tree and Notebook buttons, the toast and the
- * Menu button with its panel (Put down while carrying, Place item or Stop placing and Next in a
- * room that takes furniture, Inventory, Sleep, Sleep a week, Save, Load, Settings, Benchmark and Room times while the 3D world is on, Title), the
+ * Layout of the world HUD: the badge, the toast, the round Use button with its caption and the
+ * Menu button (tap for its panel, hold for the Notebook) with its panel (Put down while carrying,
+ * Place item or Stop placing and Next in a
+ * room that takes furniture, Inventory, Notebook, Sleep, Sleep a week, Save, Load, Settings, Benchmark and Room times while the 3D world is on, Title), the
  * carry line, in logical px on the 480x270
  * canvas. Pure data; WorldScene draws it.
  */
 
 import { withCloseKey } from './closeKey';
+import { GAME_HEIGHT, GAME_WIDTH } from './resolution';
 import { controlPitch, estimatedBox, estimatedHudBox, hitRect, type UiMetrics } from './uiScale';
 
 /** Top-right anchor of the HUD badge (text origin 1, 0). */
 export const HUD_BADGE = { right: 472, top: 2 } as const;
-/** Bottom-left anchor of the `View tree (V)` button (text origin 0, 1). */
-export const VIEW_BUTTON = { left: 6, bottom: 264 } as const;
-/** Bottom-left anchor of the `Notebook (J)` button, right of View tree (text origin 0, 1). */
-export const NOTEBOOK_BUTTON = { left: 96, bottom: 264 } as const;
 /** Top-left of the `Menu` button (text origin 0, 0), where the toast used to start. */
 export const MENU_BUTTON = { left: 6, top: 2 } as const;
-/** Bottom-right anchor of the `Interact (E)` button (text origin 1, 1), shown while a prop is in range. */
-export const INTERACT_BUTTON = { right: 474, bottom: 264 } as const;
+/** Smallest and largest diameter of the round Use button, in logical px. */
+const USE_DIAMETER = { min: 30, max: 72 } as const;
+/** Clear space between the Use button and the canvas edge, at least, in logical px. */
+const USE_MARGIN = 6;
+/** Distance between the Use button's top and its caption's bottom. */
+export const USE_CAPTION_GAP = 2;
+/** How long a press on the `Menu` button must last to open the Notebook instead of the menu. */
+export const MENU_HOLD_MS = 500;
+
+/** The round Use button: centre and radius in logical px. */
+export interface UseCircle {
+  readonly x: number;
+  readonly y: number;
+  readonly r: number;
+}
+
+/**
+ * The Use button, shown while a prop is in range: bottom-right, 1.5 tap targets
+ * across (within USE_DIAMETER), the tap gap (at least USE_MARGIN) clear of the
+ * canvas edges. Its caption is right-aligned above it.
+ */
+export function useCircle(ui: UiMetrics): UseCircle {
+  const d = Math.min(USE_DIAMETER.max, Math.max(USE_DIAMETER.min, Math.round(ui.hit * 1.5)));
+  const r = d / 2;
+  const margin = Math.max(USE_MARGIN, ui.gap);
+  return { x: GAME_WIDTH - margin - r, y: GAME_HEIGHT - margin - r, r };
+}
 /** Left edge of the toast, to the right of the Menu button. */
 export const TOAST_X = 52;
 /** The open panel's rectangle (top-left and size), just under the Menu button. */
@@ -38,6 +61,7 @@ export type MenuItemId =
   | 'place'
   | 'place-next'
   | 'inventory'
+  | 'notebook'
   | 'sleep'
   | 'sleep-week'
   | 'save'
@@ -70,6 +94,7 @@ export interface MenuItem {
 
 const ITEMS: readonly { id: MenuItemId; label: string }[] = [
   { id: 'inventory', label: 'Inventory (I)' },
+  { id: 'notebook', label: 'Notebook (J)' },
   { id: 'sleep', label: 'Sleep (Z)' },
   { id: 'sleep-week', label: 'Sleep a week' },
   { id: 'save', label: 'Save (F5)' },
@@ -108,19 +133,11 @@ function menuButtonHitBottom(ui: UiMetrics): number {
   return r.y + r.h;
 }
 
-/** The top of the `View tree (V)` button's tap target, which the panel's rows stay above. */
-function viewButtonHitTop(ui: UiMetrics): number {
-  return hitRect(
-    estimatedHudBox('View tree (V)', VIEW_BUTTON.left, VIEW_BUTTON.bottom, 0, 1, ui),
-    ui.hit,
-  ).y;
-}
-
 /**
  * The panel's top, height and columns and where its rows start: MENU_PANEL,
  * its top lowered to just above the Menu button's tap target and its height
  * grown to hold rows of `ui`'s pitch, the rows centred in it. Where one column
- * would reach View tree's tap target, the rows split evenly into as many
+ * would reach the canvas's bottom edge, the rows split evenly into as many
  * columns as keep it clear, and the panel hugs them.
  */
 function layout(
@@ -131,10 +148,7 @@ function layout(
   const pitch = menuRowPitch(ui);
   const minTop = Math.max(MENU_PANEL.y + MENU_PAD, menuButtonHitBottom(ui) + ui.gap / 2);
   const y = Math.max(MENU_PANEL.y, minTop - MENU_PAD);
-  const fit = Math.max(
-    1,
-    Math.floor((viewButtonHitTop(ui) - ui.gap / 2 - y - 2 * MENU_PAD) / pitch),
-  );
+  const fit = Math.max(1, Math.floor((GAME_HEIGHT - ui.gap / 2 - y - 2 * MENU_PAD) / pitch));
   const columns = Math.ceil(count / fit);
   const perColumn = Math.ceil(count / columns);
   const rowsH = perColumn * pitch;

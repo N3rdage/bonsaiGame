@@ -154,7 +154,8 @@ export async function bootWorld(page: Page, url = '/'): Promise<void> {
 
 // World.
 
-export const openViewer = (page: Page): Promise<void> => phaser(page, 'v', 'view');
+// The HUD has no View tree button: V opens the viewer on every route (the tap route's way in is a tree's inspector).
+export const openViewer = (page: Page): Promise<void> => page.keyboard.press('v');
 
 /** Opens the HUD menu panel by tap. */
 export async function openMenu(page: Page): Promise<void> {
@@ -210,7 +211,7 @@ export async function openSettingsFromMenu(page: Page): Promise<void> {
   await waitFor(page, "the 'settings' panel", () => window.__bonsai?.panel === 'settings');
 }
 
-/** Uses the prop in range: E, or the Interact button on the tap route. */
+/** Uses the prop in range: E, or the round Use button on the tap route. */
 export const interact = (page: Page): Promise<void> => phaser(page, 'e', 'interact');
 /** Closes the open modal panel: Escape, or its Close button on the tap route. */
 export const closePanel = (page: Page): Promise<void> => phaser(page, 'Escape', 'panel-close');
@@ -582,9 +583,9 @@ export async function openPlanting(page: Page): Promise<void> {
   await waitFor(page, "the 'plant' panel", () => window.__bonsai?.panel === 'plant');
 }
 
-/** Opens Granny's notebook: J, or its `Notebook (J)` HUD button on the tap route. */
+/** Opens Granny's notebook: J, or the menu's Notebook row on the tap route. */
 export async function openNotebook(page: Page): Promise<void> {
-  await phaser(page, 'j', 'notebook');
+  await menuRow(page, 'j', 'menu-notebook');
   await waitFor(page, "the 'notebook' panel", () => window.__bonsai?.panel === 'notebook');
 }
 
