@@ -226,8 +226,9 @@ describe('roomDetails', () => {
         );
         const face = plan.furniture.find((b) => (b.group ?? b.name) === door.host);
         const { y0, y1, z1 } = extent(door);
-        expect(z1, label).toBeLessThanOrEqual(DOOR_HEIGHT);
-        expect(z1, label).toBeGreaterThan(DOOR_HEIGHT * 0.9);
+        // The greenhouse's door is its glass alone, inside the frame the glazing bars draw.
+        if (prop.key === GREENHOUSE_DOOR_KEY) expect(z1, label).toBeLessThan(DOOR_HEIGHT);
+        else expect(z1, label).toBe(DOOR_HEIGHT);
         expect(y0, label).toBeCloseTo((face?.y0 ?? 0) - FACE_RELIEF, 9);
         expect(y1, label).toBeCloseTo((face?.y1 ?? 0) + FACE_RELIEF, 9);
         const leaf = door.parts.find((p) =>
