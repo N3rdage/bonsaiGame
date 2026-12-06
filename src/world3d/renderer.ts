@@ -15,6 +15,7 @@ import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import '@babylonjs/core/Rendering/outlineRenderer';
+import type { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
@@ -290,6 +291,13 @@ const ANISOTROPY = 4;
 const ART_DEPTH_OFFSET = -2;
 /** Polygon offset of a flat pack model's material (a rug): twice the art's, so it wins over the floor's Inked tiles it lies on. */
 const FLAT_PACK_DEPTH_OFFSET = 2 * ART_DEPTH_OFFSET;
+/**
+ * Polygon offset added to every mesh of a view through glass while it draws clipped to its window (or the
+ * greenhouse's box). The neighbour stands sill on sill with the room, so its floor lies in the room's ground
+ * and its opening's sill, jambs and head in the face's own cut (`windowLinks.ts`): equal depths, which drew as
+ * flickering bands. Twice the art's, so the view wins every such tie and its own art keeps its lead within it.
+ */
+const VIEW_DEPTH_OFFSET = 2 * ART_DEPTH_OFFSET;
 /** A pack material's key: an atlas's own material, or the depth-offset one its flat models share. */
 type PackMaterialName = PackAtlas | `${PackAtlas}Flat`;
 
@@ -1515,19 +1523,36 @@ export class Renderer {
     node.dispose();
   }
 
-  /** Has `mesh` of `through`, a window's view or the greenhouse's inside, draw with its clip planes while that view is up, and the scene without them after. */
+  /**
+   * Has `mesh` of `through`, a window's view or the greenhouse's inside, draw with its clip planes and
+   * `VIEW_DEPTH_OFFSET` added to its material's polygon offset while that view is up, and the scene
+   * without them, the material as it was, after. The material may be shared with the room shown, so the
+   * offset lasts only for this mesh's draw.
+   */
   private clip(mesh: Mesh, through: Through | Inside): void {
     const known = this.clipped.has(mesh);
     this.clipped.set(mesh, through);
     if (known) return;
+    let biased: Material | undefined;
     mesh.onBeforeRenderObservable.add(() => {
       const owner = this.clipped.get(mesh);
       if (!owner) return;
       const up = 'shape' in owner ? this.inside === owner : this.through.get(owner.view) === owner;
-      if (up) this.clipScene(owner.planes);
+      if (!up) return;
+      this.clipScene(owner.planes);
+      biased = mesh.material ?? undefined;
+      if (biased) {
+        biased.zOffset += VIEW_DEPTH_OFFSET;
+        biased.zOffsetUnits += VIEW_DEPTH_OFFSET;
+      }
     });
     mesh.onAfterRenderObservable.add(() => {
       this.clipScene([]);
+      if (biased) {
+        biased.zOffset -= VIEW_DEPTH_OFFSET;
+        biased.zOffsetUnits -= VIEW_DEPTH_OFFSET;
+        biased = undefined;
+      }
     });
   }
 

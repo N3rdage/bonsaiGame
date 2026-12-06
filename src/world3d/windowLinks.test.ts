@@ -393,6 +393,18 @@ describe('portalOnScreen', () => {
   });
 });
 
+describe('every view through glass', () => {
+  it("stands the neighbour's floor in the room's ground and its sill on the room's sill, both ways", () => {
+    // Equal depths inside the window: the renderer draws a view with VIEW_DEPTH_OFFSET so it wins them.
+    for (const link of WINDOW_LINKS) {
+      for (const view of [windowView(link, roomOf), inverseView(link, roomOf)]) {
+        if (view === undefined) throw new Error(`no view through ${link.room} ${link.opening}`);
+        expect(view.offset.z).toBeCloseTo(0);
+      }
+    }
+  });
+});
+
 describe('wallCut', () => {
   it('is true only when a cut name ends with the window wall piece', () => {
     expect(wallCut(['lounge.west', 'lounge.north'], 'west')).toBe(true);
