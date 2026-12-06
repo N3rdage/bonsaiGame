@@ -114,9 +114,10 @@ const SURFACES: Record<RoomKey, { readonly floor: WashKey; readonly wall: WashKe
 /**
  * How deep a room's ring walls are drawn, metres, where that is less than the 0.5 m band they
  * collide as. The greenhouse's walls are glass panes at the band's outer edge, `GLASS_PANE` (2 px, 0.0625 m)
- * deep; the rest of the band is floor inside them, which the player cannot walk on (2D collision
- * and `room.walls` keep the whole band solid) and the room's dressing stands and hangs on. A room
- * with no entry draws its ring walls at the band's full depth.
+ * deep, with the paved floor running to them (roomArt's `floorToBounds`); the rest of the band is
+ * floor the player cannot walk on (2D collision and `room.walls` keep the whole band solid) and
+ * the room's dressing stands and hangs on. The garden's greenhouse face stands as deep (`faceDepth`).
+ * A room with no entry draws its ring walls at the band's full depth.
  */
 export const GLASS_DEPTH = metres(GLASS_PANE);
 const WALL_DEPTHS: Partial<Record<RoomKey, number>> = { greenhouse: GLASS_DEPTH };
@@ -559,12 +560,17 @@ export function isGreenhousePiece(name: string): boolean {
   );
 }
 
-/** The sheets that draw a building's face: 48 px tall, standing on the bottom `WALL_BAND` of their rect. */
+/** The sheets that draw a building's face: 48 px tall, standing on the bottom band of their rect (`faceDepth`). */
 const FACE_SHEETS: ReadonlySet<string> = new Set([
   'spr_house_face',
   'spr_shed_face',
   'spr_greenhouse_face',
 ]);
+
+/** How deep a building's face stands on its rect's bottom edge, px: the greenhouse's glass is `GLASS_PANE` deep, any other face a `WALL_BAND`. */
+export function faceDepth(face: Furniture): number {
+  return face.sheet.key === 'spr_greenhouse_face' ? GLASS_PANE : WALL_BAND;
+}
 
 /**
  * A piece of furniture's box: over its `foot` if it has one, tall as it
@@ -573,7 +579,7 @@ const FACE_SHEETS: ReadonlySet<string> = new Set([
  */
 export function furnitureBox(f: Furniture, index: number, room: RoomKey): Box {
   const isFace = f.stands === undefined && FACE_SHEETS.has(f.sheet.key);
-  const foot = isFace ? WALL_BAND : f.stands?.foot;
+  const foot = isFace ? faceDepth(f) : f.stands?.foot;
   const rect = foot === undefined ? f : { ...f, y: f.y + f.h - foot, h: foot };
   const name = `furniture.${String(index)}.${f.sheet.key}`;
   const wash = isPapered(f) ? SURFACES[room].wall : (FURNITURE_WASHES[f.sheet.key] ?? 'wood');
@@ -672,7 +678,7 @@ interface Hollow {
  * edge, carries a window or glazed door another room looks through (`faceOpenings`). The room seen through the
  * opening is drawn depth-tested inside the block, so the block must not stand anywhere the camera sees through
  * the opening: it is a shell. Behind the face's band, from the floor to `WINDOW_HEAD`, the block is open from
- * end to end and through to its back, `WALL_BAND` left standing at each end. Its face's band keeps only the
+ * end to end and through to its back, the face's depth (`faceDepth`) left standing at each end. Its face's band keeps only the
  * openings' own cuts, so the building looks as it did from outside (the camera, south of it, sees its face, its
  * ends and its roof); the block over the head stays as the building's top under its roof; and the linked room's
  * own walls bound the view inside.
@@ -687,7 +693,7 @@ function hollowOf(room: Room, block: Rect): Hollow | undefined {
   );
   if (face === undefined) return undefined;
   const { x0, x1 } = footprint(block);
-  const end = metres(WALL_BAND);
+  const end = metres(faceDepth(face));
   const cut: Cut = {
     a0: x0 + end,
     a1: x1 - end,
@@ -695,7 +701,7 @@ function hollowOf(room: Room, block: Rect): Hollow | undefined {
     z1: WINDOW_HEAD,
     key: 'hollow',
   };
-  return { back: metres(face.y + face.h - WALL_BAND), cut };
+  return { back: metres(face.y + face.h - faceDepth(face)), cut };
 }
 
 /**
