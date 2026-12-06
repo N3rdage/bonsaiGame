@@ -9,7 +9,7 @@ slug: math-what-a-4x4-matrix-actually-does-to-a-point
 tags: [math, graphics, 3d, coordinate-systems]
 ---
 
-_The first post in the math sub-series's next stretch, and the one the [screen post](./2026-06-08-03-math-the-screen-is-a-stack-of-coordinate-systems.md) left open. That post wrote the view-projection multiply out by hand, `_vp[0]*_x + _vp[4]*_y + ...`, and moved on. This one takes those lines apart. You need to know what a point with three coordinates is and what multiplying a number by a number means. Every number below was printed by a script that asks three.js itself (version 0.187.0), so the figures come from the library, not from my memory of it._
+_Back in June, [the screen post](./2026-06-08-03-math-the-screen-is-a-stack-of-coordinate-systems.md) wrote the view-projection multiply out by hand, `_vp[0]*_x + _vp[4]*_y + ...`, called it "a 4×4 matrix times a 4-component vector" and moved on. I owed an explanation of those lines, and this is it. You need to know what a point with three coordinates is and how to multiply two numbers. Every number below was printed by a script that asked three.js itself (version 0.187.0), because I did the arithmetic by hand first and wanted the library to check me rather than the other way round._
 
 ## A matrix is a recipe with one column per input
 
