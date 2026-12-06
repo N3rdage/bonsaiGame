@@ -114,7 +114,7 @@ const SURFACES: Record<RoomKey, { readonly floor: WashKey; readonly wall: WashKe
 /**
  * How deep a room's ring walls are drawn, metres, where that is less than the 0.5 m band they
  * collide as. The greenhouse's walls are glass panes at the band's outer edge, `GLASS_PANE` (2 px, 0.0625 m)
- * deep, with the paved floor running to them (roomArt's `floorEdge`); the rest of the band is
+ * deep, with the paved floor running to them (roomArt's `floorToBounds`); the rest of the band is
  * floor the player cannot walk on (2D collision and `room.walls` keep the whole band solid) and
  * the room's dressing stands and hangs on. The garden's greenhouse face stands as deep (`faceDepth`).
  * A room with no entry draws its ring walls at the band's full depth.

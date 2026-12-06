@@ -10,8 +10,8 @@
  * player's alone (pedestals and floor shelves, placement.ts), so the house's
  * dressing as a working glass house, none of it solid, keeps to the 16 px glass
  * band round it. In 3D the glass is a thin pane at the band's outer edge
- * (`GLASS_PANE`), the paved floor runs to it, and the rest of the band is floor the player cannot walk on, so
- * each footprint is a band rect inside the pane: a bag of compost and a stack of
+ * (`GLASS_PANE`) and the paving runs out to it, the band being paved floor the
+ * player cannot walk on, so each footprint is a band rect inside the pane: a bag of compost and a stack of
  * clay pots stand on it against the south glass either side of the door, with a
  * galvanised can beside a coiled hose west of it, two hanging baskets hang from
  * the north frame and a thermometer from the east glass's inner face, at 1.35 m

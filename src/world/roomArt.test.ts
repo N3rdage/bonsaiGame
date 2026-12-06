@@ -28,8 +28,7 @@ const extent = (list: readonly Rect[]): number[] => [
 
 describe('the greenhouse floor', () => {
   it('runs to the glass on every side, where other inset rooms stop at their bands', () => {
-    const { x, y, w, h } = GREENHOUSE_ROOM.bounds;
-    expect(floorTiles(GREENHOUSE_ROOM).area).toEqual({ x: x + 2, y: y + 2, w: w - 4, h: h - 4 });
+    expect(floorTiles(GREENHOUSE_ROOM).area).toEqual(GREENHOUSE_ROOM.bounds);
     expect(floorTiles(STUDY_ROOM).area).toEqual(insideWalls(STUDY_ROOM));
     expect(floorTiles(SHED_ROOM).area).toEqual(insideWalls(SHED_ROOM));
   });
@@ -64,7 +63,7 @@ describe('floor', () => {
       [LOUNGE_ROOM, SHEETS.floorLounge, { x: 96, y: 64, w: 336, h: 144 }, 9, 21],
       [HALLWAY_ROOM, SHEETS.floorHallway, { x: 192, y: 144, w: 96, h: 64 }, 4, 6],
       [STUDY_ROOM, SHEETS.floorStudy, { x: 160, y: 64, w: 144, h: 144 }, 9, 9],
-      [GREENHOUSE_ROOM, SHEETS.floorGreenhouse, { x: 146, y: 66, w: 188, h: 140 }, 9, 12],
+      [GREENHOUSE_ROOM, SHEETS.floorGreenhouse, { x: 144, y: 64, w: 192, h: 144 }, 9, 12],
     ] as const) {
       const tiles = floorTiles(room);
       expect(tiles.sheet).toBe(sheet);
@@ -72,9 +71,7 @@ describe('floor', () => {
       expect(tiles.frames).toHaveLength(rows);
       expect(tiles.frames.every((row) => row.length === columns)).toBe(true);
       // The first tile's frame hashes its column and row in the room, wherever the floor starts.
-      expect(tiles.frames[0]?.[0]).toBe(
-        (Math.floor(area.x / 16) * 7 + Math.floor(area.y / 16) * 13) % 3,
-      );
+      expect(tiles.frames[0]?.[0]).toBe(((area.x / 16) * 7 + (area.y / 16) * 13) % 3);
       expect(ROOM_STYLES[room.key].inset).toBe(true);
       expect(ROOM_STYLES[room.key].corner).toBeUndefined();
     }
