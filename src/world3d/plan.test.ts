@@ -224,6 +224,12 @@ describe('roomPlan3d walls', () => {
       '.lintel.door.408 12.25..13.25 z 1.6..2.4',
       '.5 13.25..15 z 0..2.4',
     ]);
+    // The greenhouse stands across the kitchen window's x further down the lawn; the window opens only the house.
+    const greenhouse = [...plan.furniture, ...plan.roofs].filter((b) =>
+      b.name.includes('spr_greenhouse'),
+    );
+    expect(greenhouse.length).toBeGreaterThan(0);
+    expect(greenhouse.filter((b) => b.name.includes('window'))).toEqual([]);
     // Its ends stand whole, so neither side of the house shows the hollow.
     for (const [x0, x1] of [
       [0, 0.5],

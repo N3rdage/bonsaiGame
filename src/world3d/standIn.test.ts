@@ -31,7 +31,7 @@ describe('the glass view masks on openings', () => {
 });
 
 describe('the greenhouse glass stand-in', () => {
-  it('lays the garden greenhouse rect on the room floor', () => {
+  it('lays the garden greenhouse rect on the room bounds, glass band included', () => {
     const b = GREENHOUSE_BOUNDS;
     expect(STAND_IN_OFFSET).toEqual({ x: -4.5, y: -8 });
     expect(GREENHOUSE.x + STAND_IN_OFFSET.x * 32).toBe(b.x);
