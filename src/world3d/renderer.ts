@@ -1869,7 +1869,7 @@ export class Renderer {
     if (!glazing) return;
     const { bodyName, faceName, roofName, bars } = glazing;
     this.hangBars(set, bodyName, bars.body);
-    this.hangBars(set, faceName, bars.face);
+    this.hangBars(set, faceName, [...bars.face, ...bars.door]);
     this.hangBars(set, roofName, bars.roof);
   }
 
@@ -2584,17 +2584,17 @@ export class Renderer {
    * wash and positioned relative to `origin` so it can ride a box centred
    * there. Solid parts go on the shared colour material; glass parts
    * (`ModelPart.glass`) go into a child mesh on the translucent glass material.
+   * With no solid parts (the greenhouse door's lone pane) the mesh is an empty
+   * parent of the glass.
    */
   private partsMesh(
     name: string,
     parts: readonly (ModelPart | FurniturePart)[],
     origin: Vec3,
   ): Mesh {
-    const solid = this.mergedParts(
-      name,
-      parts.filter((part) => part.glass !== true),
-      origin,
-    );
+    const solids = parts.filter((part) => part.glass !== true);
+    const solid =
+      solids.length > 0 ? this.mergedParts(name, solids, origin) : new Mesh(name, this.scene);
     solid.material = this.colourMaterial;
     const panes = parts.filter((part) => part.glass === true);
     if (panes.length > 0) {

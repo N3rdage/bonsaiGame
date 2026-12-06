@@ -10,6 +10,7 @@
  */
 
 import { CHARACTER_HEIGHT } from './character';
+import { GREENHOUSE_DOOR_KEY } from './glazingBars';
 import type { ModelPart } from './furnitureModels';
 import type { Opening, RoomPlan3d, WallBox } from './plan';
 import type { SpeciesKey } from '../sim/types';
@@ -329,7 +330,8 @@ function faceFixtures(room: Room, plan: RoomPlan3d): Detail[] {
  * front of the paper. The door runs along x on a north or south wall and along y on
  * any other, as wide as the plan's cut for the same prop (`doorWidth`) and
  * `DOOR_HEIGHT` tall, centred on the prop. A glazed door is glass in a frame
- * (`isGlazedDoor`), any other's leaf planks. It hangs from the face piece `host`.
+ * (`isGlazedDoor`), any other's leaf planks; the greenhouse's door (`GREENHOUSE_DOOR_KEY`)
+ * is the glass alone, its frame the greenhouse's dark glazing bars. It hangs from the face piece `host`.
  */
 function faceDoor(prop: Prop, host: string, across: readonly [number, number]): Detail {
   const alongX = prop.wall === 'N' || prop.wall === 'S';
@@ -347,11 +349,12 @@ function faceDoor(prop: Prop, host: string, across: readonly [number, number]): 
     ...(isGlazedDoor(prop) ? { glazed: true } : {}),
   };
   const depth = t1 - t0;
+  const parts = doorParts(span, span.z1, (depth - FACE_RELIEF) / depth, 1);
   return {
     name: prop.key,
     kind: 'door',
     host,
-    parts: doorParts(span, span.z1, (depth - FACE_RELIEF) / depth, 1),
+    parts: prop.key === GREENHOUSE_DOOR_KEY ? parts.filter((p) => p.glass === true) : parts,
   };
 }
 

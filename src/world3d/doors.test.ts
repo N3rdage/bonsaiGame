@@ -3,6 +3,7 @@ import { SHEETS } from '../world/assets';
 import { ROOMS } from '../world/gardenRoom';
 import type { Prop } from '../world/shedRoom';
 import { roomDetails } from './details';
+import { GREENHOUSE_DOOR_KEY } from './glazingBars';
 import { HALLWAY_BLOCK } from '../world/loungeRoom';
 import {
   DOOR_WIDTH,
@@ -104,7 +105,13 @@ describe('door widths', () => {
       const x0 = Math.min(...(door?.parts ?? []).map((p) => p.x0));
       const x1 = Math.max(...(door?.parts ?? []).map((p) => p.x1));
       const prop = propOf('garden', key);
-      expect(x1 - x0).toBeCloseTo(doorWidth(prop, true), 9);
+      if (key === GREENHOUSE_DOOR_KEY) {
+        // Its glass alone, inside the jambs the glazing bars draw.
+        expect(x1 - x0).toBeLessThan(doorWidth(prop, true));
+        expect(x1 - x0).toBeGreaterThan(doorWidth(prop, true) - 0.2);
+      } else {
+        expect(x1 - x0).toBeCloseTo(doorWidth(prop, true), 9);
+      }
     }
   });
 
