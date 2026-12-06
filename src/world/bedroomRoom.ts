@@ -87,7 +87,7 @@ export const WAKE_SPOT: { readonly x: number; readonly y: number; readonly facin
   facing: 'right',
 };
 
-/** The prompt the Interact button shows at the bed. */
+/** The prompt the Use button shows at the bed. */
 export const BED_PROMPT = 'Sleep';
 
 /**

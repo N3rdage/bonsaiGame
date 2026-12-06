@@ -34,7 +34,7 @@ test.describe('tutorial', () => {
     await skipTutorial(page, true);
     h = await hook(page);
     expect([h.tutorialStep, h.tutorialLabel]).toEqual([-1, '']);
-    expect(ids(h)).toEqual(['view', 'notebook', 'menu']);
+    expect(ids(h)).toEqual(['menu']);
     await openNotebook(page);
     expect((await hook(page)).notebook).toEqual({
       indicator: 'Page 6 / 49',

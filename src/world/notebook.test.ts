@@ -689,7 +689,7 @@ describe('notebook wording by input', () => {
     expect(keyboard).toContain('Press E on Granny');
     expect(texts(notebookPanel(state, 0)).join(' ')).toBe(keyboard);
     expect(touch).toContain('Walk to Granny');
-    expect(touch).toContain('tap Interact');
+    expect(touch).toContain('tap Use');
     expect(touch).not.toMatch(/Press|click|\bJ\b|\bE\b/);
   });
 
@@ -698,7 +698,7 @@ describe('notebook wording by input', () => {
     const keyboard = texts(notebookPanel(at(TUTORIAL_DONE), last, 'keyboard')).join(' ');
     const touch = texts(notebookPanel(at(TUTORIAL_DONE), last, 'touch')).join(' ');
     expect(keyboard).toContain('flip back here any time with J.');
-    expect(touch).toContain('flip back here any time with the Notebook button.');
+    expect(touch).toContain('flip back here any time from the Menu.');
     expect(touch).not.toMatch(/\bJ\b/);
   });
 });

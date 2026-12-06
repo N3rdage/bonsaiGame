@@ -358,15 +358,15 @@ interface BonsaiTestHook {
    * and 'panel-view', and its second row's 'panel-rename', 'panel-style', 'panel-sell' and 'panel-repot' (a greyed one is
    * not listed); the sub-panels' 'panel-soil', 'panel-repot-standard', 'panel-repot-fancy' (each only with a pot in stock),
    * 'panel-rename-save', 'panel-style-<key>', 'panel-style-none' and 'panel-sell'; 'panel-place' (an empty pedestal's
-   * panel while carrying) and 'menu-putdown' (the HUD menu while carrying); 'notebook' (the HUD's Notebook (J)) and
+   * panel while carrying) and 'menu-putdown' (the HUD menu while carrying); 'interact' (the round Use button, while something is in reach), 'menu' (the Menu button) and
    * 'tutorial-skip' (the tutorial corner panel's Skip, with no modal open) or, while it holds the season tip,
    * 'tip-dismiss' (its Got it) in Skip's place, and its 'tutorial-more' (More / Less) while the panel is the compact form and the HUD menu is closed (an open menu keeps the box folded, so the toggle is hidden); the notebook's 'panel-prev', 'panel-next', 'panel-contents' (on every page but the contents) 'notebook-section-<key>' (a contents row) and, on an example page of a style or a wiring part, 'notebook-example-<i>' (a chip for each other example of the same style or part)
    * (enabled ones) and the Skip confirmation's 'panel-cancel' and 'panel-skip'; Plant's
    * 'panel-select-<species>' (unselected cuttings), 'panel-select-seed-<species>' (unselected seeds), 'panel-fancy' and 'panel-soil' (while shown) and 'panel-plant' (while enabled);
-   * 'menu-settings' (the HUD menu's Settings row), 'menu-inventory' (its Inventory (I) row), 'menu-sleep' and 'menu-sleep-week' (its Sleep (Z) and Sleep a week rows), and the Settings panel's 'panel-fullscreen' (only where the browser offers
+   * 'menu-settings' (the HUD menu's Settings row), 'menu-inventory' (its Inventory (I) row), 'menu-notebook' (its Notebook (J) row), 'menu-sleep' and 'menu-sleep-week' (its Sleep (Z) and Sleep a week rows), and the Settings panel's 'panel-fullscreen' (only where the browser offers
    * fullscreen), 'panel-weather', 'panel-sound', 'panel-music', 'panel-timespeed' and 'panel-close', in the world and on the title (whose menu button is 'settings').
    * `hit` is the control's tap target (the rect the scene gave Phaser's setInteractive) in logical px, top-left and
-   * size: its text box grown to the UI metrics' `hit` (src/world/uiScale.ts) and kept inside the canvas.
+   * size: its text box (the Use button's circle: its bounding square) grown to the UI metrics' `hit` (src/world/uiScale.ts) and kept inside the canvas.
    */
   readonly controls: readonly {
     readonly id: string;

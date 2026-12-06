@@ -13,16 +13,7 @@ import { SPECIES, SPECIES_KEYS } from '../sim/species';
 import { createNewGameState } from '../sim/state';
 import { createTree } from '../sim/tree';
 import { GARDEN_ROOM } from './gardenRoom';
-import {
-  CARRY_TEXT,
-  INTERACT_BUTTON,
-  MENU_BUTTON,
-  NOTEBOOK_BUTTON,
-  VIEW_BUTTON,
-  menuItems,
-  menuPanel,
-  type MenuOptions,
-} from './menu';
+import { CARRY_TEXT, MENU_BUTTON, menuItems, menuPanel, useCircle, type MenuOptions } from './menu';
 import { PANEL_INSET, panelClose, panelTitleY } from './panels';
 import {
   SKIP_CONFIRM_PANEL,
@@ -51,6 +42,11 @@ import {
 // At 10 px, the layouts' bound of 0.6 em a character (Caveat's lines average 0.35 to 0.37 em and its digits 0.45, the sans-serif fallback's lowercase 0.49) and the 1.2 em line (Phaser draws Caveat 12 px tall): 6 px a glyph and a 12 px line. Generous upper bounds.
 const GLYPH_10 = 6;
 const LINE_10 = 12;
+/** The Use button's circle as its bounding square. */
+const useRect = (ui: UiMetrics): UiRect => {
+  const c = useCircle(ui);
+  return { x: c.x - c.r, y: c.y - c.r, w: 2 * c.r, h: 2 * c.r };
+};
 /** The first day of winter. */
 const WINTER = 3 * DAYS_PER_SEASON + 1;
 /** The owner's phone in landscape with the browser's bars showing: 711x273 CSS px, a touch screen. */
@@ -87,7 +83,7 @@ describe('tutorial corner panel', () => {
     expect(three?.button.y).toBe(two?.button.y);
   });
 
-  it('fits every step inside its box, bottom-right, under the carry line and above Interact', () => {
+  it('fits every step inside its box, bottom-right, under the carry line and above the Use button', () => {
     const { bottom } = TUTORIAL_BOX;
     const right = TUTORIAL_BOX.x + TUTORIAL_BOX.w;
     expect(right).toBeLessThanOrEqual(480 - 8);
@@ -101,8 +97,6 @@ describe('tutorial corner panel', () => {
         if (m.toggle) continue;
         expect(m.box.y + m.box.h).toBeLessThanOrEqual(bottom);
         expect(m.box.x + m.box.w).toBe(right);
-        // Clear of the Notebook button's tap target to its left.
-        expect(m.box.x).toBeGreaterThan(NOTEBOOK_BUTTON.left + 'Notebook (J)'.length * GLYPH_10);
         expect(m.box.y).toBeGreaterThanOrEqual(CARRY_TEXT.top + LINE_10);
         let above = -Infinity;
         for (const t of m.texts) {
@@ -116,7 +110,7 @@ describe('tutorial corner panel', () => {
           m.button.x - 'Skip'.length * GLYPH_10,
         );
         expect(m.button.y + LINE_10).toBeLessThanOrEqual(m.box.y + m.box.h);
-        expect(m.box.y + m.box.h).toBeLessThan(INTERACT_BUTTON.bottom - LINE_10);
+        expect(m.box.y + m.box.h).toBeLessThan(useCircle(ui).y - useCircle(ui).r - LINE_10);
         expect(m.texts[1]?.text).toBe(tutorialStepLabel(step));
         expect(
           m.texts
@@ -128,17 +122,17 @@ describe('tutorial corner panel', () => {
     }
   });
 
-  it('is laid out as before at the desktop scale and wraps shorter at 10 px', () => {
+  it('is laid out at the desktop scale and wraps shorter at 10 px', () => {
     expect(tutorialLineH(DESKTOP_UI)).toBe(10);
     expect(tutorialWrap(DESKTOP_UI)).toBe(36);
     expect(tutorialWrap(PHONE_UI)).toBe(28);
     expect(tutorialLineH(PHONE_UI)).toBe(12);
     const m = tutorialPanel(TUTORIAL_WATER, false, DESKTOP_UI);
-    expect(m?.box).toEqual({ x: 282, y: 185, w: 190, h: 63 });
-    expect(m?.texts.map((t) => t.y)).toEqual([189, 198, 208, 218, 234]);
+    expect(m?.box).toEqual({ x: 282, y: 157, w: 190, h: 63 });
+    expect(m?.texts.map((t) => t.y)).toEqual([161, 170, 180, 190, 206]);
     expect(m?.button).toEqual({
       x: 466,
-      y: 232,
+      y: 204,
       enabled: true,
       label: 'Skip',
       id: 'tutorial-skip',
@@ -158,10 +152,8 @@ describe('tutorial corner panel', () => {
       if (!m) throw new Error('no panel');
       if (menu) expect(rectsOverlap(m.box, menuPanel(menu, ui))).toBe(false);
       const boxes = [
-        estimatedHudBox('View tree (V)', VIEW_BUTTON.left, VIEW_BUTTON.bottom, 0, 1, ui),
-        estimatedHudBox('Notebook (J)', NOTEBOOK_BUTTON.left, NOTEBOOK_BUTTON.bottom, 0, 1, ui),
         estimatedHudBox('Menu', MENU_BUTTON.left, MENU_BUTTON.top, 0, 0, ui),
-        estimatedHudBox('Interact (E)', INTERACT_BUTTON.right, INTERACT_BUTTON.bottom, 1, 1, ui),
+        useRect(ui),
         estimatedBox(m.button.label, m.button.x, m.button.y, 1, 0, ui),
         ...(m.toggle ? [estimatedBox(m.toggle.label, m.toggle.x, m.toggle.y, 0, 0, ui)] : []),
         ...(menu
@@ -291,11 +283,8 @@ describe('compact tutorial box on short screens', () => {
           expect(box.y + box.h).toBeLessThanOrEqual(270);
           expect(box.y + box.h).toBeLessThanOrEqual(TUTORIAL_BOX.bottom);
           expect(box.y).toBeGreaterThanOrEqual(CARRY_TEXT.top + LINE_10);
-          expect(box.y + box.h).toBeLessThan(INTERACT_BUTTON.bottom - LINE_10);
-          const notebook = hitRect(
-            estimatedHudBox('Notebook', NOTEBOOK_BUTTON.left, NOTEBOOK_BUTTON.bottom, 0, 1, ui),
-            ui.hit,
-          );
+          expect(box.y + box.h).toBeLessThan(useCircle(ui).y - useCircle(ui).r - LINE_10);
+          const use = useRect(ui);
           const less = hitRect(
             estimatedBox(m.toggle.label, m.toggle.x, m.toggle.y, 0, 0, ui),
             ui.hit,
@@ -311,9 +300,9 @@ describe('compact tutorial box on short screens', () => {
             expect(r.y).toBeGreaterThanOrEqual(0);
             expect(r.x + r.w).toBeLessThanOrEqual(480);
             expect(r.y + r.h).toBeLessThanOrEqual(270);
-            expect(rectsOverlap(r, notebook)).toBe(false);
+            expect(rectsOverlap(r, use)).toBe(false);
           }
-          expect(rectsOverlap(box, notebook)).toBe(false);
+          expect(rectsOverlap(box, use)).toBe(false);
           for (const t of m.texts) {
             expect(t.x + t.text.length * glyph(ui)).toBeLessThanOrEqual(box.x + box.w);
             expect(t.y + ui.label).toBeLessThanOrEqual(m.button.y + LINE_10);
@@ -330,7 +319,7 @@ describe('compact tutorial box on short screens', () => {
       expanded: false,
     });
     expect(keyboard?.texts.at(-1)?.text).toBe('Press J for notebook');
-    expect(touch?.texts.at(-1)?.text).toBe('Tap Notebook for notes');
+    expect(touch?.texts.at(-1)?.text).toBe('Hold Menu for notes');
     expect(touch?.texts.map((t) => t.text).join(' ')).not.toMatch(/Press|click/);
   });
 });
@@ -409,7 +398,7 @@ describe('season tip in the corner panel', () => {
           m.button.x - 'Got it'.length * GLYPH_10,
         );
         expect(m.button.y + LINE_10).toBeLessThanOrEqual(m.box.y + m.box.h);
-        expect(m.box.y + m.box.h).toBeLessThan(INTERACT_BUTTON.bottom - LINE_10);
+        expect(m.box.y + m.box.h).toBeLessThan(useCircle(ui).y - useCircle(ui).r - LINE_10);
       }
     }
   });

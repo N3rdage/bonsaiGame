@@ -183,7 +183,7 @@ describe('the UI font', () => {
 
   it('estimates a HUD button at its widest label, Menu, 0.47 em a character', () => {
     expect(ESTIMATED_ADVANCE_EM).toBe(0.47);
-    for (const label of ['Menu', 'View tree (V)', 'Notebook (J)', 'Interact (E)']) {
+    for (const label of ['Menu', 'Notebook (J)', 'Inventory (I)']) {
       expect(textWidthEm(label) / label.length).toBeLessThanOrEqual(ESTIMATED_ADVANCE_EM);
     }
   });

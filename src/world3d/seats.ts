@@ -57,7 +57,7 @@ export const SEATS: readonly Seat[] = [
   },
 ];
 
-/** The prompt the Interact button shows at a seat. */
+/** The prompt the Use button shows at a seat. */
 export const SIT_PROMPT = 'Sit';
 
 /**

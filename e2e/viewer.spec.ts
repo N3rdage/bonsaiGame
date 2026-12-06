@@ -29,7 +29,7 @@ async function openViewer(page: Page, url: string): Promise<void> {
   await bootWorld(page, url);
   expect(await page.evaluate(() => window.__bonsai?.viewer?.open)).toBe(false);
 
-  // View tree in the room opens the viewer on the starter (or the `?tree=` fixture).
+  // V in the room opens the viewer on the starter (or the `?tree=` fixture).
   await openByRoute(page);
 
   // The foliage sprite loads asynchronously; once it has, the viewer redraws
