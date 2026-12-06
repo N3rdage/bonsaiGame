@@ -344,6 +344,23 @@ export function boxOnScreen(
   return !frustum.some(([a, b, c, d]) => corners.every((p) => a * p.x + b * p.y + c * p.z + d < 0));
 }
 
+/** The size of the polygon offset a view's meshes draw with (`viewDepthOffset`): twice the Inked art's. */
+export const VIEW_DEPTH_OFFSET = 4;
+
+/**
+ * The polygon offset, factor and units, added to the material of a view's mesh named `name` while it draws
+ * clipped to its window (or the greenhouse's box); positive pushes it away from the camera. A view stands
+ * its neighbour sill on sill with the room (`windowView`), so some of it lies at the very depth of the room's
+ * own surfaces. Its floor and the art laid on it lie in the room's ground, which is never inked, and win
+ * (negative): the room's grass shows nowhere in the neighbour. Everything else loses (positive): the
+ * neighbour's sill, jambs and head lie in the cut of the room's face or wall, which is inked, and an inked
+ * piece draws its outline shell first and then must paint over it, so where it lost such a tie its ink showed
+ * through as black bands.
+ */
+export function viewDepthOffset(name: string): number {
+  return /(^|\.)floor(\.[a-z]+)?$/.test(name) ? -VIEW_DEPTH_OFFSET : VIEW_DEPTH_OFFSET;
+}
+
 /** Whether the camera's cut takes the face named `pieceKey`, or a wall piece ending in it, which the window in it goes with. */
 export function wallCut(cut: readonly string[], pieceKey: string): boolean {
   return cut.some((name) => name === pieceKey || name.endsWith(`.${pieceKey}`));
