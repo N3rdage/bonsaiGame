@@ -26,6 +26,12 @@ export const FINIAL_HEIGHT = 0.32;
 /** The width of a finial's cross-piece, metres. */
 export const FINIAL_CROSS = 0.18;
 
+/** How far below a finial's tip its cross-piece sits, metres. */
+export const FINIAL_CROSS_DROP = 0.07;
+
+/** The key of the garden's door into the greenhouse: the prop whose glass the dark frame surrounds. */
+export const GREENHOUSE_DOOR_KEY = 'door_greenhouse';
+
 export interface Point3 {
   readonly x: number;
   readonly y: number;
@@ -147,8 +153,8 @@ export function glazingBars(spec: GlazingSpec): GlazingBars {
   const finials = [a0 + h, a1 - h].flatMap((a) => [
     bar(at(a, middle, roof.high), at(a, middle, finialTop)),
     bar(
-      at(a, middle - FINIAL_CROSS / 2, finialTop - 0.07),
-      at(a, middle + FINIAL_CROSS / 2, finialTop - 0.07),
+      at(a, middle - FINIAL_CROSS / 2, finialTop - FINIAL_CROSS_DROP),
+      at(a, middle + FINIAL_CROSS / 2, finialTop - FINIAL_CROSS_DROP),
     ),
   ]);
 
@@ -173,7 +179,7 @@ export function greenhouseGlazing(plan: RoomPlan3d): GreenhouseGlazing | undefin
   const body = plan.furniture.find((b) => b.name.endsWith('spr_greenhouse_roof'));
   const face = plan.furniture.find((b) => b.name.endsWith('spr_greenhouse_face'));
   const roof = plan.roofs.find((r) => r.name.endsWith('spr_greenhouse_roof'));
-  const door = plan.anchors.find((a) => a.key === 'door_greenhouse');
+  const door = plan.anchors.find((a) => a.key === GREENHOUSE_DOOR_KEY);
   if (!body || !face || !roof || !door) return undefined;
   const half = Math.max(DOOR_WIDTH, door.width) / 2;
   const bars = glazingBars({

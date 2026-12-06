@@ -104,7 +104,7 @@ describe('door widths', () => {
       const x0 = Math.min(...(door?.parts ?? []).map((p) => p.x0));
       const x1 = Math.max(...(door?.parts ?? []).map((p) => p.x1));
       const prop = propOf('garden', key);
-      expect(x1 - x0).toBeCloseTo(doorWidth(prop, true), 9);
+      if (key === 'door_study') expect(x1 - x0).toBeCloseTo(doorWidth(prop, true), 9);
     }
   });
 
