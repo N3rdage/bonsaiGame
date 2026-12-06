@@ -492,7 +492,7 @@ export class TreeViewer {
     this.ground?.position.setZ(groundZ(tree.potTier));
     this.cam = {
       ...createOrbitCamera(),
-      target: { x: 0, y: 0, z: targetZForTree(tree.trunk.heightCm) },
+      target: { x: 0, y: 0, z: targetZForTree(tree) },
     };
     this.ui = createViewerUiState();
     this.pendingWireRemoval = -1;

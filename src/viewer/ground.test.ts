@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import type { Vec3 } from '../sim/types';
+import { branchPoint, trunkFrameAt, trunkRadiusAt } from '../sim/geometry';
+import { styleNote } from '../sim/grannyNotes';
+import { createTree } from '../sim/tree';
+import type { BonsaiTree, Vec3 } from '../sim/types';
 import {
   DEFAULT_DISTANCE,
   DEFAULT_PITCH,
@@ -29,10 +32,29 @@ import {
   potShadow,
   shadowOffset,
 } from './ground';
-import { FOOT_H, POT_DEPTH } from './potGeometry';
+import { FOOT_H, POT_DEPTH, POT_R_TOP } from './potGeometry';
 import { LIGHT_DIRECTION, SURROUND_RGB } from './toon';
 
 const here = (file: string): string => new URL(file, import.meta.url).pathname;
+
+/** A bare, straight juniper trunk `heightCm` tall. */
+function straight(heightCm: number): BonsaiTree {
+  const tree = createTree('juniper', 'seed', 0);
+  tree.trunk.heightCm = heightCm;
+  return tree;
+}
+
+/** Points along the trunk's centre line with its radius there, then along each branch with none. */
+function treePoints(tree: BonsaiTree): { p: Vec3; radius: number }[] {
+  const points = Array.from({ length: 401 }, (_, i) => ({
+    p: trunkFrameAt(tree, i / 400).pos,
+    radius: trunkRadiusAt(tree.trunk, i / 400),
+  }));
+  for (const branch of tree.branches) {
+    for (let i = 0; i <= 40; i++) points.push({ p: branchPoint(tree, branch, i / 40), radius: 0 });
+  }
+  return points;
+}
 
 /** An 8-bit RGB or RGBA, non-interlaced PNG's pixels, as `art/inked/canvas.mjs` writes them. */
 function readPng(file: string): {
@@ -223,7 +245,7 @@ describe('the ground in frame', () => {
           yaw: DEFAULT_YAW,
           pitch: DEFAULT_PITCH,
           distance,
-          target: { x: 0, y: 0, z: targetZForTree(25) },
+          target: { x: 0, y: 0, z: targetZForTree(straight(25)) },
         };
         for (const aspect of aspects) {
           for (const a of rim) {
@@ -234,6 +256,57 @@ describe('the ground in frame', () => {
             };
             expect(inView(cam, aspect, p)).toBe(true);
           }
+        }
+      }
+    }
+  });
+});
+
+describe('a cascade over the edge', () => {
+  const cascade = (): BonsaiTree => {
+    const good = styleNote('cascade').examples.find((e) => e.kind === 'good');
+    if (good === undefined) throw new Error('no good cascade example');
+    return good.tree;
+  };
+
+  it("hangs the notebook's good cascade over the rim and down outside the pot and the stand", () => {
+    const tree = cascade();
+    for (const tier of [0, 1] as const) {
+      for (const { p, radius } of treePoints(tree)) {
+        const r = Math.hypot(p.x, p.y);
+        if (r - radius < POT_RIM_RADIUS) {
+          // Inside the rim it stands on the soil; over the rim it passes above it.
+          expect(r + radius <= POT_R_TOP ? p.z : p.z - radius).toBeGreaterThanOrEqual(0);
+        } else if (r - radius < GROUND_RADIUS) {
+          expect(p.z - radius).toBeGreaterThan(groundZ(tier));
+        }
+      }
+    }
+    const tip = trunkFrameAt(tree, 1).pos;
+    expect(tip.z).toBeLessThan(groundZ(1));
+    expect(Math.hypot(tip.x, tip.y)).toBeGreaterThan(GROUND_RADIUS);
+  });
+
+  it('frames the whole cascade and its stand at the default camera, from every side the spin buttons reach', () => {
+    const tree = cascade();
+    const points = [
+      ...treePoints(tree).map(({ p }) => p),
+      ...Array.from({ length: 72 }, (_, i) => {
+        const a = (i / 72) * 2 * Math.PI;
+        return { x: Math.cos(a) * GROUND_RADIUS, y: Math.sin(a) * GROUND_RADIUS, z: groundZ(1) };
+      }),
+    ];
+    // The notebook's preview is about as wide as it is tall; the full viewer is landscape.
+    for (const aspect of [0.8, 1, 824 / 384]) {
+      for (let yaw = DEFAULT_YAW; yaw < DEFAULT_YAW + 360; yaw += 20) {
+        const cam: OrbitCamera = {
+          yaw,
+          pitch: DEFAULT_PITCH,
+          distance: DEFAULT_DISTANCE,
+          target: { x: 0, y: 0, z: targetZForTree(tree) },
+        };
+        for (const p of points) {
+          expect(inView(cam, aspect, p), `aspect ${String(aspect)}, yaw ${String(yaw)}`).toBe(true);
         }
       }
     }

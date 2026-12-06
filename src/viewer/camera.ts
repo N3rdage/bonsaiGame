@@ -7,8 +7,8 @@
  * Angles are in degrees; the world is z-up.
  */
 
-import type { Vec3 } from '../sim/types';
-import { DISPLAY_SCALE } from '../sim/geometry';
+import type { BonsaiTree, Vec3 } from '../sim/types';
+import { trunkFrames } from '../sim/geometry';
 import { clamp, dcos, dsin } from '../sim/vec3';
 
 export interface OrbitCamera {
@@ -95,9 +95,19 @@ export function resetCamera(cam: OrbitCamera): OrbitCamera {
   return { ...cam, yaw: RESET_YAW, pitch: RESET_PITCH, distance: RESET_DISTANCE };
 }
 
-/** Orbit target height: halfway up the trunk, in display units. */
-export function targetZForTree(heightCm: number): number {
-  return (heightCm / 100) * DISPLAY_SCALE * 0.5;
+/**
+ * Orbit target height, in display units: halfway between the trunk's lowest
+ * and highest points, soil level counted. That is halfway up a straight trunk,
+ * and centres a cascade that hangs below its pot on the whole tree.
+ */
+export function targetZForTree(tree: BonsaiTree): number {
+  let low = 0;
+  let high = 0;
+  for (const { pos } of trunkFrames(tree)) {
+    low = Math.min(low, pos.z);
+    high = Math.max(high, pos.z);
+  }
+  return (low + high) / 2;
 }
 
 /**
