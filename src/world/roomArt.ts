@@ -10,6 +10,7 @@
 
 import { SHEETS, floorFrame, sheetPxPerLogical } from './assets';
 import type { Sheet } from './assets';
+import { GLASS_PANE } from './greenhouseRoom';
 import { fromPrototype, insideWalls, type Rect, type Room, type RoomKey } from './shedRoom';
 
 /** One prototype tile, 32 px, in logical px. */
@@ -78,6 +79,8 @@ export interface RoomStyle {
   readonly window?: WindowStyle;
   /** An inset room's floor fills only the inside of its ring; an outdoor one fills the canvas. */
   readonly inset: boolean;
+  /** Px from the room's bounds to an inset room's floor edge, where it is less than the ring's `WALL_BAND`: the greenhouse's paving runs to its glass. */
+  readonly floorEdge?: number;
   /** The ring's four corner tiles drawn as this sheet's frames NW, NE, SW, SE (a fence's corner posts); none for corners of the row's sheet. */
   readonly corner?: Sheet;
 }
@@ -172,12 +175,20 @@ export const ROOM_STYLES: Record<RoomKey, RoomStyle> = {
     face: { sheet: SHEETS.greenhouseWall, height: BACK_WALL_FACE, cap: WALL_CAP },
     wallHeight: FULL_HEIGHT,
     inset: true,
+    floorEdge: GLASS_PANE,
   },
 };
 
+/** An inset room's floor area: inside its ring's bands, or `floorEdge` px in from its bounds where the style has one. */
+function floorArea(room: Room, { floorEdge }: RoomStyle): Rect {
+  if (floorEdge === undefined) return insideWalls(room);
+  const { x, y, w, h } = room.bounds;
+  return { x: x + floorEdge, y: y + floorEdge, w: w - 2 * floorEdge, h: h - 2 * floorEdge };
+}
+
 /**
  * Draw_0: an inset room's floor (the shed's, the house rooms', the greenhouse's) fills only the
- * inside of its ring, (SHED_X0 + 32, SHED_Y0 + 32) to (SHED_X1, SHED_Y1), the
+ * inside of its ring (the greenhouse's, to its glass),(SHED_X0 + 32, SHED_Y0 + 32) to (SHED_X1, SHED_Y1), the
  * dark background showing round it; the garden's fills the room. Each tile's
  * frame hashes its column and row in the room, so a tile keeps its frame
  * wherever the area starts.
@@ -185,9 +196,9 @@ export const ROOM_STYLES: Record<RoomKey, RoomStyle> = {
 export function floorTiles(room: Room): FloorTiles {
   const style = ROOM_STYLES[room.key];
   const sheet = style.floor;
-  const area = style.inset ? insideWalls(room) : { x: 0, y: 0, w: room.width, h: room.height };
-  const column0 = area.x / TILE;
-  const row0 = area.y / TILE;
+  const area = style.inset ? floorArea(room, style) : { x: 0, y: 0, w: room.width, h: room.height };
+  const column0 = Math.floor(area.x / TILE);
+  const row0 = Math.floor(area.y / TILE);
   const frames = Array.from({ length: Math.ceil(area.h / TILE) }, (_, row) =>
     Array.from({ length: Math.ceil(area.w / TILE) }, (_, column) =>
       floorFrame(column0 + column, row0 + row, sheet.frames),
