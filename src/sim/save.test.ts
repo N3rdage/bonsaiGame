@@ -23,7 +23,7 @@ import {
 } from './save';
 import { scoreTree } from './scoring';
 import { START_ROOM, createNewGameState } from './state';
-import { MAX_TREE_NAME_LENGTH } from './tree';
+import { MAX_TREE_NAME_LENGTH, addBranch } from './tree';
 import type { BonsaiTree, GameState } from './types';
 
 function must<T>(v: T | undefined): T {
@@ -125,6 +125,19 @@ describe('v8 round trip', () => {
     const text = serializeState(state, NOW);
     expect(JSON.parse(text)).toMatchObject({ timeOfDayS: 712.25 });
     expect(deserializeSave(text)).toEqual(state);
+  });
+
+  it('keeps twigs on their parent branch, at their place along it', () => {
+    const state = createNewGameState();
+    const tree = must(state.trees[0]);
+    addBranch(tree, 0, 1.75, 75, 1.4);
+    const loaded = deserializeSave(serializeState(state, NOW));
+    expect(loaded).toEqual(state);
+    expect(must(loaded.trees[0]).branches.at(-1)).toMatchObject({
+      parentId: 0,
+      originY: 1.75,
+      angle: 75,
+    });
   });
 
   it('keeps seasonTipShown once the tip has fired', () => {

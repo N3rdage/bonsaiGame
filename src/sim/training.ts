@@ -138,32 +138,35 @@ export function pruneCheck(tree: BonsaiTree, branchId: number, state: GameState)
 }
 
 /**
- * Remove a branch entirely and renumber the survivors; thins foliage by 0.1.
+ * Remove a branch and its twigs and renumber the survivors; thins foliage by 0.1.
  * Refuses, changing nothing, unless `pruneCheck` is `ok`.
  */
 export function pruneBranch(tree: BonsaiTree, state: GameState, branchId: number): boolean {
   if (pruneCheck(tree, branchId, state) !== 'ok') return false;
 
-  tree.branches.splice(branchId, 1);
-  tree.branches.forEach((b, i) => {
-    b.id = i;
-  });
+  // The branch goes with its twigs. Survivors are renumbered in order and a
+  // twig's parentId follows its parent's new id.
+  const newId = new Map<number, number>();
+  const kept = tree.branches.filter((b) => b.id !== branchId && b.parentId !== branchId);
+  kept.forEach((b, i) => newId.set(b.id, i));
+  for (const b of kept) {
+    b.id = newId.get(b.id) ?? -1;
+    if (b.parentId >= 0) b.parentId = newId.get(b.parentId) ?? -1;
+  }
+  tree.branches = kept;
   // Keep history ids aligned with the renumbered branches. The prototype did
-  // not, so after a prune its wire records pointed at the wrong branch; the
-  // pruned branch's wire is retired (it left with the branch) and records
-  // above the gap shift down. Prune records are a log and keep the id as it
-  // was on the day.
+  // not, so after a prune its wire records pointed at the wrong branch; a
+  // removed branch's wire is retired (it left with the branch) and the rest
+  // follow their branch's new id. Prune records are a log and keep the id as
+  // it was on the day.
   for (const w of tree.wiresApplied) {
-    if (w.branchId === branchId) {
-      if (w.removedDay === -1) w.removedDay = state.day;
-      w.branchId = -1;
-    } else if (w.branchId > branchId) {
-      w.branchId -= 1;
-    }
+    if (w.branchId < 0) continue;
+    const id = newId.get(w.branchId) ?? -1;
+    if (id === -1 && w.removedDay === -1) w.removedDay = state.day;
+    w.branchId = id;
   }
   for (const c of tree.clipsHistory) {
-    if (c.branchId === branchId) c.branchId = -1;
-    else if (c.branchId > branchId) c.branchId -= 1;
+    if (c.branchId >= 0) c.branchId = newId.get(c.branchId) ?? -1;
   }
   tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.1);
 
