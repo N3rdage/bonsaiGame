@@ -97,14 +97,17 @@ export interface StyleNote {
 }
 
 interface Build {
-  /** [originY cm, angle degrees] of each branch. */
-  branches: readonly (readonly [number, number])[];
+  /** [originY cm, angle degrees, length cm] of each branch; the length is `DEFAULT_BRANCH_CM` when left out. */
+  branches: readonly (readonly [number, number, number?])[];
   /** [height cm, angle degrees] of each trunk bend. */
   bends?: readonly (readonly [number, number])[];
   /** Trunk height and girth, 30 cm and 40 mm unless given. */
   heightCm?: number;
   girthMm?: number;
 }
+
+/** The length of a branch an example gives no length for, in cm. */
+const DEFAULT_BRANCH_CM = 8;
 
 /** A well-proportioned juniper (taper, proportion and foliage all in the sweet spot) that targets `key`. */
 function build(
@@ -117,13 +120,44 @@ function build(
   tree.trunk.taper = TAPER_TARGET;
   tree.foliageDensity = 0.5;
   tree.targetStyle = key;
-  for (const [y, angle] of branches) addBranch(tree, -1, y, angle, 8);
+  for (const [y, angle, lengthCm = DEFAULT_BRANCH_CM] of branches) {
+    addBranch(tree, -1, y, angle, lengthCm);
+  }
   for (const [y, angleDeg] of bends) tree.trunk.movement.push({ y, angleDeg });
   return tree;
 }
 
-/** Four branches climbing the trunk, one side after another. */
-const STAIRS = [5, 12, 20, 27] as const;
+type Row = readonly [originYCm: number, lengthCm: number];
+
+/** Six branches climbing the trunk, longer low and shorter high. */
+const TIERS: readonly Row[] = [
+  [4, 14],
+  [9, 12],
+  [14, 10],
+  [19, 8],
+  [24, 6],
+  [28, 5],
+];
+
+/** Six branches packed into the top third of the trunk as a dome, longest at its skirt. */
+const DOME: readonly Row[] = [
+  [20, 11],
+  [22, 10],
+  [24, 9],
+  [26, 8],
+  [28, 7],
+  [29, 5],
+];
+
+/** Six branches low on the trunk, where a dome's branches are not. */
+const LOW: readonly Row[] = [
+  [3, 11],
+  [5, 10],
+  [7, 9],
+  [9, 8],
+  [11, 7],
+  [13, 5],
+];
 
 /**
  * The good cascade: 40 cm, because a 30 cm trunk cannot both clear the pot's
@@ -134,10 +168,12 @@ const CASCADE_EXAMPLE: Build = {
   heightCm: 40,
   girthMm: 45,
   branches: [
-    [7, 0],
-    [16, 180],
-    [27, 90],
-    [36, 270],
+    [5, 0, 12],
+    [8, 180, 12],
+    [12, 90, 10],
+    [22, 270, 9],
+    [26, 90, 6],
+    [30, 270, 4],
   ],
   bends: [
     [1, 0],
@@ -166,8 +202,11 @@ function example(
 
 /** Granny's note and fresh example trees for one style. */
 export function styleNote(key: StyleKey): StyleNote {
-  const b = (angles: readonly number[], ys: readonly number[] = STAIRS) =>
-    angles.map((a, i): readonly [number, number] => [ys[i] ?? 0, a]);
+  const b = (angles: readonly number[], rows: readonly Row[] = TIERS) =>
+    angles.map((a, i): readonly [number, number, number] => {
+      const [y, lengthCm] = rows[i] ?? [0, DEFAULT_BRANCH_CM];
+      return [y, a, lengthCm];
+    });
   switch (key) {
     case 'formal_upright':
       return {
@@ -178,19 +217,19 @@ export function styleNote(key: StyleKey): StyleNote {
             'good',
             'Taking turns',
             'Left, right, left, right, all the way up, and the trunk is as straight as a rule. This is the look I love.',
-            build(key, { branches: b([0, 180, 0, 180]) }),
+            build(key, { branches: b([0, 180, 0, 180, 0, 180]) }),
           ),
           example(
             'bad',
             'All on one side',
             'Every branch points the same way, so no branch is balancing the one below it. Wire a few round to the other side.',
-            build(key, { branches: b([0, 0, 0, 0]) }),
+            build(key, { branches: b([0, 0, 0, 0, 0, 0]) }),
           ),
           example(
             'bad',
             'Almost, but not quite',
             'Each branch only turns a little from the last, so they march round the trunk in a lazy spiral instead of taking turns. Aim for opposites.',
-            build(key, { branches: b([0, 40, 80, 120]) }),
+            build(key, { branches: b([0, 40, 80, 120, 160, 200]) }),
           ),
         ],
       };
@@ -204,7 +243,7 @@ export function styleNote(key: StyleKey): StyleNote {
             'A gentle S',
             'It leans out, then comes back, and the top stands up straight: two bends, one each way.',
             build(key, {
-              branches: b([0, 180, 90, 270]),
+              branches: b([180, 180, 180, 0, 0, 0]),
               bends: [
                 [8, 0],
                 [18, 180],
@@ -215,14 +254,14 @@ export function styleNote(key: StyleKey): StyleNote {
             'bad',
             'Straight as a post',
             'No curve at all, so this is a formal upright wearing the wrong label. Wire a bend into the trunk.',
-            build(key, { branches: b([0, 180, 90, 270]) }),
+            build(key, { branches: b([180, 180, 180, 0, 0, 0]) }),
           ),
           example(
             'bad',
             'Bent and never came back',
             'Too much lean and the top is leaning too, so it has stopped being upright. Wire the top back towards the sky.',
             build(key, {
-              branches: b([0, 180, 90, 270]),
+              branches: b([180, 180, 180, 0, 0, 0]),
               bends: [
                 [8, 0],
                 [14, 0],
@@ -242,7 +281,7 @@ export function styleNote(key: StyleKey): StyleNote {
             'Leaning one way',
             'Two bends, both the same way, so the whole trunk slants and nothing fights it. Lovely.',
             build(key, {
-              branches: b([0, 180, 90, 270]),
+              branches: b([180, 90, 180, 270, 0, 0]),
               bends: [
                 [8, 0],
                 [18, 0],
@@ -253,14 +292,14 @@ export function styleNote(key: StyleKey): StyleNote {
             'bad',
             'Not leaning at all',
             'Stood up straight, so there is nothing slanting about it. It needs a bend or two the same way.',
-            build(key, { branches: b([0, 180, 90, 270]) }),
+            build(key, { branches: b([180, 90, 180, 270, 0, 0]) }),
           ),
           example(
             'bad',
             'Bends fighting each other',
             'It leans one way then the other, which cancels out and ends upright again. That is an S, and it belongs to the informal upright.',
             build(key, {
-              branches: b([0, 180, 90, 270]),
+              branches: b([180, 90, 180, 270, 0, 0]),
               bends: [
                 [8, 0],
                 [18, 180],
@@ -284,14 +323,14 @@ export function styleNote(key: StyleKey): StyleNote {
             'bad',
             'Standing tall',
             'The tip is far above the pot. A cascade has to go down, so it needs a lot of bends.',
-            build(key, { branches: b([0, 180, 90, 270]) }),
+            build(key, { branches: b([0, 180, 90, 270, 0, 180]) }),
           ),
           example(
             'bad',
             'Leaning, not falling',
             'It leans out a good way, but the tip is still above the base. That is a slanting tree. Keep bending until it drops.',
             build(key, {
-              branches: b([0, 180, 90, 270]),
+              branches: b([0, 180, 90, 270, 0, 180]),
               bends: [
                 [8, 0],
                 [18, 0],
@@ -309,19 +348,19 @@ export function styleNote(key: StyleKey): StyleNote {
             'good',
             'A dome up top',
             'Every branch comes out near the top and they point all four ways, so it opens like an umbrella.',
-            build(key, { branches: b([0, 90, 180, 270], [20, 24, 27, 29]) }),
+            build(key, { branches: b([0, 120, 240, 60, 180, 300], DOME) }),
           ),
           example(
             'bad',
             'Branches too low',
             'The branches start low on the trunk, so it is a tree with a bare top rather than a dome. Let the top branches grow and clip the low ones.',
-            build(key, { branches: b([0, 90, 180, 270], [3, 6, 9, 12]) }),
+            build(key, { branches: b([0, 120, 240, 60, 180, 300], LOW) }),
           ),
           example(
             'bad',
             'High, but all one way',
             'These are up at the top, but they all point the same way, so it is a flag, not a dome. Spread them round.',
-            build(key, { branches: b([0, 10, 20, 30], [20, 24, 27, 29]) }),
+            build(key, { branches: b([0, 10, 20, 30, 40, 50], DOME) }),
           ),
         ],
       };
@@ -334,19 +373,19 @@ export function styleNote(key: StyleKey): StyleNote {
             'good',
             'All blown one way',
             'Every branch streams off to the same side, as if from a gale. That is the look.',
-            build(key, { branches: b([20, 35, 50, 40]) }),
+            build(key, { branches: b([20, 35, 50, 40, 30, 45]) }),
           ),
           example(
             'bad',
             'Branches all round',
             'The branches point every direction, so there is no wind here at all. Wire them round to one side.',
-            build(key, { branches: b([0, 90, 180, 270]) }),
+            build(key, { branches: b([0, 60, 120, 180, 240, 300]) }),
           ),
           example(
             'bad',
             'Two winds',
             'Half the branches go one way and half the other. The wind has to blow from one place.',
-            build(key, { branches: b([0, 10, 180, 190]) }),
+            build(key, { branches: b([0, 10, 20, 180, 190, 200]) }),
           ),
         ],
       };
