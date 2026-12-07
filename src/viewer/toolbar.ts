@@ -8,6 +8,7 @@
  */
 
 import { BRANCH_BEND_PER_CLICK, TRUNK_BEND_PER_EVENT } from '../sim/geometry';
+import type { WireRefusal } from '../sim/pots';
 import { getSpecies } from '../sim/species';
 import {
   PINCH_COOLDOWN_DAYS,
@@ -255,11 +256,17 @@ export function pinchHelp(last: PinchStatus | undefined): string {
   }
 }
 
+/** Wire mode's help line after a refused trunk bend: why, and that no wire was used. */
+const WIRE_REFUSAL_HELP: Record<WireRefusal, string> = {
+  'into-pot': 'That bend would push the trunk into the pot, so no wire was used',
+};
+
 function helpLines(
   ui: ViewerUiState,
   wireStock: number,
   day: number,
   pinch: PinchStatus | undefined,
+  refusal: WireRefusal | undefined,
 ): string[] {
   if (ui.mode === 'prune' && !isPruneSeason(day)) return [PRUNE_OUT_OF_SEASON, CAMERA_HELP];
   if (ui.mode === 'pinch') return [pinchHelp(pinch), CAMERA_HELP];
@@ -269,6 +276,9 @@ function helpLines(
       ? `Click branch or trunk to bend (${String(BRANCH_BEND_PER_CLICK)}° per click on branches, ${String(TRUNK_BEND_PER_EVENT)}° on trunks)`
       : 'Click a wired branch to remove its wire';
   const out = wireStock <= 0 ? '  (out)' : '';
+  if (ui.wireAction === 'bend' && refusal !== undefined) {
+    return [WIRE_REFUSAL_HELP[refusal], CAMERA_HELP];
+  }
   return [`${what}  |  Wire: ${String(wireStock)}${out}`, CAMERA_HELP];
 }
 
@@ -286,13 +296,14 @@ export function buildToolbarModel(
   wireStock: number,
   day: number,
   pinch?: PinchStatus,
+  refusal?: WireRefusal,
 ): ToolbarModel {
   return {
     height: uiStripHeight(ui.mode),
     info: treeInfo(tree),
     modes: MODES.map(([mode, label]) => ({ mode, label, selected: ui.mode === mode })),
     subRow: subRow(ui),
-    help: helpLines(ui, wireStock, day, pinch),
+    help: helpLines(ui, wireStock, day, pinch, refusal),
     branchCaptions: branchCaptions(tree, ui, day),
   };
 }

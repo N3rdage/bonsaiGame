@@ -7,6 +7,7 @@
 
 import { MAX_TWIGS_PER_BRANCH, TWIG_MIN_PARENT_CM, spawnTwig } from './growth';
 import { inventoryRemove } from './inventory';
+import { trunkBendRefusal } from './pots';
 import { seasonForDay, seasonGrowthMultiplier, type Season } from './seasons';
 import { getSpecies } from './species';
 import { appendToLog, markDirty, twigsOf } from './tree';
@@ -260,13 +261,18 @@ export function pruneBranch(tree: BonsaiTree, state: GameState, branchId: number
   return true;
 }
 
-/** Add a trunk bend event at `heightCm` toward `angleDeg`. Consumes 1 wire. */
+/**
+ * Add a trunk bend event at `heightCm` toward `angleDeg`. Consumes 1 wire. A
+ * bend that would put more of the trunk inside the pot is refused (see
+ * `trunkBendRefusal`): nothing changes and no wire is used.
+ */
 export function wireTrunk(
   tree: BonsaiTree,
   state: GameState,
   heightCm: number,
   angleDeg: number,
 ): boolean {
+  if (trunkBendRefusal(tree, heightCm, angleDeg) !== null) return false;
   if (!inventoryRemove(state.inventory, 'wire', 1)) return false;
   tree.trunk.movement.push({ y: heightCm, angleDeg });
   markDirty(tree);

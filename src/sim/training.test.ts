@@ -20,7 +20,7 @@ import {
   wireTrunk,
 } from './training';
 import { TUTORIAL_TAKE_CUTTING, TUTORIAL_TRAIN } from './tutorial';
-import type { BonsaiTree, GameState } from './types';
+import type { BonsaiTree, GameState, TrunkMovement } from './types';
 
 function fixture(): { state: GameState; tree: BonsaiTree } {
   const state = createNewGameState();
@@ -328,6 +328,38 @@ describe('wireTrunk', () => {
     state.inventory.wire = 0;
     expect(wireTrunk(tree, state, 5, 90)).toBe(false);
     expect(tree.trunk.movement).toEqual([]);
+  });
+
+  describe('against the pot', () => {
+    const level = (n: number): TrunkMovement[] =>
+      Array.from({ length: n }, () => ({ y: 0, angleDeg: 0 }));
+
+    it('refuses a bend that would put the trunk into the pot and changes nothing', () => {
+      const { state, tree } = fixture();
+      tree.trunk.heightCm = 30;
+      tree.trunk.movement = level(4);
+      const before = structuredClone({ tree, inventory: state.inventory });
+      expect(wireTrunk(tree, state, 0, 0)).toBe(false);
+      expect({ tree, inventory: state.inventory }).toEqual(before);
+      expect(state.inventory.wire).toBe(10);
+    });
+
+    it('still allows a bend that keeps the trunk out of the pot', () => {
+      const { state, tree } = fixture();
+      tree.trunk.heightCm = 30;
+      tree.trunk.movement = level(4);
+      expect(wireTrunk(tree, state, 12, 0)).toBe(true);
+      expect(state.inventory.wire).toBe(9);
+      expect(tree.trunk.movement).toHaveLength(5);
+    });
+
+    it('lets a trunk that already runs through the pot bend without making it worse', () => {
+      const { state, tree } = fixture();
+      tree.trunk.heightCm = 30;
+      tree.trunk.movement = level(9);
+      expect(wireTrunk(tree, state, 10, 180)).toBe(true);
+      expect(tree.trunk.movement).toHaveLength(10);
+    });
   });
 });
 
