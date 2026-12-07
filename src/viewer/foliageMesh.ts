@@ -1,9 +1,15 @@
 /**
- * Foliage clusters as flat textured triangle-list arrays. Pure: no three.js
+ * Foliage pads as flat textured triangle-list arrays. Pure: no three.js
  * import, so it is unit-tested in Node.
  *
- * Ported from `add_foliage_cluster`, `_add_quad_xz`, `_add_quad_yz` and the
- * foliage gate at the end of `build_branch` in
+ * Every foliage-bearing branch carries a pad of leaves along its outer half
+ * (`branchPoint` from t = 0.5 to t = 1), scattered wider than tall, so the pad
+ * follows a bent or wired branch and a clipped branch has a shorter, smaller
+ * one. The leaf count grows with the branch's length and the tree's foliage
+ * density, and never falls below the tuft the prototype put at a branch tip.
+ *
+ * The leaf shape and numbers come from `add_foliage_cluster`, `_add_quad_xz`,
+ * `_add_quad_yz` and the foliage gate at the end of `build_branch` in
  * archive/gamemaker/scripts/scr_bonsai_mesh/scr_bonsai_mesh.gml. Each leaf is
  * two crossed quads textured with the foliage sprite and tinted by the
  * species' seasonal colour through the vertex colour; the species' `look`
@@ -29,8 +35,15 @@ export const LEAF_COUNT_PER_DENSITY = 6;
 /** Leaf half-size in display units: (base + density * per-density) * DISPLAY_SCALE. */
 export const LEAF_SIZE_BASE = 0.008;
 export const LEAF_SIZE_PER_DENSITY = 0.006;
-/** Horizontal leaf scatter around the branch tip; vertical is half this. */
+/** Horizontal leaf scatter around the branch's centreline; vertical is half this. */
 export const LEAF_SPREAD = 0.025 * DISPLAY_SCALE;
+/** A pad runs from this fraction of the branch's length out to the tip. */
+export const PAD_START = 0.5;
+/** Pad leaves per cm of branch length: base + density * per-density, before the species' count scale. */
+export const PAD_LEAVES_PER_CM_BASE = 2.5;
+export const PAD_LEAVES_PER_CM_PER_DENSITY = 5;
+/** No branch carries more leaves than this, however long it grows. */
+export const PAD_LEAF_CAP = 120;
 /** Two crossed quads of two triangles each. */
 export const VERTICES_PER_LEAF = 12;
 
@@ -49,6 +62,17 @@ export function leafCount(density: number, countScale = 1): number {
 /** The prototype's half-size (a leaf's half-height), scaled by the species' `leafSizeScale`. */
 export function leafHalfSize(density: number, sizeScale = 1): number {
   return (LEAF_SIZE_BASE + density * LEAF_SIZE_PER_DENSITY) * DISPLAY_SCALE * sizeScale;
+}
+
+/**
+ * Leaves in one branch's pad: the per-cm rate times the branch's length, scaled
+ * by the species, never fewer than the prototype's tip tuft (`leafCount`) and
+ * never more than `PAD_LEAF_CAP`.
+ */
+export function padLeafCount(lengthCm: number, density: number, countScale = 1): number {
+  const perCm = PAD_LEAVES_PER_CM_BASE + density * PAD_LEAVES_PER_CM_PER_DENSITY;
+  const grown = Math.floor(Math.max(0, lengthCm) * perCm * countScale);
+  return Math.min(PAD_LEAF_CAP, Math.max(leafCount(density, countScale), grown));
 }
 
 /** The `build_branch` gate: only branches starting above 30% of trunk height leaf out. */
@@ -123,31 +147,37 @@ export function addLeaf(
   );
 }
 
-/** How far the leaf normals lean up from the cluster's centre, in display units: the tops of clusters catch the light. */
+/** How far the leaf normals lean up from the pad's centreline, in display units: the tops of pads catch the light. */
 export const LEAF_NORMAL_LIFT = LEAF_SPREAD * 0.5;
 
 /**
- * A leaf's shading normal: out from its cluster's centre (offset `o`),
- * leaning up by `LEAF_NORMAL_LIFT`, so a cluster shades as one rounded mass
+ * A leaf's shading normal: out from the branch's centreline (offset `o`),
+ * leaning up by `LEAF_NORMAL_LIFT`, so a pad shades as one rounded mass
  * whichever way its crossed quads happen to face.
  */
 export function leafNormal(o: Vec3): Vec3 {
   return unit({ x: o.x, y: o.y, z: o.z + LEAF_NORMAL_LIFT });
 }
 
-/** `add_foliage_cluster`: a seeded scatter of leaves around `centre`, shaped by the species' look. */
-export function addFoliageCluster(
+/**
+ * One branch's pad: seeded leaves along its outer half, each scattered around
+ * the centreline (wider than tall) and shaded by its offset from it.
+ */
+export function addFoliagePad(
   list: TriangleList,
-  centre: Vec3,
+  tree: BonsaiTree,
+  branch: Branch,
   col: Rgb,
-  density: number,
-  seed: number,
   look: SpeciesLook,
 ): void {
-  const rng = seededRandom(seed);
-  const count = leafCount(density, look.leafCountScale);
+  const density = tree.foliageDensity;
+  const rng = seededRandom(foliageSeed(tree, branch));
+  const count = padLeafCount(branch.length, density, look.leafCountScale);
   const size = leafHalfSize(density, look.leafSizeScale);
   for (let i = 0; i < count; i++) {
+    // Stratified along the pad so leaves cover it evenly rather than clumping.
+    const t = PAD_START + (1 - PAD_START) * ((i + rng.next()) / count);
+    const centre = branchPoint(tree, branch, t);
     const ox = rng.range(-LEAF_SPREAD, LEAF_SPREAD);
     const oy = rng.range(-LEAF_SPREAD, LEAF_SPREAD);
     const oz = rng.range(-LEAF_SPREAD * 0.5, LEAF_SPREAD * 0.5);
@@ -156,7 +186,7 @@ export function addFoliageCluster(
   }
 }
 
-/** Every branch's foliage cluster for `season`; empty when the species is bare that season. */
+/** Every branch's foliage pad for `season`; empty when the species is bare that season. */
 export function buildFoliageMesh(tree: BonsaiTree, season: Season): MeshArrays {
   const list = new TriangleList();
   const species = getSpecies(tree.speciesKey);
@@ -165,9 +195,7 @@ export function buildFoliageMesh(tree: BonsaiTree, season: Season): MeshArrays {
   const col = hexToRgb(hex);
   for (const branch of tree.branches) {
     if (!branchCarriesFoliage(tree, branch)) continue;
-    const tip = branchPoint(tree, branch, 1);
-    const seed = foliageSeed(tree, branch);
-    addFoliageCluster(list, tip, col, tree.foliageDensity, seed, species.look);
+    addFoliagePad(list, tree, branch, col, species.look);
   }
   return list.build();
 }

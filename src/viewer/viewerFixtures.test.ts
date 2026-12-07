@@ -151,30 +151,32 @@ describe('viewer fixture foliage', () => {
     const tree = createNewGameState().trees[0];
     if (!tree) throw new Error('no starter');
     expect(tree.foliageDensity).toBe(0.5);
-    // 4 branches x 7 leaves x 12 vertices.
-    for (const season of SEASONS) expect(foliage(tree, season)).toBe(336);
+    // 4 branches of 12, 11, 10 and 9 cm at 5 leaves per cm, 12 vertices a leaf.
+    for (const season of SEASONS) expect(foliage(tree, season)).toBe(2520);
   });
 
-  it('maple is bare in winter and carries 3 clusters of floor(7 x 0.8) = 5 broad leaves in autumn', () => {
+  it('maple is bare in winter and carries 3 pads of 4 broad leaves per cm in autumn', () => {
     expect(foliage(VIEWER_FIXTURES.maple(), 'winter')).toBe(0);
-    expect(foliage(VIEWER_FIXTURES.maple(), 'autumn')).toBe(3 * 5 * 12);
-    expect(foliage(VIEWER_FIXTURES.maple(), 'autumn')).toBe(180);
+    // Branches of 9, 8 and 6 cm: floor(5 x 0.8) = 4 leaves per cm.
+    expect(foliage(VIEWER_FIXTURES.maple(), 'autumn')).toBe((36 + 32 + 24) * 12);
+    expect(foliage(VIEWER_FIXTURES.maple(), 'autumn')).toBe(1104);
   });
 
-  it('pine keeps 3 clusters of floor(7 x 1.6) = 11 needle tufts in every season', () => {
-    for (const season of SEASONS) expect(foliage(VIEWER_FIXTURES.pine(), season)).toBe(396);
+  it('pine keeps 3 pads of 8 needle tufts per cm in every season', () => {
+    // Branches of 8, 7 and 5 cm at 5 x 1.6 leaves per cm.
+    for (const season of SEASONS) expect(foliage(VIEWER_FIXTURES.pine(), season)).toBe(1920);
   });
 
   it('cutting, bent and cascade foliage counts', () => {
-    // Cutting: 2 branches (3 and 5 of 8 cm), density 0.25 -> 5 leaves.
-    expect(foliage(VIEWER_FIXTURES.cutting(), 'spring')).toBe(2 * 5 * 12);
-    expect(foliage(VIEWER_FIXTURES.bent(), 'spring')).toBe(336);
+    // Cutting: 2 short branches (3 and 5 of 8 cm up the trunk), density 0.25, 20 leaves in all.
+    expect(foliage(VIEWER_FIXTURES.cutting(), 'spring')).toBe(240);
+    expect(foliage(VIEWER_FIXTURES.bent(), 'spring')).toBe(2520);
     // Cascade: at 30 cm the 8 cm branch sits at 0.27, below the gate.
-    expect(foliage(VIEWER_FIXTURES.cascade(), 'spring')).toBe(3 * 7 * 12);
+    expect(foliage(VIEWER_FIXTURES.cascade(), 'spring')).toBe((55 + 50 + 45) * 12);
   });
 
   it('wired and fancy keep the starter foliage (wire and pot add no leaves)', () => {
-    expect(foliage(VIEWER_FIXTURES.wired(), 'spring')).toBe(336);
-    expect(foliage(VIEWER_FIXTURES.fancy(), 'spring')).toBe(336);
+    expect(foliage(VIEWER_FIXTURES.wired(), 'spring')).toBe(2520);
+    expect(foliage(VIEWER_FIXTURES.fancy(), 'spring')).toBe(2520);
   });
 });
