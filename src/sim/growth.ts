@@ -219,8 +219,9 @@ export function repotCheck(tree: BonsaiTree, state: GameState): RepotStatus {
 
 /**
  * Repot into a pot of `newTier` and `shape` (the tree's current shape unless
- * given), optionally with premium soil. The single mutation site for the pot. Premium soil silently downgrades to basic if
- * none is in stock; the pot is checked before anything is consumed.
+ * given), optionally with premium soil. The single mutation site for the pot.
+ * Premium soil silently downgrades to basic if none is in stock; the pot is
+ * checked before anything is consumed.
  */
 export function repotTree(
   tree: BonsaiTree,

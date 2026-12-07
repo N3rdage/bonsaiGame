@@ -46,7 +46,7 @@ The logical resolution is 480x270, fitted to the window with crisp text over pix
 | `scr_training` | `src/sim/training.ts` | |
 | `scr_inventory`, `scr_shop`, `scr_tutorial` | `src/sim/inventory.ts`, `src/sim/shop.ts`, `src/sim/tutorial.ts` | |
 | `obj_game_controller` new-game bootstrap | `src/sim/state.ts` | |
-| `scr_save_load` | `src/sim/save.ts` (v8 format, v7, v6, v5, v4, v3 and v2 migration + prototype importer), `src/platform/localStorageSaveStorage.ts` | |
+| `scr_save_load` | `src/sim/save.ts` (v9 format, v8, v7, v6, v5, v4, v3 and v2 migration + prototype importer), `src/platform/localStorageSaveStorage.ts` | |
 | `scr_settings`, `obj_ui_settings` | `src/platform/settings.ts`, `localStorageSettingsStorage.ts`, `src/platform/audio.ts`, `src/world/settingsPanel.ts`, `src/scenes/settings.ts`, `src/scenes/audio.ts` | the window `scale` is not ported; the Sound and Music switches and the audio gate are new, and the sound effects and music play through them |
 | `scr_growth` `pot_palette`, `obj_viewer_3d` camera + pot | `src/viewer/potPalette.ts`, `potGeometry.ts`, `camera.ts`, `TreeViewer.ts`; pot shapes and their cm dimensions in `src/sim/pots.ts` | The prototype's pot is the `round` shape; `oval`, `cascade` and `slab` are new |
 | `scr_bonsai_mesh` trunk and branch bark (`build_trunk`, `build_branch`, rings, `stitch_rings`) | `src/viewer/treeMesh.ts`, `meshArrays.ts` | bark in the species' colours is new |
