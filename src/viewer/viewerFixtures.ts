@@ -3,7 +3,7 @@
  * simulation's own actions so the pictures show reachable morphology.
  */
 
-import { repotTree } from '../sim/growth';
+import { repotTree, spawnTwig } from '../sim/growth';
 import { DAYS_PER_SEASON, SEASONS } from '../sim/seasons';
 import { SHOP_CATALOGUE, shopBuy } from '../sim/shop';
 import { createNewGameState } from '../sim/state';
@@ -12,7 +12,7 @@ import { addBranch, createTree, markDirty } from '../sim/tree';
 import type { BonsaiTree, GameState } from '../sim/types';
 
 export type ViewerFixtureKey =
-  'cutting' | 'bent' | 'cascade' | 'maple' | 'pine' | 'wired' | 'fancy';
+  'cutting' | 'bent' | 'cascade' | 'maple' | 'twigs' | 'pine' | 'wired' | 'fancy';
 
 /** Screen-right at the default yaw of 45 (world (-1,-1,0)), as the prototype's trunk wiring UI used. */
 export const SCREEN_RIGHT_ANGLE = -135;
@@ -41,6 +41,8 @@ export const MAPLE_BRANCHES: readonly (readonly [number, number, number])[] = [
   [13, 200, 8],
   [17, 120, 6],
 ];
+/** The twigs fixture: the maple with this many twigs sprouted on each branch, mid-range (rng 0.5). */
+export const TWIGS_PER_BRANCH = 3;
 /** A young pine, set up the same way as the maple. */
 export const PINE_HEIGHT_CM = 18;
 export const PINE_GIRTH_MM = 10;
@@ -98,6 +100,14 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => BonsaiTree> = {
     tree.foliageDensity = MAPLE_FOLIAGE_DENSITY;
     markDirty(tree);
     for (const [y, angle, length] of MAPLE_BRANCHES) addBranch(tree, -1, y, angle, length);
+    return tree;
+  },
+
+  twigs: () => {
+    const tree = VIEWER_FIXTURES.maple();
+    for (const branch of [...tree.branches]) {
+      for (let i = 0; i < TWIGS_PER_BRANCH; i++) spawnTwig(tree, branch.id, () => 0.5);
+    }
     return tree;
   },
 
