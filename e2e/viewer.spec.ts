@@ -835,6 +835,31 @@ test.describe('viewer actions', () => {
     expect(errors).toEqual([]);
   });
 
+  test('says why a trunk bend into the pot was refused, and spends no wire', async ({ page }) => {
+    const errors = collectErrors(page);
+    await openViewer(page, '/');
+    let hook = await pressMode(page, 'wire');
+    const refusal = 'That bend would push the trunk into the pot, so no wire was used';
+    const help = page.locator('#viewer-help');
+    await expect(help).not.toContainText(refusal);
+    // Each click bends the lowest trunk spot another 20 degrees the same way; it turns over within nine.
+    for (let i = 0; i < 9 && hook.trunkEvents === i; i++) {
+      hook = await clickHotspot(page, 'trunk', 0);
+    }
+    expect(hook.trunkEvents).toBeGreaterThan(0);
+    expect(hook.trunkEvents).toBeLessThan(9);
+    await expect(help).toContainText(refusal);
+    expect(hook.wireStock).toBe(10 - hook.trunkEvents);
+    const refused = await clickHotspot(page, 'trunk', 0);
+    expect(refused.trunkEvents).toBe(hook.trunkEvents);
+    expect(refused.wireStock).toBe(hook.wireStock);
+    expect(refused.revision).toBe(hook.revision);
+    await expect(help).toContainText(refusal);
+
+    await closeViewer(page);
+    expect(errors).toEqual([]);
+  });
+
   test('never drags from a hotspot or under the modal', async ({ page }) => {
     const errors = collectErrors(page);
     await openViewer(page, '/');
