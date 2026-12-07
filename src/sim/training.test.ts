@@ -155,14 +155,14 @@ describe('removeWire', () => {
     expect(tree.branches[0]?.bendV).toBe(-20);
   });
 
-  it('only closes the active record', () => {
+  it('closes the active record and drops the removed one when the next wire goes on', () => {
     const { state, tree } = fixture();
     applyWire(tree, state, 0, 10);
     removeWire(tree, state, 0);
     state.day = 20;
     applyWire(tree, state, 0, 10);
     removeWire(tree, state, 0);
-    expect(tree.wiresApplied.map((w) => w.removedDay)).toEqual([10, 20]);
+    expect(tree.wiresApplied.map((w) => w.removedDay)).toEqual([20]);
   });
 });
 

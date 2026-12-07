@@ -140,6 +140,18 @@ export function markDirty(tree: BonsaiTree): void {
   tree.revision++;
 }
 
+/**
+ * Records kept in each of the clip, prune and repot logs. Well below
+ * `MAX_SAVE_HISTORY` in save.ts, so a log never reaches the load cap.
+ */
+export const TRAINING_LOG_KEEP = 500;
+
+/** Append `record` to a log in place, dropping the oldest records past `TRAINING_LOG_KEEP`. */
+export function appendToLog<T>(log: T[], record: T): void {
+  log.push(record);
+  if (log.length > TRAINING_LOG_KEEP) log.splice(0, log.length - TRAINING_LOG_KEEP);
+}
+
 /** A tree needs water below this level. */
 export const WATER_NEEDS_BELOW = 30;
 

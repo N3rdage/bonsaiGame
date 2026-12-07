@@ -60,7 +60,7 @@ export const MAX_SAVE_TREES = 500;
 export const MAX_SAVE_BRANCHES = 400;
 /** Trunk bend events per tree. The game has no limit (one wire each), so a generous 256. */
 export const MAX_SAVE_TRUNK_MOVEMENTS = 256;
-/** Records in each training history. Repots come at most once per 60-day cooldown; wires, clips and prunes are one per player action. */
+/** Records in each training history. The clip, prune and repot logs keep at most TRAINING_LOG_KEEP, wires hold one record per branch and pinches only those inside the cooldown, so a played game stays far below this. */
 export const MAX_SAVE_HISTORY = 2000;
 /** Placed furniture. Items cannot overlap and each covers floor tiles, so the rooms' floors bound them far below this. */
 export const MAX_SAVE_PLACED = 500;

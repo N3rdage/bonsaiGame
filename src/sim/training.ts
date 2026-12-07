@@ -9,7 +9,7 @@ import { MAX_TWIGS_PER_BRANCH, TWIG_MIN_PARENT_CM, spawnTwig } from './growth';
 import { inventoryRemove } from './inventory';
 import { seasonForDay, seasonGrowthMultiplier, type Season } from './seasons';
 import { getSpecies } from './species';
-import { markDirty, twigsOf } from './tree';
+import { appendToLog, markDirty, twigsOf } from './tree';
 import { TUTORIAL_TRAIN, tutorialAdvanceIf } from './tutorial';
 import type { BonsaiTree, GameState, Rng, WireRecord } from './types';
 
@@ -60,13 +60,22 @@ export function applyWire(
   branch.bend = targetBendDeg;
   branch.bendV = targetBendVDeg;
 
-  tree.wiresApplied.push({
-    branchId,
-    appliedDay: state.day,
-    removedDay: -1,
-    bendTarget: targetBendDeg,
-    bendTargetV: targetBendVDeg,
-  });
+  // One record per branch: a re-bend updates the active wire and keeps its
+  // age, and a new wire first drops the removed records, which nothing reads.
+  const active = activeWireForBranch(tree, branchId);
+  if (active !== undefined) {
+    active.bendTarget = targetBendDeg;
+    active.bendTargetV = targetBendVDeg;
+  } else {
+    tree.wiresApplied = tree.wiresApplied.filter((w) => w.removedDay === -1);
+    tree.wiresApplied.push({
+      branchId,
+      appliedDay: state.day,
+      removedDay: -1,
+      bendTarget: targetBendDeg,
+      bendTargetV: targetBendVDeg,
+    });
+  }
 
   const maxSafe = maxSafeBendDeg(branch.girth);
   const oldMag = Math.sqrt(oldBend * oldBend + oldBendV * oldBendV);
@@ -115,7 +124,7 @@ export function clipBranch(
   branch.length = Math.max(1, branch.length - amountCm);
   tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.05);
 
-  tree.clipsHistory.push({ branchId, day: state.day, amount: amountCm });
+  appendToLog(tree.clipsHistory, { branchId, day: state.day, amount: amountCm });
 
   markDirty(tree);
   tutorialAdvanceIf(state, TUTORIAL_TRAIN);
@@ -239,7 +248,7 @@ export function pruneBranch(tree: BonsaiTree, state: GameState, branchId: number
   });
   tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.1);
 
-  tree.prunesHistory.push({ branchId, day: state.day });
+  appendToLog(tree.prunesHistory, { branchId, day: state.day });
 
   markDirty(tree);
   tutorialAdvanceIf(state, TUTORIAL_TRAIN);
