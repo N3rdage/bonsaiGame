@@ -418,7 +418,7 @@ describe('a twig on a wired parent', () => {
     const straight = twigOn({});
     const bent = twigOn({ bendV: 40 });
     const parentAt = (s: ReturnType<typeof twigOn>, t: number) =>
-      branchFrameAt(s.tree, s.tree.branches[0] as Branch, t).tangent;
+      branchFrameAt(s.tree, s.tree.branches[0]!, t).tangent;
     const twigTilt = vec3Rotate(
       branchFrameAt(straight.tree, straight.twig, 0).tangent,
       vec3(dsin(30), -dcos(30), 0),
