@@ -16,7 +16,7 @@ import {
   type Season,
 } from './seasons';
 import { getSpecies } from './species';
-import { addBranch, markDirty, trunkBranches, twigsOf } from './tree';
+import { addBranch, appendToLog, markDirty, trunkBranches, twigsOf } from './tree';
 import type { BonsaiTree, GameState, InventoryKey, PotTier, Rng, SoilTier } from './types';
 
 /**
@@ -232,7 +232,7 @@ export function repotTree(
   tree.soilTier = soil;
   tree.vigor = REPOT_VIGOR;
   tree.lastRepotDay = state.day;
-  tree.repotsHistory.push({ day: state.day, toTier: newTier, soilTier: soil });
+  appendToLog(tree.repotsHistory, { day: state.day, toTier: newTier, soilTier: soil });
   markDirty(tree);
   return true;
 }
