@@ -37,7 +37,12 @@ import {
 } from '../sim/seasons';
 import { CUTTING_SEASONS } from '../sim/sourcePlant';
 import { SPECIES, SPECIES_KEYS } from '../sim/species';
-import { PRUNE_SEASONS, WIRE_SET_DAYS } from '../sim/training';
+import {
+  PINCH_COOLDOWN_DAYS,
+  PINCH_REMOVES_CM,
+  PRUNE_SEASONS,
+  WIRE_SET_DAYS,
+} from '../sim/training';
 import { PANEL_STYLE } from '../scenes/textStyle';
 import { scoringNotes, styleNotes, wiringNotes } from '../sim/grannyNotes';
 import { getStyle } from '../sim/styles';
@@ -189,6 +194,8 @@ describe("Granny's notebook", () => {
         FERTILIZER_DAYS,
         REPOT_SEASONS.join(' and '),
         PRUNE_SEASONS.join(' and '),
+        PINCH_REMOVES_CM,
+        PINCH_COOLDOWN_DAYS,
       ],
       'Care: What to avoid': [
         VITALITY_LOSS_DRY,
@@ -292,7 +299,7 @@ describe("Granny's notebook", () => {
       'Autumn: growth 0.5x, water use 0.7x',
       'Winter: growth 0.4x, water use 0.3x; prune',
       '',
-      'Repots are 60 days apart. Wire and clip in any season.',
+      'Repots are 60 days apart. Wire, clip and pinch in any season.',
       'Dormant (no growth, no fertilising): Juniper in winter, Japanese Maple in winter. Pine grows all year.',
     ]);
   });

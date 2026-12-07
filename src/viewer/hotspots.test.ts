@@ -6,6 +6,7 @@ import {
   BEND_SIGN_PROBE_DEG,
   BRANCH_HOTSPOT_T,
   CLIP_HOTSPOT_COLOR,
+  PINCH_HOTSPOT_COLOR,
   HOTSPOT_ALPHA,
   HOTSPOT_ALPHA_HOVER,
   HOTSPOT_HIT_RADIUS,
@@ -69,6 +70,7 @@ describe('viewer ui constants', () => {
 
   it('pins the hotspot colours', () => {
     expect(CLIP_HOTSPOT_COLOR).toEqual({ r: 255, g: 200, b: 80 });
+    expect(PINCH_HOTSPOT_COLOR).toEqual({ r: 200, g: 150, b: 255 });
     expect(PRUNE_HOTSPOT_COLOR).toEqual({ r: 255, g: 100, b: 100 });
     expect(WIRE_REMOVE_HOTSPOT_COLOR).toEqual({ r: 255, g: 130, b: 40 });
     expect(WIRE_BEND_WIRED_HOTSPOT_COLOR).toEqual({ r: 255, g: 180, b: 80 });
@@ -90,6 +92,7 @@ describe('viewer ui constants', () => {
     expect(uiStripHeight('view')).toBe(60);
     expect(uiStripHeight('clip')).toBe(60);
     expect(uiStripHeight('prune')).toBe(60);
+    expect(uiStripHeight('pinch')).toBe(60);
     expect(uiStripHeight('wire')).toBe(124);
   });
 });
@@ -102,9 +105,9 @@ describe('hotspotWorldPoints', () => {
     expect(hotspotWorldPoints(starter(), ui({ mode: 'view' }))).toEqual([]);
   });
 
-  it('puts one hotspot per branch in clip and prune modes, labelled by index', () => {
+  it('puts one hotspot per branch in clip, pinch and prune modes, labelled by index', () => {
     const tree = starter();
-    for (const mode of ['clip', 'prune'] as const) {
+    for (const mode of ['clip', 'pinch', 'prune'] as const) {
       const hs = hotspotWorldPoints(tree, ui({ mode }));
       expect(kinds(hs)).toEqual(['branch0', 'branch1', 'branch2', 'branch3']);
       expect(hs.map((h) => h.label)).toEqual(['0', '1', '2', '3']);
@@ -184,6 +187,7 @@ describe('hotspotWorldPoints', () => {
       hotspotWorldPoints(tree, ui(overrides)).map((h) => h.color);
     expect(colors({ mode: 'clip' })).toEqual(Array(4).fill(CLIP_HOTSPOT_COLOR));
     expect(colors({ mode: 'prune' })).toEqual(Array(4).fill(PRUNE_HOTSPOT_COLOR));
+    expect(colors({ mode: 'pinch' })).toEqual(Array(4).fill(PINCH_HOTSPOT_COLOR));
     expect(colors({ mode: 'wire', wireAction: 'remove' })).toEqual([WIRE_REMOVE_HOTSPOT_COLOR]);
     expect(colors({ mode: 'wire' })).toEqual([
       WIRE_BEND_UNWIRED_HOTSPOT_COLOR,

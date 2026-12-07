@@ -140,6 +140,24 @@ describe('v8 round trip', () => {
     });
   });
 
+  it('keeps the pinch records that time each branch cooldown', () => {
+    const state = createNewGameState();
+    const tree = must(state.trees[0]);
+    tree.pinchesHistory.push({ branchId: 1, day: 4 });
+    const loaded = deserializeSave(serializeState(state, NOW));
+    expect(loaded).toEqual(state);
+    expect(must(loaded.trees[0]).pinchesHistory).toEqual([{ branchId: 1, day: 4 }]);
+  });
+
+  it('loads a tree saved without pinch records with none, so every branch can be pinched', () => {
+    const file = JSON.parse(serializeState(createNewGameState(), NOW)) as {
+      trees: Record<string, unknown>[];
+    };
+    for (const t of file.trees) delete t.pinchesHistory;
+    const loaded = deserializeSave(JSON.stringify(file));
+    expect(loaded.trees.map((t) => t.pinchesHistory)).toEqual(file.trees.map(() => []));
+  });
+
   it('keeps seasonTipShown once the tip has fired', () => {
     const state = createNewGameState();
     state.seasonTipShown = true;
@@ -685,6 +703,15 @@ describe('untrusted save text', () => {
         t.prunesHistory = a;
       },
       (t) => t.prunesHistory,
+    ],
+    [
+      'pinchesHistory',
+      MAX_SAVE_HISTORY,
+      {},
+      (t, a) => {
+        t.pinchesHistory = a;
+      },
+      (t) => t.pinchesHistory,
     ],
     [
       'repotsHistory',

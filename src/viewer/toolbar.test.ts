@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BRANCH_BEND_PER_CLICK, TRUNK_BEND_PER_EVENT } from '../sim/geometry';
 import { createNewGameState } from '../sim/state';
-import { WIRE_SET_DAYS } from '../sim/training';
+import {
+  PINCH_COOLDOWN_DAYS,
+  PINCH_REMOVES_CM,
+  WIRE_SET_DAYS,
+  type PinchStatus,
+} from '../sim/training';
 import type { BonsaiTree } from '../sim/types';
 import { createViewerUiState, type ViewerUiState } from './hotspots';
 import {
@@ -184,6 +189,7 @@ describe('buildToolbarModel', () => {
       { mode: 'view', label: 'View (V)', selected: true },
       { mode: 'wire', label: 'Wire (W)', selected: false },
       { mode: 'clip', label: 'Clip (C)', selected: false },
+      { mode: 'pinch', label: 'Pinch (N)', selected: false },
       { mode: 'prune', label: 'Prune (P)', selected: false },
     ]);
     expect(model.subRow).toEqual([]);
@@ -212,6 +218,26 @@ describe('buildToolbarModel', () => {
     }
     expect(buildToolbarModel(starter(), ui({ mode: 'clip' }), 10, 0).help).toEqual([CAMERA_HELP]);
     expect(buildToolbarModel(starter(), ui({ mode: 'view' }), 10, 0).help).toEqual([CAMERA_HELP]);
+  });
+
+  it('says what a pinch does in pinch mode, then how the last one went, from the sim numbers', () => {
+    const help = (pinch?: PinchStatus): string[] =>
+      buildToolbarModel(starter(), ui({ mode: 'pinch' }), 10, 0, pinch).help;
+    const cm = String(PINCH_REMOVES_CM);
+    const days = String(PINCH_COOLDOWN_DAYS);
+    expect(help()).toEqual([
+      `Click a branch to pinch its tip (${cm} cm, once in ${days} days)`,
+      CAMERA_HELP,
+    ]);
+    expect(help('ok')[0]).toBe(`Pinched: the tip is ${cm} cm shorter`);
+    expect(help('twig')[0]).toBe(`Pinched: the tip is ${cm} cm shorter and a new twig started`);
+    expect(help('cooling')[0]).toBe(
+      `That branch was pinched in the last ${days} days: let it grow first`,
+    );
+    expect(buildToolbarModel(starter(), ui({ mode: 'pinch' }), 10, 0).height).toBe(60);
+    expect(buildToolbarModel(starter(), ui({ mode: 'clip' }), 10, 0, 'twig').help).toEqual([
+      CAMERA_HELP,
+    ]);
   });
 
   it('adds the action, bend and show groups in wire + bend', () => {

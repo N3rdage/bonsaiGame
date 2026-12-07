@@ -37,6 +37,7 @@ import type {
   InventoryKey,
   Origin,
   PlaceableKind,
+  PinchRecord,
   PlacedItem,
   PruneRecord,
   RepotRecord,
@@ -400,6 +401,16 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
     MAX_SAVE_HISTORY,
     `${where} prunesHistory`,
     (r): PruneRecord => ({
+      branchId: int(r.branchId, 0),
+      day: int(r.day, 0),
+    }),
+  );
+  t.pinchesHistory = mapArray(
+    data.pinchesHistory,
+    t.pinchesHistory,
+    MAX_SAVE_HISTORY,
+    `${where} pinchesHistory`,
+    (r): PinchRecord => ({
       branchId: int(r.branchId, 0),
       day: int(r.day, 0),
     }),

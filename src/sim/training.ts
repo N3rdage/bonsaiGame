@@ -5,11 +5,13 @@
  * Ported from archive/gamemaker/scripts/scr_training/scr_training.gml.
  */
 
+import { MAX_TWIGS_PER_BRANCH, TWIG_MIN_PARENT_CM, spawnTwig } from './growth';
 import { inventoryRemove } from './inventory';
-import { seasonForDay, type Season } from './seasons';
-import { markDirty } from './tree';
+import { seasonForDay, seasonGrowthMultiplier, type Season } from './seasons';
+import { getSpecies } from './species';
+import { markDirty, twigsOf } from './tree';
 import { TUTORIAL_TRAIN, tutorialAdvanceIf } from './tutorial';
-import type { BonsaiTree, GameState, WireRecord } from './types';
+import type { BonsaiTree, GameState, Rng, WireRecord } from './types';
 
 /** A wire removed sooner than this many days springs the bend back. */
 export const WIRE_SET_DAYS = 56;
@@ -120,6 +122,68 @@ export function clipBranch(
   return true;
 }
 
+/** Centimetres a pinch takes off a branch's or twig's soft tip (minimum length 1 cm, like a clip). */
+export const PINCH_REMOVES_CM = 0.3;
+/** Chance a pinch on an eligible trunk branch starts a twig, times the season's growth multiplier. */
+export const PINCH_TWIG_CHANCE = 0.3;
+/** Days before the same branch can be pinched again. */
+export const PINCH_COOLDOWN_DAYS = 7;
+
+export type PinchStatus = 'ok' | 'twig' | 'cooling' | 'no_branch';
+
+/** Whether branch `branchId` can be pinched today: the branch first, then its cooldown. */
+export function pinchCheck(tree: BonsaiTree, branchId: number, state: GameState): PinchStatus {
+  if (branchId < 0 || branchId >= tree.branches.length) return 'no_branch';
+  const cooling = tree.pinchesHistory.some(
+    (p) => p.branchId === branchId && state.day - p.day < PINCH_COOLDOWN_DAYS,
+  );
+  return cooling ? 'cooling' : 'ok';
+}
+
+/**
+ * Pinch a branch's or twig's soft tip: shortens it by PINCH_REMOVES_CM and,
+ * on a trunk branch long enough to carry twigs and short of
+ * MAX_TWIGS_PER_BRANCH, may start a twig (PINCH_TWIG_CHANCE times the
+ * season's growth multiplier, so never while the species is dormant). Twigs
+ * never grow twigs. Needs no consumable and leaves foliage density alone.
+ * Returns 'twig' when a twig started, 'ok' when only the tip came off, and
+ * changes nothing when `pinchCheck` refuses.
+ */
+export function pinchBranch(
+  tree: BonsaiTree,
+  state: GameState,
+  branchId: number,
+  rng: Rng = Math.random,
+): PinchStatus {
+  const status = pinchCheck(tree, branchId, state);
+  const branch = tree.branches[branchId];
+  if (status !== 'ok' || branch === undefined) return status;
+
+  branch.length = Math.max(1, branch.length - PINCH_REMOVES_CM);
+  // Records only time the cooldown, so the ones it no longer needs go: the
+  // history stays as long as the branches pinched in the last week.
+  tree.pinchesHistory = tree.pinchesHistory.filter((p) => state.day - p.day < PINCH_COOLDOWN_DAYS);
+  tree.pinchesHistory.push({ branchId, day: state.day });
+
+  let result: PinchStatus = 'ok';
+  const eligible =
+    branch.parentId === -1 &&
+    branch.length >= TWIG_MIN_PARENT_CM &&
+    twigsOf(tree, branchId).length < MAX_TWIGS_PER_BRANCH;
+  if (eligible) {
+    const species = getSpecies(tree.speciesKey);
+    const seasonMult = seasonGrowthMultiplier(species.seasonsActive, seasonForDay(state.day));
+    if (rng() < PINCH_TWIG_CHANCE * seasonMult) {
+      spawnTwig(tree, branchId, rng);
+      result = 'twig';
+    }
+  }
+
+  markDirty(tree);
+  tutorialAdvanceIf(state, TUTORIAL_TRAIN);
+  return result;
+}
+
 /** Seasons a branch can be pruned (removed) in; clipping is year-round (backlog #76, option A). */
 export const PRUNE_SEASONS: readonly Season[] = ['winter'];
 
@@ -168,6 +232,11 @@ export function pruneBranch(tree: BonsaiTree, state: GameState, branchId: number
   for (const c of tree.clipsHistory) {
     if (c.branchId >= 0) c.branchId = newId.get(c.branchId) ?? -1;
   }
+  // Pinch records only time the cooldown, so a removed branch's go with it.
+  tree.pinchesHistory = tree.pinchesHistory.flatMap((p) => {
+    const id = newId.get(p.branchId);
+    return id === undefined ? [] : [{ branchId: id, day: p.day }];
+  });
   tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.1);
 
   tree.prunesHistory.push({ branchId, day: state.day });

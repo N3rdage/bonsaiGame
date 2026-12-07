@@ -9,7 +9,14 @@
 
 import { BRANCH_BEND_PER_CLICK, TRUNK_BEND_PER_EVENT } from '../sim/geometry';
 import { getSpecies } from '../sim/species';
-import { WIRE_SET_DAYS, activeWireForBranch, isPruneSeason } from '../sim/training';
+import {
+  PINCH_COOLDOWN_DAYS,
+  PINCH_REMOVES_CM,
+  WIRE_SET_DAYS,
+  activeWireForBranch,
+  isPruneSeason,
+  type PinchStatus,
+} from '../sim/training';
 import type { BonsaiTree } from '../sim/types';
 import {
   uiStripHeight,
@@ -174,6 +181,7 @@ const MODES: readonly (readonly [ViewerMode, string])[] = [
   ['view', 'View (V)'],
   ['wire', 'Wire (W)'],
   ['clip', 'Clip (C)'],
+  ['pinch', 'Pinch (N)'],
   ['prune', 'Prune (P)'],
 ];
 
@@ -231,8 +239,30 @@ function subRow(ui: ViewerUiState): SubRowGroup[] {
   ];
 }
 
-function helpLines(ui: ViewerUiState, wireStock: number, day: number): string[] {
+/** Pinch mode's help line: what a click does, or how the last pinch went. */
+export function pinchHelp(last: PinchStatus | undefined): string {
+  const cm = String(PINCH_REMOVES_CM);
+  const days = String(PINCH_COOLDOWN_DAYS);
+  switch (last) {
+    case 'ok':
+      return `Pinched: the tip is ${cm} cm shorter`;
+    case 'twig':
+      return `Pinched: the tip is ${cm} cm shorter and a new twig started`;
+    case 'cooling':
+      return `That branch was pinched in the last ${days} days: let it grow first`;
+    default:
+      return `Click a branch to pinch its tip (${cm} cm, once in ${days} days)`;
+  }
+}
+
+function helpLines(
+  ui: ViewerUiState,
+  wireStock: number,
+  day: number,
+  pinch: PinchStatus | undefined,
+): string[] {
   if (ui.mode === 'prune' && !isPruneSeason(day)) return [PRUNE_OUT_OF_SEASON, CAMERA_HELP];
+  if (ui.mode === 'pinch') return [pinchHelp(pinch), CAMERA_HELP];
   if (ui.mode !== 'wire') return [CAMERA_HELP];
   const what =
     ui.wireAction === 'bend'
@@ -255,13 +285,14 @@ export function buildToolbarModel(
   ui: ViewerUiState,
   wireStock: number,
   day: number,
+  pinch?: PinchStatus,
 ): ToolbarModel {
   return {
     height: uiStripHeight(ui.mode),
     info: treeInfo(tree),
     modes: MODES.map(([mode, label]) => ({ mode, label, selected: ui.mode === mode })),
     subRow: subRow(ui),
-    help: helpLines(ui, wireStock, day),
+    help: helpLines(ui, wireStock, day, pinch),
     branchCaptions: branchCaptions(tree, ui, day),
   };
 }

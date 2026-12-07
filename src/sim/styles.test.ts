@@ -45,6 +45,7 @@ function makeTree(
     wiresApplied: [],
     clipsHistory: [],
     prunesHistory: [],
+    pinchesHistory: [],
     repotsHistory: [],
     styleTags: [],
     targetStyle: '',

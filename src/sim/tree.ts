@@ -51,6 +51,7 @@ export function createTree(speciesKey: SpeciesKey, origin: Origin, id: number): 
     wiresApplied: [],
     clipsHistory: [],
     prunesHistory: [],
+    pinchesHistory: [],
     repotsHistory: [],
 
     styleTags: [],

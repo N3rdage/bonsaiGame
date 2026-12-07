@@ -25,7 +25,7 @@ import {
   WATER_WET_ABOVE,
 } from '../sim/growth';
 import { WATER_NEEDS_BELOW } from '../sim/tree';
-import { PRUNE_SEASONS } from '../sim/training';
+import { PINCH_COOLDOWN_DAYS, PINCH_REMOVES_CM, PRUNE_SEASONS } from '../sim/training';
 
 /** One page of notes: a title and its paragraphs, '' for a blank line; the paragraphs indexed in `headings` are drawn in the heading ink. */
 export interface NotesPage {
@@ -104,7 +104,7 @@ export function carePages(): NotesPage[] {
         '',
         `Repot in ${REPOT_SEASONS.join(' and ')} when its vigor runs low, into a pot of your choice and premium soil if you have it.`,
         '',
-        `Prune in ${PRUNE_SEASONS.join(' and ')}. Clip and wire whenever you like.`,
+        `Prune in ${PRUNE_SEASONS.join(' and ')}. Clip and wire whenever you like. Pinch a tip to take ${n(PINCH_REMOVES_CM)} cm off without thinning the leaves; while it grows, that can start a twig. Each branch takes one pinch in ${n(PINCH_COOLDOWN_DAYS)} days.`,
       ],
     },
     {

@@ -402,7 +402,7 @@ export function seasonsPageParagraphs(): string[] {
       );
     }),
     '',
-    `Repots are ${String(REPOT_COOLDOWN_DAYS)} days apart. Wire and clip in any season.`,
+    `Repots are ${String(REPOT_COOLDOWN_DAYS)} days apart. Wire, clip and pinch in any season.`,
     dormancyText(),
   ];
 }
