@@ -12,7 +12,7 @@ import { addBranch, createTree, markDirty } from '../sim/tree';
 import type { BonsaiTree, GameState } from '../sim/types';
 
 export type ViewerFixtureKey =
-  'cutting' | 'bent' | 'cascade' | 'maple' | 'twigs' | 'pine' | 'wired' | 'fancy';
+  'cutting' | 'bent' | 'cascade' | 'maple' | 'twigs' | 'twigsWired' | 'pine' | 'wired' | 'fancy';
 
 /** Screen-right at the default yaw of 45 (world (-1,-1,0)), as the prototype's trunk wiring UI used. */
 export const SCREEN_RIGHT_ANGLE = -135;
@@ -111,6 +111,17 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => BonsaiTree> = {
 
   twigs: () => {
     const tree = VIEWER_FIXTURES.maple();
+    for (const branch of [...tree.branches]) {
+      for (let i = 0; i < TWIGS_PER_BRANCH; i++) spawnTwig(tree, branch.id, () => 0.5);
+    }
+    for (const twig of tree.branches) if (twig.parentId >= 0) twig.length = TWIG_GROWN_CM;
+    markDirty(tree);
+    return tree;
+  },
+
+  twigsWired: () => {
+    const tree = VIEWER_FIXTURES.maple();
+    for (const branch of tree.branches) branch.bend = 60;
     for (const branch of [...tree.branches]) {
       for (let i = 0; i < TWIGS_PER_BRANCH; i++) spawnTwig(tree, branch.id, () => 0.5);
     }
