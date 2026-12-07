@@ -160,6 +160,9 @@ export function pinchBranch(
   if (status !== 'ok' || branch === undefined) return status;
 
   branch.length = Math.max(1, branch.length - PINCH_REMOVES_CM);
+  // Records only time the cooldown, so the ones it no longer needs go: the
+  // history stays as long as the branches pinched in the last week.
+  tree.pinchesHistory = tree.pinchesHistory.filter((p) => state.day - p.day < PINCH_COOLDOWN_DAYS);
   tree.pinchesHistory.push({ branchId, day: state.day });
 
   let result: PinchStatus = 'ok';

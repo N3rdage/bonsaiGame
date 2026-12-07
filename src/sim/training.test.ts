@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_TWIGS_PER_BRANCH } from './growth';
+import { MAX_SAVE_HISTORY, deserializeSave, serializeState } from './save';
 import { seasonForDay } from './seasons';
 import { createNewGameState } from './state';
 import { addBranch, createTree, twigsOf } from './tree';
@@ -399,6 +400,37 @@ describe('pinchBranch', () => {
     expect(pinchBranch(tree, state, 4, rng)).toBe('ok');
     expect(draws).toBe(0);
     expect(tree.branches).toHaveLength(5);
+  });
+
+  it('keeps only the pinches the cooldown still needs', () => {
+    const { state, tree } = fixture();
+    pinchBranch(tree, state, 0, seq(0.99));
+    state.day += 1;
+    pinchBranch(tree, state, 1, seq(0.99));
+    state.day += PINCH_COOLDOWN_DAYS - 1;
+    pinchBranch(tree, state, 2, seq(0.99));
+    expect(tree.pinchesHistory).toEqual([
+      { branchId: 1, day: 11 },
+      { branchId: 2, day: 10 + PINCH_COOLDOWN_DAYS },
+    ]);
+  });
+
+  it('stays loadable after more pinches than a save keeps', () => {
+    const { state, tree } = fixture();
+    for (let i = 0; i <= MAX_SAVE_HISTORY; i++) {
+      pinchBranch(tree, state, i % 3, seq(0.99));
+      state.day += PINCH_COOLDOWN_DAYS;
+    }
+    state.trees = [tree];
+    const loaded = deserializeSave(serializeState(state, new Date(0)));
+    expect(loaded.trees[0]?.pinchesHistory).toHaveLength(1);
+  });
+
+  it('advances the tutorial from the train step', () => {
+    const { state, tree } = fixture();
+    state.tutorialStep = TUTORIAL_TRAIN;
+    pinchBranch(tree, state, 0, seq(0.99));
+    expect(state.tutorialStep).toBe(TUTORIAL_TAKE_CUTTING);
   });
 
   it('respects the twigs-a-branch cap', () => {
