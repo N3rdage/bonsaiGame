@@ -96,6 +96,30 @@ describe('style examples', () => {
     expect(Math.min(...totals.good)).toBeGreaterThan(Math.max(...totals.bad));
   });
 
+  it('gives every example at least 5 branches and every good one a count in the sweet spot', () => {
+    for (const key of STYLE_KEYS) {
+      for (const e of styleNote(key).examples) {
+        const count = e.tree.branches.length;
+        expect(count, `${key}: ${e.label}`).toBeGreaterThanOrEqual(5);
+        if (e.kind === 'good') {
+          expect(count, `${key}: ${e.label}`).toBeGreaterThanOrEqual(BRANCH_COUNT_BAND.lo);
+          expect(count, `${key}: ${e.label}`).toBeLessThanOrEqual(BRANCH_COUNT_BAND.hi);
+        }
+      }
+    }
+  });
+
+  it('tapers every good example, its branches shorter as they climb', () => {
+    for (const key of STYLE_KEYS) {
+      for (const e of styleNote(key).examples.filter((x) => x.kind === 'good')) {
+        const byHeight = [...e.tree.branches].sort((a, b) => a.originY - b.originY);
+        const lengths = byHeight.map((b) => b.length);
+        expect(lengths, `${key}: ${e.label}`).toEqual([...lengths].sort((a, b) => b - a));
+        expect(new Set(lengths).size, `${key}: ${e.label}`).toBeGreaterThan(1);
+      }
+    }
+  });
+
   it('builds fresh trees on every call', () => {
     const first = styleNote('slanting').examples[0];
     const second = styleNote('slanting').examples[0];
