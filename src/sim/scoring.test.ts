@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scoreBand, scoreGauss, scoreTree } from './scoring';
-import { createTree } from './tree';
+import { STYLE_KEYS } from './styles';
+import { addBranch, createTree } from './tree';
 
 function must<T>(v: T | undefined): T {
   if (v === undefined) throw new Error('expected a value');
@@ -100,4 +101,21 @@ describe('scoreTree', () => {
     expect(style?.weight).toBe(1.5);
     expect(s.breakdown.at(-1)?.isMultiplier).toBe(true);
   });
+});
+
+describe('scoreTree with twigs', () => {
+  it.each(['', ...STYLE_KEYS] as const)(
+    'gives the same score and breakdown with or without twigs (style %s)',
+    (style) => {
+      const tree = createTree('juniper', 'cutting', 0);
+      addBranch(tree, -1, 6, 120, 5);
+      tree.trunk.movement.push({ y: 3, angleDeg: 30 });
+      tree.targetStyle = style;
+      const before = scoreTree(tree);
+      addBranch(tree, 0, 2, 80, 1.5);
+      addBranch(tree, 0, 2.5, 10, 1.2);
+      addBranch(tree, 2, 1, 300, 2);
+      expect(scoreTree(tree)).toEqual(before);
+    },
+  );
 });

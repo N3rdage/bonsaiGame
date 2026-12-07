@@ -9,6 +9,7 @@
  */
 
 import { findStyle } from './styles';
+import { trunkBranches } from './tree';
 import type { BonsaiTree, ScoreCriterion, TreeScore } from './types';
 import { degToRad } from './vec3';
 
@@ -60,7 +61,7 @@ interface RawCriterion {
 
 export function scoreTree(tree: BonsaiTree): TreeScore {
   const crits: RawCriterion[] = [];
-  const branches = tree.branches;
+  const branches = trunkBranches(tree);
   const n = branches.length;
 
   // 1. Trunk taper: classical bonsai taper sits around 0.6.

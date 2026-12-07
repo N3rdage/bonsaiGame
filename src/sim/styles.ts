@@ -13,6 +13,7 @@
 
 import type { BonsaiTree, Style, StyleKey } from './types';
 import { DISPLAY_SCALE, trunkFrames } from './geometry';
+import { trunkBranches } from './tree';
 import { clamp, darccos, dcos, degToRad } from './vec3';
 
 /** Lean from vertical, in degrees, of a tangent's z component. */
@@ -37,10 +38,9 @@ export const STYLES: Record<StyleKey, Style> = {
     score(tree: BonsaiTree): number {
       // Reward consecutive branches (sorted by height) that point in
       // opposite directions.
-      const n = tree.branches.length;
+      const sorted = trunkBranches(tree).sort((a, b) => a.originY - b.originY);
+      const n = sorted.length;
       if (n < 2) return 0.5;
-
-      const sorted = [...tree.branches].sort((a, b) => a.originY - b.originY);
 
       let sum = 0;
       for (let i = 0; i < n - 1; i++) {
@@ -132,7 +132,8 @@ export const STYLES: Record<StyleKey, Style> = {
     displayName: 'Broom (Hokidachi)',
     description: 'Straight trunk fans into a dome of branches.',
     score(tree: BonsaiTree): number {
-      const n = tree.branches.length;
+      const branches = trunkBranches(tree);
+      const n = branches.length;
       if (n === 0 || tree.trunk.heightCm <= 0) return 0;
 
       // Two factors, multiplied: branches in the upper third of the trunk,
@@ -140,7 +141,7 @@ export const STYLES: Record<StyleKey, Style> = {
       let upper = 0;
       let sx = 0;
       let sy = 0;
-      for (const branch of tree.branches) {
+      for (const branch of branches) {
         const t = branch.originY / tree.trunk.heightCm;
         if (t >= 0.66) upper += 1;
         const a = degToRad(branch.angle);
@@ -158,12 +159,13 @@ export const STYLES: Record<StyleKey, Style> = {
     displayName: 'Windswept (Fukinagashi)',
     description: 'All growth swept in one direction.',
     score(tree: BonsaiTree): number {
-      const n = tree.branches.length;
+      const branches = trunkBranches(tree);
+      const n = branches.length;
       if (n < 2) return 0.5;
 
       let sx = 0;
       let sy = 0;
-      for (const branch of tree.branches) {
+      for (const branch of branches) {
         const a = degToRad(branch.angle);
         sx += Math.cos(a);
         sy += Math.sin(a);
