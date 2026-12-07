@@ -4,7 +4,13 @@ import { potFouling } from './pots';
 import { STYLES, STYLE_KEYS, getStyle } from './styles';
 
 function makeTree(
-  opts: { heightCm?: number; movement?: TrunkMovement[]; branches?: Partial<Branch>[] } = {},
+  opts: {
+    heightCm?: number;
+    movement?: TrunkMovement[];
+    branches?: Partial<Branch>[];
+    baseLeanDeg?: number;
+    baseAngleDeg?: number;
+  } = {},
 ): BonsaiTree {
   const branches: Branch[] = (opts.branches ?? []).map((b, i) => ({
     id: i,
@@ -41,6 +47,8 @@ function makeTree(
       girthMm: 10,
       taper: 0.5,
       movement: opts.movement ?? [],
+      baseLeanDeg: opts.baseLeanDeg ?? 0,
+      baseAngleDeg: opts.baseAngleDeg ?? 0,
     },
     branches,
     foliageDensity: 0.5,
@@ -252,5 +260,38 @@ describe('windswept', () => {
   it('scores opposite angles as 0', () => {
     const tree = makeTree({ branches: [{ angle: 0 }, { angle: 180 }] });
     expect(score('windswept', tree)).toBeCloseTo(0, 12);
+  });
+});
+
+describe('a lean at the roots', () => {
+  it('leaves formal upright alone: it scores only the branches alternating', () => {
+    const branches = [{ angle: 0 }, { angle: 180, originY: 15 }];
+    expect(score('formal_upright', makeTree({ branches, baseLeanDeg: 45 }))).toBe(
+      score('formal_upright', makeTree({ branches })),
+    );
+  });
+
+  it('costs informal upright its upright apex', () => {
+    // An unbent trunk at 25 degrees: curve 1, upright 1 - 25/30.
+    expect(score('informal_upright', makeTree({ baseLeanDeg: 25 }))).toBeCloseTo(1 - 25 / 30, 9);
+  });
+
+  it('carries a slanting trunk into its plateau, given a bend event to score', () => {
+    const movement: TrunkMovement[] = [{ y: 5, angleDeg: 0 }];
+    // A 15 degree lean plus one 20 degree bend the same way: 35, the plateau's middle.
+    expect(score('slanting', makeTree({ movement, baseLeanDeg: 15 }))).toBeCloseTo(1, 9);
+    // Lean the other way and the apex is 5 degrees off vertical: 1 - 20/30.
+    const against = makeTree({ movement, baseLeanDeg: 15, baseAngleDeg: 180 });
+    expect(score('slanting', against)).toBeCloseTo(1 - 20 / 30, 9);
+    // The formula reads the bend events' direction, so a lean alone scores 0.
+    expect(score('slanting', makeTree({ baseLeanDeg: 35 }))).toBe(0);
+  });
+
+  it('lets fewer bends carry a cascade below the base and out past the rim', () => {
+    const movement: TrunkMovement[] = [2, 4, 6].map((y) => ({ y, angleDeg: 0 }));
+    expect(score('cascade', makeTree({ movement }))).toBe(0);
+    const leaning = makeTree({ movement, baseLeanDeg: 45 });
+    expect(score('cascade', leaning)).toBeGreaterThan(0);
+    expect(potFouling(leaning).fouled).toBe(0);
   });
 });

@@ -420,6 +420,26 @@ describe('repotTree', () => {
     expect(tree.potShape).toBe('cascade');
   });
 
+  it('plants the trunk at the lean and heading asked for, keeping them when not asked', () => {
+    const { state, tree } = fixture(SPRING_YEAR_2);
+    expect(repotTree(tree, state, 0, 0, 'round', 30, 225)).toBe(true);
+    expect([tree.trunk.baseLeanDeg, tree.trunk.baseAngleDeg]).toEqual([30, 225]);
+    tree.lastRepotDay -= 365;
+    expect(repotTree(tree, state, 0)).toBe(true);
+    expect([tree.trunk.baseLeanDeg, tree.trunk.baseAngleDeg]).toEqual([30, 225]);
+    tree.lastRepotDay -= 365;
+    state.inventory.pot = 1;
+    expect(repotTree(tree, state, 0, 0, 'round', 60, -45)).toBe(true);
+    expect([tree.trunk.baseLeanDeg, tree.trunk.baseAngleDeg]).toEqual([45, 315]);
+  });
+
+  it('leaves the lean alone when the repot is refused', () => {
+    const { state, tree } = fixture(SPRING_YEAR_2);
+    state.inventory.pot = 0;
+    expect(repotTree(tree, state, 0, 0, 'round', 30, 90)).toBe(false);
+    expect([tree.trunk.baseLeanDeg, tree.trunk.baseAngleDeg]).toEqual([0, 0]);
+  });
+
   it('consumes a fancy pot and premium soil when both are in stock', () => {
     const { state, tree } = fixture(SPRING_YEAR_2);
     state.inventory.fancy_pot = 1;

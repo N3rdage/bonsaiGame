@@ -45,7 +45,8 @@ export function trunkRadiusAt(trunk: Trunk, t: number): number {
  * Sample N+1 parallel-transported frames along the trunk's curve. Frame i has
  * { pos, tangent, normal, binormal }, an orthonormal right-handed basis where
  * tangent is the trunk's local "up" direction. The starting tangent is world
- * +z; each `trunk.movement` event below the current sample height deflects the
+ * +z tilted `trunk.baseLeanDeg` toward (cos baseAngleDeg, sin baseAngleDeg, 0),
+ * the angle the tree was planted at; each `trunk.movement` event below the current sample height deflects the
  * tangent (and the whole frame, via Rodrigues) by TRUNK_BEND_PER_EVENT degrees
  * toward (cos angleDeg, sin angleDeg, 0). Position integrates from tangent
  * step-by-step, so trunk.heightCm reads as arc length: a curved trunk is
@@ -54,15 +55,17 @@ export function trunkRadiusAt(trunk: Trunk, t: number): number {
  */
 /**
  * Frames are memoised per tree on a cheap signature of what feeds them
- * (revision, height, bend events), because scoring and the mesh builder ask
+ * (revision, height, base lean, bend events), because scoring and the mesh builder ask
  * for them once per branch sample. Mutating the trunk without `markDirty`
  * still invalidates, since the signature reads the trunk itself.
  */
 const frameCache = new WeakMap<BonsaiTree, { signature: string; frames: Frame[] }>();
 
 function trunkSignature(tree: BonsaiTree): string {
-  const ev = tree.trunk.movement.map((m) => `${String(m.y)}:${String(m.angleDeg)}`).join(',');
-  return `${String(tree.revision)}|${String(tree.trunk.heightCm)}|${ev}`;
+  const { trunk } = tree;
+  const ev = trunk.movement.map((m) => `${String(m.y)}:${String(m.angleDeg)}`).join(',');
+  const lean = `${String(trunk.baseLeanDeg)}:${String(trunk.baseAngleDeg)}`;
+  return `${String(tree.revision)}|${String(trunk.heightCm)}|${lean}|${ev}`;
 }
 
 export function trunkFrames(tree: BonsaiTree): Frame[] {
@@ -86,9 +89,12 @@ function computeTrunkFrames(tree: BonsaiTree): Frame[] {
 
   const frames: Frame[] = [];
   let pos = vec3(0, 0, 0);
-  let T = vec3(0, 0, 1);
-  let N = vec3(1, 0, 0);
-  let B = vec3(0, 1, 0);
+  // The lean the tree was planted at tilts the whole base frame toward
+  // baseAngleDeg, about the same world-frame axis the bend events use.
+  const leanAxis = vec3(-dsin(trunk.baseAngleDeg), dcos(trunk.baseAngleDeg), 0);
+  let T = vec3Rotate(vec3(0, 0, 1), leanAxis, trunk.baseLeanDeg);
+  let N = vec3Rotate(vec3(1, 0, 0), leanAxis, trunk.baseLeanDeg);
+  let B = vec3Rotate(vec3(0, 1, 0), leanAxis, trunk.baseLeanDeg);
   const ds = segments > 0 ? arcWorld / segments : 0;
   let nextEvent = 0;
 

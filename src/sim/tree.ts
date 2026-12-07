@@ -45,6 +45,8 @@ export function createTree(speciesKey: SpeciesKey, origin: Origin, id: number): 
       girthMm: cutting ? 4 : 1.5,
       taper: 0.7,
       movement: [],
+      baseLeanDeg: 0,
+      baseAngleDeg: 0,
     },
     branches: [],
     foliageDensity: cutting ? 0.25 : 0.1,

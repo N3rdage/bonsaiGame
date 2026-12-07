@@ -58,7 +58,7 @@ function expectIntegerIds(state: GameState): void {
 
 describe('constants', () => {
   it('match the spec', () => {
-    expect(SAVE_VERSION).toBe(9);
+    expect(SAVE_VERSION).toBe(10);
     expect(SAVE_SLOT_COUNT).toBe(3);
   });
 });
@@ -70,13 +70,13 @@ describe('formatSaveTimestamp', () => {
   });
 });
 
-describe('v9 round trip', () => {
+describe('v10 round trip', () => {
   it('is deep-equal and does not alias the original', () => {
     const state = createNewGameState();
     must(state.trees[0]).trunk.movement.push({ y: 5, angleDeg: 90 });
     const text = serializeState(state, NOW);
     expect(JSON.parse(text)).toMatchObject({
-      version: 9,
+      version: 10,
       savedAt: '2026-01-02 03:04',
       timeOfDayS: 0,
       room: 'shed',
@@ -197,7 +197,7 @@ describe('v9 round trip', () => {
       y: 80,
     });
     const dup = JSON.stringify({ ...file, placed: [at(1), at(1)], nextPlacedId: 2 });
-    expect(() => deserializeSave(dup)).toThrow('Save v9: duplicate placed id 1');
+    expect(() => deserializeSave(dup)).toThrow('Save v10: duplicate placed id 1');
     const dupV6 = JSON.stringify({ ...file, version: 6, placed: [at(1), at(1)], nextPlacedId: 2 });
     expect(() => deserializeSave(dupV6)).toThrow('Save v6: duplicate placed id 1');
     const dupV5 = JSON.stringify({ ...file, version: 5, placed: [at(1), at(1)], nextPlacedId: 2 });
@@ -241,7 +241,7 @@ describe('v5 -> v6 migration', () => {
   it('writes version 9 and then round-trips unchanged', () => {
     const loaded = deserializeSave(V5);
     const text = serializeState(loaded, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 9 });
+    expect(JSON.parse(text)).toMatchObject({ version: 10 });
     expect(deserializeSave(text)).toEqual(loaded);
   });
 
@@ -374,7 +374,7 @@ describe('v3 -> v4 migration', () => {
     expect(JSON.parse(serializeState(loaded, NOW))).toEqual({
       ...file,
       inventory: { ...(file.inventory as object), pedestal: 0, floor_shelf: 0 },
-      version: 9,
+      version: 10,
       timeOfDayS: 0,
       room: 'shed',
       placed: [],
@@ -453,7 +453,7 @@ describe('v7 -> v8 migration', () => {
     const state = createNewGameState();
     state.room = 'bedroom';
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 9, room: 'bedroom' });
+    expect(JSON.parse(text)).toMatchObject({ version: 10, room: 'bedroom' });
     expect(deserializeSave(text)).toEqual(state);
   });
 
@@ -525,6 +525,62 @@ describe('v8 -> v9 migration', () => {
   });
 });
 
+describe('v9 -> v10 migration', () => {
+  /** A save of a tree planted at `lean` toward `heading`, at `version`. */
+  function leanSave(version: number, lean: unknown = 30, heading: unknown = 135): string {
+    const file = JSON.parse(serializeState(createNewGameState(), NOW)) as {
+      trees: { trunk: Record<string, unknown> }[];
+    };
+    const trunk = must(file.trees[0]).trunk;
+    trunk.baseLeanDeg = lean;
+    trunk.baseAngleDeg = heading;
+    return JSON.stringify({ ...file, version });
+  }
+  const leanOf = (state: GameState) => {
+    const { baseLeanDeg, baseAngleDeg } = must(state.trees[0]).trunk;
+    return [baseLeanDeg, baseAngleDeg];
+  };
+
+  it('keeps the lean through a round trip', () => {
+    const state = createNewGameState();
+    Object.assign(must(state.trees[0]).trunk, { baseLeanDeg: 45, baseAngleDeg: 270 });
+    const loaded = deserializeSave(serializeState(state, NOW));
+    expect(leanOf(loaded)).toEqual([45, 270]);
+    expect(loaded).toEqual(state);
+    expect(leanOf(deserializeSave(leanSave(10)))).toEqual([30, 135]);
+  });
+
+  it.each([2, 3, 4, 5, 6, 7, 8, 9])('reads every trunk of a version-%d save as upright', (v) => {
+    expect(leanOf(deserializeSave(leanSave(v)))).toEqual([0, 0]);
+  });
+
+  it('imports prototype saves upright', () => {
+    for (const save of [DAY14, DAY730]) {
+      for (const tree of deserializeSave(save).trees) {
+        expect([tree.trunk.baseLeanDeg, tree.trunk.baseAngleDeg]).toEqual([0, 0]);
+      }
+    }
+  });
+
+  it.each([
+    [null, null, 0, 0],
+    ['abc', {}, 0, 0],
+    [90, 720, 45, 0],
+    [-15, -45, 0, 315],
+    [15, 405, 15, 45],
+  ])('reads a lean of %j toward %j as %j toward %j', (lean, heading, wantLean, wantHeading) => {
+    expect(leanOf(deserializeSave(leanSave(10, lean, heading)))).toEqual([wantLean, wantHeading]);
+  });
+
+  it('reads a version-10 trunk without the fields as upright', () => {
+    const file = JSON.parse(leanSave(10)) as { trees: { trunk: Record<string, unknown> }[] };
+    const trunk = must(file.trees[0]).trunk;
+    delete trunk.baseLeanDeg;
+    delete trunk.baseAngleDeg;
+    expect(leanOf(deserializeSave(JSON.stringify(file)))).toEqual([0, 0]);
+  });
+});
+
 describe('v2 -> v3 migration', () => {
   it('reads a version-2 save as it was, with seasonTipShown false so the tip can still fire', () => {
     const state = createNewGameState();
@@ -550,7 +606,7 @@ describe('v2 -> v3 migration', () => {
 
 describe('deserializeSave version dispatch', () => {
   it('throws on an unknown version, naming it', () => {
-    expect(() => deserializeSave('{"version":10,"trees":[]}')).toThrow(/10/);
+    expect(() => deserializeSave('{"version":11,"trees":[]}')).toThrow(/11/);
     expect(() => deserializeSave('{"trees":[]}')).toThrow(/version/);
   });
 
@@ -789,7 +845,7 @@ describe('untrusted save text', () => {
         });
       expect(read(must(deserializeSave(filled(max)).trees[0]))).toHaveLength(max);
       expect(() => deserializeSave(filled(max + 1))).toThrow(
-        `Save v9 tree 0 ${name}: ${String(max + 1)} entries exceed the cap of ${String(max)}`,
+        `Save v10 tree 0 ${name}: ${String(max + 1)} entries exceed the cap of ${String(max)}`,
       );
     },
   );
@@ -800,7 +856,7 @@ describe('untrusted save text', () => {
     };
     expect(deserializeSave(v6With(trees(MAX_SAVE_TREES))).trees).toHaveLength(MAX_SAVE_TREES);
     expect(() => deserializeSave(v6With(trees(MAX_SAVE_TREES + 1)))).toThrow(
-      'Save v9 trees: 501 entries exceed the cap of 500',
+      'Save v10 trees: 501 entries exceed the cap of 500',
     );
     const v1 = { version: 1, trees: many(MAX_SAVE_TREES + 1, { species_key: 'pine' }) };
     expect(() => importPrototypeSave(v1)).toThrow('Prototype save trees: 501 entries exceed');
@@ -816,7 +872,7 @@ describe('untrusted save text', () => {
     };
     expect(deserializeSave(v6With(placed(MAX_SAVE_PLACED))).placed).toHaveLength(MAX_SAVE_PLACED);
     expect(() => deserializeSave(v6With(placed(MAX_SAVE_PLACED + 1)))).toThrow(
-      'Save v9 placed: 501 entries exceed the cap of 500',
+      'Save v10 placed: 501 entries exceed the cap of 500',
     );
   });
 
@@ -831,14 +887,14 @@ describe('untrusted save text', () => {
     const loaded = deserializeSave(v6With((_, t) => (t.location = at(MAX_SAVE_KEY_LENGTH))));
     expect(must(loaded.trees[0]).location).toBe(at(MAX_SAVE_KEY_LENGTH));
     expect(() => deserializeSave(v6With((_, t) => (t.location = at(65))))).toThrow(
-      'Save v9 tree 0 location: 65 characters exceed the cap of 64',
+      'Save v10 tree 0 location: 65 characters exceed the cap of 64',
     );
     const room = (r: string) => (file: Record<string, unknown>) => {
       file.placed = [{ id: 0, kind: 'pedestal', room: r }];
     };
     expect(deserializeSave(v6With(room(at(64)))).placed[0]?.room).toBe(at(64));
     expect(() => deserializeSave(v6With(room(at(65))))).toThrow(
-      'Save v9 placed 0 room: 65 characters exceed the cap of 64',
+      'Save v10 placed 0 room: 65 characters exceed the cap of 64',
     );
   });
 });
@@ -860,7 +916,7 @@ describe('slot metadata', () => {
       day: 0,
       money: 100,
       savedAt: '2026-01-02 03:04',
-      version: 9,
+      version: 10,
     });
     expect(saveSlotMetadata(storage, 3)).toBeUndefined();
   });

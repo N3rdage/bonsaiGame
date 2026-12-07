@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BASE_HEADING_STEP_DEG,
+  BASE_LEAN_STEP_DEG,
+  MAX_BASE_LEAN_DEG,
   POT_DIMENSIONS,
   POT_SHAPES,
+  baseHeading,
+  baseLean,
+  nextBaseHeading,
+  nextBaseLean,
   nextPotShape,
   potFouling,
   potShape,
@@ -86,6 +93,35 @@ describe('pot shapes', () => {
   it('cycles round, oval, cascade, slab and labels them', () => {
     expect(POT_SHAPES.map(nextPotShape)).toEqual(['oval', 'cascade', 'slab', 'round']);
     expect(potShapeLabel('cascade')).toBe('Cascade');
+  });
+});
+
+describe('the lean at the roots', () => {
+  it('caps the lean at 45 degrees, chosen in 15 degree steps toward 8 headings', () => {
+    expect(MAX_BASE_LEAN_DEG).toBe(45);
+    expect(BASE_LEAN_STEP_DEG).toBe(15);
+    expect(BASE_HEADING_STEP_DEG).toBe(45);
+  });
+
+  it('cycles the lean 0, 15, 30, 45 and the heading round the compass', () => {
+    expect([0, 15, 30, 45].map(nextBaseLean)).toEqual([15, 30, 45, 0]);
+    expect(nextBaseLean(20)).toBe(30);
+    const headings = [0, 45, 90, 135, 180, 225, 270, 315];
+    expect(headings.map(nextBaseHeading)).toEqual([45, 90, 135, 180, 225, 270, 315, 0]);
+    expect(nextBaseHeading(100)).toBe(135);
+  });
+
+  it('reads junk as upright, clamps the lean and normalises the heading', () => {
+    for (const v of [NaN, Infinity, -Infinity, 'abc', undefined, null, {}]) {
+      expect(baseLean(v)).toBe(0);
+      expect(baseHeading(v)).toBe(0);
+    }
+    expect(baseLean(30)).toBe(30);
+    expect(baseLean(90)).toBe(MAX_BASE_LEAN_DEG);
+    expect(baseLean(-10)).toBe(0);
+    expect(baseHeading(405)).toBe(45);
+    expect(baseHeading(-90)).toBe(270);
+    expect(baseHeading(360)).toBe(0);
   });
 });
 
