@@ -228,6 +228,11 @@ test.describe('viewer toolbar', () => {
     expect(summary(clip.hotspots)).toEqual(branches);
     await expect(page.locator('#viewer-toolbar .sub-row')).toHaveCount(0);
 
+    const pinch = await clickToolbar(page, '[data-mode="pinch"]');
+    expect(pinch.mode).toBe('pinch');
+    expect(summary(pinch.hotspots)).toEqual(branches);
+    await expect(page.locator('#viewer-help .help-line').first()).toContainText('pinch its tip');
+
     const prune = await clickToolbar(page, '[data-mode="prune"]');
     expect(prune.mode).toBe('prune');
     expect(summary(prune.hotspots)).toEqual(branches);
@@ -650,6 +655,28 @@ test.describe('viewer actions', () => {
     expect(after.lengths[0]).toBeCloseTo((before.lengths[0] ?? NaN) - 1);
     expect(after.lengths.slice(1)).toEqual(before.lengths.slice(1));
     expect(after.wireStock).toBe(10);
+    await closeViewer(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('pinches a branch tip by 0.3 cm, then cools that branch', async ({ page }) => {
+    const errors = collectErrors(page);
+    await openViewer(page, '/');
+    const before = await pressMode(page, 'pinch');
+    await expect(page.locator('[data-mode="pinch"]')).toHaveAttribute('aria-pressed', 'true');
+    const after = await clickHotspot(page, 'branch', 0);
+    expect(after.revision).toBe(before.revision + 1);
+    expect(after.lengths[0]).toBeCloseTo((before.lengths[0] ?? NaN) - 0.3);
+    // A pinch in spring may start a twig, appended after the other branches.
+    expect(after.lengths.slice(1, before.branchCount)).toEqual(before.lengths.slice(1));
+    expect(after.wireStock).toBe(10);
+    await expect(page.locator('#viewer-help .help-line').first()).toContainText('Pinched');
+    const again = await clickHotspot(page, 'branch', 0);
+    expect(again.revision).toBe(after.revision);
+    expect(again.lengths).toEqual(after.lengths);
+    await expect(page.locator('#viewer-help .help-line').first()).toContainText(
+      'pinched in the last 7 days',
+    );
     await closeViewer(page);
     expect(errors).toEqual([]);
   });
