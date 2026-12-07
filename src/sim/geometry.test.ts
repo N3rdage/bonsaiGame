@@ -388,10 +388,12 @@ describe('branchBase', () => {
 });
 
 describe('a twig on a wired parent', () => {
-  const twigOn = (parentOver: Partial<Branch>): { tree: BonsaiTree; twig: Branch } => {
+  const twigOn = (
+    parentOver: Partial<Branch>,
+  ): { tree: BonsaiTree; twig: Branch; parent: Branch } => {
     const parent = makeBranch({ angle: 30, ...parentOver });
     const twig = makeBranch({ id: 1, parentId: 0, originY: 6, angle: 90, length: 2 });
-    return { tree: makeTree({}, [parent, twig]), twig };
+    return { tree: makeTree({}, [parent, twig]), twig, parent };
   };
   const along = 0.75;
 
@@ -418,7 +420,7 @@ describe('a twig on a wired parent', () => {
     const straight = twigOn({});
     const bent = twigOn({ bendV: 40 });
     const parentAt = (s: ReturnType<typeof twigOn>, t: number) =>
-      branchFrameAt(s.tree, s.tree.branches[0]!, t).tangent;
+      branchFrameAt(s.tree, s.parent, t).tangent;
     const twigTilt = vec3Rotate(
       branchFrameAt(straight.tree, straight.twig, 0).tangent,
       vec3(dsin(30), -dcos(30), 0),
