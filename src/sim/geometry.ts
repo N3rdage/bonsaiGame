@@ -196,9 +196,27 @@ export function branchBase(tree: BonsaiTree, branch: Branch): Vec3 {
 }
 
 /**
+ * The turn a twig inherits from its parent's wire bend at the twig's base: the
+ * parent's vertical bend about its vAxis, then its horizontal bend about world
+ * z, both scaled by how far along the parent the twig sits. Undefined for trunk
+ * branches and for an unbent parent, which leave the heading as stored.
+ */
+function parentTurn(tree: BonsaiTree, branch: Branch): ((v: Vec3) => Vec3) | undefined {
+  const parent = parentBranch(tree, branch);
+  if (parent === undefined || isTwig(parent)) return undefined;
+  if (Math.abs(parent.bend) < 0.001 && Math.abs(parent.bendV) < 0.001) return undefined;
+  const along = parent.length > 0 ? clamp(branch.originY / parent.length, 0, 1) : 0;
+  const vAxis = vec3(dsin(parent.angle), -dcos(parent.angle), 0);
+  const zAxis = vec3(0, 0, 1);
+  return (v) => vec3Rotate(vec3Rotate(v, vAxis, parent.bendV * along), zAxis, parent.bend * along);
+}
+
+/**
  * Point at fractional length `tAlong` along a branch, from `branchBase`. With bendV = 0 this is
  * the closed-form circular-arc integral plus a linear 0.25 z lift; otherwise a
- * 12-step numerical integration of the V-then-H rotated tangent.
+ * 12-step numerical integration of the V-then-H rotated tangent. A twig's
+ * displacement from its base is then turned by its parent's bend at the base
+ * (`parentTurn`), so a twig follows the wired branch it grows from.
  */
 export function branchPoint(tree: BonsaiTree, branch: Branch, tAlong: number): Vec3 {
   const ca0 = dcos(branch.angle);
@@ -243,6 +261,11 @@ export function branchPoint(tree: BonsaiTree, branch: Branch, tAlong: number): V
     }
   }
 
+  const turn = parentTurn(tree, branch);
+  if (turn !== undefined) {
+    const d = turn(vec3(hx, hy, hz));
+    return vec3(ox + d.x, oy + d.y, oz + d.z);
+  }
   return vec3(ox + hx, oy + hy, oz + hz);
 }
 
@@ -250,9 +273,22 @@ export function branchPoint(tree: BonsaiTree, branch: Branch, tAlong: number): V
  * Frame at fractional length `t` along the branch. With bendV = 0 the frame is
  * closed-form (cos/sin direct). With bendV != 0, rotate the initial unit frame
  * by R_v then R_h: same composition order as the position integral above, so
- * the tangent here matches the integrand exactly.
+ * the tangent here matches the integrand exactly. A twig's frame is then
+ * turned by its parent's bend at the base, as its points are.
  */
 export function branchFrameAt(tree: BonsaiTree, branch: Branch, t: number): Frame {
+  const frame = ownFrameAt(tree, branch, t);
+  const turn = parentTurn(tree, branch);
+  if (turn === undefined) return frame;
+  return {
+    pos: frame.pos,
+    tangent: turn(frame.tangent),
+    normal: turn(frame.normal),
+    binormal: turn(frame.binormal),
+  };
+}
+
+function ownFrameAt(tree: BonsaiTree, branch: Branch, t: number): Frame {
   const pos = branchPoint(tree, branch, t);
 
   const bendV = branch.bendV;
