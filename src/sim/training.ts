@@ -102,6 +102,11 @@ export function removeWire(tree: BonsaiTree, state: GameState, branchId: number)
       branch.bend *= WIRE_SPRING_BACK;
       branch.bendV *= WIRE_SPRING_BACK;
     }
+    // A save written when each bend click added a record can hold several
+    // active ones for a branch; they all come off with the wire.
+    for (const w of tree.wiresApplied) {
+      if (w.branchId === branchId && w.removedDay === -1) w.removedDay = state.day;
+    }
   }
   markDirty(tree);
 }

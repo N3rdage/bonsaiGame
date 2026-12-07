@@ -91,4 +91,18 @@ describe('bounded training histories', () => {
     removeWire(tree, state, 1);
     expect(activeWireForBranch(tree, 1)).toBeUndefined();
   });
+
+  it('takes off every active record of a branch, as a save with one per bend click holds', () => {
+    const { state, tree } = fixture();
+    const wire = { branchId: 2, removedDay: -1, bendTarget: 15, bendTargetV: 0 };
+    tree.wiresApplied = [
+      { ...wire, appliedDay: 3 },
+      { ...wire, appliedDay: 4 },
+    ];
+    removeWire(tree, state, 2);
+    expect(tree.wiresApplied.map((w) => w.removedDay)).toEqual([10, 10]);
+    state.day = 12;
+    applyWire(tree, state, 2, 15);
+    expect(activeWireForBranch(tree, 2)?.appliedDay).toBe(12);
+  });
 });
