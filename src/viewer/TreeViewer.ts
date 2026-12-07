@@ -38,7 +38,7 @@ import {
   wireTrunk,
   type PinchStatus,
 } from '../sim/training';
-import type { BonsaiTree, GameState, PotTier, Vec3 } from '../sim/types';
+import type { BonsaiTree, GameState, PotShape, PotTier, Vec3 } from '../sim/types';
 import {
   FAR,
   FOV_DEGREES,
@@ -326,6 +326,7 @@ export class TreeViewer {
   /** Hotspots on screen now, in CSS px, matching the overlay's buttons. */
   private hotspots: BonsaiViewerHotspot[] = [];
   private potTier: PotTier = 0;
+  private potShape: PotShape = 'round';
   private renders = 0;
   private frame: number | undefined;
   private wheelHandled = false;
@@ -537,7 +538,8 @@ export class TreeViewer {
   private show(tree: BonsaiTree, season: Season, options: TreeMeshOptions = {}): void {
     this.meshOptions = options;
     this.potTier = tree.potTier;
-    this.ground?.position.setZ(groundZ(tree.potTier));
+    this.potShape = tree.potShape;
+    this.ground?.position.setZ(groundZ(tree.potTier, tree.potShape));
     this.home = { x: 0, y: 0, z: targetZForTree(tree) };
     this.panBounds = panBoundsForTree(tree);
     this.cam = { ...createOrbitCamera(), target: { ...this.home } };
@@ -545,7 +547,10 @@ export class TreeViewer {
     this.lastPinch = undefined;
     this.pendingWireRemoval = -1;
     this.disposeMeshes();
-    this.pot = this.inked(toGeometry(buildPotGeometry(tree.potTier)), this.potMaterial);
+    this.pot = this.inked(
+      toGeometry(buildPotGeometry(tree.potTier, tree.potShape)),
+      this.potMaterial,
+    );
     this.world.add(this.pot);
     this.tree = tree;
     this.season = season;
@@ -650,6 +655,7 @@ export class TreeViewer {
       targetY: this.cam.target.y,
       targetZ: this.cam.target.z,
       potTier: this.potTier,
+      potShape: this.potShape,
       renders: this.renders,
       revision: this.builtRevision,
       meshVertices: this.treeMesh ? this.treeMesh.geometry.getAttribute('position').count : 0,
@@ -781,7 +787,7 @@ export class TreeViewer {
       this.groundMaterial,
     );
     this.ground.renderOrder = -1;
-    this.ground.position.setZ(groundZ(this.potTier));
+    this.ground.position.setZ(groundZ(this.potTier, this.potShape));
     this.world.add(this.ground);
     // Without the texture the renderer's clear colour, the surround itself, stands in.
     this.backdropMap.value = backdrop;

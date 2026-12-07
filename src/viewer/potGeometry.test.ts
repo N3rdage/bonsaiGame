@@ -16,8 +16,11 @@ import {
   TRIANGLES_PER_FOOT,
   TRIANGLES_PER_SEGMENT,
   buildPotGeometry,
+  potDisplayDims,
   wallNormal,
 } from './potGeometry';
+import { DISPLAY_SCALE } from '../sim/geometry';
+import { POT_DIMENSIONS, POT_SHAPES } from '../sim/pots';
 import type { MeshArrays } from './meshArrays';
 
 const tier0Triangles = POT_SEGMENTS * TRIANGLES_PER_SEGMENT;
@@ -230,5 +233,45 @@ describe('buildPotGeometry (obj_viewer_3d _draw_pot)', () => {
       expect(c).toBeGreaterThanOrEqual(0);
       expect(c).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe('pot shapes', () => {
+  const extent = (pot: MeshArrays, axis: number): [number, number] => {
+    const v = Array.from(pot.positions).filter((_, i) => i % 3 === axis);
+    return [Math.min(...v), Math.max(...v)];
+  };
+
+  it('draws round as the prototype pot', () => {
+    expect(buildPotGeometry(0, 'round')).toEqual(buildPotGeometry(0));
+    expect(buildPotGeometry(1, 'round')).toEqual(buildPotGeometry(1));
+  });
+
+  it.each(POT_SHAPES.flatMap((shape) => ([0, 1] as const).map((tier) => [shape, tier] as const)))(
+    'sizes a %s pot of tier %i from its cm dimensions',
+    (shape, tier) => {
+      const d = POT_DIMENSIONS[shape];
+      const u = (cm: number) => (cm / 100) * DISPLAY_SCALE;
+      const pot = buildPotGeometry(tier, shape);
+      expect(pot.positions.length).toBe(buildPotGeometry(tier).positions.length);
+      expect(extent(pot, 0)[1]).toBeCloseTo(u(d.rTopCm + d.lipCm), 5);
+      expect(extent(pot, 1)[1]).toBeCloseTo(u(d.rTopCm + d.lipCm) * d.aspect, 5);
+      expect(extent(pot, 2)[1]).toBeCloseTo(0, 9);
+      expect(extent(pot, 2)[0]).toBeCloseTo(-u(d.depthCm + (tier === 1 ? d.footHCm : 0)), 6);
+      expect(potDisplayDims(shape).depth).toBeCloseTo(u(d.depthCm), 12);
+      for (let v = 0; v < pot.normals.length / 3; v++) {
+        const n = normalAt(pot, v);
+        expect(Math.hypot(n.x, n.y, n.z)).toBeCloseTo(1, 6);
+      }
+      // The glaze marks a fancy pot of any shape.
+      expect(new Set(pot.colors)).toEqual(new Set(buildPotGeometry(tier).colors));
+    },
+  );
+
+  it('faces an oval wall across the ellipse, tipped down', () => {
+    const n = wallNormal(0, 1, 'oval');
+    expect(n.x).toBeCloseTo(0, 12);
+    expect(n.y).toBeGreaterThan(0);
+    expect(n.z).toBeLessThan(0);
   });
 });

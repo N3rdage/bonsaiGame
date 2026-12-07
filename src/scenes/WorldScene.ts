@@ -2143,6 +2143,7 @@ export class WorldScene extends Phaser.Scene {
         name: inspected.name,
         targetStyle: inspected.targetStyle,
         potTier: inspected.potTier,
+        potShape: inspected.potShape,
         soilTier: inspected.soilTier,
         score: scoreTree(inspected).total,
       },

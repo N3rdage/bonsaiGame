@@ -118,6 +118,10 @@ describe('the ground', () => {
   it('lies just under the pot base, the footed pot standing taller', () => {
     expect(groundZ(0)).toBeCloseTo(-POT_DEPTH - GROUND_GAP, 12);
     expect(groundZ(1)).toBeCloseTo(-POT_DEPTH - FOOT_H - GROUND_GAP, 12);
+    expect(groundZ(0, 'round')).toBe(groundZ(0));
+    // A cascade pot of 16 cm and a slab of 2 cm, at DISPLAY_SCALE 4.
+    expect(groundZ(0, 'cascade')).toBeCloseTo(-0.64 - GROUND_GAP, 12);
+    expect(groundZ(1, 'slab')).toBeCloseTo(-(0.08 + 0.048) - GROUND_GAP, 12);
     expect(GROUND_GAP).toBeGreaterThan(0);
     expect(GROUND_GAP).toBeLessThan(0.01);
   });

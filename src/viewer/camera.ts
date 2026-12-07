@@ -10,7 +10,7 @@
 import type { BonsaiTree, Vec3 } from '../sim/types';
 import { trunkFrames } from '../sim/geometry';
 import { clamp, dcos, dsin } from '../sim/vec3';
-import { FOOT_H, POT_DEPTH, POT_R_TOP } from './potGeometry';
+import { potDisplayDims } from './potGeometry';
 
 export interface OrbitCamera {
   yaw: number;
@@ -115,8 +115,9 @@ export interface Bounds {
  * out of view.
  */
 export function panBoundsForTree(tree: BonsaiTree): Bounds {
-  const min = { x: -POT_R_TOP, y: -POT_R_TOP, z: -POT_DEPTH - FOOT_H };
-  const max = { x: POT_R_TOP, y: POT_R_TOP, z: 0 };
+  const { rTop, depth, footH } = potDisplayDims(tree.potShape);
+  const min = { x: -rTop, y: -rTop, z: -depth - footH };
+  const max = { x: rTop, y: rTop, z: 0 };
   for (const { pos } of trunkFrames(tree)) {
     min.x = Math.min(min.x, pos.x);
     min.y = Math.min(min.y, pos.y);

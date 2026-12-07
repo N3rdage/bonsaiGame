@@ -345,6 +345,7 @@ interface BonsaiTestHook {
         /** The style key the score measures against, or ''. */
         readonly targetStyle: string;
         readonly potTier: number;
+        readonly potShape: string;
         readonly soilTier: number;
         /** `scoreTree(tree).total`, derived at publish. */
         readonly score: number;
@@ -393,6 +394,7 @@ interface BonsaiViewerHook {
   readonly targetY: number;
   readonly targetZ: number;
   readonly potTier: number;
+  readonly potShape: string;
   readonly renders: number;
   /** `tree.revision` the current tree mesh was built from, or -1 when closed. */
   readonly revision: number;

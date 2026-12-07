@@ -132,6 +132,7 @@ describe('treeKey', () => {
     ['growth in height', { trunk: { ...tree.trunk, heightCm: tree.trunk.heightCm + 1 } }],
     ['a new foliage density', { foliageDensity: tree.foliageDensity + 0.1 }],
     ['a new pot', { potTier: 1 as const }],
+    ['a new pot shape', { potShape: 'cascade' as const }],
   ])('changes with %s', (_name, change) => {
     expect(treeKey({ ...tree, ...change }, 'spring')).not.toBe(treeKey(tree, 'spring'));
   });

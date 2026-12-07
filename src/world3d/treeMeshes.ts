@@ -86,7 +86,7 @@ export function treeMeshData(
   tree: BonsaiTree,
   season: Season,
 ): { readonly part: TreePart; readonly data: WorldMeshData }[] {
-  const pot = buildPotGeometry(tree.potTier);
+  const pot = buildPotGeometry(tree.potTier, tree.potShape);
   const lift = -lowestZ(pot);
   const parts: [TreePart, MeshArrays][] = [
     ['pot', pot],
