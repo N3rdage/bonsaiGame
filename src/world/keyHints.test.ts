@@ -48,32 +48,32 @@ describe('keyProse', () => {
 
   it('names what to tap, and no key, by touch', () => {
     expect(keyProse(tutorialStepBody(TUTORIAL_WATER), 'touch')).toBe(
-      "Walk to Granny's juniper and tap Interact to inspect it, then tap Water.",
+      "Walk to Granny's juniper and tap Use to inspect it, then tap Water.",
     );
     expect(keyProse(tutorialStepBody(TUTORIAL_TAKE_CUTTING), 'touch')).toBe(
-      'Head out to the back garden, walk to the source plant and tap Interact.',
+      'Head out to the back garden, walk to the source plant and tap Use.',
     );
     expect(keyProse(tutorialStepBody(TUTORIAL_PLANT), 'touch')).toBe(
-      'Walk to the workbench and tap Interact, select your cutting, and tap Plant.',
+      'Walk to the workbench and tap Use, select your cutting, and tap Plant.',
     );
     expect(
       keyProse('You can still figure things out by walking up to objects and pressing E.', 'touch'),
-    ).toBe('You can still figure things out by walking up to objects and tapping Interact.');
+    ).toBe('You can still figure things out by walking up to objects and tapping Use.');
   });
 });
 
 describe('keyProse and the notebook button', () => {
-  it('names the Notebook button, not J, by touch', () => {
+  it('names the Menu, not J, by touch', () => {
     const text = 'flip back here any time with J.';
     expect(keyProse(text, 'keyboard')).toBe(text);
-    expect(keyProse(text, 'touch')).toBe('flip back here any time with the Notebook button.');
+    expect(keyProse(text, 'touch')).toBe('flip back here any time from the Menu.');
   });
 });
 
 describe('notebookHint', () => {
   it('names J with a keyboard and the button by touch', () => {
     expect(notebookHint('keyboard')).toBe('Press J for notebook');
-    expect(notebookHint('touch')).toBe('Tap Notebook for notes');
+    expect(notebookHint('touch')).toBe('Hold Menu for notes');
   });
 });
 
@@ -92,7 +92,7 @@ describe('keyProse and the viewer help lines', () => {
     );
     expect(keyProse(remove, 'touch')).toBe('Tap a wired branch to remove its wire  |  Wire: 3');
     expect(keyProse(CAMERA_HELP, 'touch')).toBe(
-      'Drag to rotate  |  Pinch to zoom  |  Reset button',
+      'Drag to rotate  |  Two fingers to pan  |  Pinch to zoom  |  Reset button',
     );
   });
 });

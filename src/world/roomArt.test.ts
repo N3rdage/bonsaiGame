@@ -26,6 +26,14 @@ const extent = (list: readonly Rect[]): number[] => [
   Math.max(...list.map((r) => r.y + r.h)),
 ];
 
+describe('the greenhouse floor', () => {
+  it('runs to the glass on every side, where other inset rooms stop at their bands', () => {
+    expect(floorTiles(GREENHOUSE_ROOM).area).toEqual(GREENHOUSE_ROOM.bounds);
+    expect(floorTiles(STUDY_ROOM).area).toEqual(insideWalls(STUDY_ROOM));
+    expect(floorTiles(SHED_ROOM).area).toEqual(insideWalls(SHED_ROOM));
+  });
+});
+
 describe('floor', () => {
   it('tiles only the inside of the shed ring in 16 px tiles, hashed on their column and row in the room', () => {
     const shed = floorTiles(SHED_ROOM);
@@ -55,7 +63,7 @@ describe('floor', () => {
       [LOUNGE_ROOM, SHEETS.floorLounge, { x: 96, y: 64, w: 336, h: 144 }, 9, 21],
       [HALLWAY_ROOM, SHEETS.floorHallway, { x: 192, y: 144, w: 96, h: 64 }, 4, 6],
       [STUDY_ROOM, SHEETS.floorStudy, { x: 160, y: 64, w: 144, h: 144 }, 9, 9],
-      [GREENHOUSE_ROOM, SHEETS.floorGreenhouse, { x: 160, y: 80, w: 160, h: 112 }, 7, 10],
+      [GREENHOUSE_ROOM, SHEETS.floorGreenhouse, { x: 144, y: 64, w: 192, h: 144 }, 9, 12],
     ] as const) {
       const tiles = floorTiles(room);
       expect(tiles.sheet).toBe(sheet);

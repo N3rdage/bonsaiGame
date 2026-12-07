@@ -9,16 +9,16 @@
 import { PANEL_STYLE } from '../scenes/textStyle';
 import { TUTORIAL_DONE, tutorialStepBody, tutorialStepLabel } from '../sim/tutorial';
 import { keyProse, notebookHint, type InputMode } from './keyHints';
-import { INTERACT_BUTTON } from './menu';
+import { USE_CAPTION_GAP, useCircle } from './menu';
 import { PANEL_INSET, panelClose, rowY, wrapLines, type PanelModel } from './panels';
 import { GAME_HEIGHT, GAME_WIDTH } from './resolution';
-import { estimatedBox, estimatedHudBox, hitRect, textHeight, type UiMetrics } from './uiScale';
+import { estimatedBox, textHeight, type UiMetrics } from './uiScale';
 
 /**
  * The corner box's left edge, bottom and width; its height follows the body,
  * upward from the bottom (the prototype's 340 px box, 16 from the right,
  * halved and widened to fit the labels at 8 px). It sits bottom-right, just
- * above `Interact (E)`, where the prototype put it while the viewer was open:
+ * above the Use button, where the prototype put it while the viewer was open:
  * the prototype's top-right spot covers the display pedestals (the prototype's
  * shed's, now the lounge's and the study's).
  */
@@ -50,20 +50,19 @@ export function tutorialWrap(ui: UiMetrics): number {
 
 /**
  * The lowest the box's bottom can sit for Skip's tap target to stay a gap clear of
- * `Interact (E)`'s: TUTORIAL_BOX.bottom while the targets are small, higher
+ * the Use button's: TUTORIAL_BOX.bottom while the targets are small, higher
  * where they are taller.
  */
 function boxBottom(ui: UiMetrics): number {
-  const interact = hitRect(
-    estimatedHudBox('Interact (E)', INTERACT_BUTTON.right, INTERACT_BUTTON.bottom, 1, 1, ui),
-    ui.hit,
-  );
+  const use = useCircle(ui);
+  // The caption stands above the circle.
+  const useTop = use.y - use.r - USE_CAPTION_GAP - textHeight(ui.body);
   // Skip's text sits SKIP_LINE_H + GAP above the bottom, as tall as `estimatedBox`
   // gives (`textHeight`); its target reaches half a target below its centre.
   const skipH = estimatedBox('Skip', 0, 0, 0, 0, ui).h;
   const below = skipH / 2 + Math.max(ui.hit, skipH) / 2;
-  const skipY = Math.floor(interact.y - below - ui.gap);
-  return Math.min(TUTORIAL_BOX.bottom, skipY + SKIP_LINE_H + GAP);
+  const skipY = Math.floor(useTop - below - ui.gap);
+  return Math.min(TUTORIAL_BOX.bottom, skipY + SKIP_LINE_H + GAP, useTop);
 }
 
 /** The heading in the heading ink, the label in ink, the body and the hint softer (PANEL_STYLE). */
@@ -143,7 +142,7 @@ export function seasonTipParts(tip: string): { label: string; body: string } {
  * (heading `Seasons`, `Got it` in Skip's place, shown even once the tutorial
  * is done), else `step`'s, or undefined once the tutorial is done. The texts
  * are label-sized; the box rises where the button's tap target would reach
- * `Interact (E)`'s.
+ * the Use button's.
  */
 export function tutorialPanel(
   step: number,

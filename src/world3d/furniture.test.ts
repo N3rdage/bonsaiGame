@@ -40,6 +40,7 @@ import {
   MODELLED_SHEETS,
   modelVertices,
   type FurnitureKind,
+  type FurniturePart,
 } from './furnitureModels';
 import { OBJECTS } from './look';
 import { COUNTER_TOP, isPackKind } from './packModels';
@@ -564,5 +565,42 @@ describe('furnitureByKind', () => {
     const own = furnitureByKind(GREENHOUSE_ROOM).get('pedestal')?.length ?? 0;
     expect(furnitureByKind(live(state)).get('pedestal')).toHaveLength(own + 2);
     expect(furnitureByKind(LOUNGE_ROOM).size).toBeGreaterThan(0);
+  });
+});
+
+describe('every built model', () => {
+  /** Whether a part ends in a flat top: a box's, a cylinder's, or a cone's cut by a taper. */
+  function flatTop({ shape, taper }: FurniturePart): boolean {
+    if (shape === undefined || shape === 'cylinder') return true;
+    return shape === 'cone' && (taper ?? 0) > 0;
+  }
+
+  /** Whether a round part's cap reaches into the rectangle [x0, x1] by [y0, y1]; a box's top always does. */
+  function reaches(part: FurniturePart, x0: number, x1: number, y0: number, y1: number): boolean {
+    if (part.shape === undefined) return true;
+    const [cx, cy] = [(part.x0 + part.x1) / 2, (part.y0 + part.y1) / 2];
+    const dx = Math.max(x0 - cx, 0, cx - x1);
+    const dy = Math.max(y0 - cy, 0, cy - y1);
+    return Math.hypot(dx, dy) < (part.x1 - part.x0) / 2;
+  }
+
+  it('gives no round cap the height of another top over the same ground, where the two would fight in a pinwheel', () => {
+    const fights: string[] = [];
+    for (const [kind, model] of Object.entries(FURNITURE_MODELS)) {
+      const tops = model.parts.filter(flatTop);
+      tops.forEach((a, i) => {
+        for (const b of tops.slice(i + 1)) {
+          if (a.shape === undefined && b.shape === undefined) continue;
+          const [x0, x1] = [Math.max(a.x0, b.x0), Math.min(a.x1, b.x1)];
+          const [y0, y1] = [Math.max(a.y0, b.y0), Math.min(a.y1, b.y1)];
+          const meet =
+            x1 > x0 && y1 > y0 && reaches(a, x0, x1, y0, y1) && reaches(b, x0, x1, y0, y1);
+          if (meet && Math.abs(a.z1 - b.z1) < 1e-6) {
+            fights.push(`${kind}: ${a.object} and ${b.object} at ${String(a.z1)}`);
+          }
+        }
+      });
+    }
+    expect(fights).toEqual([]);
   });
 });

@@ -17,7 +17,10 @@ import {
   ZOOM_MAX,
   ZOOM_MIN,
   cameraEye,
+  clampTarget,
   createOrbitCamera,
+  panBoundsForTree,
+  panCamera,
   pinchZoom,
   resetCamera,
   rotateCamera,
@@ -25,6 +28,18 @@ import {
   targetZForTree,
   zoomCamera,
 } from './camera';
+import { POT_DEPTH, POT_R_TOP } from './potGeometry';
+import { trunkFrames } from '../sim/geometry';
+import { createTree } from '../sim/tree';
+import type { BonsaiTree } from '../sim/types';
+
+/** A bare juniper trunk `heightCm` tall, with a trunk bend toward +x at each of `bends` (cm). */
+function trunk(heightCm: number, bends: number[] = []): BonsaiTree {
+  const tree = createTree('juniper', 'seed', 0);
+  tree.trunk.heightCm = heightCm;
+  for (const y of bends) tree.trunk.movement.push({ y, angleDeg: 0 });
+  return tree;
+}
 
 describe('orbit camera constants (obj_viewer_3d)', () => {
   it('pins the prototype numbers', () => {
@@ -117,13 +132,13 @@ describe('orbit camera', () => {
     expect(pinchZoom(cam, -5, 200)).toEqual(cam);
   });
 
-  it('resets yaw, pitch and distance but keeps the target', () => {
+  it('resets yaw, pitch, distance and target to home', () => {
     const cam = { ...rotateCamera(createOrbitCamera(), 50, 20), target: { x: 1, y: 2, z: 3 } };
-    expect(resetCamera(cam)).toEqual({
+    expect(resetCamera(cam, { x: 0, y: 0, z: 0.4 })).toEqual({
       yaw: 45,
       pitch: 20,
       distance: 0.8,
-      target: { x: 1, y: 2, z: 3 },
+      target: { x: 0, y: 0, z: 0.4 },
     });
   });
 
@@ -134,9 +149,25 @@ describe('orbit camera', () => {
     expect(spinCamera(spinCamera(cam, 1), -1)).toEqual(cam);
   });
 
-  it('targets halfway up the trunk in display units', () => {
-    expect(targetZForTree(20)).toBeCloseTo(0.4);
-    expect(targetZForTree(0)).toBe(0);
+  it('targets halfway up a straight trunk in display units', () => {
+    expect(targetZForTree(trunk(20))).toBeCloseTo(0.4);
+    expect(targetZForTree(trunk(0))).toBe(0);
+  });
+
+  it('targets halfway between the top of the curl and the tip of a trunk that hangs below its pot', () => {
+    // Nine 20-degree bends at the foot curl the trunk over and straight down.
+    const tree = trunk(
+      30,
+      Array.from({ length: 9 }, (_, i) => i + 1),
+    );
+    const heights = trunkFrames(tree).map((f) => f.pos.z);
+    const top = Math.max(...heights);
+    const tip = heights.at(-1) ?? 0;
+    expect(top).toBeGreaterThan(0);
+    expect(tip).toBe(Math.min(...heights));
+    expect(tip).toBeLessThan(-0.5);
+    expect(targetZForTree(tree)).toBeCloseTo((top + tip) / 2);
+    expect(targetZForTree(tree)).toBeLessThan(0);
   });
 
   it('places the eye along +x at yaw 0 pitch 0', () => {
@@ -157,5 +188,49 @@ describe('orbit camera', () => {
     const eye = cameraEye({ yaw: 90, pitch: 0, distance: 1, target: { x: 0, y: 0, z: 0 } });
     expect(eye.x).toBeCloseTo(0);
     expect(eye.y).toBeCloseTo(-1);
+  });
+});
+
+describe('pan limits', () => {
+  it('bounds a straight trunk and the pot', () => {
+    const { min, max } = panBoundsForTree(trunk(20));
+    expect(min.x).toBeCloseTo(-POT_R_TOP);
+    expect(max.y).toBeCloseTo(POT_R_TOP);
+    expect(min.z).toBeLessThan(-POT_DEPTH);
+    expect(max.z).toBeCloseTo(0.8);
+  });
+
+  it('bounds a cascade that hangs below the pot', () => {
+    const tree = trunk(
+      30,
+      Array.from({ length: 9 }, (_, i) => i + 1),
+    );
+    const { min, max } = panBoundsForTree(tree);
+    for (const { pos } of trunkFrames(tree)) {
+      expect(pos.z).toBeGreaterThanOrEqual(min.z);
+      expect(pos.z).toBeLessThanOrEqual(max.z);
+      expect(pos.x).toBeGreaterThanOrEqual(min.x);
+      expect(pos.x).toBeLessThanOrEqual(max.x);
+    }
+    expect(min.z).toBeLessThan(-0.5);
+  });
+
+  it('clamps the target into the box and leaves the rest of the camera alone', () => {
+    const bounds = panBoundsForTree(trunk(20));
+    const cam = { ...createOrbitCamera(), target: { x: 9, y: -9, z: 9 } };
+    const clamped = clampTarget(cam, bounds);
+    expect(clamped.target).toEqual({ x: bounds.max.x, y: bounds.min.y, z: bounds.max.z });
+    expect({ ...clamped, target: cam.target }).toEqual(cam);
+    const inside = { ...cam, target: { x: 0, y: 0, z: 0.2 } };
+    expect(clampTarget(inside, bounds)).toEqual(inside);
+  });
+
+  it('keeps pan out of yaw, pitch and distance, and ignores a non-positive viewport', () => {
+    const cam = createOrbitCamera();
+    const panned = panCamera(cam, 30, -20, 600);
+    expect(panned.yaw).toBe(cam.yaw);
+    expect(panned.pitch).toBe(cam.pitch);
+    expect(panned.distance).toBe(cam.distance);
+    expect(panCamera(cam, 30, -20, 0)).toBe(cam);
   });
 });

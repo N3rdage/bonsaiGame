@@ -10,11 +10,13 @@ import {
   TABLE_HEIGHT,
   WORKBENCH_HEIGHT,
 } from './furnitureModels';
+import { roomDetails } from './details';
 import { PLAYER_HEIGHT } from './meshes';
 import { viewsFrom } from './windowLinks';
 import {
   ANCHOR_HEIGHT,
   DOOR_HEIGHT,
+  FACE_RELIEF,
   FENCE_HEIGHT_M,
   GLASS_DEPTH,
   LOW_FENCE_HEIGHT_M,
@@ -665,5 +667,32 @@ describe('the garden greenhouse', () => {
     for (const name of ['furniture.0.spr_house_face', 'roof.4.spr_shed_roof', 'wall.3']) {
       expect(isGreenhousePiece(name)).toBe(false);
     }
+  });
+
+  it('has a south face a glass pane deep, on the footprint edge, which the garden door is set in', () => {
+    const plan = roomPlan3d(ROOMS.garden);
+    const face = plan.furniture.filter((b) => b.name.includes('spr_greenhouse_face'));
+    expect(face.length).toBeGreaterThan(0);
+    for (const part of face) {
+      expect(part.y1 - part.y0).toBeCloseTo(GLASS_DEPTH);
+      expect(part.y1).toBeCloseTo(14.5);
+    }
+  });
+
+  it('sets its door a pane deep with the relief either side, not a band', () => {
+    const door = roomDetails(ROOMS.garden, roomPlan3d(ROOMS.garden)).find(
+      (d) => d.name === 'door_greenhouse',
+    );
+    expect(door?.parts.length).toBeGreaterThan(0);
+    for (const part of door?.parts ?? []) {
+      expect(part.y1 - part.y0).toBeLessThanOrEqual(GLASS_DEPTH + 2 * FACE_RELIEF + 1e-9);
+    }
+  });
+
+  it('keeps the shed face a band deep', () => {
+    const plan = roomPlan3d(ROOMS.garden);
+    const shed = plan.furniture.filter((b) => b.name.includes('spr_shed_face'));
+    expect(shed.length).toBeGreaterThan(0);
+    for (const part of shed) expect(part.y1 - part.y0).toBeCloseTo(0.5);
   });
 });

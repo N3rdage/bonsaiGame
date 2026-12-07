@@ -9,6 +9,7 @@ import {
   SOURCE_PLANT_ART_PX,
   type Detail,
 } from './details';
+import { GREENHOUSE_DOOR_KEY } from './glazingBars';
 import {
   DOOR_HEIGHT,
   DOOR_WIDTH,
@@ -173,9 +174,9 @@ describe('roomDetails', () => {
       const face = plan.furniture.find((b) => (b.group ?? b.name) === door.host);
       expect(door.host).toMatch(/_face$/);
       const { x0, x1, y0, y1, z1 } = extent(door);
-      expect(x1 - x0).toBeCloseTo(DOOR_WIDTH, 9);
+      if (prop.key !== GREENHOUSE_DOOR_KEY) expect(x1 - x0).toBeCloseTo(DOOR_WIDTH, 9);
       expect((x0 + x1) / 2).toBeCloseTo(prop.x / 32, 9);
-      expect(z1).toBe(DOOR_HEIGHT);
+      if (prop.key !== GREENHOUSE_DOOR_KEY) expect(z1).toBe(DOOR_HEIGHT);
       expect(z1).toBeLessThan(face?.z1 ?? 0);
       expect(y0).toBeCloseTo((face?.y0 ?? 0) - FACE_RELIEF, 9);
       expect(y1).toBeCloseTo((face?.y1 ?? 0) + FACE_RELIEF, 9);
@@ -187,6 +188,17 @@ describe('roomDetails', () => {
       expect(leaf?.y0).toBeGreaterThan(y0);
       expect(leaf?.y1).toBeLessThan(y1);
     }
+  });
+
+  it('leaves the greenhouse door as glass alone in the dark glazing frame, and keeps wood on the other glazed doors', () => {
+    const details = detailsOf('garden');
+    const greenhouse = details.find((d) => d.name === GREENHOUSE_DOOR_KEY);
+    expect(greenhouse?.parts.length).toBeGreaterThan(0);
+    expect(greenhouse?.parts.every((p) => p.glass === true)).toBe(true);
+    const study = ROOMS.garden.props.find((p) => p.key === 'door_study');
+    expect(study && isGlazedDoor(study)).toBe(true);
+    const wood = details.find((d) => d.name === 'door_study')?.parts ?? [];
+    expect(wood.some((p) => p.wash === 'wood')).toBe(true);
   });
 
   it("hangs every door prop on a building's face from that face, DOOR_HEIGHT tall, whether or not the plan cuts an opening for it", () => {
@@ -214,7 +226,9 @@ describe('roomDetails', () => {
         );
         const face = plan.furniture.find((b) => (b.group ?? b.name) === door.host);
         const { y0, y1, z1 } = extent(door);
-        expect(z1, label).toBe(DOOR_HEIGHT);
+        // The greenhouse's door is its glass alone, inside the frame the glazing bars draw.
+        if (prop.key === GREENHOUSE_DOOR_KEY) expect(z1, label).toBeLessThan(DOOR_HEIGHT);
+        else expect(z1, label).toBe(DOOR_HEIGHT);
         expect(y0, label).toBeCloseTo((face?.y0 ?? 0) - FACE_RELIEF, 9);
         expect(y1, label).toBeCloseTo((face?.y1 ?? 0) + FACE_RELIEF, 9);
         const leaf = door.parts.find((p) =>

@@ -7,9 +7,10 @@
  * Angles are in degrees; the world is z-up.
  */
 
-import type { Vec3 } from '../sim/types';
-import { DISPLAY_SCALE } from '../sim/geometry';
+import type { BonsaiTree, Vec3 } from '../sim/types';
+import { trunkFrames } from '../sim/geometry';
 import { clamp, dcos, dsin } from '../sim/vec3';
+import { FOOT_H, POT_DEPTH, POT_R_TOP } from './potGeometry';
 
 export interface OrbitCamera {
   yaw: number;
@@ -91,13 +92,98 @@ export function spinCamera(cam: OrbitCamera, dir: -1 | 1): OrbitCamera {
   return { ...cam, yaw: cam.yaw + dir * SPIN_DEGREES };
 }
 
-export function resetCamera(cam: OrbitCamera): OrbitCamera {
-  return { ...cam, yaw: RESET_YAW, pitch: RESET_PITCH, distance: RESET_DISTANCE };
+/** The pose of the reset button and the `R` key: the default angles and distance, looking at `home`. */
+export function resetCamera(cam: OrbitCamera, home: Vec3): OrbitCamera {
+  return {
+    ...cam,
+    yaw: RESET_YAW,
+    pitch: RESET_PITCH,
+    distance: RESET_DISTANCE,
+    target: { ...home },
+  };
 }
 
-/** Orbit target height: halfway up the trunk, in display units. */
-export function targetZForTree(heightCm: number): number {
-  return (heightCm / 100) * DISPLAY_SCALE * 0.5;
+/** An axis-aligned box, in display units. */
+export interface Bounds {
+  min: Vec3;
+  max: Vec3;
+}
+
+/**
+ * Where the orbit centre may be panned to: the box around the trunk's frames
+ * and the pot (rim radius wide, down to the feet), so the tree cannot be panned
+ * out of view.
+ */
+export function panBoundsForTree(tree: BonsaiTree): Bounds {
+  const min = { x: -POT_R_TOP, y: -POT_R_TOP, z: -POT_DEPTH - FOOT_H };
+  const max = { x: POT_R_TOP, y: POT_R_TOP, z: 0 };
+  for (const { pos } of trunkFrames(tree)) {
+    min.x = Math.min(min.x, pos.x);
+    min.y = Math.min(min.y, pos.y);
+    min.z = Math.min(min.z, pos.z);
+    max.x = Math.max(max.x, pos.x);
+    max.y = Math.max(max.y, pos.y);
+    max.z = Math.max(max.z, pos.z);
+  }
+  return { min, max };
+}
+
+/** `cam` with its target moved into `bounds`. */
+export function clampTarget(cam: OrbitCamera, bounds: Bounds): OrbitCamera {
+  const { min, max } = bounds;
+  const { x, y, z } = cam.target;
+  return {
+    ...cam,
+    target: {
+      x: clamp(x, min.x, max.x),
+      y: clamp(y, min.y, max.y),
+      z: clamp(z, min.z, max.z),
+    },
+  };
+}
+
+/**
+ * Pan: moves the target in the camera's screen plane so the scene follows the
+ * pointer. A point at the target's depth moves by exactly `dxPx`, `dyPx` CSS
+ * px on screen (y down) in a viewport `viewportHeightPx` tall; a non-positive
+ * height leaves the camera unchanged. Yaw, pitch and distance are untouched,
+ * and the result is not clamped (see `clampTarget`).
+ */
+export function panCamera(
+  cam: OrbitCamera,
+  dxPx: number,
+  dyPx: number,
+  viewportHeightPx: number,
+): OrbitCamera {
+  if (viewportHeightPx <= 0) return cam;
+  const unitsPerPx =
+    (2 * cam.distance * Math.tan((FOV_DEGREES * Math.PI) / 360)) / viewportHeightPx;
+  const { yaw, pitch } = cam;
+  // Screen right and up in viewer space (y mirrored), where three.js renders.
+  const right = { x: -dsin(yaw), y: dcos(yaw), z: 0 };
+  const up = { x: -dcos(yaw) * dsin(pitch), y: -dsin(yaw) * dsin(pitch), z: dcos(pitch) };
+  const t = toViewerSpace(cam.target);
+  const moved = {
+    x: t.x + (up.x * dyPx - right.x * dxPx) * unitsPerPx,
+    y: t.y + (up.y * dyPx - right.y * dxPx) * unitsPerPx,
+    z: t.z + (up.z * dyPx - right.z * dxPx) * unitsPerPx,
+  };
+  return { ...cam, target: toViewerSpace(moved) };
+}
+
+/**
+ * Orbit target height, in display units: halfway between the trunk's lowest
+ * and highest points, soil level counted. That is halfway up a straight trunk,
+ * and centres a cascade that hangs below its pot on the whole tree.
+ */
+export function targetZForTree(tree: BonsaiTree): number {
+  let low = 0;
+  let high = 0;
+  for (const { pos } of trunkFrames(tree)) {
+    low = Math.min(low, pos.z);
+    high = Math.max(high, pos.z);
+  }
+  return (low + high) / 2;
 }
 
 /**

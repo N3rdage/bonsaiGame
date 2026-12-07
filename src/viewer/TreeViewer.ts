@@ -37,11 +37,15 @@ import {
   NEAR,
   createOrbitCamera,
   pinchZoom,
+  clampTarget,
+  panBoundsForTree,
+  panCamera,
   resetCamera,
   rotateCamera,
   spinCamera,
   targetZForTree,
   zoomCamera,
+  type Bounds,
   type OrbitCamera,
 } from './camera';
 import backdropUrl from './backdrop.png';
@@ -208,7 +212,8 @@ const MODE_KEYS: Partial<Record<string, ViewerMode>> = {
  *
  * The preview mode (`openPreview`) draws a tree into the same canvas, placed
  * and sized to a rectangle of the page: pot, tree, foliage and ground, orbited
- * by a drag, a pinch, the wheel or the `PreviewCamera` buttons. It has no
+ * by a drag, a pinch, the wheel or the `PreviewCamera` buttons, and panned by
+ * two fingers moving together or a right or middle button drag. It has no
  * toolbar, hotspots, training, keys or game state, so it never pauses the game
  * and never calls `onClose`; `isOpen` stays false. The full viewer and the
  * preview exclude each other: opening one ends the other.
@@ -315,11 +320,24 @@ export class TreeViewer {
   private wheelHandled = false;
   /** Pointers taking part in the gesture under way, by id: their last client position. */
   private readonly pointers = new Map<number, ScreenPoint>();
-  /** One pointer drags (orbits); two pinch (zoom from the camera as it was when the second landed). */
+  /**
+   * One pointer drags (orbits, or pans for a right or middle mouse button); two
+   * pinch (zoom and pan from the camera as it was when the second landed).
+   */
   private gesture:
-    | { kind: 'drag'; pointerId: number }
-    | { kind: 'pinch'; ids: readonly [number, number]; startPx: number; cam: OrbitCamera }
+    | { kind: 'drag'; pointerId: number; pan: boolean }
+    | {
+        kind: 'pinch';
+        ids: readonly [number, number];
+        startPx: number;
+        startMid: ScreenPoint;
+        cam: OrbitCamera;
+      }
     | undefined;
+  /** The orbit target the reset button restores: the tree's mid-height on its axis. */
+  private home: Vec3 = { x: 0, y: 0, z: 0 };
+  /** Where the orbit target may be panned to; undefined while no tree is shown. */
+  private panBounds: Bounds | undefined;
   private opened = false;
   /** Preview mode: drawn into `previewRect`, with no game state. Never true while `opened`. */
   private previewing = false;
@@ -354,7 +372,7 @@ export class TreeViewer {
       this.close();
     };
     this.toolbar.onCamera = (action) => {
-      if (action === 'reset') this.setCamera(resetCamera(this.cam));
+      if (action === 'reset') this.setCamera(resetCamera(this.cam, this.home));
       else this.setCamera(zoomCamera(this.cam, action === 'in' ? -1 : 1));
     };
     this.modal = new ViewerModal(parent);
@@ -386,6 +404,7 @@ export class TreeViewer {
     this.canvas.addEventListener('pointermove', this.onPointerMove);
     this.canvas.addEventListener('pointerup', this.onPointerUp);
     this.canvas.addEventListener('pointercancel', this.onPointerUp);
+    this.canvas.addEventListener('contextmenu', this.onContextMenu);
     this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('resize', this.onResize);
@@ -479,10 +498,28 @@ export class TreeViewer {
   }
 
   /** The preview's camera and frame count for the test hook; undefined while it is closed. */
-  previewSnapshot(): { yaw: number; pitch: number; distance: number; renders: number } | undefined {
+  previewSnapshot():
+    | {
+        yaw: number;
+        pitch: number;
+        distance: number;
+        targetX: number;
+        targetY: number;
+        targetZ: number;
+        renders: number;
+      }
+    | undefined {
     if (!this.previewing) return undefined;
-    const { yaw, pitch, distance } = this.cam;
-    return { yaw, pitch, distance, renders: this.renders };
+    const { yaw, pitch, distance, target } = this.cam;
+    return {
+      yaw,
+      pitch,
+      distance,
+      targetX: target.x,
+      targetY: target.y,
+      targetZ: target.z,
+      renders: this.renders,
+    };
   }
 
   /** The pot, tree and foliage of `tree` in `season` at the default camera, in place of any shown. */
@@ -490,10 +527,9 @@ export class TreeViewer {
     this.meshOptions = options;
     this.potTier = tree.potTier;
     this.ground?.position.setZ(groundZ(tree.potTier));
-    this.cam = {
-      ...createOrbitCamera(),
-      target: { x: 0, y: 0, z: targetZForTree(tree.trunk.heightCm) },
-    };
+    this.home = { x: 0, y: 0, z: targetZForTree(tree) };
+    this.panBounds = panBoundsForTree(tree);
+    this.cam = { ...createOrbitCamera(), target: { ...this.home } };
     this.ui = createViewerUiState();
     this.pendingWireRemoval = -1;
     this.disposeMeshes();
@@ -597,6 +633,8 @@ export class TreeViewer {
       yaw: this.cam.yaw,
       pitch: this.cam.pitch,
       distance: this.cam.distance,
+      targetX: this.cam.target.x,
+      targetY: this.cam.target.y,
       targetZ: this.cam.target.z,
       potTier: this.potTier,
       renders: this.renders,
@@ -877,24 +915,52 @@ export class TreeViewer {
     return p && q ? Math.hypot(p.x - q.x, p.y - q.y) : 0;
   }
 
+  private pinchMidpoint([a, b]: readonly [number, number]): ScreenPoint {
+    const p = this.pointers.get(a);
+    const q = this.pointers.get(b);
+    return p && q ? { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 } : { x: 0, y: 0 };
+  }
+
+  /** The pan scale's viewport height: the canvas's CSS height. */
+  private get viewportHeight(): number {
+    return this.previewing ? this.previewCanvasHeight : window.innerHeight;
+  }
+
+  /** `cam`, its target kept inside the pan limits. */
+  private limitPan(cam: OrbitCamera): OrbitCamera {
+    return this.panBounds ? clampTarget(cam, this.panBounds) : cam;
+  }
+
+  private readonly onContextMenu = (e: Event): void => {
+    e.preventDefault();
+  };
+
   private readonly onPointerDown = (e: PointerEvent): void => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const mouse = e.pointerType === 'mouse';
+    if (mouse && e.button > 2) return;
     const { gesture } = this;
     if (gesture?.kind === 'pinch') return;
     const point = { x: e.clientX, y: e.clientY };
     if (gesture?.kind === 'drag') {
-      // A second finger turns the drag into a pinch.
+      // A second finger turns the drag into a pinch; a second mouse button does nothing.
+      if (mouse) return;
       this.canvas.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, point);
       const ids = [gesture.pointerId, e.pointerId] as const;
-      this.gesture = { kind: 'pinch', ids, startPx: this.pinchDistance(ids), cam: this.cam };
+      this.gesture = {
+        kind: 'pinch',
+        ids,
+        startPx: this.pinchDistance(ids),
+        startMid: this.pinchMidpoint(ids),
+        cam: this.cam,
+      };
       return;
     }
     // The top strip is the toolbar's: a press there never starts a drag (Step_0).
     if (!this.previewing && e.clientY <= uiStripHeight(this.ui.mode)) return;
     this.canvas.setPointerCapture(e.pointerId);
     this.pointers.set(e.pointerId, point);
-    this.gesture = { kind: 'drag', pointerId: e.pointerId };
+    this.gesture = { kind: 'drag', pointerId: e.pointerId, pan: mouse && e.button !== 0 };
   };
 
   private readonly onPointerMove = (e: PointerEvent): void => {
@@ -903,9 +969,26 @@ export class TreeViewer {
     if (!last || !gesture) return;
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (gesture.kind === 'drag') {
-      this.setCamera(rotateCamera(this.cam, e.clientX - last.x, e.clientY - last.y));
+      const dx = e.clientX - last.x;
+      const dy = e.clientY - last.y;
+      this.setCamera(
+        gesture.pan
+          ? this.limitPan(panCamera(this.cam, dx, dy, this.viewportHeight))
+          : rotateCamera(this.cam, dx, dy),
+      );
     } else {
-      this.setCamera(pinchZoom(gesture.cam, gesture.startPx, this.pinchDistance(gesture.ids)));
+      const zoomed = pinchZoom(gesture.cam, gesture.startPx, this.pinchDistance(gesture.ids));
+      const mid = this.pinchMidpoint(gesture.ids);
+      this.setCamera(
+        this.limitPan(
+          panCamera(
+            zoomed,
+            mid.x - gesture.startMid.x,
+            mid.y - gesture.startMid.y,
+            this.viewportHeight,
+          ),
+        ),
+      );
     }
   };
 
@@ -923,7 +1006,7 @@ export class TreeViewer {
   };
 
   private readonly onPreviewCamera = (action: PreviewCameraAction): void => {
-    if (action === 'reset') this.setCamera(resetCamera(this.cam));
+    if (action === 'reset') this.setCamera(resetCamera(this.cam, this.home));
     else if (action === 'in' || action === 'out') {
       this.setCamera(zoomCamera(this.cam, action === 'in' ? -1 : 1));
     } else this.setCamera(spinCamera(this.cam, action === 'left' ? -1 : 1));
@@ -1006,6 +1089,6 @@ export class TreeViewer {
     const key = e.key.toLowerCase();
     const mode = MODE_KEYS[key];
     if (mode) this.setMode(mode);
-    else if (key === 'r') this.setCamera(resetCamera(this.cam));
+    else if (key === 'r') this.setCamera(resetCamera(this.cam, this.home));
   };
 }

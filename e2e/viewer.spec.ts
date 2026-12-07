@@ -19,7 +19,8 @@ async function helpAs(page: Page, line: string): Promise<string> {
   const touch = await page.evaluate(() => 'ontouchstart' in window || navigator.maxTouchPoints > 0);
   return keyProse(line, inputModeFor(touch));
 }
-const CAMERA_LINE = 'Drag to rotate  |  Pinch or scroll to zoom  |  Reset button or R';
+const CAMERA_LINE =
+  'Drag to rotate  |  Right-drag to pan  |  Pinch or scroll to zoom  |  Reset button or R';
 
 // Camera drags, pinch and the wheel are gestures, not shortcuts for a control,
 // so they run the same on every project.
@@ -28,7 +29,7 @@ async function openViewer(page: Page, url: string): Promise<void> {
   await bootWorld(page, url);
   expect(await page.evaluate(() => window.__bonsai?.viewer?.open)).toBe(false);
 
-  // View tree in the room opens the viewer on the starter (or the `?tree=` fixture).
+  // V in the room opens the viewer on the starter (or the `?tree=` fixture).
   await openByRoute(page);
 
   // The foliage sprite loads asynchronously; once it has, the viewer redraws
@@ -420,6 +421,40 @@ test.describe('viewer camera', () => {
     expect(viewer.distance).toBe(zoomMax);
     expect(viewer.yaw).toBe(45);
     expect(viewer.pitch).toBe(10);
+
+    await closeViewer(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('two fingers moved together pan the view, and reset recentres it', async ({ page }) => {
+    const errors = collectErrors(page);
+    await openViewer(page, '/');
+    const { cx, y } = viewport(page);
+    const before = await viewerHook(page);
+
+    const at = (dx: number, dy: number): [Finger, Finger] => [
+      [cx - 40 + dx, y + dy],
+      [cx + 40 + dx, y + dy],
+    ];
+    await pinch(page, at(0, 0), at(60, -40));
+    await page.waitForFunction(
+      ([x, yy, z]) => {
+        const v = window.__bonsai?.viewer;
+        return !!v && (v.targetX !== x || v.targetY !== yy || v.targetZ !== z);
+      },
+      [before.targetX, before.targetY, before.targetZ] as const,
+    );
+    const panned = await viewerHook(page);
+    expect(panned.yaw).toBe(45);
+    expect(panned.pitch).toBe(10);
+    expect(panned.distance).toBe(2.5);
+
+    await press(page, '#viewer-camera [data-camera="reset"]');
+    await page.waitForFunction(() => window.__bonsai?.viewer?.distance === 0.8);
+    const reset = await viewerHook(page);
+    expect(reset.targetX).toBe(before.targetX);
+    expect(reset.targetY).toBe(before.targetY);
+    expect(reset.targetZ).toBe(before.targetZ);
 
     await closeViewer(page);
     expect(errors).toEqual([]);
