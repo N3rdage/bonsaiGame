@@ -14,6 +14,7 @@ import {
   PINE_BRANCHES,
   PINE_HEIGHT_CM,
   TWIGS_PER_BRANCH,
+  TWIG_GROWN_CM,
   VIEWER_FIXTURES,
   WIRED_BEND_DEG,
   WIRED_BRANCH_ID,
@@ -107,6 +108,9 @@ describe('viewer fixtures', () => {
       expect(tree.branches.filter((b) => b.parentId === id)).toHaveLength(TWIGS_PER_BRANCH);
     });
     expect(tree.branches.every((b) => branchCarriesFoliage(tree, b))).toBe(true);
+    expect(tree.branches.filter((b) => b.parentId >= 0).map((b) => b.length)).toEqual(
+      Array<number>(MAPLE_BRANCHES.length * TWIGS_PER_BRANCH).fill(TWIG_GROWN_CM),
+    );
   });
 
   it('pine is a young seed-grown pine with three branches above the foliage gate', () => {

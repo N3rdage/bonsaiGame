@@ -41,8 +41,14 @@ export const MAPLE_BRANCHES: readonly (readonly [number, number, number])[] = [
   [13, 200, 8],
   [17, 120, 6],
 ];
-/** The twigs fixture: the maple with this many twigs sprouted on each branch, mid-range (rng 0.5). */
+/**
+ * The twigs fixture: the maple with this many twigs sprouted on each branch,
+ * mid-range (rng 0.5), then grown to TWIG_GROWN_CM, which a twig reaches in
+ * about a month of full summer growth (0.1 cm a day at growth 1, from 1.5 cm).
+ * The maple's height is set the same way.
+ */
 export const TWIGS_PER_BRANCH = 3;
+export const TWIG_GROWN_CM = 4.5;
 /** A young pine, set up the same way as the maple. */
 export const PINE_HEIGHT_CM = 18;
 export const PINE_GIRTH_MM = 10;
@@ -108,6 +114,8 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => BonsaiTree> = {
     for (const branch of [...tree.branches]) {
       for (let i = 0; i < TWIGS_PER_BRANCH; i++) spawnTwig(tree, branch.id, () => 0.5);
     }
+    for (const twig of tree.branches) if (twig.parentId >= 0) twig.length = TWIG_GROWN_CM;
+    markDirty(tree);
     return tree;
   },
 
