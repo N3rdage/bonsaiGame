@@ -240,6 +240,25 @@ describe('buildToolbarModel', () => {
     ]);
   });
 
+  it('says why a trunk bend was refused, in wire + bend only', () => {
+    const wire = ui({ mode: 'wire' });
+    expect(buildToolbarModel(starter(), wire, 10, 0, undefined, 'into-pot').help).toEqual([
+      'That bend would push the trunk into the pot, so no wire was used',
+      CAMERA_HELP,
+    ]);
+    expect(buildToolbarModel(starter(), wire, 10, 0).help[0]).toMatch(/^Click branch or trunk/);
+    expect(
+      buildToolbarModel(
+        starter(),
+        ui({ mode: 'wire', wireAction: 'remove' }),
+        10,
+        0,
+        undefined,
+        'into-pot',
+      ).help[0],
+    ).toMatch(/^Click a wired branch/);
+  });
+
   it('adds the action, bend and show groups in wire + bend', () => {
     const model = buildToolbarModel(starter(), ui({ mode: 'wire', showUnwired: false }), 10, 0);
     expect(model.height).toBe(124);

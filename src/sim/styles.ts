@@ -13,6 +13,7 @@
 
 import type { BonsaiTree, Style, StyleKey } from './types';
 import { DISPLAY_SCALE, trunkFrames } from './geometry';
+import { potFouling } from './pots';
 import { trunkBranches } from './tree';
 import { clamp, darccos, dcos, degToRad } from './vec3';
 
@@ -115,7 +116,10 @@ export const STYLES: Record<StyleKey, Style> = {
     score(tree: BonsaiTree): number {
       // Reward the trunk tip dropping below the base. Full marks at a drop
       // equal to ~half the trunk's arc length below the base (a textbook
-      // Kengai descent). Linear scale below that.
+      // Kengai descent). Linear scale below that. The drop is then multiplied
+      // by the share of the trunk's below-soil samples that clear the pot's
+      // rim (potFouling): a trunk running down through the pot scores in
+      // proportion to how little of its descent is inside it.
       const frames = trunkFrames(tree);
       const base = frames[0];
       const apex = frames[frames.length - 1];
@@ -124,7 +128,9 @@ export const STYLES: Record<StyleKey, Style> = {
       if (drop <= 0) return 0;
       const arc = (tree.trunk.heightCm / 100) * DISPLAY_SCALE;
       if (arc <= 0) return 0;
-      return clamp(drop / (arc * 0.5), 0, 1);
+      const { fouled, below } = potFouling(tree);
+      const clearance = below === 0 ? 1 : 1 - fouled / below;
+      return clamp(drop / (arc * 0.5), 0, 1) * clearance;
     },
   },
   broom: {

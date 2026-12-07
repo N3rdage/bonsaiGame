@@ -5,7 +5,8 @@
  * (`_draw_pot` in archive/gamemaker/objects/obj_viewer_3d/Draw_0.gml).
  */
 
-import type { PotShape } from './types';
+import { DISPLAY_SCALE, trunkFrames } from './geometry';
+import type { BonsaiTree, PotShape } from './types';
 
 export interface PotDimensions {
   /** Inner radius at the rim, along x. */
@@ -97,4 +98,48 @@ export function nextPotShape(shape: PotShape): PotShape {
 /** The shape's name for the UI, capitalised: `Round`. */
 export function potShapeLabel(shape: PotShape): string {
   return shape.charAt(0).toUpperCase() + shape.slice(1);
+}
+
+/**
+ * How many of the trunk's samples below the soil surface (the trunk base, z =
+ * 0) lie inside the pot's rim: horizontally within the rim's outer edge
+ * (`rTopCm + lipCm`, an ellipse for the oval and slab pots, whose y radius is
+ * `aspect` times the x radius). Those points are trunk passing through the
+ * pot's wall or floor. Points above the soil are the trunk rising from it and
+ * never foul. `below` counts every sample under the soil, so `fouled / below`
+ * is the share of the descent that is inside the pot.
+ */
+export function potFouling(tree: BonsaiTree): { fouled: number; below: number } {
+  const dims = POT_DIMENSIONS[tree.potShape];
+  const rx = ((dims.rTopCm + dims.lipCm) / 100) * DISPLAY_SCALE;
+  const ry = rx * dims.aspect;
+  let fouled = 0;
+  let below = 0;
+  for (const { pos } of trunkFrames(tree)) {
+    if (pos.z >= 0) continue;
+    below += 1;
+    if ((pos.x / rx) ** 2 + (pos.y / ry) ** 2 < 1) fouled += 1;
+  }
+  return { fouled, below };
+}
+
+/** Why a trunk bend is refused: it would push more of the trunk into the pot. */
+export type WireRefusal = 'into-pot';
+
+/**
+ * Whether a trunk bend at `heightCm` toward `angleDeg` is refused: it is when
+ * it leaves more of the trunk inside the pot than there is now. A tree that
+ * already fouls its pot may still bend, as long as the bend does not add to it.
+ * The bend is tried on a copy; `tree` is untouched.
+ */
+export function trunkBendRefusal(
+  tree: BonsaiTree,
+  heightCm: number,
+  angleDeg: number,
+): WireRefusal | null {
+  const bent: BonsaiTree = {
+    ...tree,
+    trunk: { ...tree.trunk, movement: [...tree.trunk.movement, { y: heightCm, angleDeg }] },
+  };
+  return potFouling(bent).fouled > potFouling(tree).fouled ? 'into-pot' : null;
 }

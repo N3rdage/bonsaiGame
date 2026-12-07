@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BonsaiTree, Branch, StyleKey, TrunkMovement } from './types';
+import { potFouling } from './pots';
 import { STYLES, STYLE_KEYS, getStyle } from './styles';
 
 function makeTree(
@@ -177,14 +178,39 @@ describe('cascade', () => {
   it('scores > 0 once many same-direction events carry the tip below the base', () => {
     const movement: TrunkMovement[] = [];
     for (let i = 0; i < 9; i++) movement.push({ y: 0, angleDeg: 0 });
-    // 180 degrees at the base: trunk points straight down, drop = full arc -> clamped 1.
-    expect(score('cascade', makeTree({ movement }))).toBeCloseTo(1, 9);
+    // 180 degrees at the base: trunk points straight down, drop = full arc -> clamped 1,
+    // but every below-soil sample is inside the pot's rim, so nothing clears it.
+    expect(score('cascade', makeTree({ movement }))).toBe(0);
 
     const spread: TrunkMovement[] = [];
     for (let y = 0; y <= 20; y += 2.5) spread.push({ y, angleDeg: 90 });
     const s = score('cascade', makeTree({ heightCm: 30, movement: spread }));
     expect(s).toBeGreaterThan(0);
     expect(s).toBeLessThanOrEqual(1);
+  });
+
+  it('wants the trunk to clear the pot: the same drop scores 1 out past the rim and 0 through it', () => {
+    const through: TrunkMovement[] = [];
+    for (let i = 0; i < 9; i++) through.push({ y: 0, angleDeg: 0 });
+    // Four bends at the base send it out at 80 degrees; five more at 12 cm turn it straight down.
+    const clear: TrunkMovement[] = [];
+    for (let i = 0; i < 4; i++) clear.push({ y: 0, angleDeg: 0 });
+    for (let i = 0; i < 5; i++) clear.push({ y: 12, angleDeg: 0 });
+    expect(score('cascade', makeTree({ movement: clear }))).toBeCloseTo(1, 9);
+    expect(score('cascade', makeTree({ movement: through }))).toBe(0);
+  });
+
+  it('scales the drop by the share of below-soil samples that clear the rim', () => {
+    // Out at 80 degrees to 5 cm, then 20 degrees off straight down: it starts inside the rim and
+    // ends outside it, so only some of its descent is in the pot.
+    const movement: TrunkMovement[] = [];
+    for (let i = 0; i < 4; i++) movement.push({ y: 0, angleDeg: 0 });
+    for (let i = 0; i < 4; i++) movement.push({ y: 5, angleDeg: 0 });
+    const tree = makeTree({ movement });
+    const { fouled, below } = potFouling(tree);
+    expect(fouled).toBeGreaterThan(0);
+    expect(fouled).toBeLessThan(below);
+    expect(score('cascade', tree)).toBeCloseTo(1 - fouled / below, 9);
   });
 });
 

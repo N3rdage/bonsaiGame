@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { POT_DIMENSIONS, POT_SHAPES, nextPotShape, potShape, potShapeLabel } from './pots';
+import {
+  POT_DIMENSIONS,
+  POT_SHAPES,
+  nextPotShape,
+  potFouling,
+  potShape,
+  potShapeLabel,
+  trunkBendRefusal,
+} from './pots';
+import { createTree } from './tree';
+import type { BonsaiTree, PotShape, TrunkMovement } from './types';
 
 describe('pot shapes', () => {
   it('pins each shape, round being the prototype pot', () => {
@@ -76,5 +86,56 @@ describe('pot shapes', () => {
   it('cycles round, oval, cascade, slab and labels them', () => {
     expect(POT_SHAPES.map(nextPotShape)).toEqual(['oval', 'cascade', 'slab', 'round']);
     expect(potShapeLabel('cascade')).toBe('Cascade');
+  });
+});
+
+describe('pot fouling', () => {
+  function treeWith(movement: TrunkMovement[], shape: PotShape = 'round'): BonsaiTree {
+    const tree = createTree('juniper', 'seed', 1);
+    tree.potShape = shape;
+    tree.trunk.heightCm = 30;
+    tree.trunk.movement = movement;
+    return tree;
+  }
+  const events = (n: number, y: number, angleDeg = 0): TrunkMovement[] =>
+    Array.from({ length: n }, () => ({ y, angleDeg }));
+
+  it('counts nothing for a trunk that stays above the soil', () => {
+    expect(potFouling(treeWith([]))).toEqual({ fouled: 0, below: 0 });
+    expect(potFouling(treeWith(events(4, 0)))).toEqual({ fouled: 0, below: 0 });
+  });
+
+  it('fouls every below-soil sample of a trunk that runs straight down through the pot', () => {
+    const { fouled, below } = potFouling(treeWith(events(9, 0)));
+    expect(below).toBeGreaterThan(0);
+    expect(fouled).toBe(below);
+  });
+
+  it('does not foul a trunk that goes out past the rim before it drops', () => {
+    const { fouled, below } = potFouling(treeWith([...events(4, 0), ...events(5, 12)]));
+    expect(below).toBeGreaterThan(0);
+    expect(fouled).toBe(0);
+  });
+
+  it('measures the rim at rTopCm + lipCm: a drop at 11 cm is in, one at 12 cm is out', () => {
+    expect(potFouling(treeWith([...events(4, 0), ...events(5, 11)])).fouled).toBeGreaterThan(0);
+    expect(potFouling(treeWith([...events(4, 0), ...events(5, 12)])).fouled).toBe(0);
+  });
+
+  it('reads an oval pot as an ellipse with its short side along y', () => {
+    // Dropping 10 cm out clears the short rim (8.6 cm) but not the long one (13.2 cm).
+    const shortSide = [...events(4, 0, 90), ...events(5, 10, 90)];
+    const longSide = [...events(4, 0, 0), ...events(5, 10, 0)];
+    expect(potFouling(treeWith(shortSide, 'oval')).fouled).toBe(0);
+    expect(potFouling(treeWith(longSide, 'oval')).fouled).toBeGreaterThan(0);
+  });
+
+  it('refuses a bend only when it adds fouling, and leaves the tree alone', () => {
+    const clear = treeWith(events(4, 0));
+    const before = structuredClone(clear);
+    expect(trunkBendRefusal(clear, 0, 0)).toBe('into-pot');
+    expect(clear).toEqual(before);
+    expect(trunkBendRefusal(clear, 12, 0)).toBeNull();
+    expect(trunkBendRefusal(treeWith(events(9, 0)), 10, 180)).toBeNull();
   });
 });

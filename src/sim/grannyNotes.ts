@@ -311,7 +311,7 @@ export function styleNote(key: StyleKey): StyleNote {
     case 'cascade':
       return {
         key,
-        note: 'Cascade is the tree growing down over a cliff edge. The score looks at where the top ends up compared to the foot of the trunk. It wants the tip to hang well below the base, about halfway down the trunk length.',
+        note: 'Cascade is the tree growing down over a cliff edge. The score looks at where the top ends up compared to the foot of the trunk. It wants the tip to hang well below the base, about halfway down the trunk length. The trunk has to clear the rim of the pot on the way: a trunk that runs down through the pot loses marks, and wire will not bend it into the pot.',
         examples: [
           example(
             'good',

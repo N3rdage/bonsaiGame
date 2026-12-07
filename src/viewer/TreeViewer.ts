@@ -28,6 +28,7 @@ import {
   type Texture,
 } from 'three';
 import type { SoundKey } from '../platform/audio';
+import { trunkBendRefusal, type WireRefusal } from '../sim/pots';
 import type { Season } from '../sim/seasons';
 import {
   applyWire,
@@ -323,6 +324,8 @@ export class TreeViewer {
   private ui: ViewerUiState = createViewerUiState();
   /** How the last pinch went, for the help line; cleared on a mode change and on open. */
   private lastPinch: PinchStatus | undefined;
+  /** Why the last trunk bend was refused, for the help line; cleared by the next hotspot click, a mode change and open. */
+  private wireRefusal: WireRefusal | undefined;
   /** Hotspots on screen now, in CSS px, matching the overlay's buttons. */
   private hotspots: BonsaiViewerHotspot[] = [];
   private potTier: PotTier = 0;
@@ -545,6 +548,7 @@ export class TreeViewer {
     this.cam = { ...createOrbitCamera(), target: { ...this.home } };
     this.ui = createViewerUiState();
     this.lastPinch = undefined;
+    this.wireRefusal = undefined;
     this.pendingWireRemoval = -1;
     this.disposeMeshes();
     this.pot = this.inked(
@@ -582,7 +586,10 @@ export class TreeViewer {
   }
 
   setMode(mode: ViewerMode): void {
-    if (mode !== this.ui.mode) this.lastPinch = undefined;
+    if (mode !== this.ui.mode) {
+      this.lastPinch = undefined;
+      this.wireRefusal = undefined;
+    }
     this.updateUi({ mode });
   }
 
@@ -888,6 +895,7 @@ export class TreeViewer {
           this.state.inventory.wire,
           this.state.day,
           this.lastPinch,
+          this.wireRefusal,
         );
         this.layoutHotspots(this.tree, model);
         this.toolbar.render(model, window.innerWidth);
@@ -1069,9 +1077,12 @@ export class TreeViewer {
     if (!tree || !state || this.pendingWireRemoval >= 0) return;
     // A pending frame means the buttons may be stale (a prune renumbers branches): wait for it.
     if (this.frame !== undefined) return;
+    this.wireRefusal = undefined;
     if (kind === 'trunk') {
       const angle = trunkBendWorldAngle(ui.bendDir, this.cam.yaw);
-      if (wireTrunk(tree, state, t * tree.trunk.heightCm, angle)) this.onSound?.('wire');
+      const heightCm = t * tree.trunk.heightCm;
+      this.wireRefusal = trunkBendRefusal(tree, heightCm, angle) ?? undefined;
+      if (wireTrunk(tree, state, heightCm, angle)) this.onSound?.('wire');
     } else if (ui.mode === 'clip') {
       if (clipBranch(tree, state, id, 1)) this.onSound?.('snip');
     } else if (ui.mode === 'pinch') {
