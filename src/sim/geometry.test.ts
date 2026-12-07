@@ -12,7 +12,7 @@ import {
   trunkFrames,
   trunkRadiusAt,
 } from './geometry';
-import { darccos, dcos, dsin, vec3Length } from './vec3';
+import { darccos, dcos, dsin, vec3, vec3Length, vec3Rotate } from './vec3';
 
 function makeTree(trunk: Partial<BonsaiTree['trunk']> = {}, branches: Branch[] = []): BonsaiTree {
   return {
@@ -356,13 +356,20 @@ describe('branchBase', () => {
     expect(branchBase(tree, branch).x).toBeCloseTo(trunkRadiusAt(tree.trunk, 0.5), 12);
   });
 
-  it('starts a twig originY cm along its bent parent and grows it along its own heading', () => {
+  it('starts a twig originY cm along its bent parent', () => {
     const parent = makeBranch({ bend: 45, bendV: 10 });
     const twig = makeBranch({ id: 1, parentId: 0, originY: 6, angle: 90, length: 2 });
     const tree = makeTree({}, [parent, twig]);
     const base = branchPoint(tree, parent, 0.75);
     expect(branchBase(tree, twig)).toEqual(base);
     expect(branchPoint(tree, twig, 0)).toEqual(base);
+  });
+
+  it('grows a twig along its own heading from an unbent parent', () => {
+    const parent = makeBranch();
+    const twig = makeBranch({ id: 1, parentId: 0, originY: 6, angle: 90, length: 2 });
+    const tree = makeTree({}, [parent, twig]);
+    const base = branchBase(tree, twig);
     const tip = branchPoint(tree, twig, 1);
     const len = (2 / 100) * DISPLAY_SCALE;
     expect(tip.x).toBeCloseTo(base.x, 12);
@@ -377,6 +384,78 @@ describe('branchBase', () => {
     const tree = makeTree({}, [parent, twig, nested]);
     expect(branchBase(tree, twig)).toEqual(branchPoint(tree, parent, 1));
     expect(branchBase(tree, nested)).toEqual(branchBase(makeTree(), makeBranch({ id: 2 })));
+  });
+});
+
+describe('a twig on a wired parent', () => {
+  const twigOn = (
+    parentOver: Partial<Branch>,
+  ): { tree: BonsaiTree; twig: Branch; parent: Branch } => {
+    const parent = makeBranch({ angle: 30, ...parentOver });
+    const twig = makeBranch({ id: 1, parentId: 0, originY: 6, angle: 90, length: 2 });
+    return { tree: makeTree({}, [parent, twig]), twig, parent };
+  };
+  const along = 0.75;
+
+  it('turns its start tangent and tip by the parent horizontal bend at its base', () => {
+    for (const bend of [45, 60]) {
+      const straight = twigOn({});
+      const bent = twigOn({ bend });
+      const t0 = branchFrameAt(straight.tree, straight.twig, 0).tangent;
+      const t1 = branchFrameAt(bent.tree, bent.twig, 0).tangent;
+      const turned = vec3Rotate(t0, vec3(0, 0, 1), bend * along);
+      expect(t1.x).toBeCloseTo(turned.x, 12);
+      expect(t1.y).toBeCloseTo(turned.y, 12);
+      expect(t1.z).toBeCloseTo(turned.z, 12);
+      const base = branchBase(bent.tree, bent.twig);
+      const tip = branchPoint(bent.tree, bent.twig, 1);
+      const len = (2 / 100) * DISPLAY_SCALE * Math.sqrt(1.0625);
+      expect(tip.x).toBeCloseTo(base.x + t1.x * len, 12);
+      expect(tip.y).toBeCloseTo(base.y + t1.y * len, 12);
+      expect(tip.z).toBeCloseTo(base.z + t1.z * len, 12);
+    }
+  });
+
+  it('tilts its start tangent by the parent vertical bend as the parent tangent is tilted', () => {
+    const straight = twigOn({});
+    const bent = twigOn({ bendV: 40 });
+    const parentAt = (s: ReturnType<typeof twigOn>, t: number) =>
+      branchFrameAt(s.tree, s.parent, t).tangent;
+    const twigTilt = vec3Rotate(
+      branchFrameAt(straight.tree, straight.twig, 0).tangent,
+      vec3(dsin(30), -dcos(30), 0),
+      40 * along,
+    );
+    const t1 = branchFrameAt(bent.tree, bent.twig, 0).tangent;
+    expect(t1.x).toBeCloseTo(twigTilt.x, 12);
+    expect(t1.y).toBeCloseTo(twigTilt.y, 12);
+    expect(t1.z).toBeCloseTo(twigTilt.z, 12);
+    // The parent's own tangent at `along` is tilted by the same rotation.
+    const p0 = parentAt(straight, along);
+    const p1 = parentAt(bent, along);
+    const expected = vec3Rotate(p0, vec3(dsin(30), -dcos(30), 0), 40 * along);
+    expect(p1.x).toBeCloseTo(expected.x, 12);
+    expect(p1.y).toBeCloseTo(expected.y, 12);
+    expect(p1.z).toBeCloseTo(expected.z, 12);
+  });
+
+  it('leaves a twig on an unbent parent exactly as its stored heading draws it', () => {
+    const { tree, twig } = twigOn({});
+    const base = branchBase(tree, twig);
+    const len = (2 / 100) * DISPLAY_SCALE;
+    const tip = branchPoint(tree, twig, 1);
+    expect(tip.x).toBe(base.x + len * dcos(90));
+    expect(tip.y).toBe(base.y + len * dsin(90));
+    expect(tip.z).toBe(base.z + len * 0.25);
+  });
+
+  it('does not touch trunk branches whatever their own bend', () => {
+    const lone = makeBranch({ angle: 30, bend: 45, bendV: 20 });
+    const withSibling = makeBranch({ id: 1, angle: 30, bend: 45, bendV: 20 });
+    const tree = makeTree({}, [makeBranch({ bend: 60 }), withSibling]);
+    const alone = makeTree({}, [lone]);
+    expect(branchPoint(tree, withSibling, 0.6)).toEqual(branchPoint(alone, lone, 0.6));
+    expect(branchFrameAt(tree, withSibling, 0.6)).toEqual(branchFrameAt(alone, lone, 0.6));
   });
 });
 
