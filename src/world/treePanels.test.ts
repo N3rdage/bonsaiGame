@@ -58,10 +58,11 @@ describe('repot panel', () => {
     expect(lines(m)).toEqual([
       ['Repot "Granny\'s"?', ''],
       ['Species: Juniper', ''],
-      ['Current pot: Standard', ''],
+      ['Current pot: Standard, round', ''],
       ['Vigor: 31 / 100 (resets to 50)', ''],
       ['Days since last repot: 120', ''],
       ['Akadama mix: 0', ''],
+      ['Shape: Round (tap to change)', 'panel-pot-shape'],
       ['Standard Pot (2)', 'panel-repot-standard'],
       ['Fancy Pot (0)', 'panel-repot-fancy'],
     ]);
@@ -78,17 +79,37 @@ describe('repot panel', () => {
     state.inventory.soil_premium = 3;
     const off = repotPanel(tree, state, false);
     expect(off.rows[0]?.text).toBe('Repot (unnamed)?');
-    expect(off.rows[2]?.text).toBe('Current pot: Fancy');
-    expect(lines(off).slice(-4)).toEqual([
+    expect(off.rows[2]?.text).toBe('Current pot: Fancy, round');
+    expect(lines(off).slice(-5)).toEqual([
       ['Akadama mix: 3', ''],
       ['[ ] Use premium soil (slower vigor loss)', 'panel-soil'],
+      ['Shape: Round (tap to change)', 'panel-pot-shape'],
       ['Standard Pot (0)', 'panel-repot-standard'],
       ['Fancy Pot (1)', 'panel-repot-fancy'],
     ]);
     expect(off.rows.slice(-2).map((r) => r.enabled)).toEqual([false, true]);
     const on = repotPanel(tree, state, true);
-    expect(on.rows.at(-3)?.text).toBe('[x] Use premium soil (slower vigor loss)');
+    expect(on.rows.at(-4)?.text).toBe('[x] Use premium soil (slower vigor loss)');
     expect(fits(on)).toBe(true);
+  });
+
+  it('offers the tree current shape by default and shows the one chosen', () => {
+    const { state, tree } = starter();
+    tree.potTier = 1;
+    tree.potShape = 'slab';
+    state.inventory.soil_premium = 1;
+    expect(repotPanel(tree, state, false).rows[2]?.text).toBe('Current pot: Fancy, slab');
+    const shapeRow = (m: PanelModel) => m.rows.find((r) => r.id === 'panel-pot-shape')?.text;
+    expect(shapeRow(repotPanel(tree, state, false))).toBe('Shape: Slab (tap to change)');
+    const cascade = repotPanel(tree, state, false, DESKTOP_UI, 'cascade');
+    expect(shapeRow(cascade)).toBe('Shape: Cascade (tap to change)');
+    expect(fits(cascade)).toBe(true);
+    const phone = fitRows(repotPanel(tree, state, true, PHONE_UI, 'cascade'), PHONE_UI);
+    expect(phone.rows[1]?.text).toBe('Juniper in a fancy slab pot');
+    expect(phone.rows[2]?.text).toMatch(/^Vigor: \d+ \/ 100, repotted \d+ days ago$/);
+    const box = phone.box ?? PANEL;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.h).toBeLessThanOrEqual(270);
   });
 });
 
