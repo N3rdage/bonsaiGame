@@ -16,7 +16,7 @@ import {
   type Season,
 } from './seasons';
 import { getSpecies } from './species';
-import { addBranch, markDirty } from './tree';
+import { addBranch, markDirty, trunkBranches, twigsOf } from './tree';
 import type { BonsaiTree, GameState, InventoryKey, PotTier, Rng, SoilTier } from './types';
 
 /**
@@ -54,8 +54,24 @@ export const REPOT_COOLDOWN_DAYS = 60;
 /** The seasons a tree can be repotted in. */
 export const REPOT_SEASONS: readonly Season[] = ['spring'];
 
-/** Natural branch spawning stops once a tree has this many branches. */
+/** Natural branch spawning stops once a tree has this many trunk branches (twigs aside). */
 export const MAX_NATURAL_BRANCHES = 15;
+
+/** A trunk branch this long (cm) or longer sprouts twigs. */
+export const TWIG_MIN_PARENT_CM = 4;
+/** Daily chance per eligible branch of a new twig, times the growth multiplier. */
+export const TWIG_SPAWN_CHANCE = 0.05;
+/** A branch stops sprouting twigs once it has this many. */
+export const MAX_TWIGS_PER_BRANCH = 4;
+/** A new twig's length range, cm. */
+export const TWIG_MIN_CM = 1;
+export const TWIG_MAX_CM = 2;
+/** Degrees either side of its parent's heading a twig turns, alternating sides. */
+export const TWIG_ANGLE_MIN_DEG = 20;
+export const TWIG_ANGLE_MAX_DEG = 60;
+/** Fraction along the parent of the first twig, and the step to each next one (±0.05 jitter). */
+export const TWIG_FIRST_AT = 0.4;
+export const TWIG_STEP = 0.15;
 
 /** A fertiliser dose lasts this many days and multiplies growth by FERTILIZER_MULT. */
 export const FERTILIZER_DAYS = 7;
@@ -116,8 +132,16 @@ export function treeDailyTick(
   }
 
   // rng is drawn before the branch-count check, matching GML evaluation order.
-  if (rng() < 0.1 * growthMult && tree.branches.length < MAX_NATURAL_BRANCHES) {
+  if (rng() < 0.1 * growthMult && trunkBranches(tree).length < MAX_NATURAL_BRANCHES) {
     spawnBranchNaturally(tree, rng);
+  }
+
+  // Twig rolls come after, and only for eligible branches, so a tree with
+  // none draws exactly the sequence it did before twigs existed.
+  for (const branch of trunkBranches(tree)) {
+    if (branch.length < TWIG_MIN_PARENT_CM) continue;
+    if (twigsOf(tree, branch.id).length >= MAX_TWIGS_PER_BRANCH) continue;
+    if (rng() < TWIG_SPAWN_CHANCE * growthMult) spawnTwig(tree, branch.id, rng);
   }
 
   tree.foliageDensity = clamp(tree.foliageDensity + 0.01 * growthMult, 0, 1);
@@ -126,7 +150,7 @@ export function treeDailyTick(
 
 /** Add a trunk branch at a height/angle that spreads branches up and around. */
 export function spawnBranchNaturally(tree: BonsaiTree, rng: Rng = Math.random): void {
-  const count = tree.branches.length;
+  const count = trunkBranches(tree).length;
   const trunkH = tree.trunk.heightCm;
 
   let targetT = 0.3 + count * 0.08 + randomRange(rng, -0.05, 0.05);
@@ -140,6 +164,21 @@ export function spawnBranchNaturally(tree: BonsaiTree, rng: Rng = Math.random): 
   const length = randomRange(rng, 2, 4);
 
   addBranch(tree, -1, y, angle, length);
+}
+
+/**
+ * Add a twig to branch `parentId`: spaced out along the parent from
+ * TWIG_FIRST_AT of its length, alternating sides of its heading.
+ */
+export function spawnTwig(tree: BonsaiTree, parentId: number, rng: Rng = Math.random): void {
+  const parent = tree.branches[parentId];
+  if (parent === undefined) return;
+  const count = twigsOf(tree, parentId).length;
+  const t = clamp(TWIG_FIRST_AT + count * TWIG_STEP + randomRange(rng, -0.05, 0.05), 0.3, 0.95);
+  const side = count % 2 === 0 ? 1 : -1;
+  const angle = parent.angle + side * randomRange(rng, TWIG_ANGLE_MIN_DEG, TWIG_ANGLE_MAX_DEG);
+  const length = randomRange(rng, TWIG_MIN_CM, TWIG_MAX_CM);
+  addBranch(tree, parentId, t * parent.length, angle, length);
 }
 
 export function waterTree(tree: BonsaiTree, state: GameState): void {

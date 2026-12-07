@@ -8,7 +8,7 @@ import {
   trunkRadiusAt,
 } from '../sim/geometry';
 import { createNewGameState } from '../sim/state';
-import { createTree } from '../sim/tree';
+import { addBranch, createTree } from '../sim/tree';
 import type { BonsaiTree, Branch, Vec3 } from '../sim/types';
 import { dcos, dsin } from '../sim/vec3';
 import { TriangleList, type MeshArrays } from './meshArrays';
@@ -573,6 +573,28 @@ describe('wire (scr_bonsai_mesh add_wire_coil / add_wire_anchor)', () => {
     expectColor(colorAt(mesh, COIL_START), WIRE_RGB);
     expectColor(colorAt(mesh, ANCHOR_START + 575), WIRE_RGB);
     expectColor(colorAt(mesh, ANCHOR_START + 576), branchBark);
+  });
+
+  it('wraps a wired twig anchor round its parent branch at the twig base', () => {
+    const { tree, branch: parent } = wired();
+    const twigId = addBranch(tree, WIRED_BRANCH_ID, 6, parent.angle + 40, 2);
+    const twig = tree.branches[twigId];
+    if (!twig) throw new Error('no twig');
+    twig.wired = true;
+    const s = 6 / parent.length;
+    const host = branchPoint(tree, parent, s);
+    const list = new TriangleList();
+    addWireCoil(list, tree, twig);
+    const positions = list.build().positions;
+    const anchor = Array.from({ length: 576 }, (_, k) =>
+      positionAt({ positions } as MeshArrays, positions.length / 3 - 576 + k),
+    );
+    const wireR = wireRadius(twig);
+    const reach =
+      branchRadiusAt(parent, s) + 2 * wireR + ANCHOR_TURNS * WIRE_PITCH_DIAMETERS * wireR;
+    for (const p of anchor) {
+      expect(Math.hypot(p.x - host.x, p.y - host.y, p.z - host.z)).toBeLessThan(reach + 1e-6);
+    }
   });
 
   it('adds nothing for an unwired branch, however bent', () => {

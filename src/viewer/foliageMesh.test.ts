@@ -17,6 +17,7 @@ import {
   PAD_START,
   VERTICES_PER_LEAF,
   addLeaf,
+  branchBearsPad,
   branchCarriesFoliage,
   buildFoliageMesh,
   foliageSeed,
@@ -149,6 +150,25 @@ describe('the foliage gate', () => {
     const above = oneBranchTree(3.01);
     expect(branchCarriesFoliage(above, firstBranch(above))).toBe(true);
     expect(buildFoliageMesh(above, 'summer').positions.length / 3).toBe(20 * 12);
+  });
+
+  it('moves a branch pad onto its twigs, each sized by its own length', () => {
+    const tree = oneBranchTree(5);
+    addBranch(tree, 0, 2, 90, 1.5);
+    addBranch(tree, 0, 3, 0, 2);
+    const [branch, a, b] = tree.branches;
+    if (!branch || !a || !b) throw new Error('no twigs');
+    expect(branchBearsPad(tree, branch)).toBe(false);
+    expect([branchBearsPad(tree, a), branchBearsPad(tree, b)]).toEqual([true, true]);
+    const leaves = padLeafCount(1.5, 0.5) + padLeafCount(2, 0.5);
+    expect(buildFoliageMesh(tree, 'summer').positions.length / 3).toBe(leaves * 12);
+  });
+
+  it('leaves the twigs of a branch at or under 30% of the trunk bare', () => {
+    const tree = oneBranchTree(3);
+    addBranch(tree, 0, 2, 90, 1.5);
+    expect(branchCarriesFoliage(tree, tree.branches[1] ?? firstBranch(tree))).toBe(false);
+    expect(buildFoliageMesh(tree, 'summer').positions).toHaveLength(0);
   });
 
   it('clamps the origin fraction, so a branch above the trunk top still leafs out', () => {

@@ -11,6 +11,7 @@
  */
 
 import type { BonsaiTree, Branch, Frame, Trunk, TrunkMovement, Vec3 } from './types';
+import { isTwig, parentBranch } from './tree';
 import { clamp, dcos, dsin, vec3, vec3Normalize, vec3Rotate } from './vec3';
 
 /**
@@ -164,24 +165,39 @@ export function trunkFrameAt(tree: BonsaiTree, t: number): Frame {
 }
 
 /**
- * Point at fractional length `tAlong` along a branch. With bendV = 0 this is
+ * Where a branch starts. A trunk branch attaches to the trunk's surface at
+ * `originY` cm up it, in a direction expressed in the trunk's LOCAL basis:
+ * cos(angle) along normal, sin(angle) along binormal. A twig starts on its
+ * parent's centreline, `originY` cm along the parent's (bent) curve.
+ */
+export function branchBase(tree: BonsaiTree, branch: Branch): Vec3 {
+  const parent = parentBranch(tree, branch);
+  if (parent !== undefined && !isTwig(parent)) {
+    const along = parent.length > 0 ? branch.originY / parent.length : 0;
+    return branchPoint(tree, parent, clamp(along, 0, 1));
+  }
+  const trunk = tree.trunk;
+  const ot = clamp(branch.originY / trunk.heightCm, 0, 1);
+  const tf = trunkFrameAt(tree, ot);
+  const trunkR = trunkRadiusAt(trunk, ot);
+  const ca0 = dcos(branch.angle);
+  const sa0 = dsin(branch.angle);
+  return vec3(
+    tf.pos.x + (ca0 * tf.normal.x + sa0 * tf.binormal.x) * trunkR,
+    tf.pos.y + (ca0 * tf.normal.y + sa0 * tf.binormal.y) * trunkR,
+    tf.pos.z + (ca0 * tf.normal.z + sa0 * tf.binormal.z) * trunkR,
+  );
+}
+
+/**
+ * Point at fractional length `tAlong` along a branch, from `branchBase`. With bendV = 0 this is
  * the closed-form circular-arc integral plus a linear 0.25 z lift; otherwise a
  * 12-step numerical integration of the V-then-H rotated tangent.
  */
 export function branchPoint(tree: BonsaiTree, branch: Branch, tAlong: number): Vec3 {
-  const trunk = tree.trunk;
-  const ot = clamp(branch.originY / trunk.heightCm, 0, 1);
-
-  const tf = trunkFrameAt(tree, ot);
-  const trunkR = trunkRadiusAt(trunk, ot);
-
-  // Branch attaches to the trunk surface in a direction expressed in the
-  // trunk's LOCAL basis: cos(angle) along normal, sin(angle) along binormal.
   const ca0 = dcos(branch.angle);
   const sa0 = dsin(branch.angle);
-  const ox = tf.pos.x + (ca0 * tf.normal.x + sa0 * tf.binormal.x) * trunkR;
-  const oy = tf.pos.y + (ca0 * tf.normal.y + sa0 * tf.binormal.y) * trunkR;
-  const oz = tf.pos.z + (ca0 * tf.normal.z + sa0 * tf.binormal.z) * trunkR;
+  const { x: ox, y: oy, z: oz } = branchBase(tree, branch);
 
   const lengthM = (branch.length / 100) * DISPLAY_SCALE;
   const bendV = branch.bendV;

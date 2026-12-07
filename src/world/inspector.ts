@@ -28,6 +28,7 @@ import { scoreTree } from '../sim/scoring';
 import { seasonForDay, seasonGrowthMultiplier, seasonLabel } from '../sim/seasons';
 import { getSpecies } from '../sim/species';
 import { findStyle } from '../sim/styles';
+import { trunkBranches } from '../sim/tree';
 import { TUTORIAL_SKIP_WEEK, TUTORIAL_WATER, tutorialAdvanceIf } from '../sim/tutorial';
 import type { BonsaiTree, GameState, Rng } from '../sim/types';
 import type { CloseKey } from './closeKey';
@@ -190,7 +191,7 @@ export function inspectorPanel(tree: BonsaiTree, state: GameState, ui: UiMetrics
     `Species: ${species.displayName}`,
     `Age: ${String(tree.ageDays)} days  |  Origin: ${tree.origin}`,
     `Trunk: ${tree.trunk.heightCm.toFixed(1)} cm tall, ${tree.trunk.girthMm.toFixed(1)} mm thick`,
-    `Branches: ${String(tree.branches.length)}  |  Style: ${style?.displayName ?? '(none)'}`,
+    `Branches: ${String(trunkBranches(tree).length)}  |  Style: ${style?.displayName ?? '(none)'}`,
     // In two columns the full line (63 glyphs, 21.3 em in Caveat: 213 px at 10 px) is wider than the left one's 200.
     ...(columns ? [`Pot: ${pot}`, `Soil: ${soil}`] : [`Pot: ${pot}  |  Soil: ${soil}`]),
   ];

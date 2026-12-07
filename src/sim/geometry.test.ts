@@ -5,6 +5,7 @@ import {
   DISPLAY_SCALE,
   TRUNK_BEND_PER_EVENT,
   TRUNK_MIN_RADIUS,
+  branchBase,
   branchFrameAt,
   branchPoint,
   trunkFrameAt,
@@ -334,5 +335,37 @@ describe('branchFrameAt', () => {
     expect(b.tangent.z).toBeCloseTo(a.tangent.z, 4);
     expect(b.normal.x).toBeCloseTo(a.normal.x, 4);
     expect(b.binormal.z).toBeCloseTo(a.binormal.z, 4);
+  });
+});
+
+describe('branchBase', () => {
+  it('puts a trunk branch on the trunk surface, as branchPoint at 0', () => {
+    const branch = makeBranch();
+    const tree = makeTree({}, [branch]);
+    expect(branchBase(tree, branch)).toEqual(branchPoint(tree, branch, 0));
+    expect(branchBase(tree, branch).x).toBeCloseTo(trunkRadiusAt(tree.trunk, 0.5), 12);
+  });
+
+  it('starts a twig originY cm along its bent parent and grows it along its own heading', () => {
+    const parent = makeBranch({ bend: 45, bendV: 10 });
+    const twig = makeBranch({ id: 1, parentId: 0, originY: 6, angle: 90, length: 2 });
+    const tree = makeTree({}, [parent, twig]);
+    const base = branchPoint(tree, parent, 0.75);
+    expect(branchBase(tree, twig)).toEqual(base);
+    expect(branchPoint(tree, twig, 0)).toEqual(base);
+    const tip = branchPoint(tree, twig, 1);
+    const len = (2 / 100) * DISPLAY_SCALE;
+    expect(tip.x).toBeCloseTo(base.x, 12);
+    expect(tip.y).toBeCloseTo(base.y + len, 12);
+    expect(tip.z).toBeCloseTo(base.z + len * 0.25, 12);
+  });
+
+  it('clamps a twig to its parent tip and hangs a twig of a twig on the trunk', () => {
+    const parent = makeBranch();
+    const twig = makeBranch({ id: 1, parentId: 0, originY: 20 });
+    const nested = makeBranch({ id: 2, parentId: 1 });
+    const tree = makeTree({}, [parent, twig, nested]);
+    expect(branchBase(tree, twig)).toEqual(branchPoint(tree, parent, 1));
+    expect(branchBase(tree, nested)).toEqual(branchBase(makeTree(), makeBranch({ id: 2 })));
   });
 });

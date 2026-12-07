@@ -93,6 +93,16 @@ describe('applyWire', () => {
     expect(tree.vitality).toBe(90);
   });
 
+  it('wires a twig under the same safe-bend rule', () => {
+    const { state, tree } = fixture();
+    addBranch(tree, 0, 3, 40, 1.5); // girth 2 mm: maxSafe 56
+    applyWire(tree, state, 3, 56);
+    expect(tree.vitality).toBe(100);
+    applyWire(tree, state, 3, 57);
+    expect(tree.vitality).toBe(90);
+    expect(tree.branches[3]?.wired).toBe(true);
+  });
+
   it('advances the tutorial from the train step', () => {
     const { state, tree } = fixture();
     state.tutorialStep = TUTORIAL_TRAIN;
@@ -174,6 +184,15 @@ describe('clipBranch', () => {
     ]);
   });
 
+  it('shortens a twig like any branch, down to 1 cm', () => {
+    const { state, tree } = fixture();
+    addBranch(tree, 0, 3, 40, 1.8);
+    expect(clipBranch(tree, state, 3, 0.5)).toBe(true);
+    expect(tree.branches[3]?.length).toBeCloseTo(1.3, 10);
+    clipBranch(tree, state, 3, 1);
+    expect(tree.branches[3]?.length).toBe(1);
+  });
+
   it('returns false for invalid ids', () => {
     const { state, tree } = fixture();
     expect(clipBranch(tree, state, -1, 1)).toBe(false);
@@ -251,6 +270,30 @@ describe('pruneBranch', () => {
     expect(tree).toEqual(before);
     expect(tree.revision).toBe(before.revision);
     expect(state.tutorialStep).toBe(TUTORIAL_TRAIN);
+  });
+
+  it('takes the branch twigs with it and keeps other twigs on their renumbered parents', () => {
+    const { state, tree } = fixture();
+    addBranch(tree, 0, 2, 30, 1.5); // 3: twig of 0
+    addBranch(tree, 1, 2, 200, 1.5); // 4: twig of 1, pruned with it
+    addBranch(tree, 2, 3, 120, 1.5); // 5: twig of 2
+    applyWire(tree, state, 4, 10);
+    applyWire(tree, state, 5, 10);
+    clipBranch(tree, state, 4, 0.5);
+    clipBranch(tree, state, 5, 0.5);
+    state.day = WINTER_DAY;
+    expect(pruneBranch(tree, state, 1)).toBe(true);
+    expect(tree.branches.map((b) => [b.id, b.parentId, b.angle])).toEqual([
+      [0, -1, 0],
+      [1, -1, 90],
+      [2, 0, 30],
+      [3, 1, 120],
+    ]);
+    expect(tree.wiresApplied.map((w) => [w.branchId, w.removedDay])).toEqual([
+      [-1, WINTER_DAY],
+      [3, -1],
+    ]);
+    expect(tree.clipsHistory.map((c) => c.branchId)).toEqual([-1, 3]);
   });
 
   it('leaves clipping open in every season', () => {

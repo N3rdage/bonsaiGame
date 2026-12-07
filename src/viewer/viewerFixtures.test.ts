@@ -13,6 +13,8 @@ import {
   MAPLE_HEIGHT_CM,
   PINE_BRANCHES,
   PINE_HEIGHT_CM,
+  TWIGS_PER_BRANCH,
+  TWIG_GROWN_CM,
   VIEWER_FIXTURES,
   WIRED_BEND_DEG,
   WIRED_BRANCH_ID,
@@ -28,6 +30,7 @@ describe('viewer fixtures', () => {
     expect(isViewerFixtureKey('bent')).toBe(true);
     expect(isViewerFixtureKey('cascade')).toBe(true);
     expect(isViewerFixtureKey('maple')).toBe(true);
+    expect(isViewerFixtureKey('twigs')).toBe(true);
     expect(isViewerFixtureKey('pine')).toBe(true);
     expect(isViewerFixtureKey('wired')).toBe(true);
     expect(isViewerFixtureKey('fancy')).toBe(true);
@@ -96,6 +99,18 @@ describe('viewer fixtures', () => {
     expect(tree.branches.every((b) => branchCarriesFoliage(tree, b))).toBe(true);
     // 20 cm -> arc 0.8 -> 16 segments: 16 x 10 x 2 + 3 x 72 = 536 triangles.
     expect(vertices('maple')).toBe(1608);
+  });
+
+  it('twigs is the maple with three twigs sprouted on each branch, all carrying foliage', () => {
+    const tree = VIEWER_FIXTURES.twigs();
+    expect(tree.branches.filter((b) => b.parentId === -1)).toHaveLength(MAPLE_BRANCHES.length);
+    MAPLE_BRANCHES.forEach((_, id) => {
+      expect(tree.branches.filter((b) => b.parentId === id)).toHaveLength(TWIGS_PER_BRANCH);
+    });
+    expect(tree.branches.every((b) => branchCarriesFoliage(tree, b))).toBe(true);
+    expect(tree.branches.filter((b) => b.parentId >= 0).map((b) => b.length)).toEqual(
+      Array<number>(MAPLE_BRANCHES.length * TWIGS_PER_BRANCH).fill(TWIG_GROWN_CM),
+    );
   });
 
   it('pine is a young seed-grown pine with three branches above the foliage gate', () => {

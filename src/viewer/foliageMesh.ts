@@ -2,10 +2,11 @@
  * Foliage pads as flat textured triangle-list arrays. Pure: no three.js
  * import, so it is unit-tested in Node.
  *
- * Every foliage-bearing branch carries a pad of leaves along its outer half
+ * Every foliage-bearing branch without twigs, and every twig of a
+ * foliage-bearing branch, carries a pad of leaves along its outer half
  * (`branchPoint` from t = 0.5 to t = 1), scattered wider than tall, so the pad
  * follows a bent or wired branch and a clipped branch has a shorter, smaller
- * one. The leaf count grows with the branch's length and the tree's foliage
+ * one. A branch with twigs leaves its foliage to them. The leaf count grows with the branch's length and the tree's foliage
  * density, and never falls below the tuft the prototype put at a branch tip.
  *
  * The leaf shape and numbers come from `add_foliage_cluster`, `_add_quad_xz`,
@@ -22,6 +23,7 @@ import type { BonsaiTree, Branch, SpeciesLook, Vec3 } from '../sim/types';
 import { DISPLAY_SCALE, branchPoint } from '../sim/geometry';
 import type { Season } from '../sim/seasons';
 import { getSpecies, speciesSeasonalColor } from '../sim/species';
+import { parentBranch, twigsOf } from '../sim/tree';
 import { clamp } from '../sim/vec3';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
@@ -75,9 +77,18 @@ export function padLeafCount(lengthCm: number, density: number, countScale = 1):
   return Math.min(PAD_LEAF_CAP, Math.max(leafCount(density, countScale), grown));
 }
 
-/** The `build_branch` gate: only branches starting above 30% of trunk height leaf out. */
+/**
+ * The `build_branch` gate: only branches starting above 30% of trunk height
+ * leaf out. A twig passes when the branch it grows from does.
+ */
 export function branchCarriesFoliage(tree: BonsaiTree, branch: Branch): boolean {
-  return clamp(branch.originY / tree.trunk.heightCm, 0, 1) > FOLIAGE_MIN_ORIGIN_FRACTION;
+  const onTrunk = parentBranch(tree, branch) ?? branch;
+  return clamp(onTrunk.originY / tree.trunk.heightCm, 0, 1) > FOLIAGE_MIN_ORIGIN_FRACTION;
+}
+
+/** Whether `branch` draws a pad: it carries foliage and has no twigs to pass it to. */
+export function branchBearsPad(tree: BonsaiTree, branch: Branch): boolean {
+  return branchCarriesFoliage(tree, branch) && twigsOf(tree, branch.id).length === 0;
 }
 
 /** Stable per-branch seed, so rebuilds never reroll the leaves (the prototype's jitter fix). */
@@ -194,7 +205,7 @@ export function buildFoliageMesh(tree: BonsaiTree, season: Season): MeshArrays {
   if (hex === undefined) return list.build();
   const col = hexToRgb(hex);
   for (const branch of tree.branches) {
-    if (!branchCarriesFoliage(tree, branch)) continue;
+    if (!branchBearsPad(tree, branch)) continue;
     addFoliagePad(list, tree, branch, col, species.look);
   }
   return list.build();

@@ -9,7 +9,7 @@
  * species.ts as `getSpecies(tree.speciesKey)`.
  */
 
-import type { BonsaiTree, GameState, Origin, SpeciesKey, StyleKey } from './types';
+import type { BonsaiTree, Branch, GameState, Origin, SpeciesKey, StyleKey } from './types';
 
 export const DISPLAYED_PREFIX = 'displayed:';
 
@@ -99,6 +99,26 @@ export function addBranch(
   });
   tree.revision++;
   return id;
+}
+
+/** A twig hangs off another branch (`parentId` is that branch's id); a trunk branch has `parentId` -1. */
+export function isTwig(branch: Branch): boolean {
+  return branch.parentId >= 0;
+}
+
+/** The branches that grow from the trunk itself, in `tree.branches` order. */
+export function trunkBranches(tree: BonsaiTree): Branch[] {
+  return tree.branches.filter((b) => !isTwig(b));
+}
+
+/** The twigs growing from branch `branchId`, in `tree.branches` order. */
+export function twigsOf(tree: BonsaiTree, branchId: number): Branch[] {
+  return tree.branches.filter((b) => b.parentId === branchId);
+}
+
+/** The branch a twig grows from; undefined for a trunk branch or a dangling parent id. */
+export function parentBranch(tree: BonsaiTree, branch: Branch): Branch | undefined {
+  return isTwig(branch) ? tree.branches[branch.parentId] : undefined;
 }
 
 /**

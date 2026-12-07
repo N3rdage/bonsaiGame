@@ -57,11 +57,11 @@ export interface Trunk {
 export interface Branch {
   /** Index in `tree.branches`; renumbered on prune. */
   id: number;
-  /** -1 for trunk-attached (the only case so far). */
+  /** -1 for a trunk branch; for a twig, the id of the branch it grows from. */
   parentId: number;
-  /** Attachment height up the trunk, cm. */
+  /** Attachment height up the trunk, cm; for a twig, cm along its parent branch. */
   originY: number;
-  /** Attachment angle around the trunk, degrees. */
+  /** Attachment angle around the trunk (a twig's heading), degrees. */
   angle: number;
   /** cm */
   length: number;
