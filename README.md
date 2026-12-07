@@ -110,7 +110,7 @@ Time passes in **game days**. One game day passes every fifteen real minutes (Se
 ### The growth loop
 
 1. **Water** trees regularly. Dry trees lose vitality. Overwatered trees (water over 90) lose less but still suffer mild damage.
-2. A healthy, well-watered tree will slowly sprout new branches and gain height and trunk girth over time.
+2. A healthy, well-watered tree will slowly sprout new branches (and, once a branch is 4 cm long, up to four twigs along it, where its leaves move) and gain height and trunk girth over time.
 3. **Vigor** accelerates growth. It starts at 50 and slowly falls as the pot ages (more slowly in premium soil); repotting resets it to 50.
 4. **Vitality** governs everything — a weak tree grows slower and is more fragile to aggressive training.
 
@@ -130,7 +130,7 @@ Pours in 40 water, capped at 100. One pour on a thirsty tree (under 30) lands it
 **Shorten a branch by a small amount.** Clipping controls the length and density of a branch. Repeated clipping encourages the branch to thicken and sprout secondary growth near the cut — this is how the bushy, dense canopy of a mature bonsai is formed. Cost: nothing. Clipping removes a little foliage density each time.
 
 #### Prune
-**Remove a branch entirely.** Pruning is a bigger decision than clipping — you're committing to a tree without that branch forever (it'll never grow back in the same place). Pruning is used to remove branches that don't fit the intended style (a "formal upright" style typically wants branches only on certain sides; a "cascade" wants everything going downward). Cost: nothing monetary, but the tree loses significant foliage density and will take time to recover. Pruning is done in winter only; in the other seasons Prune mode says `Prune: requires winter` and leaves the tree alone. Clipping works all year.
+**Remove a branch entirely, with its twigs.** Pruning is a bigger decision than clipping — you're committing to a tree without that branch forever (it'll never grow back in the same place). Pruning is used to remove branches that don't fit the intended style (a "formal upright" style typically wants branches only on certain sides; a "cascade" wants everything going downward). Cost: nothing monetary, but the tree loses significant foliage density and will take time to recover. Pruning is done in winter only; in the other seasons Prune mode says `Prune: requires winter` and leaves the tree alone. Clipping works all year.
 
 #### Wire
 **Bend a branch into a new angle.** In real bonsai, wire is wrapped around a branch and the branch is gently bent into position; over many weeks, the branch "sets" in that position and the wire is removed. In this game, each click on a branch in wire mode bends it 15° in the chosen direction (20° on the trunk) and uses one wire.

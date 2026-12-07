@@ -53,7 +53,7 @@ export function scoringNotes(): ScoringNote[] {
     },
     {
       label: 'Branch count',
-      text: `Too few branches looks bare and too many looks crowded. Between ${String(BRANCH_COUNT_BAND.lo)} and ${String(BRANCH_COUNT_BAND.hi)} is the sweet spot. It counts the same as the other plain marks.`,
+      text: `Too few branches looks bare and too many looks crowded. Between ${String(BRANCH_COUNT_BAND.lo)} and ${String(BRANCH_COUNT_BAND.hi)} is the sweet spot, counting only branches off the trunk, not their twigs. It counts the same as the other plain marks.`,
     },
     {
       label: 'Angular spread',
