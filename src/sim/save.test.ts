@@ -238,7 +238,7 @@ describe('v5 -> v6 migration', () => {
     ]);
   });
 
-  it('writes version 9 and then round-trips unchanged', () => {
+  it('writes version 10 and then round-trips unchanged', () => {
     const loaded = deserializeSave(V5);
     const text = serializeState(loaded, NOW);
     expect(JSON.parse(text)).toMatchObject({ version: 10 });

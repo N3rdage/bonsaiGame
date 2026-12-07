@@ -8,6 +8,7 @@
  * caller can mutate what it gets.
  */
 
+import { spawnTwig } from './growth';
 import { inventoryAdd } from './inventory';
 import {
   BASE_WEIGHT,
@@ -20,7 +21,7 @@ import {
   VERTICAL_SPREAD_TARGET,
 } from './scoring';
 import { createNewGameState } from './state';
-import { STYLE_KEYS } from './styles';
+import { STYLE_KEYS, WINDSWEPT_LEAN_BAND } from './styles';
 import { applyWire, wireTrunk } from './training';
 import { addBranch, createTree } from './tree';
 import type { BonsaiTree, StyleKey } from './types';
@@ -104,7 +105,14 @@ interface Build {
   /** Trunk height and girth, 30 cm and 40 mm unless given. */
   heightCm?: number;
   girthMm?: number;
+  /** Twigs sprouted on each branch, by the branch's index; none unless given. */
+  twigs?: readonly number[];
+  /** [lean degrees, heading degrees] the trunk was planted at; upright unless given. */
+  lean?: readonly [number, number];
 }
+
+/** Every example twig sprouts halfway through each of `spawnTwig`'s rolls: 40 degrees either side of its branch, 1.5 cm long. */
+const twigRoll = (): number => 0.5;
 
 /** The length of a branch an example gives no length for, in cm. */
 const DEFAULT_BRANCH_CM = 8;
@@ -112,7 +120,7 @@ const DEFAULT_BRANCH_CM = 8;
 /** A well-proportioned juniper (taper, proportion and foliage all in the sweet spot) that targets `key`. */
 function build(
   key: StyleKey,
-  { branches, bends = [], heightCm = 30, girthMm = 40 }: Build,
+  { branches, bends = [], heightCm = 30, girthMm = 40, twigs = [], lean = [0, 0] }: Build,
 ): BonsaiTree {
   const tree = createTree('juniper', 'seed', 0);
   tree.trunk.heightCm = heightCm;
@@ -124,6 +132,10 @@ function build(
     addBranch(tree, -1, y, angle, lengthCm);
   }
   for (const [y, angleDeg] of bends) tree.trunk.movement.push({ y, angleDeg });
+  twigs.forEach((count, parentId) => {
+    for (let i = 0; i < count; i++) spawnTwig(tree, parentId, twigRoll);
+  });
+  [tree.trunk.baseLeanDeg, tree.trunk.baseAngleDeg] = lean;
   return tree;
 }
 
@@ -149,15 +161,21 @@ const DOME: readonly Row[] = [
   [29, 5],
 ];
 
-/** Six branches low on the trunk, where a dome's branches are not. */
-const LOW: readonly Row[] = [
-  [3, 11],
-  [5, 10],
-  [7, 9],
-  [9, 8],
-  [11, 7],
-  [13, 5],
+/** Four long branches low on the trunk, above where foliage starts, and two short ones in the top third. */
+const LOW_GREEN: readonly Row[] = [
+  [10, 11],
+  [13, 10],
+  [16, 9],
+  [19, 8],
+  [24, 4],
+  [28, 3],
 ];
+
+/** Two twigs on each of six branches. */
+const TWIGS: readonly number[] = [2, 2, 2, 2, 2, 2];
+
+/** Six branch headings swept off to one side. */
+const SWEPT: readonly number[] = [20, 35, 50, 40, 30, 45];
 
 /**
  * The good cascade: 40 cm, because a 30 cm trunk cannot both clear the pot's
@@ -342,50 +360,53 @@ export function styleNote(key: StyleKey): StyleNote {
     case 'broom':
       return {
         key,
-        note: 'Broom is a straight trunk that opens at the top like a fan or a dome. The score wants the branches high up the trunk, in the top third, and pointing out all around.',
+        note: 'Broom is a straight trunk that opens at the top like a fan or a dome. The score wants the branches high up the trunk, in the top third, and pointing out all around. Then it wants a full crown: twigs on those top branches, and the green pads up there too, not down below.',
         examples: [
           example(
             'good',
-            'A dome up top',
-            'Every branch comes out near the top and they point all four ways, so it opens like an umbrella.',
-            build(key, { branches: b([0, 120, 240, 60, 180, 300], DOME) }),
-          ),
-          example(
-            'bad',
-            'Branches too low',
-            'The branches start low on the trunk, so it is a tree with a bare top rather than a dome. Let the top branches grow and clip the low ones.',
-            build(key, { branches: b([0, 120, 240, 60, 180, 300], LOW) }),
+            'A full dome up top',
+            'Every branch comes out near the top, they point all four ways, and each one has twigs carrying green. It opens like an umbrella.',
+            build(key, { branches: b([0, 120, 240, 60, 180, 300], DOME), twigs: TWIGS }),
           ),
           example(
             'bad',
             'High, but all one way',
             'These are up at the top, but they all point the same way, so it is a flag, not a dome. Spread them round.',
-            build(key, { branches: b([0, 10, 20, 30, 40, 50], DOME) }),
+            build(key, { branches: b([0, 10, 20, 30, 40, 50], DOME), twigs: TWIGS }),
+          ),
+          example(
+            'bad',
+            'The green sits low',
+            'Two branches reach the top, but they are bare little sticks, and all the twigs and green are on the low ones. A broom wears its leaves up in the crown. Let the top branches grow and clip the low ones.',
+            build(key, {
+              branches: b([0, 120, 240, 60, 180, 300], LOW_GREEN),
+              twigs: [3, 3, 3, 3],
+            }),
           ),
         ],
       };
     case 'windswept':
       return {
         key,
-        note: 'Windswept looks as if a gale has been blowing at it for years, with all its growth swept one way. The score wants the branches to point in the same direction.',
+        note: `Windswept looks as if a gale has been blowing at it for years, with all its growth swept one way. The score wants the branches and their twigs to point in the same direction, and the trunk to lean that way too, somewhere between ${String(WINDSWEPT_LEAN_BAND.lo)} and ${String(WINDSWEPT_LEAN_BAND.hi)} degrees. Lean it at repotting, or wire it over.`,
         examples: [
           example(
             'good',
-            'All blown one way',
-            'Every branch streams off to the same side, as if from a gale. That is the look.',
-            build(key, { branches: b([20, 35, 50, 40, 30, 45]) }),
+            'Leaning with the wind',
+            'Every branch and twig streams off to the same side, and the trunk leans after them, as if from a gale. That is the look.',
+            build(key, { branches: b(SWEPT), twigs: TWIGS, lean: [25, 35] }),
+          ),
+          example(
+            'bad',
+            'Standing up in a gale',
+            'The branches are blown one way, but the trunk stands straight up, so the wind has not touched it. Lean it the way the branches go.',
+            build(key, { branches: b(SWEPT), twigs: TWIGS }),
           ),
           example(
             'bad',
             'Branches all round',
-            'The branches point every direction, so there is no wind here at all. Wire them round to one side.',
-            build(key, { branches: b([0, 60, 120, 180, 240, 300]) }),
-          ),
-          example(
-            'bad',
-            'Two winds',
-            'Half the branches go one way and half the other. The wind has to blow from one place.',
-            build(key, { branches: b([0, 10, 20, 180, 190, 200]) }),
+            'The trunk leans, but the branches point every direction, so there is no wind here at all. Wire them round to the side it leans.',
+            build(key, { branches: b([0, 60, 120, 180, 240, 300]), lean: [25, 35] }),
           ),
         ],
       };

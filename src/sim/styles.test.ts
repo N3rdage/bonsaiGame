@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { BonsaiTree, Branch, StyleKey, TrunkMovement } from './types';
 import { potFouling } from './pots';
-import { STYLES, STYLE_KEYS, getStyle } from './styles';
+import {
+  BROOM_BRANCH_SHARE,
+  BROOM_UPPER_FRACTION,
+  STYLES,
+  STYLE_KEYS,
+  WINDSWEPT_BRANCH_SHARE,
+  WINDSWEPT_LEAN_BAND,
+  broomCrown,
+  getStyle,
+  windsweptLeanBand,
+} from './styles';
 
 function makeTree(
   opts: {
@@ -227,11 +237,28 @@ describe('broom', () => {
     expect(score('broom', makeTree())).toBe(0);
   });
 
-  it('scores near 1 for evenly spread branches all in the upper third', () => {
-    const tree = makeTree({
-      heightCm: 30,
-      branches: [0, 90, 180, 270].map((angle, i) => ({ originY: 22 + i, angle })),
-    });
+  it('pins its constants', () => {
+    expect([BROOM_UPPER_FRACTION, BROOM_BRANCH_SHARE]).toEqual([0.66, 0.5]);
+  });
+
+  /** Four branches spread round the top third of a 30 cm trunk. */
+  const dome = (): Partial<Branch>[] =>
+    [0, 90, 180, 270].map((angle, i) => ({ originY: 22 + i, angle }));
+
+  it('gives a spread top-third dome with no twigs its branch share plus half its crown', () => {
+    // No twigs (twig share 0), every pad up top (pad cover 1): crown 0.5.
+    const tree = makeTree({ heightCm: 30, branches: dome() });
+    expect(broomCrown(tree)).toBe(0.5);
+    expect(score('broom', tree)).toBeCloseTo(
+      BROOM_BRANCH_SHARE + (1 - BROOM_BRANCH_SHARE) * 0.5,
+      9,
+    );
+  });
+
+  it('scores 1 for the same dome with a twig on every branch', () => {
+    const twigs = [0, 1, 2, 3].map((parentId) => ({ parentId, originY: 4, length: 1.5 }));
+    const tree = makeTree({ heightCm: 30, branches: [...dome(), ...twigs] });
+    expect(broomCrown(tree)).toBe(1);
     expect(score('broom', tree)).toBeCloseTo(1, 9);
   });
 
@@ -243,23 +270,101 @@ describe('broom', () => {
         { originY: 65, angle: 180 },
       ],
     });
-    expect(score('broom', tree)).toBeCloseTo(0.5, 9);
+    // Branch part 0.5; no twigs, half the pad length up top: crown 0.25.
+    expect(broomCrown(tree)).toBe(0.25);
+    expect(score('broom', tree)).toBeCloseTo(0.5 * (0.5 + 0.5 * 0.25), 9);
+  });
+
+  it('weights pad cover by length, counting a twig at the height its branch leaves the trunk', () => {
+    const bare = makeTree({
+      heightCm: 30,
+      branches: [
+        { originY: 25, angle: 0, length: 4 },
+        { originY: 15, angle: 180, length: 12 },
+      ],
+    });
+    expect(broomCrown(bare)).toBeCloseTo((0 + 4 / 16) / 2, 12);
+
+    // A twig on the high branch takes its pad: twig share 1, its 1.5 cm pad up top.
+    const twigged = makeTree({
+      heightCm: 30,
+      branches: [...bare.branches, { parentId: 0, originY: 2, length: 1.5 }],
+    });
+    expect(broomCrown(twigged)).toBeCloseTo((1 + 1.5 / 13.5) / 2, 12);
+  });
+
+  it('leaves branches too low to leaf out out of pad cover', () => {
+    const tree = makeTree({
+      heightCm: 30,
+      branches: [
+        { originY: 25, angle: 0 },
+        { originY: 5, angle: 180, length: 20 },
+      ],
+    });
+    expect(broomCrown(tree)).toBe(0.5);
   });
 });
 
 describe('windswept', () => {
-  it('returns 0.5 with fewer than 2 branches', () => {
-    expect(score('windswept', makeTree({ branches: [{}] }))).toBe(0.5);
+  it('pins its constants', () => {
+    expect(WINDSWEPT_BRANCH_SHARE).toBe(0.4);
+    expect(WINDSWEPT_LEAN_BAND).toEqual({ lo: 15, hi: 45, falloff: 15 });
   });
 
-  it('scores identical angles as 1', () => {
-    const tree = makeTree({ branches: [{ angle: 45 }, { angle: 45 }, { angle: 45 }] });
+  it('scores a lean 1 inside 15..45 degrees, falling to 0 at 15 degrees either side', () => {
+    expect([0, 7.5, 15, 30, 45, 52.5, 60, 90].map(windsweptLeanBand)).toEqual([
+      0, 0.5, 1, 1, 1, 0.5, 0, 0,
+    ]);
+  });
+
+  it('returns 0.5 with fewer than 2 trunk branches, whatever its twigs', () => {
+    expect(score('windswept', makeTree({ branches: [{}] }))).toBe(0.5);
+    const twigs = [{}, { parentId: 0 }, { parentId: 0 }];
+    expect(score('windswept', makeTree({ branches: twigs }))).toBe(0.5);
+  });
+
+  const swept = (): Partial<Branch>[] => [{ angle: 45 }, { angle: 45 }, { angle: 45 }];
+
+  it('gives identical angles on an upright trunk only the branch share', () => {
+    expect(score('windswept', makeTree({ branches: swept() }))).toBeCloseTo(
+      WINDSWEPT_BRANCH_SHARE,
+      12,
+    );
+  });
+
+  it('scores identical angles 1 with the trunk leaning their way inside the band', () => {
+    const tree = makeTree({ branches: swept(), baseLeanDeg: 30, baseAngleDeg: 45 });
     expect(score('windswept', tree)).toBeCloseTo(1, 12);
   });
 
-  it('scores opposite angles as 0', () => {
-    const tree = makeTree({ branches: [{ angle: 0 }, { angle: 180 }] });
-    expect(score('windswept', tree)).toBeCloseTo(0, 12);
+  it('scales the lean by how well its heading agrees with the sweep', () => {
+    const across = makeTree({ branches: swept(), baseLeanDeg: 30, baseAngleDeg: 105 });
+    expect(score('windswept', across)).toBeCloseTo(0.4 + 0.6 * 0.5, 9);
+    const against = makeTree({ branches: swept(), baseLeanDeg: 30, baseAngleDeg: 225 });
+    expect(score('windswept', against)).toBeCloseTo(WINDSWEPT_BRANCH_SHARE, 9);
+  });
+
+  it('reads the lean at the top, so a wired bend counts as well as a lean at the roots', () => {
+    const movement: TrunkMovement[] = [{ y: 5, angleDeg: 45 }];
+    expect(score('windswept', makeTree({ branches: swept(), movement }))).toBeCloseTo(1, 9);
+  });
+
+  it('scores opposite angles as 0, however the trunk leans', () => {
+    const branches = [{ angle: 0 }, { angle: 180 }];
+    expect(score('windswept', makeTree({ branches }))).toBeCloseTo(0, 12);
+    expect(score('windswept', makeTree({ branches, baseLeanDeg: 30 }))).toBeCloseTo(0, 12);
+  });
+
+  it('sweeps twigs with the branches', () => {
+    const branches = [{ angle: 0 }, { angle: 0 }];
+    const back = makeTree({
+      branches: [...branches, { parentId: 0, angle: 180 }, { parentId: 1, angle: 180 }],
+    });
+    expect(score('windswept', back)).toBeCloseTo(0, 12);
+    const side = makeTree({
+      branches: [...branches, { parentId: 0, angle: 90 }, { parentId: 1, angle: 90 }],
+    });
+    expect(score('windswept', side)).toBeCloseTo(WINDSWEPT_BRANCH_SHARE * (Math.SQRT2 / 2), 12);
   });
 });
 

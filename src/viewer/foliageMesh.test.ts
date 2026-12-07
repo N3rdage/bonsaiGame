@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { DISPLAY_SCALE, branchPoint } from '../sim/geometry';
 import { createNewGameState } from '../sim/state';
-import { addBranch, createTree, markDirty } from '../sim/tree';
-import type { BonsaiTree, Branch, Vec3 } from '../sim/types';
 import {
   FOLIAGE_MIN_ORIGIN_FRACTION,
+  addBranch,
+  branchBearsPad,
+  branchCarriesFoliage,
+  createTree,
+  markDirty,
+} from '../sim/tree';
+import type { BonsaiTree, Branch, Vec3 } from '../sim/types';
+import {
   LEAF_COUNT_BASE,
   LEAF_COUNT_PER_DENSITY,
   LEAF_NORMAL_LIFT,
@@ -17,8 +23,6 @@ import {
   PAD_START,
   VERTICES_PER_LEAF,
   addLeaf,
-  branchBearsPad,
-  branchCarriesFoliage,
   buildFoliageMesh,
   foliageSeed,
   hexToRgb,
