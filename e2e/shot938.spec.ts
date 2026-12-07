@@ -10,5 +10,5 @@ test('shot938', async ({ page }) => {
       window.__bonsai.viewer.foliageReady,
   );
   await page.waitForTimeout(1000);
-  await page.screenshot({ path: 'pr-shots/viewer-938-before.png' });
+  await page.screenshot({ path: 'pr-shots/viewer-938-after.png' });
 });
