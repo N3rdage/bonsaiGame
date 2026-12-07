@@ -368,9 +368,7 @@ describe('pinchBranch', () => {
     expect(pinchBranch(tree, state, 0, seq(PINCH_TWIG_CHANCE * 1.3 - 0.01))).toBe('twig');
     expect(tree.branches[3]?.parentId).toBe(0);
     const again = fixture();
-    expect(pinchBranch(again.tree, again.state, 0, seq(PINCH_TWIG_CHANCE * 1.3 + 0.01))).toBe(
-      'ok',
-    );
+    expect(pinchBranch(again.tree, again.state, 0, seq(PINCH_TWIG_CHANCE * 1.3 + 0.01))).toBe('ok');
     expect(again.tree.branches).toHaveLength(3);
   });
 
