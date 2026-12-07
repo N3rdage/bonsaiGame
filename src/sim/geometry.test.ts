@@ -28,6 +28,7 @@ function makeTree(trunk: Partial<BonsaiTree['trunk']> = {}, branches: Branch[] =
     lastFedDay: 1,
     fertilizedUntilDay: 0,
     potTier: 0,
+    potShape: 'round',
     soilTier: 0,
     lastRepotDay: 0,
     location: 'shed',

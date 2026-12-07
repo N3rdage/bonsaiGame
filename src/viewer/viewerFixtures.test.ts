@@ -151,7 +151,7 @@ describe('viewer fixtures', () => {
     // The fixture throws if the purchase or the repot is refused.
     const tree = VIEWER_FIXTURES.fancy();
     expect(tree.potTier).toBe(1);
-    expect(tree.repotsHistory).toEqual([{ day: 113, toTier: 1, soilTier: 0 }]);
+    expect(tree.repotsHistory).toEqual([{ day: 113, toTier: 1, toShape: 'round', soilTier: 0 }]);
     // Same tree as the starter: 688 triangles.
     expect(vertices('fancy')).toBe(2064);
   });

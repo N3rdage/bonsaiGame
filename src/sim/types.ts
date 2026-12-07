@@ -23,6 +23,9 @@ export type Origin = 'cutting' | 'seed';
 /** 0 = standard terracotta, 1 = fancy glazed (1.25x display revenue). */
 export type PotTier = 0 | 1;
 
+/** The pot's form, separate from its tier; dimensions in src/sim/pots.ts. */
+export type PotShape = 'round' | 'oval' | 'cascade' | 'slab';
+
 /** 0 = basic, 1 = premium akadama (slower vigor drift, softer water stress). */
 export type SoilTier = 0 | 1;
 
@@ -103,6 +106,7 @@ export interface PinchRecord {
 export interface RepotRecord {
   day: number;
   toTier: PotTier;
+  toShape: PotShape;
   soilTier: SoilTier;
 }
 
@@ -132,6 +136,7 @@ export interface BonsaiTree {
   /** gameDay < this => 1.5x growth. */
   fertilizedUntilDay: number;
   potTier: PotTier;
+  potShape: PotShape;
   soilTier: SoilTier;
   lastRepotDay: number;
   location: string;

@@ -17,7 +17,15 @@ import {
 } from './seasons';
 import { getSpecies } from './species';
 import { addBranch, appendToLog, markDirty, trunkBranches, twigsOf } from './tree';
-import type { BonsaiTree, GameState, InventoryKey, PotTier, Rng, SoilTier } from './types';
+import type {
+  BonsaiTree,
+  GameState,
+  InventoryKey,
+  PotShape,
+  PotTier,
+  Rng,
+  SoilTier,
+} from './types';
 
 /**
  * Vigor slowly falls as the pot ages; repotting resets it to REPOT_VIGOR. Floored so a
@@ -210,8 +218,8 @@ export function repotCheck(tree: BonsaiTree, state: GameState): RepotStatus {
 }
 
 /**
- * Repot into a pot of `newTier`, optionally with premium soil. The single
- * mutation site for pot tier. Premium soil silently downgrades to basic if
+ * Repot into a pot of `newTier` and `shape` (the tree's current shape unless
+ * given), optionally with premium soil. The single mutation site for the pot. Premium soil silently downgrades to basic if
  * none is in stock; the pot is checked before anything is consumed.
  */
 export function repotTree(
@@ -219,6 +227,7 @@ export function repotTree(
   state: GameState,
   newTier: PotTier,
   soilTier: SoilTier = 0,
+  shape: PotShape = tree.potShape,
 ): boolean {
   if (repotCheck(tree, state) !== 'ok') return false;
   const potKey: InventoryKey = newTier === 1 ? 'fancy_pot' : 'pot';
@@ -229,10 +238,16 @@ export function repotTree(
   if (soil === 1) inventoryRemove(state.inventory, 'soil_premium', 1);
 
   tree.potTier = newTier;
+  tree.potShape = shape;
   tree.soilTier = soil;
   tree.vigor = REPOT_VIGOR;
   tree.lastRepotDay = state.day;
-  appendToLog(tree.repotsHistory, { day: state.day, toTier: newTier, soilTier: soil });
+  appendToLog(tree.repotsHistory, {
+    day: state.day,
+    toTier: newTier,
+    toShape: shape,
+    soilTier: soil,
+  });
   markDirty(tree);
   return true;
 }
