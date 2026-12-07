@@ -7,7 +7,7 @@ import { loadGame, saveGame } from '../sim/save';
 import { seasonForDay, type Season } from '../sim/seasons';
 import { scoreTree } from '../sim/scoring';
 import { repotTree } from '../sim/growth';
-import { nextPotShape } from '../sim/pots';
+import { nextBaseHeading, nextBaseLean, nextPotShape } from '../sim/pots';
 import { inventoryHas } from '../sim/inventory';
 import { sellTree, shopBuy } from '../sim/shop';
 import { STYLE_KEYS, getStyle } from '../sim/styles';
@@ -1038,28 +1038,46 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  /** obj_ui_tree_repot_confirm; the soil toggle and the shape row reopen it with the flag flipped or the next shape. */
-  private openRepot(tree: BonsaiTree, premiumSoil = false, shape = tree.potShape): void {
+  /**
+   * obj_ui_tree_repot_confirm; the soil toggle and the shape, lean and heading
+   * controls reopen it with the flag flipped or the next shape, lean or heading.
+   */
+  private openRepot(
+    tree: BonsaiTree,
+    premiumSoil = false,
+    shape = tree.potShape,
+    lean = tree.trunk.baseLeanDeg,
+    heading = tree.trunk.baseAngleDeg,
+  ): void {
     const { state } = this.ctx;
-    const model = repotPanel(tree, state, premiumSoil, this.ui, shape);
+    const model = repotPanel(tree, state, premiumSoil, this.ui, shape, lean, heading);
     this.openPanel(model, (i) => {
       const id = model.rows[i]?.id;
       if (id === 'panel-soil') {
-        this.openRepot(tree, !premiumSoil, shape);
+        this.openRepot(tree, !premiumSoil, shape, lean, heading);
         return;
       }
       if (id === 'panel-pot-shape') {
-        this.openRepot(tree, premiumSoil, nextPotShape(shape));
+        this.openRepot(tree, premiumSoil, nextPotShape(shape), lean, heading);
+        return;
+      }
+      if (id === 'panel-base-lean') {
+        this.openRepot(tree, premiumSoil, shape, nextBaseLean(lean), heading);
+        return;
+      }
+      if (id === 'panel-base-heading') {
+        this.openRepot(tree, premiumSoil, shape, lean, nextBaseHeading(heading));
         return;
       }
       const tier = id === 'panel-repot-fancy' ? 1 : 0;
       const soil = premiumSoil && inventoryHas(state.inventory, 'soil_premium', 1) ? 1 : 0;
-      const done = repotTree(tree, state, tier, soil, shape);
+      const done = repotTree(tree, state, tier, soil, shape, lean, heading);
       this.closePanel();
       this.relocated();
       this.showToast(
         done
-          ? `Repotted into a ${tier === 1 ? 'fancy' : 'standard'} ${shape} pot`
+          ? `Repotted into a ${tier === 1 ? 'fancy' : 'standard'} ${shape} pot` +
+              (tree.trunk.baseLeanDeg > 0 ? `, leaning ${String(tree.trunk.baseLeanDeg)}°` : '')
           : 'Could not repot',
       );
     });
@@ -2151,6 +2169,8 @@ export class WorldScene extends Phaser.Scene {
         targetStyle: inspected.targetStyle,
         potTier: inspected.potTier,
         potShape: inspected.potShape,
+        baseLeanDeg: inspected.trunk.baseLeanDeg,
+        baseAngleDeg: inspected.trunk.baseAngleDeg,
         soilTier: inspected.soilTier,
         score: scoreTree(inspected).total,
       },

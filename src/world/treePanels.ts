@@ -40,14 +40,20 @@ const species = (tree: BonsaiTree): string => `Species: ${getSpecies(tree.specie
 
 /** Left edge of the second column (Fancy Pot, the right-hand styles) where the rows need a taller pitch. */
 const SECOND_COLUMN_X = TALL_PANEL.x + 200;
+/** Left edge of the repot panel's heading control, right of the lean on the planting line. */
+const THIRD_X = TALL_PANEL.x + 300;
 
 /**
  * Repot: the tree's pot, vigor and days since the last repot, the premium
- * soil toggle while any is in stock, the shape the new pot will be (a tap
- * cycles it through POT_SHAPES), and one row per pot tier, greyed at 0.
- * Where the rows need a taller pitch (`needsFit`), the species and the
- * current pot share a line, as do the vigor and the days, and the two pot
- * rows share a line, so the box still fits the canvas.
+ * soil toggle while any is in stock, then one line for how the tree is
+ * planted: the shape the new pot will be (a tap cycles it through
+ * POT_SHAPES), the lean of the trunk at the roots (a tap steps it by
+ * BASE_LEAN_STEP_DEG up to MAX_BASE_LEAN_DEG) and the heading it leans
+ * toward (by BASE_HEADING_STEP_DEG), each the tree's own until changed; and
+ * one row per pot tier, greyed at 0. Where the rows need a taller pitch
+ * (`needsFit`), the species and the current pot share a line, as do the vigor
+ * and the days, and the two pot rows share a line, so the box still fits the
+ * canvas.
  */
 export function repotPanel(
   tree: BonsaiTree,
@@ -55,6 +61,8 @@ export function repotPanel(
   premiumSoil: boolean,
   ui: UiMetrics = DESKTOP_UI,
   shape: PotShape = tree.potShape,
+  lean: number = tree.trunk.baseLeanDeg,
+  heading: number = tree.trunk.baseAngleDeg,
 ): PanelModel {
   const fit = needsFit(TALL_PANEL, ui);
   const soil = inventoryCount(state.inventory, 'soil_premium');
@@ -87,7 +95,17 @@ export function repotPanel(
       id: 'panel-soil',
     });
   }
-  items.push({ text: `Shape: ${potShapeLabel(shape)} (tap to change)`, id: 'panel-pot-shape' });
+  const plantingY = rowY(TALL_PANEL, items.length);
+  const planting: PanelRow[] = [
+    {
+      text: `Shape: ${potShapeLabel(shape)} (tap to change)`,
+      id: 'panel-pot-shape',
+      x: TALL_PANEL.x + PANEL_INSET,
+      y: plantingY,
+    },
+    { text: `Lean: ${degrees(lean)}`, id: 'panel-base-lean', x: SECOND_COLUMN_X, y: plantingY },
+    { text: `Toward: ${degrees(heading)}`, id: 'panel-base-heading', x: THIRD_X, y: plantingY },
+  ];
   const standard = {
     text: `Standard Pot (${String(pots)})`,
     id: 'panel-repot-standard',
@@ -98,19 +116,30 @@ export function repotPanel(
     id: 'panel-repot-fancy',
     enabled: fancy > 0,
   };
-  const potsY = rowY(TALL_PANEL, items.length);
+  const potsY = rowY(TALL_PANEL, items.length + 1);
   return {
     key: `repot:${String(tree.id)}`,
     title: 'Repot Tree',
     box: TALL_PANEL,
-    rows: fit
-      ? [
-          ...rows(items, TALL_PANEL),
-          { ...standard, x: TALL_PANEL.x + PANEL_INSET, y: potsY },
-          { ...fancyPot, x: SECOND_COLUMN_X, y: potsY },
-        ]
-      : rows([...items, standard, fancyPot], TALL_PANEL),
+    rows: [
+      ...rows(items, TALL_PANEL),
+      ...planting,
+      ...(fit
+        ? [
+            { ...standard, x: TALL_PANEL.x + PANEL_INSET, y: potsY },
+            { ...fancyPot, x: SECOND_COLUMN_X, y: potsY },
+          ]
+        : [
+            { ...standard, y: potsY },
+            { ...fancyPot, y: rowY(TALL_PANEL, items.length + 2) },
+          ]),
+    ],
   };
+}
+
+/** Whole degrees: `15°`. */
+function degrees(deg: number): string {
+  return `${String(Math.round(deg))}°`;
 }
 
 /** Sell: the score and the price `sellTree` will bank, then the Sell row. */

@@ -525,6 +525,19 @@ describe('buildTreeMesh', () => {
     expect(apex.y).toBeCloseTo(apex.x, 5);
     expect(apex.z).toBeLessThan(1);
   });
+
+  it('leans the trunk from the soil the way trunkFrames does', () => {
+    const tree = starterTree();
+    Object.assign(tree.trunk, { baseLeanDeg: 30, baseAngleDeg: 0 });
+    const mesh = buildTreeMesh(tree);
+    const last = trunkFrames(tree).at(-1);
+    if (!last) throw new Error('no frames');
+    const apex = centroid(ringOf(mesh, 19 * 10 * 6, 10, 'b'));
+    expectVec(apex, last.pos);
+    // An unbent trunk planted 30 degrees toward +x: its apex out along +x by tan 30 of its height.
+    expect(apex.x / apex.z).toBeCloseTo(Math.tan(Math.PI / 6), 5);
+    expect(apex.y).toBeCloseTo(0, 9);
+  });
 });
 
 describe('wire (scr_bonsai_mesh add_wire_coil / add_wire_anchor)', () => {

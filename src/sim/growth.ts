@@ -9,6 +9,7 @@
 
 import { clamp } from './vec3';
 import { inventoryHas, inventoryRemove } from './inventory';
+import { baseHeading, baseLean } from './pots';
 import {
   seasonForDay,
   seasonGrowthMultiplier,
@@ -219,7 +220,10 @@ export function repotCheck(tree: BonsaiTree, state: GameState): RepotStatus {
 
 /**
  * Repot into a pot of `newTier` and `shape` (the tree's current shape unless
- * given), optionally with premium soil. The single mutation site for the pot.
+ * given), optionally with premium soil, planting the trunk at `lean` degrees
+ * from vertical toward `heading` (the tree's current lean unless given;
+ * clamped by `baseLean`, normalised by `baseHeading`). The single mutation
+ * site for the pot and the base lean.
  * Premium soil silently downgrades to basic if none is in stock; the pot is
  * checked before anything is consumed.
  */
@@ -229,6 +233,8 @@ export function repotTree(
   newTier: PotTier,
   soilTier: SoilTier = 0,
   shape: PotShape = tree.potShape,
+  lean: number = tree.trunk.baseLeanDeg,
+  heading: number = tree.trunk.baseAngleDeg,
 ): boolean {
   if (repotCheck(tree, state) !== 'ok') return false;
   const potKey: InventoryKey = newTier === 1 ? 'fancy_pot' : 'pot';
@@ -240,6 +246,8 @@ export function repotTree(
 
   tree.potTier = newTier;
   tree.potShape = shape;
+  tree.trunk.baseLeanDeg = baseLean(lean);
+  tree.trunk.baseAngleDeg = baseHeading(heading);
   tree.soilTier = soil;
   tree.vigor = REPOT_VIGOR;
   tree.lastRepotDay = state.day;

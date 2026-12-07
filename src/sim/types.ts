@@ -55,6 +55,10 @@ export interface Trunk {
   /** 0..1, fraction of base girth lost by the apex. */
   taper: number;
   movement: TrunkMovement[];
+  /** Tilt of the trunk's base from vertical, degrees in [0, MAX_BASE_LEAN_DEG]; chosen at repotting. */
+  baseLeanDeg: number;
+  /** Heading of that tilt around world +z, degrees in [0, 360), as `TrunkMovement.angleDeg`. */
+  baseAngleDeg: number;
 }
 
 export interface Branch {

@@ -75,7 +75,13 @@ test.describe('tree inspector sub-panels', () => {
     await inspectorAction(page, 'repot');
     await page.waitForFunction((k) => window.__bonsai?.panel === k, `repot:${String(starter.id)}`);
     h = await hook(page);
-    expect(ids(h)).toEqual(['panel-pot-shape', 'panel-repot-standard', 'panel-close']);
+    expect(ids(h)).toEqual([
+      'panel-pot-shape',
+      'panel-base-lean',
+      'panel-base-heading',
+      'panel-repot-standard',
+      'panel-close',
+    ]);
 
     await tapControl(page, 'panel-repot-standard');
     await page.waitForFunction(() => window.__bonsai?.inventory.pot === 1);
@@ -87,6 +93,8 @@ test.describe('tree inspector sub-panels', () => {
     expect(h.inspected?.vigor).toBe(50);
     expect(h.inspected?.potTier).toBe(0);
     expect(h.inspected?.soilTier).toBe(0);
+    // The lean was left alone, so the tree is planted as upright as before.
+    expect([h.inspected?.baseLeanDeg, h.inspected?.baseAngleDeg]).toEqual([0, 0]);
     // Repotted today: on cooldown again, so Repot is greyed.
     expect(ids(h)).not.toContain('panel-repot');
     expect(errors).toEqual([]);

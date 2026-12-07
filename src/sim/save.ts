@@ -19,13 +19,18 @@
  * Version 9 (`SaveFileV9`) adds each tree's pot shape (`potShape`, and
  * `toShape` on its repot records), read as `round` from older saves and
  * prototype saves (`migratePotShapes`) and from a value that is not a shape.
+ * Version 10 (`SaveFileV10`) adds the lean each tree was planted at
+ * (`trunk.baseLeanDeg` and `trunk.baseAngleDeg`), read as upright (0, 0) from
+ * older saves (`migrateBaseLean`); in a version-10 save a value that is not a
+ * finite number reads as 0, the lean is clamped to MAX_BASE_LEAN_DEG and the
+ * heading is normalised to [0, 360).
  * Storage is injected (MemorySaveStorage here, localStorage in src/platform)
  * so this module stays free of DOM APIs.
  */
 
 import { onGreenhouseFloor } from './greenhouseFloor';
 import { createInventory, inventoryAdd } from './inventory';
-import { potShape } from './pots';
+import { baseHeading, baseLean, potShape } from './pots';
 import { SPECIES_KEYS } from './species';
 import { STYLE_KEYS } from './styles';
 import { START_ROOM } from './state';
@@ -51,7 +56,7 @@ import type {
   WireRecord,
 } from './types';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 export const SAVE_SLOT_COUNT = 3;
 
 // Size caps on untrusted save text. A save over a count cap or the key cap is
@@ -74,15 +79,16 @@ export const MAX_SAVE_STYLE_TAGS = 32;
 export const MAX_SAVE_KEY_LENGTH = 64;
 
 /**
- * The shape `serializeState` writes. Version 8 was this shape without the
+ * The shape `serializeState` writes. Version 9 was this shape without the
+ * trunks' `baseLeanDeg` and `baseAngleDeg`; version 8 was version 9 without the
  * trees' `potShape` and their repot records' `toShape`; version 7 was version 8 without
  * `room`; version 6 was version 7 without `timeOfDayS`; version 5 was version 6 with its greenhouse items laid out on
  * the old 22x10 floor; version 4 was version 5 without `placed` and
  * `nextPlacedId`; version 3 was version 4 with the old display keys; version 2
  * was version 3 without `seasonTipShown`.
  */
-export interface SaveFileV9 {
-  version: 9;
+export interface SaveFileV10 {
+  version: 10;
   savedAt: string;
   day: number;
   /** Game seconds into the day, in [0, SECONDS_PER_DAY). */
@@ -147,9 +153,9 @@ export function formatSaveTimestamp(date: Date): string {
   );
 }
 
-/** Writes a version-9 save. `state.paused` is transient and never written; loads start unpaused. */
+/** Writes a version-10 save. `state.paused` is transient and never written; loads start unpaused. */
 export function serializeState(state: GameState, now: Date): string {
-  const file: SaveFileV9 = {
+  const file: SaveFileV10 = {
     version: SAVE_VERSION,
     savedAt: formatSaveTimestamp(now),
     day: state.day,
@@ -185,8 +191,9 @@ export function deserializeSave(text: string): GameState {
   const raw = parseSaveText(text);
   // GameMaker writes the prototype's version as 1.0; Number() compares it as 1.
   const version = Number(raw.version);
-  if (version === 9) return readV8Save(raw, 'Save v9');
-  return migratePotShapes(readBeforeV9(raw, version));
+  if (version === 10) return readV8Save(raw, 'Save v10');
+  if (version === 9) return migrateBaseLean(readV8Save(raw, 'Save v9'));
+  return migrateBaseLean(migratePotShapes(readBeforeV9(raw, version)));
 }
 
 function readBeforeV9(raw: Record<string, unknown>, version: number): GameState {
@@ -210,6 +217,19 @@ function migratePotShapes(state: GameState): GameState {
   for (const tree of state.trees) {
     tree.potShape = 'round';
     for (const record of tree.repotsHistory) record.toShape = 'round';
+  }
+  return state;
+}
+
+/**
+ * Every save from before version 10 passes through here: no tree was planted
+ * at an angle yet, so every trunk stands upright, whatever stray value the
+ * save carries.
+ */
+function migrateBaseLean(state: GameState): GameState {
+  for (const tree of state.trees) {
+    tree.trunk.baseLeanDeg = 0;
+    tree.trunk.baseAngleDeg = 0;
   }
   return state;
 }
@@ -366,6 +386,8 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
     t.trunk.heightCm = num(tr.heightCm, t.trunk.heightCm);
     t.trunk.girthMm = num(tr.girthMm, t.trunk.girthMm);
     t.trunk.taper = num(tr.taper, t.trunk.taper);
+    t.trunk.baseLeanDeg = baseLean(tr.baseLeanDeg);
+    t.trunk.baseAngleDeg = baseHeading(tr.baseAngleDeg);
     t.trunk.movement = mapArray(
       tr.movement,
       t.trunk.movement,
@@ -581,8 +603,9 @@ function readV7Save(raw: Record<string, unknown>, where = 'Save v7'): GameState 
  * empty or is longer than MAX_SAVE_KEY_LENGTH loads as the shed. The sim does
  * not know the world's rooms, so any other string is kept as written;
  * WorldScene resumes only the bedroom and loads every other key in the shed.
- * A version-9 save is read here too: its one addition, the pot shape, is
- * coerced per tree by `coerceTree`, which reads anything not a shape as `round`.
+ * Version-9 and version-10 saves are read here too: their additions, the pot
+ * shape and the base lean, are coerced per tree by `coerceTree`, which reads
+ * anything not a shape as `round` and junk lean values as upright.
  */
 function readV8Save(raw: Record<string, unknown>, where: string): GameState {
   const room = raw.room;

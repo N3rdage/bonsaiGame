@@ -101,6 +101,44 @@ export function potShapeLabel(shape: PotShape): string {
 }
 
 /**
+ * The steepest a tree can be planted at, degrees from vertical: the slanting
+ * style's band tops out here, and anything steeper is what trunk bends and
+ * the cascade are for.
+ */
+export const MAX_BASE_LEAN_DEG = 45;
+/** The repot panel's lean choices step by this, from 0 to MAX_BASE_LEAN_DEG. */
+export const BASE_LEAN_STEP_DEG = 15;
+/** The repot panel's heading choices step by this: eight directions. */
+export const BASE_HEADING_STEP_DEG = 45;
+
+function finite(v: unknown): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** A lean as read from untrusted input: 0 when not a finite number, else clamped to [0, MAX_BASE_LEAN_DEG]. */
+export function baseLean(v: unknown): number {
+  return Math.min(Math.max(finite(v), 0), MAX_BASE_LEAN_DEG);
+}
+
+/** A heading as read from untrusted input: 0 when not a finite number, else normalised to [0, 360). */
+export function baseHeading(v: unknown): number {
+  const deg = finite(v) % 360;
+  return deg < 0 ? deg + 360 : deg;
+}
+
+/** The next lean step above `deg`, wrapping from MAX_BASE_LEAN_DEG to 0. */
+export function nextBaseLean(deg: number): number {
+  const next = (Math.floor(deg / BASE_LEAN_STEP_DEG) + 1) * BASE_LEAN_STEP_DEG;
+  return next > MAX_BASE_LEAN_DEG ? 0 : next;
+}
+
+/** The next heading step after `deg`, wrapping round from 315 to 0. */
+export function nextBaseHeading(deg: number): number {
+  return baseHeading((Math.floor(deg / BASE_HEADING_STEP_DEG) + 1) * BASE_HEADING_STEP_DEG);
+}
+
+/**
  * How many of the trunk's samples below the soil surface (the trunk base, z =
  * 0) lie inside the pot's rim: horizontally within the rim's outer edge
  * (`rTopCm + lipCm`, an ellipse for the oval and slab pots, whose y radius is

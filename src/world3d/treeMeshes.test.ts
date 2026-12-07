@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DISPLAY_SCALE } from '../sim/geometry';
+import { DISPLAY_SCALE, trunkFrames } from '../sim/geometry';
 import { createTree } from '../sim/tree';
 import { POT_SHAPES } from '../sim/pots';
 import {
@@ -81,6 +81,20 @@ describe('treeMeshData', () => {
       expect(Math.min(...pot)).toBeCloseTo(0, 5);
       expect(Math.min(...trunk)).toBeCloseTo(soil, 3);
     }
+  });
+
+  it('leans the trunk from the soil toward its heading, as trunkFrames does', () => {
+    const reachX = (t: typeof tree): number => {
+      const parts = treeMeshData(t, 'summer');
+      const xs = Array.from(parts.find((p) => p.part === 'trunk')?.data.positions ?? []);
+      return Math.max(...xs.filter((_, i) => i % 3 === 0));
+    };
+    const bare = { ...tree, branches: [] };
+    const leaning = { ...bare, trunk: { ...tree.trunk, baseLeanDeg: 30, baseAngleDeg: 0 } };
+    const apex = trunkFrames(leaning).at(-1)?.pos.x ?? 0;
+    expect(apex).toBeGreaterThan(0);
+    // The apex's x, in metres at the world's scale, beyond the upright trunk's girth.
+    expect(reachX(leaning) - reachX(bare)).toBeCloseTo((apex / DISPLAY_SCALE) * BONSAI_SCALE, 2);
   });
 
   it.each(POT_SHAPES)(

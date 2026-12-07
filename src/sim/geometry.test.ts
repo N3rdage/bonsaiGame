@@ -33,7 +33,15 @@ function makeTree(trunk: Partial<BonsaiTree['trunk']> = {}, branches: Branch[] =
     lastRepotDay: 0,
     location: 'shed',
     timeAccel: 1,
-    trunk: { heightCm: 20, girthMm: 10, taper: 0.5, movement: [], ...trunk },
+    trunk: {
+      heightCm: 20,
+      girthMm: 10,
+      taper: 0.5,
+      movement: [],
+      baseLeanDeg: 0,
+      baseAngleDeg: 0,
+      ...trunk,
+    },
     branches,
     foliageDensity: 0.5,
     wiresApplied: [],
@@ -369,5 +377,36 @@ describe('branchBase', () => {
     const tree = makeTree({}, [parent, twig, nested]);
     expect(branchBase(tree, twig)).toEqual(branchPoint(tree, parent, 1));
     expect(branchBase(tree, nested)).toEqual(branchBase(makeTree(), makeBranch({ id: 2 })));
+  });
+});
+
+describe('trunkFrames with a base lean', () => {
+  it('gives the same frames at zero lean, whatever the heading', () => {
+    const movement: TrunkMovement[] = [{ y: 6, angleDeg: 30 }];
+    const upright = trunkFrames(makeTree({ movement }));
+    expect(trunkFrames(makeTree({ movement, baseLeanDeg: 0, baseAngleDeg: 135 }))).toEqual(upright);
+  });
+
+  it('tilts an unbent trunk the lean toward the heading, from the soil to the apex', () => {
+    const frames = trunkFrames(makeTree({ baseLeanDeg: 30, baseAngleDeg: 90 }));
+    for (const f of [frames[0], frames.at(-1)]) {
+      expect(leanOf(f?.tangent.z ?? 1)).toBeCloseTo(30, 9);
+      expect(f?.tangent.x).toBeCloseTo(0, 12);
+      expect(f?.tangent.y).toBeCloseTo(dsin(30), 12);
+    }
+    const apex = frames.at(-1)?.pos;
+    const arc = (20 / 100) * DISPLAY_SCALE;
+    expect(apex?.y).toBeCloseTo(arc * dsin(30), 9);
+    expect(apex?.z).toBeCloseTo(arc * dcos(30), 9);
+    expect(frames[0]?.pos).toEqual({ x: 0, y: 0, z: 0 });
+  });
+
+  it('bends on top of the lean, and the frame cache sees a change of lean', () => {
+    const tree = makeTree({ movement: [{ y: 0, angleDeg: 0 }], baseLeanDeg: 15 });
+    expect(leanOf(trunkFrames(tree).at(-1)?.tangent.z ?? 1)).toBeCloseTo(35, 9);
+    tree.trunk.baseLeanDeg = 45;
+    expect(leanOf(trunkFrames(tree).at(-1)?.tangent.z ?? 1)).toBeCloseTo(65, 9);
+    tree.trunk.baseAngleDeg = 180;
+    expect(leanOf(trunkFrames(tree).at(-1)?.tangent.z ?? 1)).toBeCloseTo(25, 9);
   });
 });
