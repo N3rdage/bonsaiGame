@@ -85,7 +85,7 @@ At pitch exactly 90 the horizontal radius is `cos 90° × distance`. In exact ar
 
 The trouble is in how the camera's orientation is built. The viewer calls `camera.lookAt` in `placeCamera` (`src/viewer/threeCamera.ts`, three.js 0.187.0). To find the screen's "right" direction, three takes the cross product of the up vector, which is (0, 0, 1), and the direction from the target to the eye. Straight overhead those two vectors are parallel, so their cross product is zero, and there is no right.
 
-three.js has a fallback for exactly that case. If the cross product is zero, `Matrix4.lookAt` nudges the direction by 0.0001 and tries again. In floating point, though, the check never fires at pitch 90. `Math.cos(Math.PI / 2)` is 6.123e-17, not zero. So with distance 1 the eye sits about 4.3e-17 off centre in the direction of the yaw. The cross product is tiny but not zero, and three.js scales it up into a perfectly good "right". I measured it:
+three.js has a fallback for exactly that case. If the cross product is zero, `Matrix4.lookAt` nudges the direction by 0.0001 and tries again. In floating point, though, the check never fires at pitch 90. `Math.cos(Math.PI / 2)` is 6.123e-17, not zero. So with distance 1 the eye sits about 6.1e-17 off centre in the direction of the yaw (4.3e-17 along each of x and y at yaw 45). The cross product is tiny but not zero, and three.js scales it up into a perfectly good "right". I measured it:
 
 - At yaw 45, pitch 90, the camera's right is (−0.707, 0.707, 0).
 - At yaw 135, pitch 90, the camera's right is (−0.707, −0.707, 0).
