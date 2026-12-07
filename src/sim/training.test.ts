@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_TWIGS_PER_BRANCH } from './growth';
 import { seasonForDay } from './seasons';
 import { createNewGameState } from './state';
-import { addBranch, createTree } from './tree';
+import { addBranch, createTree, twigsOf } from './tree';
 import {
+  PINCH_COOLDOWN_DAYS,
+  PINCH_REMOVES_CM,
+  PINCH_TWIG_CHANCE,
   activeWireForBranch,
   applyWire,
   clipBranch,
   maxSafeBendDeg,
+  pinchBranch,
+  pinchCheck,
   pruneBranch,
   pruneCheck,
   removeWire,
@@ -321,5 +327,119 @@ describe('wireTrunk', () => {
     state.inventory.wire = 0;
     expect(wireTrunk(tree, state, 5, 90)).toBe(false);
     expect(tree.trunk.movement).toEqual([]);
+  });
+});
+
+describe('pinchBranch', () => {
+  /** An rng that returns `values` in turn, then 0.5. */
+  function seq(...values: number[]): () => number {
+    return () => values.shift() ?? 0.5;
+  }
+
+  it('pins the numbers', () => {
+    expect(PINCH_REMOVES_CM).toBe(0.3);
+    expect(PINCH_TWIG_CHANCE).toBe(0.3);
+    expect(PINCH_COOLDOWN_DAYS).toBe(7);
+  });
+
+  it('shortens the tip, records the pinch and leaves foliage and inventory alone', () => {
+    const { state, tree } = fixture();
+    const inventory = { ...state.inventory };
+    const density = tree.foliageDensity;
+    const rev = tree.revision;
+    expect(pinchBranch(tree, state, 0, seq(0.99))).toBe('ok');
+    expect(tree.branches[0]?.length).toBeCloseTo(5 - PINCH_REMOVES_CM);
+    expect(tree.foliageDensity).toBe(density);
+    expect(state.inventory).toEqual(inventory);
+    expect(tree.pinchesHistory).toEqual([{ branchId: 0, day: 10 }]);
+    expect(tree.revision).toBeGreaterThan(rev);
+  });
+
+  it('floors the length at 1 cm', () => {
+    const { state, tree } = fixture();
+    addBranch(tree, -1, 1, 0, 1.1);
+    pinchBranch(tree, state, 3, seq(0.99));
+    expect(tree.branches[3]?.length).toBe(1);
+  });
+
+  it('starts a twig on a roll under the chance times the spring multiplier (1.3)', () => {
+    const { state, tree } = fixture();
+    expect(seasonForDay(state.day)).toBe('spring');
+    expect(pinchBranch(tree, state, 0, seq(PINCH_TWIG_CHANCE * 1.3 - 0.01))).toBe('twig');
+    expect(tree.branches[3]?.parentId).toBe(0);
+    const again = fixture();
+    expect(pinchBranch(again.tree, again.state, 0, seq(PINCH_TWIG_CHANCE * 1.3 + 0.01))).toBe(
+      'ok',
+    );
+    expect(again.tree.branches).toHaveLength(3);
+  });
+
+  it('starts no twig while the species is dormant', () => {
+    const { state, tree } = fixture();
+    state.day = WINTER_DAY;
+    expect(pinchBranch(tree, state, 0, seq(0))).toBe('ok');
+    expect(tree.branches).toHaveLength(3);
+  });
+
+  it('starts twigs in winter on a winter-active species, at the winter multiplier (0.4)', () => {
+    const { state, tree } = fixture();
+    tree.speciesKey = 'pine';
+    state.day = WINTER_DAY;
+    expect(pinchBranch(tree, state, 0, seq(PINCH_TWIG_CHANCE * 0.4 - 0.01))).toBe('twig');
+  });
+
+  it('draws no roll for a branch that cannot take a twig, and twigs grow no twigs', () => {
+    const { state, tree } = fixture();
+    addBranch(tree, -1, 1, 0, 4.2); // 3: under TWIG_MIN_PARENT_CM once pinched
+    addBranch(tree, 0, 2, 30, 1.5); // 4: twig of 0
+    let draws = 0;
+    const rng = (): number => {
+      draws++;
+      return 0;
+    };
+    expect(pinchBranch(tree, state, 3, rng)).toBe('ok');
+    expect(pinchBranch(tree, state, 4, rng)).toBe('ok');
+    expect(draws).toBe(0);
+    expect(tree.branches).toHaveLength(5);
+  });
+
+  it('respects the twigs-a-branch cap', () => {
+    const { state, tree } = fixture();
+    for (let i = 0; i < MAX_TWIGS_PER_BRANCH; i++) addBranch(tree, 0, 2, 30, 1.5);
+    expect(pinchBranch(tree, state, 0, seq(0))).toBe('ok');
+    expect(twigsOf(tree, 0)).toHaveLength(MAX_TWIGS_PER_BRANCH);
+  });
+
+  it('cools a branch for PINCH_COOLDOWN_DAYS, changing nothing meanwhile', () => {
+    const { state, tree } = fixture();
+    pinchBranch(tree, state, 0, seq(0.99));
+    const length = tree.branches[0]?.length;
+    state.day += PINCH_COOLDOWN_DAYS - 1;
+    expect(pinchCheck(tree, 0, state)).toBe('cooling');
+    expect(pinchBranch(tree, state, 0, seq(0))).toBe('cooling');
+    expect(tree.branches[0]?.length).toBe(length);
+    expect(tree.pinchesHistory).toHaveLength(1);
+    expect(pinchBranch(tree, state, 1, seq(0.99))).toBe('ok');
+    state.day += 1;
+    expect(pinchBranch(tree, state, 0, seq(0.99))).toBe('ok');
+  });
+
+  it('names a missing branch', () => {
+    const { state, tree } = fixture();
+    expect(pinchBranch(tree, state, -1)).toBe('no_branch');
+    expect(pinchBranch(tree, state, 3)).toBe('no_branch');
+    expect(tree.pinchesHistory).toEqual([]);
+  });
+
+  it('follows pruneBranch renumbering, dropping the pruned branch and its twigs', () => {
+    const { state, tree } = fixture();
+    addBranch(tree, 1, 2, 200, 1.5); // 3: twig of 1, pruned with it
+    for (const id of [0, 1, 2, 3]) pinchBranch(tree, state, id, seq(0.99));
+    state.day = WINTER_DAY;
+    expect(pruneBranch(tree, state, 1)).toBe(true);
+    expect(tree.pinchesHistory).toEqual([
+      { branchId: 0, day: 10 },
+      { branchId: 1, day: 10 },
+    ]);
   });
 });

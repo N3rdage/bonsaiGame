@@ -94,6 +94,12 @@ export interface PruneRecord {
   day: number;
 }
 
+/** A pinch of a branch's soft tip; read for the per-branch cooldown. */
+export interface PinchRecord {
+  branchId: number;
+  day: number;
+}
+
 export interface RepotRecord {
   day: number;
   toTier: PotTier;
@@ -139,6 +145,7 @@ export interface BonsaiTree {
   wiresApplied: WireRecord[];
   clipsHistory: ClipRecord[];
   prunesHistory: PruneRecord[];
+  pinchesHistory: PinchRecord[];
   repotsHistory: RepotRecord[];
 
   styleTags: string[];
