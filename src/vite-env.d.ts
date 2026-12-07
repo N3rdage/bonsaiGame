@@ -345,6 +345,7 @@ interface BonsaiTestHook {
         /** The style key the score measures against, or ''. */
         readonly targetStyle: string;
         readonly potTier: number;
+        readonly potShape: string;
         readonly soilTier: number;
         /** `scoreTree(tree).total`, derived at publish. */
         readonly score: number;
@@ -356,7 +357,7 @@ interface BonsaiTestHook {
    * Every tappable Phaser control on screen, by id, with its centre in logical px (480x270); empty under the viewer.
    * Includes the tree inspector's enabled buttons 'panel-water', 'panel-fertilise', 'panel-skip', 'panel-pickup'
    * and 'panel-view', and its second row's 'panel-rename', 'panel-style', 'panel-sell' and 'panel-repot' (a greyed one is
-   * not listed); the sub-panels' 'panel-soil', 'panel-repot-standard', 'panel-repot-fancy' (each only with a pot in stock),
+   * not listed); the sub-panels' 'panel-soil', 'panel-pot-shape', 'panel-repot-standard', 'panel-repot-fancy' (each only with a pot in stock),
    * 'panel-rename-save', 'panel-style-<key>', 'panel-style-none' and 'panel-sell'; 'panel-place' (an empty pedestal's
    * panel while carrying) and 'menu-putdown' (the HUD menu while carrying); 'interact' (the round Use button, while something is in reach), 'menu' (the Menu button) and
    * 'tutorial-skip' (the tutorial corner panel's Skip, with no modal open) or, while it holds the season tip,
@@ -393,6 +394,7 @@ interface BonsaiViewerHook {
   readonly targetY: number;
   readonly targetZ: number;
   readonly potTier: number;
+  readonly potShape: string;
   readonly renders: number;
   /** `tree.revision` the current tree mesh was built from, or -1 when closed. */
   readonly revision: number;

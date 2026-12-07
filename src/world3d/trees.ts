@@ -30,8 +30,8 @@ export interface TreeStand {
  * season the foliage is coloured for. Equal keys mean equal meshes.
  */
 export function treeKey(tree: BonsaiTree, season: Season): string {
-  const { id, revision, trunk, foliageDensity, potTier } = tree;
-  return [id, revision, trunk.heightCm, foliageDensity, potTier, season].join('|');
+  const { id, revision, trunk, foliageDensity, potTier, potShape } = tree;
+  return [id, revision, trunk.heightCm, foliageDensity, potTier, potShape, season].join('|');
 }
 
 const contains = (f: Furniture, x: number, y: number): boolean =>

@@ -16,12 +16,16 @@
  * from older saves and from a value outside the day. Version 8
  * (`SaveFileV8`) adds the room the player is in (`room`), read as the shed
  * (`START_ROOM`) from older saves and from a value that is not a room key.
+ * Version 9 (`SaveFileV9`) adds each tree's pot shape (`potShape`, and
+ * `toShape` on its repot records), read as `round` from older saves and
+ * prototype saves (`migratePotShapes`) and from a value that is not a shape.
  * Storage is injected (MemorySaveStorage here, localStorage in src/platform)
  * so this module stays free of DOM APIs.
  */
 
 import { onGreenhouseFloor } from './greenhouseFloor';
 import { createInventory, inventoryAdd } from './inventory';
+import { potShape } from './pots';
 import { SPECIES_KEYS } from './species';
 import { STYLE_KEYS } from './styles';
 import { START_ROOM } from './state';
@@ -47,7 +51,7 @@ import type {
   WireRecord,
 } from './types';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 export const SAVE_SLOT_COUNT = 3;
 
 // Size caps on untrusted save text. A save over a count cap or the key cap is
@@ -70,14 +74,15 @@ export const MAX_SAVE_STYLE_TAGS = 32;
 export const MAX_SAVE_KEY_LENGTH = 64;
 
 /**
- * The shape `serializeState` writes. Version 7 was this shape without
+ * The shape `serializeState` writes. Version 8 was this shape without the
+ * trees' `potShape` and their repot records' `toShape`; version 7 was version 8 without
  * `room`; version 6 was version 7 without `timeOfDayS`; version 5 was version 6 with its greenhouse items laid out on
  * the old 22x10 floor; version 4 was version 5 without `placed` and
  * `nextPlacedId`; version 3 was version 4 with the old display keys; version 2
  * was version 3 without `seasonTipShown`.
  */
-export interface SaveFileV8 {
-  version: 8;
+export interface SaveFileV9 {
+  version: 9;
   savedAt: string;
   day: number;
   /** Game seconds into the day, in [0, SECONDS_PER_DAY). */
@@ -142,9 +147,9 @@ export function formatSaveTimestamp(date: Date): string {
   );
 }
 
-/** Writes a version-8 save. `state.paused` is transient and never written; loads start unpaused. */
+/** Writes a version-9 save. `state.paused` is transient and never written; loads start unpaused. */
 export function serializeState(state: GameState, now: Date): string {
-  const file: SaveFileV8 = {
+  const file: SaveFileV9 = {
     version: SAVE_VERSION,
     savedAt: formatSaveTimestamp(now),
     day: state.day,
@@ -180,6 +185,11 @@ export function deserializeSave(text: string): GameState {
   const raw = parseSaveText(text);
   // GameMaker writes the prototype's version as 1.0; Number() compares it as 1.
   const version = Number(raw.version);
+  if (version === 9) return readV8Save(raw, 'Save v9');
+  return migratePotShapes(readBeforeV9(raw, version));
+}
+
+function readBeforeV9(raw: Record<string, unknown>, version: number): GameState {
   if (version === 1) return importPrototypeSave(raw);
   if (version === 2) return migrateDisplayKeys(readV2Save(raw));
   if (version === 3) return migrateDisplayKeys(readV3Save(raw));
@@ -187,8 +197,21 @@ export function deserializeSave(text: string): GameState {
   if (version === 5) return migrateGreenhouseGrid(readPlacedSave(raw, 'Save v5'));
   if (version === 6) return readPlacedSave(raw, 'Save v6');
   if (version === 7) return readV7Save(raw);
-  if (version === 8) return readV8Save(raw);
+  if (version === 8) return readV8Save(raw, 'Save v8');
   throw new Error(`Unsupported save version: ${String(raw.version)}`);
+}
+
+/**
+ * Every save from before version 9 passes through here: no pot had a shape
+ * yet, so every pot and every repot record is round, whatever stray value the
+ * save carries.
+ */
+function migratePotShapes(state: GameState): GameState {
+  for (const tree of state.trees) {
+    tree.potShape = 'round';
+    for (const record of tree.repotsHistory) record.toShape = 'round';
+  }
+  return state;
 }
 
 // ---------------------------------------------------------------------------
@@ -327,6 +350,7 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
   t.lastFedDay = int(data.lastFedDay, t.lastFedDay);
   t.fertilizedUntilDay = int(data.fertilizedUntilDay, t.fertilizedUntilDay);
   t.potTier = tier(data.potTier, t.potTier);
+  t.potShape = potShape(data.potShape);
   t.soilTier = tier(data.soilTier, t.soilTier);
   t.lastRepotDay = int(data.lastRepotDay, t.lastRepotDay);
   t.location = key(data.location, t.location, `${where} location`);
@@ -423,6 +447,7 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
     (r): RepotRecord => ({
       day: int(r.day, 0),
       toTier: tier(r.toTier),
+      toShape: potShape(r.toShape),
       soilTier: tier(r.soilTier),
     }),
   );
@@ -468,7 +493,7 @@ export function importPrototypeSave(raw: unknown): GameState {
 }
 
 // ---------------------------------------------------------------------------
-// Versions 2 to 8: this port's shape
+// Versions 2 to 9: this port's shape
 
 /**
  * A version-2 save: version 3's fields without `seasonTipShown`, which
@@ -556,11 +581,13 @@ function readV7Save(raw: Record<string, unknown>, where = 'Save v7'): GameState 
  * empty or is longer than MAX_SAVE_KEY_LENGTH loads as the shed. The sim does
  * not know the world's rooms, so any other string is kept as written;
  * WorldScene resumes only the bedroom and loads every other key in the shed.
+ * A version-9 save is read here too: its one addition, the pot shape, is
+ * coerced per tree by `coerceTree`, which reads anything not a shape as `round`.
  */
-function readV8Save(raw: Record<string, unknown>): GameState {
+function readV8Save(raw: Record<string, unknown>, where: string): GameState {
   const room = raw.room;
   return {
-    ...readV7Save(raw, 'Save v8'),
+    ...readV7Save(raw, where),
     room:
       typeof room === 'string' && room.length > 0 && room.length <= MAX_SAVE_KEY_LENGTH
         ? room

@@ -13,12 +13,12 @@
  * screen space, behind everything, tinted so its mean lands on `SURROUND_RGB`.
  */
 
-import type { PotTier, Vec3 } from '../sim/types';
-import { FOOT_H, POT_DEPTH, POT_LIP, POT_R_TOP } from './potGeometry';
+import type { PotShape, PotTier, Vec3 } from '../sim/types';
+import { POT_DEPTH, POT_LIP, POT_R_TOP, potDisplayDims } from './potGeometry';
 import type { Rgb } from './potPalette';
 import { LIGHT_DIRECTION, SURROUND_RGB } from './toon';
 
-/** The pot's widest radius, its rim's outer edge, in display units. */
+/** The round pot's widest radius, its rim's outer edge, in display units; the slab and the shadow are sized from it for every shape. */
 export const POT_RIM_RADIUS = POT_R_TOP + POT_LIP;
 
 /** The slab's radius in display units: comfortably wider than the pot, small enough to stay in frame. */
@@ -27,9 +27,10 @@ export const GROUND_RADIUS = 1.6 * POT_RIM_RADIUS;
 /** How far below the pot's base the slab lies, so the two never fight for depth. */
 export const GROUND_GAP = 0.002;
 
-/** Height of the slab's top face, in display units (the soil surface is z = 0). */
-export function groundZ(tier: PotTier): number {
-  return -(POT_DEPTH + (tier === 1 ? FOOT_H : 0)) - GROUND_GAP;
+/** Height of the slab's top face under a pot of `tier` and `shape`, in display units (the soil surface is z = 0). */
+export function groundZ(tier: PotTier, shape: PotShape = 'round'): number {
+  const { depth, footH } = potDisplayDims(shape);
+  return -(depth + (tier === 1 ? footH : 0)) - GROUND_GAP;
 }
 
 /** The ground texture's side in logical px (four art px each): 256 art px. */

@@ -7,6 +7,7 @@ import { loadGame, saveGame } from '../sim/save';
 import { seasonForDay, type Season } from '../sim/seasons';
 import { scoreTree } from '../sim/scoring';
 import { repotTree } from '../sim/growth';
+import { nextPotShape } from '../sim/pots';
 import { inventoryHas } from '../sim/inventory';
 import { sellTree, shopBuy } from '../sim/shop';
 import { STYLE_KEYS, getStyle } from '../sim/styles';
@@ -1037,23 +1038,29 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  /** obj_ui_tree_repot_confirm; the soil toggle reopens it with the flag flipped. */
-  private openRepot(tree: BonsaiTree, premiumSoil = false): void {
+  /** obj_ui_tree_repot_confirm; the soil toggle and the shape row reopen it with the flag flipped or the next shape. */
+  private openRepot(tree: BonsaiTree, premiumSoil = false, shape = tree.potShape): void {
     const { state } = this.ctx;
-    const model = repotPanel(tree, state, premiumSoil, this.ui);
+    const model = repotPanel(tree, state, premiumSoil, this.ui, shape);
     this.openPanel(model, (i) => {
       const id = model.rows[i]?.id;
       if (id === 'panel-soil') {
-        this.openRepot(tree, !premiumSoil);
+        this.openRepot(tree, !premiumSoil, shape);
+        return;
+      }
+      if (id === 'panel-pot-shape') {
+        this.openRepot(tree, premiumSoil, nextPotShape(shape));
         return;
       }
       const tier = id === 'panel-repot-fancy' ? 1 : 0;
       const soil = premiumSoil && inventoryHas(state.inventory, 'soil_premium', 1) ? 1 : 0;
-      const done = repotTree(tree, state, tier, soil);
+      const done = repotTree(tree, state, tier, soil, shape);
       this.closePanel();
       this.relocated();
       this.showToast(
-        done ? `Repotted into a ${tier === 1 ? 'fancy' : 'standard'} pot` : 'Could not repot',
+        done
+          ? `Repotted into a ${tier === 1 ? 'fancy' : 'standard'} ${shape} pot`
+          : 'Could not repot',
       );
     });
   }
@@ -2143,6 +2150,7 @@ export class WorldScene extends Phaser.Scene {
         name: inspected.name,
         targetStyle: inspected.targetStyle,
         potTier: inspected.potTier,
+        potShape: inspected.potShape,
         soilTier: inspected.soilTier,
         score: scoreTree(inspected).total,
       },

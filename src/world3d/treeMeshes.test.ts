@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { DISPLAY_SCALE } from '../sim/geometry';
 import { createTree } from '../sim/tree';
-import { buildPotGeometry, FOOT_H, POT_DEPTH, POT_LIP, POT_R_TOP } from '../viewer/potGeometry';
+import { POT_SHAPES } from '../sim/pots';
+import {
+  buildPotGeometry,
+  FOOT_H,
+  POT_DEPTH,
+  POT_LIP,
+  POT_R_TOP,
+  potDisplayDims,
+} from '../viewer/potGeometry';
 import { potPalette } from '../viewer/potPalette';
 import { buildTreeMesh } from '../viewer/treeMesh';
 import { readFileSync } from 'node:fs';
@@ -74,6 +82,23 @@ describe('treeMeshData', () => {
       expect(Math.min(...trunk)).toBeCloseTo(soil, 3);
     }
   });
+
+  it.each(POT_SHAPES)(
+    'roots the trunk in the soil of a %s pot standing on the surface',
+    (shape) => {
+      const ys = (data: Float32Array | undefined): number[] =>
+        Array.from(data ?? []).filter((_, i) => i % 3 === 1);
+      for (const potTier of [0, 1] as const) {
+        const { depth, footH } = potDisplayDims(shape);
+        const parts = treeMeshData({ ...tree, potTier, potShape: shape }, 'summer');
+        const pot = ys(parts.find((p) => p.part === 'pot')?.data.positions);
+        const trunk = ys(parts.find((p) => p.part === 'trunk')?.data.positions);
+        const soil = ((depth + (potTier === 1 ? footH : 0)) / DISPLAY_SCALE) * BONSAI_SCALE;
+        expect(Math.min(...pot)).toBeCloseTo(0, 5);
+        expect(Math.min(...trunk)).toBeCloseTo(soil, 3);
+      }
+    },
+  );
 
   it('colours the pot by tier, fancy pots included', () => {
     const colours = (potTier: 0 | 1): Set<string> => {

@@ -13,7 +13,8 @@ import { sellPrice } from '../sim/shop';
 import { getSpecies } from '../sim/species';
 import { STYLE_KEYS, getStyle } from '../sim/styles';
 import { MAX_TREE_NAME_LENGTH } from '../sim/tree';
-import type { BonsaiTree, GameState } from '../sim/types';
+import { potShapeLabel } from '../sim/pots';
+import type { BonsaiTree, GameState, PotShape } from '../sim/types';
 import {
   PANEL,
   PANEL_INSET,
@@ -42,25 +43,42 @@ const SECOND_COLUMN_X = TALL_PANEL.x + 200;
 
 /**
  * Repot: the tree's pot, vigor and days since the last repot, the premium
- * soil toggle while any is in stock, and one row per pot tier, greyed at 0.
- * Where the rows need a taller pitch (`needsFit`), the two pot rows share a
- * line, so the box still fits the canvas.
+ * soil toggle while any is in stock, the shape the new pot will be (a tap
+ * cycles it through POT_SHAPES), and one row per pot tier, greyed at 0.
+ * Where the rows need a taller pitch (`needsFit`), the species and the
+ * current pot share a line, as do the vigor and the days, and the two pot
+ * rows share a line, so the box still fits the canvas.
  */
 export function repotPanel(
   tree: BonsaiTree,
   state: GameState,
   premiumSoil: boolean,
   ui: UiMetrics = DESKTOP_UI,
+  shape: PotShape = tree.potShape,
 ): PanelModel {
+  const fit = needsFit(TALL_PANEL, ui);
   const soil = inventoryCount(state.inventory, 'soil_premium');
   const pots = inventoryCount(state.inventory, 'pot');
   const fancy = inventoryCount(state.inventory, 'fancy_pot');
+  const tier = tree.potTier === 1 ? 'Fancy' : 'Standard';
+  const vigor = `Vigor: ${String(Math.floor(tree.vigor))} / 100`;
+  const days = String(state.day - tree.lastRepotDay);
   const items: Omit<PanelRow, 'y'>[] = [
     { text: `Repot ${quoted(tree)}?`, id: '', color: QUESTION_COLOR },
-    { text: species(tree), id: '' },
-    { text: `Current pot: ${tree.potTier === 1 ? 'Fancy' : 'Standard'}`, id: '' },
-    { text: `Vigor: ${String(Math.floor(tree.vigor))} / 100 (resets to 50)`, id: '' },
-    { text: `Days since last repot: ${String(state.day - tree.lastRepotDay)}`, id: '' },
+    ...(fit
+      ? [
+          {
+            text: `${getSpecies(tree.speciesKey).displayName} in a ${tier.toLowerCase()} ${tree.potShape} pot`,
+            id: '',
+          },
+          { text: `${vigor}, repotted ${days} days ago`, id: '' },
+        ]
+      : [
+          { text: species(tree), id: '' },
+          { text: `Current pot: ${tier}, ${tree.potShape}`, id: '' },
+          { text: `${vigor} (resets to 50)`, id: '' },
+          { text: `Days since last repot: ${days}`, id: '' },
+        ]),
     { text: `Akadama mix: ${String(soil)}`, id: '' },
   ];
   if (soil > 0) {
@@ -69,6 +87,7 @@ export function repotPanel(
       id: 'panel-soil',
     });
   }
+  items.push({ text: `Shape: ${potShapeLabel(shape)} (tap to change)`, id: 'panel-pot-shape' });
   const standard = {
     text: `Standard Pot (${String(pots)})`,
     id: 'panel-repot-standard',
@@ -84,7 +103,7 @@ export function repotPanel(
     key: `repot:${String(tree.id)}`,
     title: 'Repot Tree',
     box: TALL_PANEL,
-    rows: needsFit(TALL_PANEL, ui)
+    rows: fit
       ? [
           ...rows(items, TALL_PANEL),
           { ...standard, x: TALL_PANEL.x + PANEL_INSET, y: potsY },

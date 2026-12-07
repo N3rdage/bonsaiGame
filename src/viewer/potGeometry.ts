@@ -5,26 +5,59 @@
  * Ported from `_draw_pot`, `_pot_quad` and `_pot_box` in
  * archive/gamemaker/objects/obj_viewer_3d/Draw_0.gml. Z-up, soil surface at
  * z=0, base below. Drawn from both sides, so winding order does not matter;
- * every vertex carries its face's outward normal instead.
+ * every vertex carries its face's outward normal instead. Each shape's size
+ * comes from `POT_DIMENSIONS` (src/sim/pots.ts), in cm, scaled here.
  */
 
-import type { PotTier, Vec3 } from '../sim/types';
+import type { PotShape, PotTier, Vec3 } from '../sim/types';
 import { DISPLAY_SCALE } from '../sim/geometry';
+import { POT_DIMENSIONS } from '../sim/pots';
 import { dcos, dsin } from '../sim/vec3';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import { SOIL_RGB, potPalette, type Rgb } from './potPalette';
 
-const S = DISPLAY_SCALE;
-export const POT_R_TOP = 0.1 * S;
-export const POT_R_BOT = 0.072 * S;
-export const POT_DEPTH = 0.06 * S;
-export const POT_LIP = 0.014 * S;
-export const POT_LIP_H = 0.016 * S;
-export const POT_SOIL_Z = -0.012 * S;
-export const POT_R_SOIL = POT_R_TOP - 0.01 * S;
+/** A pot shape's dimensions in display units (cm to metres, times DISPLAY_SCALE); `aspect` is a ratio. */
+export interface PotDisplayDims {
+  rTop: number;
+  rBot: number;
+  depth: number;
+  lip: number;
+  lipH: number;
+  soilZ: number;
+  rSoil: number;
+  footHalf: number;
+  footH: number;
+  aspect: number;
+}
+
+export function potDisplayDims(shape: PotShape): PotDisplayDims {
+  const d = POT_DIMENSIONS[shape];
+  const u = (cm: number): number => (cm / 100) * DISPLAY_SCALE;
+  return {
+    rTop: u(d.rTopCm),
+    rBot: u(d.rBotCm),
+    depth: u(d.depthCm),
+    lip: u(d.lipCm),
+    lipH: u(d.lipHCm),
+    soilZ: -u(d.soilDropCm),
+    rSoil: u(d.rTopCm - d.soilInsetCm),
+    footHalf: u(d.footHalfCm),
+    footH: u(d.footHCm),
+    aspect: d.aspect,
+  };
+}
+
+const ROUND = potDisplayDims('round');
+export const POT_R_TOP = ROUND.rTop;
+export const POT_R_BOT = ROUND.rBot;
+export const POT_DEPTH = ROUND.depth;
+export const POT_LIP = ROUND.lip;
+export const POT_LIP_H = ROUND.lipH;
+export const POT_SOIL_Z = ROUND.soilZ;
+export const POT_R_SOIL = ROUND.rSoil;
 export const POT_SEGMENTS = 28;
-export const FOOT_HALF = 0.022 * S;
-export const FOOT_H = 0.026 * S;
+export const FOOT_HALF = ROUND.footHalf;
+export const FOOT_H = ROUND.footH;
 
 /** Body wall 2 + base cap 1 + rim annulus 2 + rim band 2 + soil 1. */
 export const TRIANGLES_PER_SEGMENT = 8;
@@ -59,20 +92,30 @@ function box(
   list.quad(a2, b2, c2, d2, base, DOWN);
 }
 
-const ring = (c: number, s: number, r: number, z: number): Vec3 => ({ x: c * r, y: s * r, z });
-
 const UP: Vec3 = { x: 0, y: 0, z: 1 };
 const DOWN: Vec3 = { x: 0, y: 0, z: -1 };
 
-/** The body wall's outward normal at angle (c, s): radial, tipped down because the wall narrows to the base. */
-export function wallNormal(c: number, s: number): Vec3 {
-  return unit({ x: c * POT_DEPTH, y: s * POT_DEPTH, z: -(POT_R_TOP - POT_R_BOT) });
+/**
+ * The body wall's outward normal at angle (c, s): radial (across the ellipse
+ * for an oval plan), tipped down because the wall narrows to the base.
+ */
+export function wallNormal(c: number, s: number, shape: PotShape = 'round'): Vec3 {
+  const { rTop, rBot, depth, aspect } = potDisplayDims(shape);
+  const hx = c * aspect;
+  return unit({ x: hx * depth, y: s * depth, z: -(rTop - rBot) * Math.hypot(hx, s) });
 }
 
-export function buildPotGeometry(tier: PotTier): MeshArrays {
+export function buildPotGeometry(tier: PotTier, shape: PotShape = 'round'): MeshArrays {
   const pal = potPalette(tier);
+  const dims = potDisplayDims(shape);
+  const { aspect } = dims;
+  const ring = (c: number, s: number, r: number, z: number): Vec3 => ({
+    x: c * r,
+    y: s * r * aspect,
+    z,
+  });
   const list = new TriangleList();
-  const rOuter = POT_R_TOP + POT_LIP;
+  const rOuter = dims.rTop + dims.lip;
 
   for (let i = 0; i < POT_SEGMENTS; i++) {
     const a1 = (i / POT_SEGMENTS) * 360;
@@ -83,12 +126,12 @@ export function buildPotGeometry(tier: PotTier): MeshArrays {
     const s2 = dsin(a2);
 
     // Body wall, body colour at the top fading to the dark line colour at the base.
-    const wt1 = ring(c1, s1, POT_R_TOP, 0);
-    const wt2 = ring(c2, s2, POT_R_TOP, 0);
-    const wb1 = ring(c1, s1, POT_R_BOT, -POT_DEPTH);
-    const wb2 = ring(c2, s2, POT_R_BOT, -POT_DEPTH);
-    const n1 = wallNormal(c1, s1);
-    const n2 = wallNormal(c2, s2);
+    const wt1 = ring(c1, s1, dims.rTop, 0);
+    const wt2 = ring(c2, s2, dims.rTop, 0);
+    const wb1 = ring(c1, s1, dims.rBot, -dims.depth);
+    const wb2 = ring(c2, s2, dims.rBot, -dims.depth);
+    const n1 = wallNormal(c1, s1, shape);
+    const n2 = wallNormal(c2, s2, shape);
     list.vertex(wt1, pal.body, n1);
     list.vertex(wt2, pal.body, n2);
     list.vertex(wb2, pal.bodyLine, n2);
@@ -96,7 +139,7 @@ export function buildPotGeometry(tier: PotTier): MeshArrays {
     list.vertex(wb2, pal.bodyLine, n2);
     list.vertex(wb1, pal.bodyLine, n1);
 
-    list.vertex({ x: 0, y: 0, z: -POT_DEPTH }, pal.bodyLine, DOWN);
+    list.vertex({ x: 0, y: 0, z: -dims.depth }, pal.bodyLine, DOWN);
     list.vertex(wb1, pal.bodyLine, DOWN);
     list.vertex(wb2, pal.bodyLine, DOWN);
 
@@ -104,10 +147,10 @@ export function buildPotGeometry(tier: PotTier): MeshArrays {
     const ro2 = ring(c2, s2, rOuter, 0);
     list.quad(wt1, ro1, ro2, wt2, pal.rim, UP);
     // The rim band, smooth around like the wall.
-    const r1 = { x: c1, y: s1, z: 0 };
-    const r2 = { x: c2, y: s2, z: 0 };
-    const rb1 = ring(c1, s1, rOuter, -POT_LIP_H);
-    const rb2 = ring(c2, s2, rOuter, -POT_LIP_H);
+    const r1 = aspect === 1 ? { x: c1, y: s1, z: 0 } : unit({ x: c1 * aspect, y: s1, z: 0 });
+    const r2 = aspect === 1 ? { x: c2, y: s2, z: 0 } : unit({ x: c2 * aspect, y: s2, z: 0 });
+    const rb1 = ring(c1, s1, rOuter, -dims.lipH);
+    const rb2 = ring(c2, s2, rOuter, -dims.lipH);
     list.vertex(ro1, pal.rim, r1);
     list.vertex(rb1, pal.rim, r1);
     list.vertex(rb2, pal.rim, r2);
@@ -115,22 +158,22 @@ export function buildPotGeometry(tier: PotTier): MeshArrays {
     list.vertex(rb2, pal.rim, r2);
     list.vertex(ro2, pal.rim, r2);
 
-    list.vertex({ x: 0, y: 0, z: POT_SOIL_Z }, SOIL_RGB, UP);
-    list.vertex(ring(c1, s1, POT_R_SOIL, POT_SOIL_Z), SOIL_RGB, UP);
-    list.vertex(ring(c2, s2, POT_R_SOIL, POT_SOIL_Z), SOIL_RGB, UP);
+    list.vertex({ x: 0, y: 0, z: dims.soilZ }, SOIL_RGB, UP);
+    list.vertex(ring(c1, s1, dims.rSoil, dims.soilZ), SOIL_RGB, UP);
+    list.vertex(ring(c2, s2, dims.rSoil, dims.soilZ), SOIL_RGB, UP);
   }
 
   if (tier === 1) {
-    const fr = POT_R_BOT * 0.62;
+    const fr = dims.rBot * 0.62;
     for (let f = 0; f < FOOT_COUNT; f++) {
       const fa = 45 + f * 90;
       box(
         list,
         dcos(fa) * fr,
-        dsin(fa) * fr,
-        -POT_DEPTH,
-        FOOT_HALF,
-        FOOT_H,
+        dsin(fa) * fr * aspect,
+        -dims.depth,
+        dims.footHalf,
+        dims.footH,
         pal.body,
         pal.bodyLine,
       );

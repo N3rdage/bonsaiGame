@@ -402,8 +402,22 @@ describe('repotTree', () => {
     expect(state.inventory.pot).toBe(1);
     expect(tree.vigor).toBe(50);
     expect(tree.lastRepotDay).toBe(SPRING_YEAR_2);
-    expect(tree.repotsHistory).toEqual([{ day: SPRING_YEAR_2, toTier: 0, soilTier: 0 }]);
+    expect(tree.repotsHistory).toEqual([
+      { day: SPRING_YEAR_2, toTier: 0, toShape: 'round', soilTier: 0 },
+    ]);
     expect(tree.revision).toBe(rev + 1);
+  });
+
+  it('repots into the shape asked for, keeping the tier and recording the shape', () => {
+    const { state, tree } = fixture(SPRING_YEAR_2);
+    expect(repotTree(tree, state, 0, 0, 'cascade')).toBe(true);
+    expect(tree.potShape).toBe('cascade');
+    expect(tree.potTier).toBe(0);
+    expect(state.inventory.pot).toBe(1);
+    expect(tree.repotsHistory[0]?.toShape).toBe('cascade');
+    tree.lastRepotDay -= 365;
+    expect(repotTree(tree, state, 0)).toBe(true);
+    expect(tree.potShape).toBe('cascade');
   });
 
   it('consumes a fancy pot and premium soil when both are in stock', () => {

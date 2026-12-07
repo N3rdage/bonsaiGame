@@ -34,6 +34,7 @@ export function createTree(speciesKey: SpeciesKey, origin: Origin, id: number): 
     lastFedDay: 0,
     fertilizedUntilDay: 0,
     potTier: 0,
+    potShape: 'round',
     soilTier: 0,
     lastRepotDay: 0,
     location: 'inventory',
