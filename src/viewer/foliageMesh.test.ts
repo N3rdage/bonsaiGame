@@ -11,6 +11,10 @@ import {
   LEAF_SIZE_BASE,
   LEAF_SIZE_PER_DENSITY,
   LEAF_SPREAD,
+  PAD_LEAF_CAP,
+  PAD_LEAVES_PER_CM_BASE,
+  PAD_LEAVES_PER_CM_PER_DENSITY,
+  PAD_START,
   VERTICES_PER_LEAF,
   addLeaf,
   branchCarriesFoliage,
@@ -20,6 +24,7 @@ import {
   leafCount,
   leafHalfSize,
   leafNormal,
+  padLeafCount,
 } from './foliageMesh';
 import { TriangleList, type MeshArrays } from './meshArrays';
 
@@ -80,6 +85,25 @@ describe('foliage constants (add_foliage_cluster, build_branch)', () => {
     expect(VERTICES_PER_LEAF).toBe(12);
   });
 
+  it('pins the pad numbers', () => {
+    expect(PAD_START).toBe(0.5);
+    expect(PAD_LEAVES_PER_CM_BASE).toBe(2.5);
+    expect(PAD_LEAVES_PER_CM_PER_DENSITY).toBe(5);
+    expect(PAD_LEAF_CAP).toBe(120);
+  });
+
+  it('pad leaf count is floor(length * (2.5 + 5 * density) * countScale), within [tuft, cap]', () => {
+    expect(padLeafCount(11, 0.5)).toBe(55);
+    expect(padLeafCount(8, 0.5)).toBe(40);
+    expect(padLeafCount(4, 0.5, 0.8)).toBe(16);
+    expect(padLeafCount(4, 0.5, 1.6)).toBe(32);
+    // A very short branch still gets the prototype's tip tuft.
+    expect(padLeafCount(0.5, 0.5)).toBe(leafCount(0.5));
+    expect(padLeafCount(0, 1, 1.6)).toBe(leafCount(1, 1.6));
+    // A very long branch is capped.
+    expect(padLeafCount(500, 1, 1.6)).toBe(PAD_LEAF_CAP);
+  });
+
   it('leaf count is floor(4 + density * 6)', () => {
     expect(leafCount(0)).toBe(4);
     expect(leafCount(0.1)).toBe(4);
@@ -124,12 +148,12 @@ describe('the foliage gate', () => {
 
     const above = oneBranchTree(3.01);
     expect(branchCarriesFoliage(above, firstBranch(above))).toBe(true);
-    expect(buildFoliageMesh(above, 'summer').positions.length / 3).toBe(7 * 12);
+    expect(buildFoliageMesh(above, 'summer').positions.length / 3).toBe(20 * 12);
   });
 
   it('clamps the origin fraction, so a branch above the trunk top still leafs out', () => {
     const tree = oneBranchTree(12);
-    expect(buildFoliageMesh(tree, 'summer').positions.length / 3).toBe(7 * 12);
+    expect(buildFoliageMesh(tree, 'summer').positions.length / 3).toBe(20 * 12);
   });
 });
 
@@ -226,7 +250,7 @@ describe('species leaf shape', () => {
     return { w: b.x - a.x, h: b.z - a.z };
   }
 
-  it('the juniper keeps the prototype leaf: square, 7 per cluster at density 0.5', () => {
+  it('the juniper keeps the prototype leaf: square, at density 0.5', () => {
     const tree = starterTree();
     const { w, h } = firstLeafSize(buildFoliageMesh(tree, 'summer'));
     expect(w).toBeCloseTo(2 * leafHalfSize(0.5), 6);
@@ -239,27 +263,27 @@ describe('species leaf shape', () => {
     expect(leafHalfSize(0.5, 1.3)).toBeCloseTo(0.044 * 1.3, 12);
   });
 
-  it('a maple leaf is broad (1.6 times as wide as tall) and 1.3 times the size, 5 to a cluster', () => {
+  it('a maple leaf is broad (1.6 times as wide as tall) and 1.3 times the size, 16 leaves on a 4 cm branch', () => {
     const maple = createTree('maple', 'seed', 1);
     maple.trunk.heightCm = 10;
     markDirty(maple);
     addBranch(maple, -1, 5, 45, 4);
     maple.foliageDensity = 0.5;
     const mesh = buildFoliageMesh(maple, 'summer');
-    expect(mesh.positions.length / 3).toBe(5 * 12);
+    expect(mesh.positions.length / 3).toBe(16 * 12);
     const { w, h } = firstLeafSize(mesh);
     expect(h).toBeCloseTo(2 * 0.044 * 1.3, 5);
     expect(w / h).toBeCloseTo(1.6, 5);
   });
 
-  it('a pine leaf is a needle tuft (0.35 times as wide as tall), 1.1 times the size, 11 to a cluster', () => {
+  it('a pine leaf is a needle tuft (0.35 times as wide as tall), 1.1 times the size, 32 leaves on a 4 cm branch', () => {
     const pine = createTree('pine', 'seed', 1);
     pine.trunk.heightCm = 10;
     markDirty(pine);
     addBranch(pine, -1, 5, 45, 4);
     pine.foliageDensity = 0.5;
     const mesh = buildFoliageMesh(pine, 'summer');
-    expect(mesh.positions.length / 3).toBe(11 * 12);
+    expect(mesh.positions.length / 3).toBe(32 * 12);
     const { w, h } = firstLeafSize(mesh);
     expect(h).toBeCloseTo(2 * 0.044 * 1.1, 5);
     expect(w / h).toBeCloseTo(0.35, 4);
@@ -269,11 +293,12 @@ describe('species leaf shape', () => {
 describe('buildFoliageMesh', () => {
   it('builds count * 12 vertices per branch above the gate', () => {
     const tree = starterTree();
-    // All four starter branches (8, 14, 18, 22 of 25 cm) clear the 0.3 gate; density 0.5 -> 7 leaves.
+    // All four starter branches (12, 11, 10 and 9 cm long) clear the 0.3 gate; density 0.5 -> 5 leaves per cm.
     expect(tree.branches.every((b) => branchCarriesFoliage(tree, b))).toBe(true);
+    expect(tree.branches.map((b) => b.length)).toEqual([12, 11, 10, 9]);
     const mesh = buildFoliageMesh(tree, 'summer');
-    expect(mesh.positions.length / 3).toBe(4 * 7 * 12);
-    expect(mesh.positions.length / 3).toBe(336);
+    expect(mesh.positions.length / 3).toBe((60 + 55 + 50 + 45) * 12);
+    expect(mesh.positions.length / 3).toBe(2520);
     expect(mesh.colors).toHaveLength(mesh.positions.length);
     expect(mesh.uvs).toHaveLength((mesh.positions.length / 3) * 2);
   });
@@ -319,23 +344,68 @@ describe('buildFoliageMesh', () => {
     );
   });
 
-  it('keeps every leaf centre within the spread around its branch tip', () => {
+  it('keeps every leaf centre within the spread of the branch point it sits at, along the outer half', () => {
     const tree = starterTree();
     const mesh = buildFoliageMesh(tree, 'summer');
     const s = leafHalfSize(tree.foliageDensity);
-    const perBranch = leafCount(tree.foliageDensity) * VERTICES_PER_LEAF;
     const eps = 1e-6;
-    tree.branches.forEach((branch, bi) => {
-      const tip = branchPoint(tree, branch, 1);
-      for (let leaf = 0; leaf < leafCount(tree.foliageDensity); leaf++) {
-        const first = bi * perBranch + leaf * VERTICES_PER_LEAF;
+    let first = 0;
+    for (const branch of tree.branches) {
+      const count = padLeafCount(branch.length, tree.foliageDensity);
+      for (let leaf = 0; leaf < count; leaf++, first += VERTICES_PER_LEAF) {
         // Vertex 0 of the xz quad is (cx - s, cy, cz - s).
         const p = positionAt(mesh, first);
         const centre = { x: p.x + s, y: p.y, z: p.z + s };
-        expect(Math.abs(centre.x - tip.x)).toBeLessThanOrEqual(LEAF_SPREAD + eps);
-        expect(Math.abs(centre.y - tip.y)).toBeLessThanOrEqual(LEAF_SPREAD + eps);
-        expect(Math.abs(centre.z - tip.z)).toBeLessThanOrEqual(LEAF_SPREAD / 2 + eps);
+        // The leaf's t is stratified into its own slice of [PAD_START, 1].
+        const t0 = PAD_START + ((1 - PAD_START) * leaf) / count;
+        const t1 = PAD_START + ((1 - PAD_START) * (leaf + 1)) / count;
+        const a = branchPoint(tree, branch, t0);
+        const b = branchPoint(tree, branch, t1);
+        expect(centre.x).toBeGreaterThanOrEqual(Math.min(a.x, b.x) - LEAF_SPREAD - eps);
+        expect(centre.x).toBeLessThanOrEqual(Math.max(a.x, b.x) + LEAF_SPREAD + eps);
+        expect(centre.y).toBeGreaterThanOrEqual(Math.min(a.y, b.y) - LEAF_SPREAD - eps);
+        expect(centre.y).toBeLessThanOrEqual(Math.max(a.y, b.y) + LEAF_SPREAD + eps);
+        expect(centre.z).toBeGreaterThanOrEqual(Math.min(a.z, b.z) - LEAF_SPREAD / 2 - eps);
+        expect(centre.z).toBeLessThanOrEqual(Math.max(a.z, b.z) + LEAF_SPREAD / 2 + eps);
       }
-    });
+    }
+    expect(first).toBe(mesh.positions.length / 3);
+  });
+
+  it('a clipped branch has a shorter, smaller pad that stays near its own tip', () => {
+    const long = oneBranchTree(5);
+    const clipped = oneBranchTree(5);
+    firstBranch(clipped).length = 2;
+    const longMesh = buildFoliageMesh(long, 'summer');
+    const clippedMesh = buildFoliageMesh(clipped, 'summer');
+    expect(clippedMesh.positions.length).toBeLessThan(longMesh.positions.length);
+    const reach = (mesh: MeshArrays, tree: BonsaiTree): number => {
+      const root = branchPoint(tree, firstBranch(tree), 0);
+      let far = 0;
+      for (let v = 0; v < mesh.positions.length / 3; v++) {
+        const p = positionAt(mesh, v);
+        far = Math.max(far, Math.hypot(p.x - root.x, p.y - root.y, p.z - root.z));
+      }
+      return far;
+    };
+    expect(reach(clippedMesh, clipped)).toBeLessThan(reach(longMesh, long));
+  });
+
+  it('is flatter than wide: the vertical scatter of leaf centres stays within half the horizontal', () => {
+    const tree = oneBranchTree(5, 1);
+    const branch = firstBranch(tree);
+    branch.length = 20;
+    const mesh = buildFoliageMesh(tree, 'summer');
+    const s = leafHalfSize(1);
+    const slack = 1e-6;
+    const count = padLeafCount(20, 1);
+    for (let leaf = 0; leaf < count; leaf++) {
+      const p = positionAt(mesh, leaf * VERTICES_PER_LEAF);
+      const t = PAD_START + ((1 - PAD_START) * (leaf + 0.5)) / count;
+      const on = branchPoint(tree, branch, t);
+      const slice = (1 - PAD_START) / count;
+      const along = Math.abs(branchPoint(tree, branch, t + slice).z - on.z) + slack;
+      expect(Math.abs(p.z + s - on.z)).toBeLessThanOrEqual(LEAF_SPREAD / 2 + along);
+    }
   });
 });

@@ -4,13 +4,15 @@ import { HOUSE_FACE } from '../world/frontGardenRoom';
 import { WALL_BAND, type RoomKey } from '../world/shedRoom';
 import { roomDetails } from './details';
 import { WINDOW_HEAD, WINDOW_SILL, metres, roomPlan3d } from './plan';
-import { toBabylon, type Vec3 } from './meshes';
+import { meshDraws, toBabylon, type Vec3 } from './meshes';
 import {
   inverseView,
   isLinkedWindow,
   outsidePlanes,
   portalOnScreen,
   portalPlanes,
+  VIEW_DEPTH_OFFSET,
+  viewDepthOffset,
   viewsFrom,
   wallCut,
   windowView,
@@ -390,6 +392,36 @@ describe('portalOnScreen', () => {
   it('is off screen with no part of it inside a plane, and on screen with no planes to test', () => {
     expect(portalOnScreen(portal, [])).toBe(true);
     expect(portalOnScreen(portal, [[1, 0, 0, -20]])).toBe(false);
+  });
+});
+
+describe('every view through glass', () => {
+  it("stands the neighbour's floor in the room's ground and its sill on the room's sill, both ways", () => {
+    // Equal depths inside the window, which the renderer settles with viewDepthOffset.
+    for (const link of WINDOW_LINKS) {
+      for (const view of [windowView(link, roomOf), inverseView(link, roomOf)]) {
+        if (view === undefined) throw new Error(`no view through ${link.room} ${link.opening}`);
+        expect(view.offset.z).toBeCloseTo(0);
+      }
+    }
+  });
+});
+
+describe('viewDepthOffset', () => {
+  it("has a view's floor and the art on it win their ties, in the set or a copy of it", () => {
+    for (const name of ['floor', 'floor.wood', 'floor.tiles', 'room.shed.copy.floor.tiles']) {
+      expect(viewDepthOffset(name)).toBe(-VIEW_DEPTH_OFFSET);
+    }
+  });
+
+  it('has every other piece of every room lose its ties, the walls round its openings with them', () => {
+    for (const key of Object.keys(ROOMS) as RoomKey[]) {
+      for (const { name } of meshDraws(roomPlan3d(ROOMS[key]))) {
+        if (name === 'floor') continue;
+        expect(viewDepthOffset(name), name).toBe(VIEW_DEPTH_OFFSET);
+      }
+    }
+    expect(viewDepthOffset('room.shed.copy.wall.2')).toBe(VIEW_DEPTH_OFFSET);
   });
 });
 

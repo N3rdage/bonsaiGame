@@ -15,6 +15,7 @@ import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import '@babylonjs/core/Rendering/outlineRenderer';
+import type { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
@@ -79,12 +80,14 @@ import {
   type AheadBuild,
   type RoomChange,
 } from './roomCache';
+import { DepthOffsets } from './depthOffsets';
 import { shadowFrustum } from './shadowFrustum';
 import {
   boxOnScreen,
   outsidePlanes,
   portalOnScreen,
   portalPlanes,
+  viewDepthOffset,
   viewsFrom,
   wallCut,
   type WindowView,
@@ -611,6 +614,8 @@ export class Renderer {
   private views: WindowView[] = [];
   private readonly through = new Map<WindowView, Through>();
   private readonly clipped = new WeakMap<AbstractMesh, Through | Inside>();
+  /** The polygon offsets laid on materials for a view's draws (`clip`), each lifted after its draw and all once a frame. */
+  private readonly depthOffsets = new DepthOffsets();
   /**
    * The greenhouse's inside, up while the garden is shown and the greenhouse's set is built: the set's real
    * root is drawn in the garden's greenhouse, clipped to its box, with the set's own glass walls left out (the
@@ -1163,6 +1168,9 @@ export class Renderer {
     this.cutAway(plan);
     this.lookThrough(treesOf, season);
     this.fit();
+    // A view's draw that Babylon started but did not finish leaves its offset and clip planes behind for this frame only.
+    this.depthOffsets.liftAll();
+    this.clipScene([]);
     this.scene.render();
     this.recordBench(now, elapsed, room.key);
     if (fresh) {
@@ -1515,19 +1523,31 @@ export class Renderer {
     node.dispose();
   }
 
-  /** Has `mesh` of `through`, a window's view or the greenhouse's inside, draw with its clip planes while that view is up, and the scene without them after. */
+  /**
+   * Has `mesh` of `through`, a window's view or the greenhouse's inside, draw with its clip planes and
+   * its `viewDepthOffset` added to its material's polygon offset while that view is up, and the scene
+   * without them, the material as it was, after. The material may be shared with the room shown, so the
+   * offset lasts only for this mesh's draw.
+   */
   private clip(mesh: Mesh, through: Through | Inside): void {
     const known = this.clipped.has(mesh);
     this.clipped.set(mesh, through);
     if (known) return;
+    const offset = viewDepthOffset(mesh.name);
+    let laid: Material | undefined;
     mesh.onBeforeRenderObservable.add(() => {
       const owner = this.clipped.get(mesh);
       if (!owner) return;
       const up = 'shape' in owner ? this.inside === owner : this.through.get(owner.view) === owner;
-      if (up) this.clipScene(owner.planes);
+      if (!up) return;
+      this.clipScene(owner.planes);
+      laid = mesh.material ?? undefined;
+      if (laid) this.depthOffsets.lay(laid, offset);
     });
     mesh.onAfterRenderObservable.add(() => {
       this.clipScene([]);
+      if (laid) this.depthOffsets.lift(laid);
+      laid = undefined;
     });
   }
 
