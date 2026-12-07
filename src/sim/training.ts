@@ -240,12 +240,13 @@ export function pruneBranch(tree: BonsaiTree, state: GameState, branchId: number
  * as a prune cuts them, its wire comes off holding the bend (dead wood keeps
  * its shape), and foliage thins by 0.1 as for a prune. Pruning's season gate
  * applies. Refuses, changing nothing, unless `pruneCheck` is `ok` and the
- * branch is still live.
+ * branch is a live trunk branch: a twig is too slight to leave as dead wood,
+ * and the pad and twig rules read every twig as live.
  */
 export function jinBranch(tree: BonsaiTree, state: GameState, branchId: number): boolean {
   if (pruneCheck(tree, branchId, state) !== 'ok') return false;
   const branch = tree.branches[branchId];
-  if (branch === undefined || branch.dead) return false;
+  if (branch === undefined || branch.dead || branch.parentId !== -1) return false;
 
   for (const w of tree.wiresApplied) {
     if (w.branchId === branchId && w.removedDay === -1) w.removedDay = state.day;

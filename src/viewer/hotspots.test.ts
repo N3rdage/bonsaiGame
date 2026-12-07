@@ -199,6 +199,17 @@ describe('hotspotWorldPoints', () => {
     );
   });
 
+  it('offers only trunk branches to make jin, never a twig', () => {
+    const tree = starter();
+    must(tree.branches[3]).parentId = 0;
+    const ids = (overrides: Partial<ViewerUiState>): number[] =>
+      hotspotWorldPoints(tree, ui(overrides))
+        .filter((h) => h.kind === 'branch')
+        .map((h) => h.id);
+    expect(ids({ mode: 'prune' })).toContain(3);
+    expect(ids({ mode: 'prune', pruneAction: 'jin' })).toEqual([0, 1, 2]);
+  });
+
   it('ignores the wire filters outside wire mode', () => {
     const tree = VIEWER_FIXTURES.wired();
     const hs = hotspotWorldPoints(tree, ui({ mode: 'clip', showWired: false, showUnwired: false }));

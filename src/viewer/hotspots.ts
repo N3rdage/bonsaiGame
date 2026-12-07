@@ -127,8 +127,11 @@ function lerp(a: number, b: number, f: number): number {
 }
 
 function branchVisible(branch: Branch, ui: ViewerUiState): boolean {
-  // Dead wood has no soft tip to pinch, and is jin already.
-  if (ui.mode === 'pinch' || (ui.mode === 'prune' && ui.pruneAction === 'jin')) return !branch.dead;
+  // Dead wood has no soft tip to pinch, and is jin already; only a trunk
+  // branch can be made jin (`jinBranch` refuses twigs).
+  if (ui.mode === 'prune' && ui.pruneAction === 'jin')
+    return !branch.dead && branch.parentId === -1;
+  if (ui.mode === 'pinch') return !branch.dead;
   if (ui.mode !== 'wire') return true;
   if (ui.wireAction === 'remove') return branch.wired;
   return branch.wired ? ui.showWired : ui.showUnwired;

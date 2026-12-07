@@ -360,13 +360,17 @@ describe('jinBranch', () => {
     ]);
     expect(tree.branches[1]).toMatchObject({ wired: false, bend: 20 });
     expect(tree.wiresApplied.map((w) => [w.branchId, w.removedDay])).toEqual([[1, WINTER_DAY]]);
+    // A twig cannot be made jin: the pad and twig rules read every twig as live.
+    const beforeTwig = structuredClone(tree);
+    expect(jinBranch(tree, state, 3)).toBe(false);
+    expect(tree).toEqual(beforeTwig);
     // A later prune removes the dead wood; the survivors keep their own flags.
-    expect(jinBranch(tree, state, 3)).toBe(true);
+    expect(jinBranch(tree, state, 0)).toBe(true);
     expect(pruneBranch(tree, state, 1)).toBe(true);
     expect(tree.branches.map((b) => [b.id, b.parentId, b.dead])).toEqual([
-      [0, -1, false],
+      [0, -1, true],
       [1, -1, false],
-      [2, 1, true],
+      [2, 1, false],
     ]);
   });
 
