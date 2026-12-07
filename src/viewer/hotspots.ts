@@ -14,7 +14,7 @@ import type { BonsaiTree, Branch, Vec3 } from '../sim/types';
 import type { Rgb } from './potPalette';
 import { MIN_TAP_CSS } from './tapTarget';
 
-export type ViewerMode = 'view' | 'wire' | 'clip' | 'prune';
+export type ViewerMode = 'view' | 'wire' | 'clip' | 'pinch' | 'prune';
 /** What a click does in wire mode. */
 export type WireAction = 'bend' | 'remove';
 /** Screen-relative bend direction, shared by trunk and branch bends. */
@@ -59,6 +59,7 @@ export const HOTSPOT_ALPHA = 0.6;
 export const HOTSPOT_ALPHA_HOVER = 0.9;
 
 export const CLIP_HOTSPOT_COLOR: Rgb = { r: 255, g: 200, b: 80 };
+export const PINCH_HOTSPOT_COLOR: Rgb = { r: 200, g: 150, b: 255 };
 export const PRUNE_HOTSPOT_COLOR: Rgb = { r: 255, g: 100, b: 100 };
 export const WIRE_REMOVE_HOTSPOT_COLOR: Rgb = { r: 255, g: 130, b: 40 };
 /** Wire + bend on a branch that already carries wire. */
@@ -121,6 +122,7 @@ function branchVisible(branch: Branch, ui: ViewerUiState): boolean {
 
 function branchColor(branch: Branch, ui: ViewerUiState): Rgb {
   if (ui.mode === 'clip') return CLIP_HOTSPOT_COLOR;
+  if (ui.mode === 'pinch') return PINCH_HOTSPOT_COLOR;
   if (ui.mode === 'prune') return PRUNE_HOTSPOT_COLOR;
   if (ui.wireAction === 'remove') return WIRE_REMOVE_HOTSPOT_COLOR;
   return branch.wired ? WIRE_BEND_WIRED_HOTSPOT_COLOR : WIRE_BEND_UNWIRED_HOTSPOT_COLOR;

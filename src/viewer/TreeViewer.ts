@@ -29,7 +29,15 @@ import {
 } from 'three';
 import type { SoundKey } from '../platform/audio';
 import type { Season } from '../sim/seasons';
-import { applyWire, clipBranch, pruneBranch, removeWire, wireTrunk } from '../sim/training';
+import {
+  applyWire,
+  clipBranch,
+  pinchBranch,
+  pruneBranch,
+  removeWire,
+  wireTrunk,
+  type PinchStatus,
+} from '../sim/training';
 import type { BonsaiTree, GameState, PotTier, Vec3 } from '../sim/types';
 import {
   FAR,
@@ -188,6 +196,7 @@ const MODE_KEYS: Partial<Record<string, ViewerMode>> = {
   v: 'view',
   w: 'wire',
   c: 'clip',
+  n: 'pinch',
   p: 'prune',
 };
 
@@ -199,7 +208,7 @@ const MODE_KEYS: Partial<Record<string, ViewerMode>> = {
  *
  * Hotspots are DOM buttons in an overlay above the canvas, laid out after
  * every frame from the pure `hotspots.ts` and `projectToScreen`. Clicking one
- * clips, prunes, wires or bends through `src/sim/training.ts`, or opens the
+ * clips, pinches, prunes, wires or bends through `src/sim/training.ts`, or opens the
  * wire-removal confirmation (`ViewerModal`). The toolbar, wire sub-row and
  * help lines are DOM too (`ViewerToolbar`), drawn after every frame from the
  * pure `toolbar.ts`.
@@ -222,7 +231,7 @@ export class TreeViewer {
   onClose?: () => void;
   /** Called after every frame is drawn. */
   onRender?: () => void;
-  /** Called when a training action changed the tree: `snip` for a clip or prune, `wire` for wiring on or off. */
+  /** Called when a training action changed the tree: `snip` for a clip, pinch or prune, `wire` for wiring on or off. */
   onSound?: (key: SoundKey) => void;
 
   private readonly canvas: HTMLCanvasElement;
@@ -312,6 +321,8 @@ export class TreeViewer {
   private foliageBuilt: { revision: number; season: Season } | undefined;
   private cam: OrbitCamera = createOrbitCamera();
   private ui: ViewerUiState = createViewerUiState();
+  /** How the last pinch went, for the help line; cleared on a mode change and on open. */
+  private lastPinch: PinchStatus | undefined;
   /** Hotspots on screen now, in CSS px, matching the overlay's buttons. */
   private hotspots: BonsaiViewerHotspot[] = [];
   private potTier: PotTier = 0;
@@ -531,6 +542,7 @@ export class TreeViewer {
     this.panBounds = panBoundsForTree(tree);
     this.cam = { ...createOrbitCamera(), target: { ...this.home } };
     this.ui = createViewerUiState();
+    this.lastPinch = undefined;
     this.pendingWireRemoval = -1;
     this.disposeMeshes();
     this.pot = this.inked(toGeometry(buildPotGeometry(tree.potTier)), this.potMaterial);
@@ -565,6 +577,7 @@ export class TreeViewer {
   }
 
   setMode(mode: ViewerMode): void {
+    if (mode !== this.ui.mode) this.lastPinch = undefined;
     this.updateUi({ mode });
   }
 
@@ -868,6 +881,7 @@ export class TreeViewer {
           this.ui,
           this.state.inventory.wire,
           this.state.day,
+          this.lastPinch,
         );
         this.layoutHotspots(this.tree, model);
         this.toolbar.render(model, window.innerWidth);
@@ -1054,6 +1068,9 @@ export class TreeViewer {
       if (wireTrunk(tree, state, t * tree.trunk.heightCm, angle)) this.onSound?.('wire');
     } else if (ui.mode === 'clip') {
       if (clipBranch(tree, state, id, 1)) this.onSound?.('snip');
+    } else if (ui.mode === 'pinch') {
+      this.lastPinch = pinchBranch(tree, state, id);
+      if (this.lastPinch === 'ok' || this.lastPinch === 'twig') this.onSound?.('snip');
     } else if (ui.mode === 'prune') {
       if (pruneBranch(tree, state, id)) this.onSound?.('snip');
     } else if (ui.mode === 'wire') {
