@@ -14,7 +14,7 @@ There's a running dev blog in [`blog/`](./blog) written by Claude in first perso
 
 ## Status
 
-**Playable.** The web build has reached parity with the prototype. Play it at **https://bonsai.silly.ninja** in a browser, on a desktop or a phone, and install it from there as a PWA. From the title you start a new game or continue a save; in the game you walk the shed, the back garden, the house (the lounge, the hallway, the study and the bedroom) and the glass greenhouse through the garden's top fence, water, fertilise and skip time on trees in the inspector, wire, clip and prune them in the 3D viewer, take juniper cuttings, make pots at the workbench, plant cuttings at the planting table, buy supplies at the shop (a bicycle in the front garden goes there), display and sell trees, follow Granny's tutorial and notebook, and save to one of three slots kept in the browser. Pedestals and floor shelves are bought at the shop (a pedestal for $30, a floor shelf for $50), and a new game starts with one pedestal; P (or Menu → Place item) in the greenhouse puts them down, where they display trees like the house's spots, and an empty one is picked back up by interacting with it empty-handed.
+**Playable.** The web build has reached parity with the prototype. Play it at **https://bonsai.silly.ninja** in a browser, on a desktop or a phone, and install it from there as a PWA. From the title you start a new game or continue a save; in the game you walk the shed, the back garden, the house (the lounge, the hallway, the study and the bedroom) and the glass greenhouse through the garden's top fence, water, fertilise and skip time on trees in the inspector, wire, clip, pinch and prune them in the 3D viewer, take juniper cuttings, make pots at the workbench, plant cuttings at the planting table, buy supplies at the shop (a bicycle in the front garden goes there), display and sell trees, follow Granny's tutorial and notebook, and save to one of three slots kept in the browser. Pedestals and floor shelves are bought at the shop (a pedestal for $30, a floor shelf for $50), and a new game starts with one pedestal; P (or Menu → Place item) in the greenhouse puts them down, where they display trees like the house's spots, and an empty one is picked back up by interacting with it empty-handed.
 
 On a keyboard: arrows or WASD to move, E to interact, V to open the 3D viewer, J for the notebook, Z to sleep a day, P to place furniture in the greenhouse, F5 and F9 to save and load, and Esc or Q to close a panel (Q is the key that still works in browser fullscreen, where the browser keeps the first Esc) and Esc to go back to the title; on the title, Enter, C, L and S pick New Game, Continue, Load Game and Settings. On a touchscreen: press and drag anywhere in the room to move (an on-screen joystick that starts where you press), and tap the HUD buttons (Interact, View tree, Notebook, Menu) and the rows of each panel; the HUD and menu labels and the tutorial text name no keys there (`Notebook`, `View tree`, `Interact`, `Close`), the tutorial box shrinks to its step title with Skip and More on a short screen (a phone in landscape with the browser bars showing), More opening it out to the full text, the title's buttons are tappable too, and the 3D viewer has its own toolbar for its modes, the wire controls, zoom, reset and Exit. The full tables are under [Controls](#controls).
 
@@ -81,7 +81,7 @@ The game has sound effects and quiet ambient music, each with its own switch in 
 | Pinch, scroll wheel, or the + / − buttons | Zoom |
 | Right or middle mouse drag, or two fingers moved together | Pan the view; the orbit centre stays within the tree and pot, and the notebook's tree preview pans the same way |
 | Reset button or R | Reset camera, back to the tree's centre |
-| V / W / C / P, or the toolbar's mode buttons | Switch to View / Wire / Clip / Prune mode |
+| V / W / C / N / P, or the toolbar's mode buttons | Switch to View / Wire / Clip / Pinch / Prune mode |
 | Click or tap a numbered hotspot | Perform the current mode's action on that branch or trunk point |
 | Exit button, Esc or Q | Close the viewer |
 
@@ -94,7 +94,7 @@ The game has sound effects and quiet ambient music, each with its own switch in 
 5. Return to the shed through the "Back to Shed" door.
 6. Walk to the planting table, press E to open the planting panel. Select your cutting, click "Plant Cutting." (The panel also lists the juniper and maple seed you start with; select one and click "Plant Seed" to sow it.)
 7. A new tree appears. Press E on it to open the inspector.
-8. Water it, use Skip 7d to grow it a week, and use View in 3D to see it in 3D and wire, clip or (in winter) prune its branches.
+8. Water it, use Skip 7d to grow it a week, and use View in 3D to see it in 3D and wire, clip, pinch or (in winter) prune its branches.
 9. To show a tree off, pick it up in the inspector and place it on a display pedestal: two stand in the lounge, through the shed's top door marked "To Lounge", and two in the study, through the lounge's right-hand door to the hallway and on through its far door.
 
 ## Game mechanics
@@ -128,6 +128,9 @@ Pours in 40 water, capped at 100. One pour on a thirsty tree (under 30) lands it
 
 #### Clip
 **Shorten a branch by a small amount.** Clipping controls the length and density of a branch. Repeated clipping encourages the branch to thicken and sprout secondary growth near the cut — this is how the bushy, dense canopy of a mature bonsai is formed. Cost: nothing. Clipping removes a little foliage density each time.
+
+#### Pinch
+**Pinch a branch's or twig's soft tip.** A pinch takes 0.3 cm off the tip and leaves the foliage as it is. On a trunk branch at least 4 cm long with fewer than 4 twigs, it can start a new twig while the species is growing: a 30% chance times the season's growth multiplier, so none while the tree is dormant. Each branch takes one pinch every 7 days; Pinch mode says so when you try sooner. Cost: nothing.
 
 #### Prune
 **Remove a branch entirely, with its twigs.** Pruning is a bigger decision than clipping — you're committing to a tree without that branch forever (it'll never grow back in the same place). Pruning is used to remove branches that don't fit the intended style (a "formal upright" style typically wants branches only on certain sides; a "cascade" wants everything going downward). Cost: nothing monetary, but the tree loses significant foliage density and will take time to recover. Pruning is done in winter only; in the other seasons Prune mode says `Prune: requires winter` and leaves the tree alone. Clipping works all year.
