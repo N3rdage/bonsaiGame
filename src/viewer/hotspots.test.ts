@@ -12,6 +12,7 @@ import {
   HOTSPOT_HIT_RADIUS,
   HOTSPOT_RADIUS,
   HOTSPOT_RADIUS_HOVER,
+  JIN_HOTSPOT_COLOR,
   PRUNE_HOTSPOT_COLOR,
   TRUNK_HOTSPOT_COLOR,
   TRUNK_HOTSPOT_COUNT,
@@ -43,6 +44,11 @@ function starter(): BonsaiTree {
 
 function ui(overrides: Partial<ViewerUiState>): ViewerUiState {
   return { ...createViewerUiState(), ...overrides };
+}
+
+function must<T>(v: T | undefined): T {
+  if (v === undefined) throw new Error('expected a value');
+  return v;
 }
 
 function firstBranch(tree: BonsaiTree): Branch {
@@ -78,21 +84,22 @@ describe('viewer ui constants', () => {
     expect(TRUNK_HOTSPOT_COLOR).toEqual({ r: 120, g: 220, b: 140 });
   });
 
-  it('starts in view mode, bending left, with both wire filters on', () => {
+  it('starts in view mode, bending left, pruning by removal, with both wire filters on', () => {
     expect(createViewerUiState()).toEqual({
       mode: 'view',
       wireAction: 'bend',
+      pruneAction: 'remove',
       bendDir: 'left',
       showWired: true,
       showUnwired: true,
     });
   });
 
-  it('uses the taller strip only in wire mode', () => {
+  it('uses the taller strip only in the modes with a sub-row, wire and prune', () => {
     expect(uiStripHeight('view')).toBe(60);
     expect(uiStripHeight('clip')).toBe(60);
-    expect(uiStripHeight('prune')).toBe(60);
     expect(uiStripHeight('pinch')).toBe(60);
+    expect(uiStripHeight('prune')).toBe(124);
     expect(uiStripHeight('wire')).toBe(124);
   });
 });
@@ -173,6 +180,23 @@ describe('hotspotWorldPoints', () => {
       ui({ mode: 'wire', wireAction: 'remove', showWired: false }),
     );
     expect(kinds(remove)).toEqual(['branch1']);
+  });
+
+  it('offers dead wood to remove, clip and wire, but not to pinch or make jin again', () => {
+    const tree = starter();
+    must(tree.branches[1]).dead = true;
+    const ids = (overrides: Partial<ViewerUiState>): number[] =>
+      hotspotWorldPoints(tree, ui(overrides))
+        .filter((h) => h.kind === 'branch')
+        .map((h) => h.id);
+    expect(ids({ mode: 'prune' })).toEqual([0, 1, 2, 3]);
+    expect(ids({ mode: 'clip' })).toEqual([0, 1, 2, 3]);
+    expect(ids({ mode: 'wire' })).toEqual([0, 1, 2, 3]);
+    expect(ids({ mode: 'pinch' })).toEqual([0, 2, 3]);
+    expect(ids({ mode: 'prune', pruneAction: 'jin' })).toEqual([0, 2, 3]);
+    expect(hotspotWorldPoints(tree, ui({ mode: 'prune', pruneAction: 'jin' }))[0]?.color).toEqual(
+      JIN_HOTSPOT_COLOR,
+    );
   });
 
   it('ignores the wire filters outside wire mode', () => {

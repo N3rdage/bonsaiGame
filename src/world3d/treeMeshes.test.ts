@@ -11,7 +11,7 @@ import {
   potDisplayDims,
 } from '../viewer/potGeometry';
 import { potPalette } from '../viewer/potPalette';
-import { buildTreeMesh } from '../viewer/treeMesh';
+import { DEAD_WOOD_RGB, buildDeadWoodMesh, buildTreeMesh } from '../viewer/treeMesh';
 import { readFileSync } from 'node:fs';
 import { buildFoliageMesh } from '../viewer/foliageMesh';
 import { BONSAI_SCALE, treeMeshData, worldMeshData } from './treeMeshes';
@@ -49,6 +49,21 @@ describe('worldMeshData', () => {
 });
 
 describe('treeMeshData', () => {
+  it('draws dead wood (jin) as its own part, in the bleached colour, only when there is some', () => {
+    const parts = (t: typeof tree) => treeMeshData(t, 'summer').map((p) => p.part);
+    expect(parts(tree)).not.toContain('deadwood');
+    const jinned = structuredClone(tree);
+    const branch = jinned.branches[0];
+    if (!branch) throw new Error('tree has no branch');
+    branch.dead = true;
+    expect(parts(jinned)).toEqual(['pot', 'trunk', 'deadwood', 'foliage']);
+    const dead = treeMeshData(jinned, 'summer').find((p) => p.part === 'deadwood')?.data;
+    expect(dead?.positions.length).toBe(buildDeadWoodMesh(jinned).positions.length);
+    expect(Array.from(dead?.colors.subarray(0, 4) ?? [])).toEqual(
+      [DEAD_WOOD_RGB.r / 255, DEAD_WOOD_RGB.g / 255, DEAD_WOOD_RGB.b / 255, 1].map(Math.fround),
+    );
+  });
+
   it('is the viewer mesh at BONSAI_SCALE times real scale: the pot rim is 0.1 m of radius and its lip, the trunk is its cm tall', () => {
     const parts = treeMeshData(tree, 'summer');
     const pot = parts.find((p) => p.part === 'pot')?.data;

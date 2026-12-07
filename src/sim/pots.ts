@@ -161,8 +161,11 @@ export function potFouling(tree: BonsaiTree): { fouled: number; below: number } 
   return { fouled, below };
 }
 
-/** Why a trunk bend is refused: it would push more of the trunk into the pot. */
-export type WireRefusal = 'into-pot';
+/**
+ * Why a wire is refused: a trunk bend would push more of the trunk into the
+ * pot, or the branch is dead wood (jin), which takes no wire.
+ */
+export type WireRefusal = 'into-pot' | 'dead-wood';
 
 /**
  * Whether a trunk bend at `heightCm` toward `angleDeg` is refused: it is when

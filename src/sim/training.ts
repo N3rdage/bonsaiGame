@@ -1,6 +1,6 @@
 /**
- * Training actions: branch wiring, wire removal, clipping, pruning and trunk
- * wiring. Every mutation bumps `tree.revision` via `markDirty`.
+ * Training actions: branch wiring, wire removal, clipping, pruning, jin and
+ * trunk wiring. Every mutation bumps `tree.revision` via `markDirty`.
  *
  * Ported from archive/gamemaker/scripts/scr_training/scr_training.gml.
  */
@@ -12,7 +12,7 @@ import { seasonForDay, seasonGrowthMultiplier, type Season } from './seasons';
 import { getSpecies } from './species';
 import { appendToLog, markDirty, twigsOf } from './tree';
 import { TUTORIAL_TRAIN, tutorialAdvanceIf } from './tutorial';
-import type { BonsaiTree, GameState, Rng, WireRecord } from './types';
+import type { BonsaiTree, Branch, GameState, Rng, WireRecord } from './types';
 
 /** A wire removed sooner than this many days springs the bend back. */
 export const WIRE_SET_DAYS = 56;
@@ -41,7 +41,7 @@ export function maxSafeBendDeg(girthMm: number): number {
 
 /**
  * Wire a branch to a target bend (horizontal and vertical, degrees). Consumes
- * 1 wire. Costs 10 vitality only when the combined bend magnitude crosses into
+ * 1 wire; dead wood (jin) is refused without using one. Costs 10 vitality only when the combined bend magnitude crosses into
  * the unsafe zone (above `maxSafeBendDeg`), not for staying there.
  */
 export function applyWire(
@@ -52,7 +52,7 @@ export function applyWire(
   targetBendVDeg = 0,
 ): boolean {
   const branch = tree.branches[branchId];
-  if (branchId < 0 || branch === undefined) return false;
+  if (branchId < 0 || branch === undefined || branch.dead) return false;
   if (!inventoryRemove(state.inventory, 'wire', 1)) return false;
 
   const oldBend = branch.bend;
@@ -117,7 +117,7 @@ export function activeWireForBranch(tree: BonsaiTree, branchId: number): WireRec
   return tree.wiresApplied.find((w) => w.branchId === branchId && w.removedDay === -1);
 }
 
-/** Shorten a branch by `amountCm` (minimum length 1 cm); thins foliage by 0.05. */
+/** Shorten a branch by `amountCm` (minimum length 1 cm); thins foliage by 0.05 unless it is dead wood. */
 export function clipBranch(
   tree: BonsaiTree,
   state: GameState,
@@ -128,7 +128,7 @@ export function clipBranch(
   if (branchId < 0 || branch === undefined) return false;
 
   branch.length = Math.max(1, branch.length - amountCm);
-  tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.05);
+  if (!branch.dead) tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.05);
 
   appendToLog(tree.clipsHistory, { branchId, day: state.day, amount: amountCm });
 
@@ -146,9 +146,9 @@ export const PINCH_COOLDOWN_DAYS = 7;
 
 export type PinchStatus = 'ok' | 'twig' | 'cooling' | 'no_branch';
 
-/** Whether branch `branchId` can be pinched today: the branch first, then its cooldown. */
+/** Whether branch `branchId` can be pinched today: a live branch (dead wood has no soft tip), then its cooldown. */
 export function pinchCheck(tree: BonsaiTree, branchId: number, state: GameState): PinchStatus {
-  if (branchId < 0 || branchId >= tree.branches.length) return 'no_branch';
+  if (tree.branches[branchId]?.dead !== false) return 'no_branch';
   const cooling = tree.pinchesHistory.some(
     (p) => p.branchId === branchId && state.day - p.day < PINCH_COOLDOWN_DAYS,
   );
@@ -218,15 +218,56 @@ export function pruneCheck(tree: BonsaiTree, branchId: number, state: GameState)
 
 /**
  * Remove a branch and its twigs and renumber the survivors; thins foliage by 0.1.
+ * Dead wood (jin) is removed like any branch.
  * Refuses, changing nothing, unless `pruneCheck` is `ok`.
  */
 export function pruneBranch(tree: BonsaiTree, state: GameState, branchId: number): boolean {
   if (pruneCheck(tree, branchId, state) !== 'ok') return false;
+  removeBranches(tree, state, (b) => b.id === branchId || b.parentId === branchId);
+  tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.1);
 
-  // The branch goes with its twigs. Survivors are renumbered in order and a
-  // twig's parentId follows its parent's new id.
+  appendToLog(tree.prunesHistory, { branchId, day: state.day });
+
+  markDirty(tree);
+  tutorialAdvanceIf(state, TUTORIAL_TRAIN);
+  return true;
+}
+
+/**
+ * Make a branch jin: it stays on the tree as dead wood, bare and bleached
+ * (`dead`), and never grows, twigs or leafs out again. Its twigs are cut away
+ * as a prune cuts them, its wire comes off holding the bend (dead wood keeps
+ * its shape), and foliage thins by 0.1 as for a prune. Pruning's season gate
+ * applies. Refuses, changing nothing, unless `pruneCheck` is `ok` and the
+ * branch is still live.
+ */
+export function jinBranch(tree: BonsaiTree, state: GameState, branchId: number): boolean {
+  if (pruneCheck(tree, branchId, state) !== 'ok') return false;
+  const branch = tree.branches[branchId];
+  if (branch === undefined || branch.dead) return false;
+
+  for (const w of tree.wiresApplied) {
+    if (w.branchId === branchId && w.removedDay === -1) w.removedDay = state.day;
+  }
+  branch.wired = false;
+  branch.dead = true;
+  removeBranches(tree, state, (b) => b.parentId === branchId);
+  tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.1);
+
+  markDirty(tree);
+  tutorialAdvanceIf(state, TUTORIAL_TRAIN);
+  return true;
+}
+
+/**
+ * Drop the branches `drop` picks and renumber the survivors in order, keeping
+ * the training histories aligned with the new ids.
+ */
+function removeBranches(tree: BonsaiTree, state: GameState, drop: (b: Branch) => boolean): void {
+  // Survivors are renumbered in order and a twig's parentId follows its
+  // parent's new id; every other field, `dead` included, stays as it was.
   const newId = new Map<number, number>();
-  const kept = tree.branches.filter((b) => b.id !== branchId && b.parentId !== branchId);
+  const kept = tree.branches.filter((b) => !drop(b));
   kept.forEach((b, i) => newId.set(b.id, i));
   for (const b of kept) {
     b.id = newId.get(b.id) ?? -1;
@@ -252,13 +293,6 @@ export function pruneBranch(tree: BonsaiTree, state: GameState, branchId: number
     const id = newId.get(p.branchId);
     return id === undefined ? [] : [{ branchId: id, day: p.day }];
   });
-  tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.1);
-
-  appendToLog(tree.prunesHistory, { branchId, day: state.day });
-
-  markDirty(tree);
-  tutorialAdvanceIf(state, TUTORIAL_TRAIN);
-  return true;
 }
 
 /**

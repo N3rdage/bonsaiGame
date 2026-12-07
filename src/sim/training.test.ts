@@ -11,6 +11,7 @@ import {
   activeWireForBranch,
   applyWire,
   clipBranch,
+  jinBranch,
   maxSafeBendDeg,
   pinchBranch,
   pinchCheck,
@@ -310,6 +311,77 @@ describe('pruneBranch', () => {
       expect(clipBranch(tree, state, 0, 1)).toBe(true);
       expect(tree.branches[0]?.length).toBe(4);
     }
+  });
+});
+
+describe('jinBranch', () => {
+  it('leaves the branch dead in place, thins foliage 0.1 and logs no prune', () => {
+    const { state, tree } = fixture();
+    state.day = WINTER_DAY;
+    state.tutorialStep = TUTORIAL_TRAIN;
+    tree.foliageDensity = 0.5;
+    const rev = tree.revision;
+    expect(jinBranch(tree, state, 1)).toBe(true);
+    expect(tree.branches.map((b) => [b.id, b.dead])).toEqual([
+      [0, false],
+      [1, true],
+      [2, false],
+    ]);
+    expect(tree.foliageDensity).toBeCloseTo(0.4, 10);
+    expect(tree.prunesHistory).toEqual([]);
+    expect(tree.revision).toBeGreaterThan(rev);
+    expect(state.tutorialStep).not.toBe(TUTORIAL_TRAIN);
+  });
+
+  it('refuses outside winter, on a missing branch and on dead wood, changing nothing', () => {
+    const { state, tree } = fixture();
+    state.day = 10;
+    expect(jinBranch(tree, state, 1)).toBe(false);
+    state.day = WINTER_DAY;
+    expect(jinBranch(tree, state, 3)).toBe(false);
+    expect(jinBranch(tree, state, 1)).toBe(true);
+    const before = structuredClone(tree);
+    expect(jinBranch(tree, state, 1)).toBe(false);
+    expect(tree).toEqual(before);
+  });
+
+  it('cuts its twigs away, takes its wire off holding the bend, and renumbering keeps dead', () => {
+    const { state, tree } = fixture();
+    addBranch(tree, 1, 2, 200, 1.5); // 3: twig of 1, cut away by the jin
+    addBranch(tree, 2, 3, 120, 1.5); // 4: twig of 2
+    applyWire(tree, state, 1, 20);
+    state.day = WINTER_DAY;
+    expect(jinBranch(tree, state, 1)).toBe(true);
+    expect(tree.branches.map((b) => [b.id, b.parentId, b.dead])).toEqual([
+      [0, -1, false],
+      [1, -1, true],
+      [2, -1, false],
+      [3, 2, false],
+    ]);
+    expect(tree.branches[1]).toMatchObject({ wired: false, bend: 20 });
+    expect(tree.wiresApplied.map((w) => [w.branchId, w.removedDay])).toEqual([[1, WINTER_DAY]]);
+    // A later prune removes the dead wood; the survivors keep their own flags.
+    expect(jinBranch(tree, state, 3)).toBe(true);
+    expect(pruneBranch(tree, state, 1)).toBe(true);
+    expect(tree.branches.map((b) => [b.id, b.parentId, b.dead])).toEqual([
+      [0, -1, false],
+      [1, -1, false],
+      [2, 1, true],
+    ]);
+  });
+
+  it('dead wood takes no wire, no pinch, and a clip leaves the foliage alone', () => {
+    const { state, tree } = fixture();
+    state.day = WINTER_DAY;
+    jinBranch(tree, state, 0);
+    tree.foliageDensity = 0.5;
+    expect(applyWire(tree, state, 0, 15)).toBe(false);
+    expect(state.inventory.wire).toBe(10);
+    expect(pinchCheck(tree, 0, state)).toBe('no_branch');
+    expect(pinchBranch(tree, state, 0)).toBe('no_branch');
+    expect(clipBranch(tree, state, 0, 1)).toBe(true);
+    expect(tree.branches[0]?.length).toBe(4);
+    expect(tree.foliageDensity).toBe(0.5);
   });
 });
 

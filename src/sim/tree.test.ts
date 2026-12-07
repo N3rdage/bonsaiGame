@@ -58,6 +58,7 @@ describe('createTree', () => {
         wired: false,
         bend: 0,
         bendV: 0,
+        dead: false,
       },
       {
         id: 1,
@@ -69,6 +70,7 @@ describe('createTree', () => {
         wired: false,
         bend: 0,
         bendV: 0,
+        dead: false,
       },
     ]);
     // The constructor's own addBranch calls bump the counter, as they set mesh_dirty in GML.

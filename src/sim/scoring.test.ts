@@ -47,6 +47,15 @@ describe('scoreTree', () => {
     expect(values[5]).toBeCloseTo(0.25 / 0.3, 12);
   });
 
+  it('leaves dead wood (jin) out of the branch count and the spreads', () => {
+    const live = createTree('juniper', 'cutting', 0);
+    const jinned = createTree('juniper', 'cutting', 0);
+    addBranch(jinned, -1, 6, 120, 5);
+    must(jinned.branches[2]).dead = true;
+    expect(scoreTree(jinned)).toEqual(scoreTree(live));
+    expect(scoreTree(jinned).breakdown[2]?.value).toBeCloseTo(0.75, 12); // still 2 branches
+  });
+
   it('lists the six base criteria at weight 1 then the vitality multiplier', () => {
     const s = scoreTree(createTree('juniper', 'cutting', 0));
     expect(s.breakdown.map((c) => c.label)).toEqual([

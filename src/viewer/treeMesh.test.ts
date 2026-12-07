@@ -18,6 +18,7 @@ import {
   ANCHOR_SEGMENTS,
   ANCHOR_TURNS,
   BARK_TILE_LENGTH,
+  DEAD_WOOD_RGB,
   BRANCH_MIN_RADIUS,
   BRANCH_RING_SEGMENTS,
   BRANCH_SEGMENTS,
@@ -37,6 +38,7 @@ import {
   buildRing,
   buildRingWithBasis,
   branchRadiusAt,
+  buildDeadWoodMesh,
   buildTreeMesh,
   referenceBasis,
   ringNormals,
@@ -348,6 +350,24 @@ describe('buildTreeMesh', () => {
     expect(mesh.colors).toHaveLength(mesh.positions.length);
     expect(mesh.normals).toHaveLength(mesh.positions.length);
     expect(mesh.uvs).toHaveLength((mesh.positions.length / 3) * 2);
+  });
+
+  it('draws dead wood (jin) apart, bare and in the bleached colour, and none when there is none', () => {
+    const tree = starterTree();
+    expect(buildDeadWoodMesh(tree).positions).toHaveLength(0);
+    const branch = tree.branches[2];
+    if (!branch) throw new Error('starter has no branch 2');
+    branch.dead = true;
+    const live = buildTreeMesh(tree);
+    const dead = buildDeadWoodMesh(tree);
+    // One branch (6 x 6 x 2 triangles) moves from the bark mesh to the dead wood.
+    expect(live.positions.length / 9).toBe(688 - 72);
+    expect(dead.positions.length / 9).toBe(72);
+    const rgb = DEAD_WOOD_RGB;
+    const want = [rgb.r / 255, rgb.g / 255, rgb.b / 255];
+    for (let i = 0; i < dead.colors.length; i += 3) {
+      expect(Array.from(dead.colors.subarray(i, i + 3))).toEqual(want.map((c) => Math.fround(c)));
+    }
   });
 
   it('textures the bark: u runs 0 to 2 round each ring, v grows along the trunk by BARK_TILE_LENGTH', () => {

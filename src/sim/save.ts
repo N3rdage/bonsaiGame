@@ -23,7 +23,9 @@
  * (`trunk.baseLeanDeg` and `trunk.baseAngleDeg`), read as upright (0, 0) from
  * older saves (`migrateBaseLean`); in a version-10 save a value that is not a
  * finite number reads as 0, the lean is clamped to MAX_BASE_LEAN_DEG and the
- * heading is normalised to [0, 360).
+ * heading is normalised to [0, 360). Version 11 (`SaveFileV11`) adds whether
+ * each branch is jin (`dead`), read as live from older saves and prototype
+ * saves (`migrateDeadWood`) and from a value that is not `true`.
  * Storage is injected (MemorySaveStorage here, localStorage in src/platform)
  * so this module stays free of DOM APIs.
  */
@@ -56,7 +58,7 @@ import type {
   WireRecord,
 } from './types';
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 export const SAVE_SLOT_COUNT = 3;
 
 // Size caps on untrusted save text. A save over a count cap or the key cap is
@@ -79,7 +81,8 @@ export const MAX_SAVE_STYLE_TAGS = 32;
 export const MAX_SAVE_KEY_LENGTH = 64;
 
 /**
- * The shape `serializeState` writes. Version 9 was this shape without the
+ * The shape `serializeState` writes. Version 10 was this shape without the
+ * branches' `dead`; version 9 was version 10 without the
  * trunks' `baseLeanDeg` and `baseAngleDeg`; version 8 was version 9 without the
  * trees' `potShape` and their repot records' `toShape`; version 7 was version 8 without
  * `room`; version 6 was version 7 without `timeOfDayS`; version 5 was version 6 with its greenhouse items laid out on
@@ -87,8 +90,8 @@ export const MAX_SAVE_KEY_LENGTH = 64;
  * `nextPlacedId`; version 3 was version 4 with the old display keys; version 2
  * was version 3 without `seasonTipShown`.
  */
-export interface SaveFileV10 {
-  version: 10;
+export interface SaveFileV11 {
+  version: 11;
   savedAt: string;
   day: number;
   /** Game seconds into the day, in [0, SECONDS_PER_DAY). */
@@ -153,9 +156,9 @@ export function formatSaveTimestamp(date: Date): string {
   );
 }
 
-/** Writes a version-10 save. `state.paused` is transient and never written; loads start unpaused. */
+/** Writes a version-11 save. `state.paused` is transient and never written; loads start unpaused. */
 export function serializeState(state: GameState, now: Date): string {
-  const file: SaveFileV10 = {
+  const file: SaveFileV11 = {
     version: SAVE_VERSION,
     savedAt: formatSaveTimestamp(now),
     day: state.day,
@@ -191,9 +194,10 @@ export function deserializeSave(text: string): GameState {
   const raw = parseSaveText(text);
   // GameMaker writes the prototype's version as 1.0; Number() compares it as 1.
   const version = Number(raw.version);
-  if (version === 10) return readV8Save(raw, 'Save v10');
-  if (version === 9) return migrateBaseLean(readV8Save(raw, 'Save v9'));
-  return migrateBaseLean(migratePotShapes(readBeforeV9(raw, version)));
+  if (version === 11) return readV8Save(raw, 'Save v11');
+  if (version === 10) return migrateDeadWood(readV8Save(raw, 'Save v10'));
+  if (version === 9) return migrateDeadWood(migrateBaseLean(readV8Save(raw, 'Save v9')));
+  return migrateDeadWood(migrateBaseLean(migratePotShapes(readBeforeV9(raw, version))));
 }
 
 function readBeforeV9(raw: Record<string, unknown>, version: number): GameState {
@@ -230,6 +234,17 @@ function migrateBaseLean(state: GameState): GameState {
   for (const tree of state.trees) {
     tree.trunk.baseLeanDeg = 0;
     tree.trunk.baseAngleDeg = 0;
+  }
+  return state;
+}
+
+/**
+ * Every save from before version 11 passes through here: no branch had been
+ * made jin yet, so every branch is live, whatever stray value the save carries.
+ */
+function migrateDeadWood(state: GameState): GameState {
+  for (const tree of state.trees) {
+    for (const branch of tree.branches) branch.dead = false;
   }
   return state;
 }
@@ -415,6 +430,7 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
       wired: bool(r.wired),
       bend: num(r.bend, 0),
       bendV: num(r.bendV, 0), // pre-bend_v prototype saves migrate to 0
+      dead: r.dead === true,
     }),
   );
   t.wiresApplied = mapArray(
@@ -603,9 +619,10 @@ function readV7Save(raw: Record<string, unknown>, where = 'Save v7'): GameState 
  * empty or is longer than MAX_SAVE_KEY_LENGTH loads as the shed. The sim does
  * not know the world's rooms, so any other string is kept as written;
  * WorldScene resumes only the bedroom and loads every other key in the shed.
- * Version-9 and version-10 saves are read here too: their additions, the pot
- * shape and the base lean, are coerced per tree by `coerceTree`, which reads
- * anything not a shape as `round` and junk lean values as upright.
+ * Version-9 to version-11 saves are read here too: their additions, the pot
+ * shape, the base lean and dead wood, are coerced per tree by `coerceTree`, which reads
+ * anything not a shape as `round`, junk lean values as upright and a `dead`
+ * that is not `true` as live.
  */
 function readV8Save(raw: Record<string, unknown>, where: string): GameState {
   const room = raw.room;

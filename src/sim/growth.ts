@@ -136,6 +136,7 @@ export function treeDailyTick(
   tree.trunk.girthMm += 0.05 * growthMult;
 
   for (const branch of tree.branches) {
+    if (branch.dead) continue;
     branch.length += 0.1 * growthMult;
     branch.girth += 0.01 * growthMult;
   }

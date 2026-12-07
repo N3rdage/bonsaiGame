@@ -13,7 +13,7 @@ import { buildFoliageMesh } from '../viewer/foliageMesh';
 import type { MeshArrays } from '../viewer/meshArrays';
 import { buildPotGeometry } from '../viewer/potGeometry';
 import { bothWindings } from '../viewer/toon';
-import { buildTreeMesh } from '../viewer/treeMesh';
+import { buildDeadWoodMesh, buildTreeMesh } from '../viewer/treeMesh';
 
 /**
  * How much bigger than its real size every bonsai is drawn in the 3D world, tree
@@ -65,7 +65,7 @@ export function worldMeshData(
   };
 }
 
-export type TreePart = 'pot' | 'trunk' | 'foliage';
+export type TreePart = 'pot' | 'trunk' | 'deadwood' | 'foliage';
 
 /** The lowest z of a mesh, display units; 0 for an empty one. */
 function lowestZ({ positions }: MeshArrays): number {
@@ -75,8 +75,8 @@ function lowestZ({ positions }: MeshArrays): number {
 }
 
 /**
- * The parts a tree is drawn in, each its viewer mesh; foliage is left out when
- * the species is bare in `season`. The viewer puts the soil at z 0 with the pot
+ * The parts a tree is drawn in, each its viewer mesh; dead wood is left out
+ * when there is none, and foliage when the species is bare in `season`. The viewer puts the soil at z 0 with the pot
  * below it, so every part is lifted by the depth of the pot (feet included):
  * the lowest point of the pot is y 0, the surface it stands on, and the tree
  * stays in its pot. The whole tree is then drawn `BONSAI_SCALE` times larger
@@ -91,6 +91,7 @@ export function treeMeshData(
   const parts: [TreePart, MeshArrays][] = [
     ['pot', pot],
     ['trunk', buildTreeMesh(tree)],
+    ['deadwood', buildDeadWoodMesh(tree)],
     ['foliage', buildFoliageMesh(tree, season)],
   ];
   return parts

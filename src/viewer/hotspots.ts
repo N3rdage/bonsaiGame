@@ -17,12 +17,15 @@ import { MIN_TAP_CSS } from './tapTarget';
 export type ViewerMode = 'view' | 'wire' | 'clip' | 'pinch' | 'prune';
 /** What a click does in wire mode. */
 export type WireAction = 'bend' | 'remove';
+/** What a click does in prune mode: cut the branch off, or leave it as dead wood (jin). */
+export type PruneAction = 'remove' | 'jin';
 /** Screen-relative bend direction, shared by trunk and branch bends. */
 export type BendDir = 'up' | 'left' | 'down' | 'right';
 
 export interface ViewerUiState {
   mode: ViewerMode;
   wireAction: WireAction;
+  pruneAction: PruneAction;
   bendDir: BendDir;
   /** Wire + bend: show hotspots on branches that already carry wire. */
   showWired: boolean;
@@ -31,16 +34,23 @@ export interface ViewerUiState {
 }
 
 export function createViewerUiState(): ViewerUiState {
-  return { mode: 'view', wireAction: 'bend', bendDir: 'left', showWired: true, showUnwired: true };
+  return {
+    mode: 'view',
+    wireAction: 'bend',
+    pruneAction: 'remove',
+    bendDir: 'left',
+    showWired: true,
+    showUnwired: true,
+  };
 }
 
 /** CSS px at the top of the viewer where a pointer-down never starts a drag (the toolbar). */
 export const UI_STRIP_HEIGHT = 60;
-/** Wire mode adds a sub-row of toggles below the toolbar, so its strip is taller. */
+/** Wire and prune modes add a sub-row of toggles below the toolbar, so their strip is taller. */
 export const UI_STRIP_HEIGHT_WIRE = 124;
 
 export function uiStripHeight(mode: ViewerMode): number {
-  return mode === 'wire' ? UI_STRIP_HEIGHT_WIRE : UI_STRIP_HEIGHT;
+  return mode === 'wire' || mode === 'prune' ? UI_STRIP_HEIGHT_WIRE : UI_STRIP_HEIGHT;
 }
 
 /** Branch hotspots sit this far along the branch. */
@@ -61,6 +71,8 @@ export const HOTSPOT_ALPHA_HOVER = 0.9;
 export const CLIP_HOTSPOT_COLOR: Rgb = { r: 255, g: 200, b: 80 };
 export const PINCH_HOTSPOT_COLOR: Rgb = { r: 200, g: 150, b: 255 };
 export const PRUNE_HOTSPOT_COLOR: Rgb = { r: 255, g: 100, b: 100 };
+/** Prune + make jin: bleached like the dead wood it makes. */
+export const JIN_HOTSPOT_COLOR: Rgb = { r: 235, g: 228, b: 210 };
 export const WIRE_REMOVE_HOTSPOT_COLOR: Rgb = { r: 255, g: 130, b: 40 };
 /** Wire + bend on a branch that already carries wire. */
 export const WIRE_BEND_WIRED_HOTSPOT_COLOR: Rgb = { r: 255, g: 180, b: 80 };
@@ -115,6 +127,8 @@ function lerp(a: number, b: number, f: number): number {
 }
 
 function branchVisible(branch: Branch, ui: ViewerUiState): boolean {
+  // Dead wood has no soft tip to pinch, and is jin already.
+  if (ui.mode === 'pinch' || (ui.mode === 'prune' && ui.pruneAction === 'jin')) return !branch.dead;
   if (ui.mode !== 'wire') return true;
   if (ui.wireAction === 'remove') return branch.wired;
   return branch.wired ? ui.showWired : ui.showUnwired;
@@ -123,7 +137,8 @@ function branchVisible(branch: Branch, ui: ViewerUiState): boolean {
 function branchColor(branch: Branch, ui: ViewerUiState): Rgb {
   if (ui.mode === 'clip') return CLIP_HOTSPOT_COLOR;
   if (ui.mode === 'pinch') return PINCH_HOTSPOT_COLOR;
-  if (ui.mode === 'prune') return PRUNE_HOTSPOT_COLOR;
+  if (ui.mode === 'prune')
+    return ui.pruneAction === 'jin' ? JIN_HOTSPOT_COLOR : PRUNE_HOTSPOT_COLOR;
   if (ui.wireAction === 'remove') return WIRE_REMOVE_HOTSPOT_COLOR;
   return branch.wired ? WIRE_BEND_WIRED_HOTSPOT_COLOR : WIRE_BEND_UNWIRED_HOTSPOT_COLOR;
 }
