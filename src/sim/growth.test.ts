@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   FERTILIZER_DAYS,
   MAX_NATURAL_BRANCHES,
+  MAX_TWIGS_PER_BRANCH,
   REPOT_COOLDOWN_DAYS,
+  TWIG_ANGLE_MAX_DEG,
+  TWIG_ANGLE_MIN_DEG,
+  TWIG_FIRST_AT,
+  TWIG_MAX_CM,
+  TWIG_MIN_CM,
+  TWIG_MIN_PARENT_CM,
+  TWIG_SPAWN_CHANCE,
+  TWIG_STEP,
   REPOT_SEASONS,
   REPOT_VIGOR,
   VITALITY_LOSS_DRY,
@@ -17,13 +26,21 @@ import {
   skipTimeCost,
   skipTreeTime,
   spawnBranchNaturally,
+  spawnTwig,
   treeDailyTick,
   waterTree,
 } from './growth';
 import { createNewGameState } from './state';
 import { SEASONS } from './seasons';
 import { SPECIES_KEYS } from './species';
-import { WATER_NEEDS_BELOW, addBranch, createTree, needsWater } from './tree';
+import {
+  WATER_NEEDS_BELOW,
+  addBranch,
+  createTree,
+  needsWater,
+  trunkBranches,
+  twigsOf,
+} from './tree';
 import type { BonsaiTree, GameState } from './types';
 
 const SUMMER = 29;
@@ -174,11 +191,52 @@ describe('treeDailyTick', () => {
   it('spawns a branch when the rng roll is low, up to MAX_NATURAL_BRANCHES', () => {
     const { state, tree } = fixture(SUMMER);
     treeDailyTick(tree, state, false, ALWAYS);
-    expect(tree.branches).toHaveLength(3);
+    expect(trunkBranches(tree)).toHaveLength(3);
 
-    while (tree.branches.length < MAX_NATURAL_BRANCHES) addBranch(tree, -1, 1, 0, 2);
+    while (trunkBranches(tree).length < MAX_NATURAL_BRANCHES) addBranch(tree, -1, 1, 0, 2);
     treeDailyTick(tree, state, false, ALWAYS);
-    expect(tree.branches).toHaveLength(15);
+    expect(trunkBranches(tree)).toHaveLength(15);
+  });
+
+  it('pins the twig constants', () => {
+    expect([TWIG_MIN_PARENT_CM, TWIG_SPAWN_CHANCE, MAX_TWIGS_PER_BRANCH]).toEqual([4, 0.05, 4]);
+    expect([TWIG_MIN_CM, TWIG_MAX_CM, TWIG_ANGLE_MIN_DEG, TWIG_ANGLE_MAX_DEG]).toEqual([
+      1, 2, 20, 60,
+    ]);
+    expect([TWIG_FIRST_AT, TWIG_STEP]).toEqual([0.4, 0.15]);
+  });
+
+  it('sprouts twigs only on trunk branches of TWIG_MIN_PARENT_CM or longer, up to four each', () => {
+    const { state, tree } = fixture(SUMMER);
+    addBranch(tree, -1, 1.8, 90, 3);
+    for (let day = 0; day < 6; day++) treeDailyTick(tree, state, true, ALWAYS);
+    const trunk = trunkBranches(tree);
+    expect(trunk.map((b) => twigsOf(tree, b.id).length)).toEqual([4, 4, 0, 0, 0, 0, 0, 0, 0]);
+    expect(
+      tree.branches.filter((b) => b.parentId >= 0).every((b) => twigsOf(tree, b.id).length === 0),
+    ).toBe(true);
+  });
+
+  it('rolls TWIG_SPAWN_CHANCE x growthMult per eligible branch, after the trunk-branch roll', () => {
+    const { state, tree } = fixture(SUMMER);
+    tree.vigor = 50.2;
+    const rolls = [0.99, 0.049, 0.5, 0.5, 0.5, 0.051];
+    let i = 0;
+    treeDailyTick(tree, state, true, () => rolls[i++] ?? 0.5);
+    expect(trunkBranches(tree)).toHaveLength(2);
+    expect(twigsOf(tree, 0)).toHaveLength(1);
+    expect(twigsOf(tree, 1)).toHaveLength(0);
+  });
+
+  it('draws no twig roll while no branch is long enough', () => {
+    const { state, tree } = fixture(SUMMER);
+    for (const b of tree.branches) b.length = 2;
+    let draws = 0;
+    treeDailyTick(tree, state, true, () => {
+      draws++;
+      return 0.99;
+    });
+    expect(draws).toBe(1);
   });
 
   it('does not spawn when dormant even with the lowest roll', () => {
@@ -210,6 +268,29 @@ describe('spawnBranchNaturally', () => {
     expect(tree.branches[0]?.angle).toBe(-30);
     expect(tree.branches[0]?.length).toBe(2);
     expect(tree.branches[0]?.originY).toBeCloseTo(0.25 * 10, 10);
+  });
+
+  it('spreads by trunk branches only, so twigs do not push the next branch up', () => {
+    const tree = createTree('juniper', 'seed', 1);
+    tree.trunk.heightCm = 20;
+    spawnBranchNaturally(tree, () => 0.5);
+    spawnTwig(tree, 0, () => 0.5);
+    spawnBranchNaturally(tree, () => 0.5);
+    expect(tree.branches[2]?.angle).toBe(180);
+    expect(tree.branches[2]?.originY).toBeCloseTo(0.38 * 20, 10);
+  });
+});
+
+describe('spawnTwig', () => {
+  it('places twigs along the parent, alternating sides, 1..2 cm long', () => {
+    const tree = createTree('juniper', 'seed', 1);
+    addBranch(tree, -1, 5, 90, 10);
+    spawnTwig(tree, 0, () => 0.5);
+    spawnTwig(tree, 0, () => 0);
+    expect(tree.branches[1]).toMatchObject({ parentId: 0, angle: 130, length: 1.5 });
+    expect(tree.branches[1]?.originY).toBeCloseTo(0.4 * 10, 10);
+    expect(tree.branches[2]).toMatchObject({ parentId: 0, angle: 70, length: 1 });
+    expect(tree.branches[2]?.originY).toBeCloseTo(0.5 * 10, 10);
   });
 });
 
