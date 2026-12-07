@@ -7,7 +7,8 @@
  * `build_oriented_ring`, `build_ring` and `stitch_rings` in
  * archive/gamemaker/scripts/scr_bonsai_mesh/scr_bonsai_mesh.gml. Shape comes
  * from `trunkFrames` and the `*FrameAt` lookups only, so what
- * you see is what you score. A wired branch's wire coil and trunk anchor are
+ * you see is what you score; a twig grows from its parent branch, its tube
+ * starting on the parent's curve. A wired branch's wire coil and anchor are
  * appended to the bark list right after that branch's bark, as the prototype
  * appended them to its bark buffer. Bark takes the species' `look` colours.
  * Foliage is built separately in `foliageMesh.ts`.
@@ -22,6 +23,7 @@ import {
   trunkRadiusAt,
 } from '../sim/geometry';
 import { getSpecies } from '../sim/species';
+import { isTwig, parentBranch } from '../sim/tree';
 import { clamp, dcos, dsin } from '../sim/vec3';
 import { hexToRgb } from './foliageMesh';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
@@ -370,9 +372,37 @@ function helixSample(
 }
 
 /**
- * Trunk-side anchor: a short helix wrapped around the trunk at the branch's
- * base, along the trunk's local tangent, ending on the side the branch leaves
- * from so it reads as feeding into the coil. Its rings carry their basis
+ * What a wire anchor wraps: the trunk at a branch's base, or for a twig its
+ * parent branch at the twig's base. `endAngle` (in the host frame's
+ * normal/binormal plane) is the side the branch leaves from; a branch frame's
+ * normal points left of its heading, so a twig turned left ends at 0.
+ */
+function anchorHost(
+  tree: BonsaiTree,
+  branch: Branch,
+): { f: Frame; hostR: number; endAngle: number } {
+  const parent = parentBranch(tree, branch);
+  if (parent !== undefined && !isTwig(parent)) {
+    const s = clamp(parent.length > 0 ? branch.originY / parent.length : 0, 0, 1);
+    const turn = branch.angle - parent.angle;
+    return {
+      f: branchFrameAt(tree, parent, s),
+      hostR: branchRadiusAt(parent, s),
+      endAngle: dsin(turn) >= 0 ? 0 : 180,
+    };
+  }
+  const t = clamp(branch.originY / tree.trunk.heightCm, 0, 1);
+  return {
+    f: trunkFrameAt(tree, t),
+    hostR: trunkRadiusAt(tree.trunk, t),
+    endAngle: branch.angle,
+  };
+}
+
+/**
+ * Anchor: a short helix wrapped around the trunk at the branch's base (or the
+ * parent branch at a twig's), along the host's local tangent, ending on the
+ * side the branch leaves from so it reads as feeding into the coil. Its rings carry their basis
  * along the helix (`transportBasis`), as the coil's do.
  */
 export function addWireAnchor(
@@ -382,14 +412,10 @@ export function addWireAnchor(
   wireR: number,
   col: Rgb,
 ): void {
-  const trunk = tree.trunk;
-  const t = clamp(branch.originY / trunk.heightCm, 0, 1);
-  const trunkR = trunkRadiusAt(trunk, t);
-  const f = trunkFrameAt(tree, t);
+  const { f, hostR, endAngle } = anchorHost(tree, branch);
 
   const anchorH = ANCHOR_TURNS * WIRE_PITCH_DIAMETERS * (2 * wireR);
-  const offset = trunkR + wireR;
-  const endAngle = branch.angle;
+  const offset = hostR + wireR;
   const startAngle = endAngle - ANCHOR_TURNS * 360;
   const radialSpeed = ANCHOR_TURNS * 2 * Math.PI;
 
