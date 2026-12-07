@@ -27,14 +27,17 @@ function starter(): { state: GameState; tree: BonsaiTree } {
 
 const lines = (m: PanelModel): [string, string][] => m.rows.map((r) => [r.text, r.id]);
 
-/** Title, rows and Close inside the box, in order and at least a line apart. */
+/** Title, lines and Close inside the box, in order and at least a line apart; rows sharing a line in order across it. */
 function fits(m: PanelModel): boolean {
   const box = m.box ?? PANEL;
   const close = panelClose(box);
   let above = panelTitleY(box);
+  let right = box.x;
   for (const row of m.rows) {
-    if (row.y - above < LINE_H) return false;
-    if (box.x + PANEL_INSET + row.text.length * GLYPH_W > box.x + box.w - PANEL_INSET) return false;
+    const x = row.x ?? box.x + PANEL_INSET;
+    if (row.y === above ? x < right : row.y - above < LINE_H) return false;
+    right = x + row.text.length * GLYPH_W;
+    if (right > box.x + box.w - PANEL_INSET) return false;
     above = row.y;
   }
   return (
@@ -63,9 +66,12 @@ describe('repot panel', () => {
       ['Days since last repot: 120', ''],
       ['Akadama mix: 0', ''],
       ['Shape: Round (tap to change)', 'panel-pot-shape'],
+      ['Lean: 0°', 'panel-base-lean'],
+      ['Toward: 0°', 'panel-base-heading'],
       ['Standard Pot (2)', 'panel-repot-standard'],
       ['Fancy Pot (0)', 'panel-repot-fancy'],
     ]);
+    expect(new Set(m.rows.slice(-5, -2).map((r) => r.y)).size).toBe(1);
     expect(m.rows.map((r) => r.enabled ?? true).slice(-2)).toEqual([true, false]);
     expect(fits(m)).toBe(true);
   });
@@ -80,16 +86,18 @@ describe('repot panel', () => {
     const off = repotPanel(tree, state, false);
     expect(off.rows[0]?.text).toBe('Repot (unnamed)?');
     expect(off.rows[2]?.text).toBe('Current pot: Fancy, round');
-    expect(lines(off).slice(-5)).toEqual([
+    expect(lines(off).slice(-7)).toEqual([
       ['Akadama mix: 3', ''],
       ['[ ] Use premium soil (slower vigor loss)', 'panel-soil'],
       ['Shape: Round (tap to change)', 'panel-pot-shape'],
+      ['Lean: 0°', 'panel-base-lean'],
+      ['Toward: 0°', 'panel-base-heading'],
       ['Standard Pot (0)', 'panel-repot-standard'],
       ['Fancy Pot (1)', 'panel-repot-fancy'],
     ]);
     expect(off.rows.slice(-2).map((r) => r.enabled)).toEqual([false, true]);
     const on = repotPanel(tree, state, true);
-    expect(on.rows.at(-4)?.text).toBe('[x] Use premium soil (slower vigor loss)');
+    expect(on.rows.at(-6)?.text).toBe('[x] Use premium soil (slower vigor loss)');
     expect(fits(on)).toBe(true);
   });
 
@@ -107,6 +115,33 @@ describe('repot panel', () => {
     const phone = fitRows(repotPanel(tree, state, true, PHONE_UI, 'cascade'), PHONE_UI);
     expect(phone.rows[1]?.text).toBe('Juniper in a fancy slab pot');
     expect(phone.rows[2]?.text).toMatch(/^Vigor: \d+ \/ 100, repotted \d+ days ago$/);
+    const box = phone.box ?? PANEL;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.h).toBeLessThanOrEqual(270);
+  });
+
+  it('offers the tree current lean by default and shows the one chosen, on one line', () => {
+    const { state, tree } = starter();
+    tree.trunk.baseLeanDeg = 30;
+    tree.trunk.baseAngleDeg = 225;
+    state.inventory.soil_premium = 1;
+    const text = (m: PanelModel, id: string) => m.rows.find((r) => r.id === id)?.text;
+    const own = repotPanel(tree, state, true);
+    expect([text(own, 'panel-base-lean'), text(own, 'panel-base-heading')]).toEqual([
+      'Lean: 30°',
+      'Toward: 225°',
+    ]);
+    const chosen = repotPanel(tree, state, true, DESKTOP_UI, 'cascade', 45, 315);
+    expect([text(chosen, 'panel-base-lean'), text(chosen, 'panel-base-heading')]).toEqual([
+      'Lean: 45°',
+      'Toward: 315°',
+    ]);
+    expect(fits(chosen)).toBe(true);
+    const phone = fitRows(repotPanel(tree, state, true, PHONE_UI, 'cascade', 45, 315), PHONE_UI);
+    const planting = phone.rows.filter(
+      (r) => r.id.startsWith('panel-base') || r.id === 'panel-pot-shape',
+    );
+    expect(new Set(planting.map((r) => r.y)).size).toBe(1);
     const box = phone.box ?? PANEL;
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.h).toBeLessThanOrEqual(270);
