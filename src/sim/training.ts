@@ -41,8 +41,9 @@ export function maxSafeBendDeg(girthMm: number): number {
 
 /**
  * Wire a branch to a target bend (horizontal and vertical, degrees). Consumes
- * 1 wire; dead wood (jin) is refused without using one. Costs 10 vitality only when the combined bend magnitude crosses into
- * the unsafe zone (above `maxSafeBendDeg`), not for staying there.
+ * 1 wire; dead wood (jin) is refused without using one. Costs 10 vitality
+ * only when the combined bend magnitude crosses into the unsafe zone (above
+ * `maxSafeBendDeg`), not for staying there.
  */
 export function applyWire(
   tree: BonsaiTree,
