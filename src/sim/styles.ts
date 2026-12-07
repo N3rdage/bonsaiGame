@@ -4,7 +4,7 @@
  * `score(tree)` function as one weighted criterion.
  *
  * Each style's `score(tree)` returns a 0..1 conformance value. Trunk-shape
- * styles (informal_upright, slanting, cascade) read the trunk's curve via
+ * styles (informal_upright, slanting, cascade, and windswept's lean) read the trunk's curve via
  * trunkFrames(tree), the same parallel-transported frame walk that drives the
  * renderer, so what the player sees IS what they're scored on.
  *
@@ -14,12 +14,52 @@
 import type { BonsaiTree, Style, StyleKey } from './types';
 import { DISPLAY_SCALE, trunkFrames } from './geometry';
 import { potFouling } from './pots';
-import { trunkBranches } from './tree';
+import { branchBearsPad, trunkAttachFraction, trunkBranches, twigsOf } from './tree';
 import { clamp, darccos, dcos, degToRad } from './vec3';
 
 /** Lean from vertical, in degrees, of a tangent's z component. */
 function leanDeg(tangentZ: number): number {
   return darccos(clamp(tangentZ, -1, 1));
+}
+
+/** A broom's top third: branches from this fraction of trunk height up. */
+export const BROOM_UPPER_FRACTION = 0.66;
+/** What a broom's branches (high and spread) earn on their own; its crown earns the rest. */
+export const BROOM_BRANCH_SHARE = 0.5;
+
+/**
+ * A broom's crown, 0..1: the mean of the share of its top-third branches that
+ * carry a twig and the share of its pad-bearing length (twigs, or branches
+ * with none) that grows from the top third.
+ */
+export function broomCrown(tree: BonsaiTree): number {
+  const upper = trunkBranches(tree).filter(
+    (b) => b.originY / tree.trunk.heightCm >= BROOM_UPPER_FRACTION,
+  );
+  const twigged = upper.filter((b) => twigsOf(tree, b.id).length > 0).length;
+  const twigShare = upper.length === 0 ? 0 : twigged / upper.length;
+
+  let padCm = 0;
+  let highPadCm = 0;
+  for (const branch of tree.branches) {
+    if (!branchBearsPad(tree, branch)) continue;
+    padCm += branch.length;
+    if (trunkAttachFraction(tree, branch) >= BROOM_UPPER_FRACTION) highPadCm += branch.length;
+  }
+  const padCover = padCm > 0 ? highPadCm / padCm : 0;
+  return (twigShare + padCover) / 2;
+}
+
+/** What a windswept tree's sweep earns with an upright trunk; the trunk's lean earns the rest. */
+export const WINDSWEPT_BRANCH_SHARE = 0.4;
+/** A windswept trunk's top leans in this band, in degrees, falling to nothing `falloff` either side. */
+export const WINDSWEPT_LEAN_BAND = { lo: 15, hi: 45, falloff: 15 } as const;
+
+/** 1 inside WINDSWEPT_LEAN_BAND, linear to 0 at `falloff` degrees outside it. */
+export function windsweptLeanBand(lean: number): number {
+  const { lo, hi, falloff } = WINDSWEPT_LEAN_BAND;
+  const outside = Math.max(lo - lean, lean - hi, 0);
+  return Math.max(0, 1 - outside / falloff);
 }
 
 export const STYLE_KEYS: readonly StyleKey[] = [
@@ -142,14 +182,16 @@ export const STYLES: Record<StyleKey, Style> = {
       const n = branches.length;
       if (n === 0 || tree.trunk.heightCm <= 0) return 0;
 
-      // Two factors, multiplied: branches in the upper third of the trunk,
-      // and a wide radial spread of angles.
+      // The branch part, two factors multiplied: branches in the upper third
+      // of the trunk, and a wide radial spread of angles. It earns
+      // BROOM_BRANCH_SHARE on its own; the crown (twigs and pads up top)
+      // earns the rest.
       let upper = 0;
       let sx = 0;
       let sy = 0;
       for (const branch of branches) {
         const t = branch.originY / tree.trunk.heightCm;
-        if (t >= 0.66) upper += 1;
+        if (t >= BROOM_UPPER_FRACTION) upper += 1;
         const a = degToRad(branch.angle);
         sx += Math.cos(a);
         sy += Math.sin(a);
@@ -157,7 +199,9 @@ export const STYLES: Record<StyleKey, Style> = {
       const upperFrac = upper / n;
       const r = Math.sqrt(sx * sx + sy * sy) / n;
       const spread = 1 - r; // 1 = wide, 0 = bunched
-      return upperFrac * spread;
+      return (
+        upperFrac * spread * (BROOM_BRANCH_SHARE + (1 - BROOM_BRANCH_SHARE) * broomCrown(tree))
+      );
     },
   },
   windswept: {
@@ -165,19 +209,32 @@ export const STYLES: Record<StyleKey, Style> = {
     displayName: 'Windswept (Fukinagashi)',
     description: 'All growth swept in one direction.',
     score(tree: BonsaiTree): number {
-      const branches = trunkBranches(tree);
-      const n = branches.length;
-      if (n < 2) return 0.5;
+      if (trunkBranches(tree).length < 2) return 0.5;
 
+      // Sweep: the mean resultant length of every branch's and twig's
+      // heading (1 = all one way, 0 = scattered). Branch and twig angles are
+      // both world headings, so they sum directly.
       let sx = 0;
       let sy = 0;
-      for (const branch of branches) {
+      for (const branch of tree.branches) {
         const a = degToRad(branch.angle);
         sx += Math.cos(a);
         sy += Math.sin(a);
       }
-      // Mean resultant length: 1 = perfectly aligned, 0 = scattered.
-      return Math.sqrt(sx * sx + sy * sy) / n;
+      const sweep = Math.sqrt(sx * sx + sy * sy) / tree.branches.length;
+
+      // Lean: the trunk's top leaning in the band, the way the growth is
+      // swept. An upright trunk has no lean to agree with.
+      const frames = trunkFrames(tree);
+      const apex = frames[frames.length - 1];
+      if (apex === undefined) return 0;
+      const leanBand = windsweptLeanBand(leanDeg(apex.tangent.z));
+      const agreement = Math.max(
+        0,
+        Math.cos(Math.atan2(apex.tangent.y, apex.tangent.x) - Math.atan2(sy, sx)),
+      );
+      const leanPart = leanBand * agreement;
+      return sweep * (WINDSWEPT_BRANCH_SHARE + (1 - WINDSWEPT_BRANCH_SHARE) * leanPart);
     },
   },
 };

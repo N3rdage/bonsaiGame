@@ -3,9 +3,10 @@ import { trunkFrames } from '../sim/geometry';
 import { REPOT_COOLDOWN_DAYS } from '../sim/growth';
 import { SEASONS, seasonForDay, type Season } from '../sim/seasons';
 import { createNewGameState } from '../sim/state';
+import { branchCarriesFoliage } from '../sim/tree';
 import type { BonsaiTree } from '../sim/types';
 import { darccos } from '../sim/vec3';
-import { branchCarriesFoliage, buildFoliageMesh } from './foliageMesh';
+import { buildFoliageMesh } from './foliageMesh';
 import { buildTreeMesh } from './treeMesh';
 import {
   FANCY_REPOT_DAY,

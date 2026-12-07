@@ -18,8 +18,8 @@ import {
   VERTICAL_SPREAD_TARGET,
   scoreTree,
 } from './scoring';
-import { STYLE_KEYS } from './styles';
-import { createTree } from './tree';
+import { STYLE_KEYS, WINDSWEPT_LEAN_BAND, broomCrown } from './styles';
+import { createTree, isTwig, trunkBranches, twigsOf } from './tree';
 import type { BonsaiTree } from './types';
 
 function criterion(tree: BonsaiTree, label: string): number {
@@ -96,10 +96,10 @@ describe('style examples', () => {
     expect(Math.min(...totals.good)).toBeGreaterThan(Math.max(...totals.bad));
   });
 
-  it('gives every example at least 5 branches and every good one a count in the sweet spot', () => {
+  it('gives every example at least 5 trunk branches and every good one a count in the sweet spot', () => {
     for (const key of STYLE_KEYS) {
       for (const e of styleNote(key).examples) {
-        const count = e.tree.branches.length;
+        const count = trunkBranches(e.tree).length;
         expect(count, `${key}: ${e.label}`).toBeGreaterThanOrEqual(5);
         if (e.kind === 'good') {
           expect(count, `${key}: ${e.label}`).toBeGreaterThanOrEqual(BRANCH_COUNT_BAND.lo);
@@ -112,12 +112,37 @@ describe('style examples', () => {
   it('tapers every good example, its branches shorter as they climb', () => {
     for (const key of STYLE_KEYS) {
       for (const e of styleNote(key).examples.filter((x) => x.kind === 'good')) {
-        const byHeight = [...e.tree.branches].sort((a, b) => a.originY - b.originY);
+        const byHeight = trunkBranches(e.tree).sort((a, b) => a.originY - b.originY);
         const lengths = byHeight.map((b) => b.length);
         expect(lengths, `${key}: ${e.label}`).toEqual([...lengths].sort((a, b) => b - a));
         expect(new Set(lengths).size, `${key}: ${e.label}`).toBeGreaterThan(1);
       }
     }
+  });
+
+  it('shows the broom wanting twigs and green up in the crown', () => {
+    const examples = styleNote('broom').examples;
+    const good = examples.find((e) => e.kind === 'good');
+    const low = examples.find((e) => e.label === 'The green sits low');
+    if (good === undefined || low === undefined) throw new Error('missing broom example');
+    expect(broomCrown(good.tree)).toBe(1);
+    expect(trunkBranches(low.tree).some((b) => twigsOf(low.tree, b.id).length > 0)).toBe(true);
+    expect(broomCrown(low.tree)).toBeLessThan(0.25);
+  });
+
+  it('shows the windswept wanting a lean the way its branches and twigs sweep', () => {
+    const examples = styleNote('windswept').examples;
+    const good = examples.find((e) => e.kind === 'good');
+    const upright = examples.find((e) => e.label === 'Standing up in a gale');
+    if (good === undefined || upright === undefined) throw new Error('missing windswept example');
+    expect(good.tree.trunk.baseLeanDeg).toBeGreaterThanOrEqual(WINDSWEPT_LEAN_BAND.lo);
+    expect(good.tree.trunk.baseLeanDeg).toBeLessThanOrEqual(WINDSWEPT_LEAN_BAND.hi);
+    expect(good.tree.branches.some(isTwig)).toBe(true);
+    expect(upright.tree.trunk.baseLeanDeg).toBe(0);
+    expect(upright.tree.branches).toEqual(good.tree.branches);
+    expect(styleNote('windswept').note).toContain(
+      `between ${String(WINDSWEPT_LEAN_BAND.lo)} and ${String(WINDSWEPT_LEAN_BAND.hi)} degrees`,
+    );
   });
 
   it('builds fresh trees on every call', () => {

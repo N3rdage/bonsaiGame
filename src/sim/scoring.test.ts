@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { scoreBand, scoreGauss, scoreTree } from './scoring';
 import { STYLE_KEYS } from './styles';
 import { addBranch, createTree } from './tree';
+import type { StyleKey, TreeScore } from './types';
 
 function must<T>(v: T | undefined): T {
   if (v === undefined) throw new Error('expected a value');
@@ -104,18 +105,33 @@ describe('scoreTree', () => {
 });
 
 describe('scoreTree with twigs', () => {
-  it.each(['', ...STYLE_KEYS] as const)(
+  /** The styles whose score reads twigs. */
+  const READS_TWIGS: readonly StyleKey[] = ['broom', 'windswept'];
+
+  function twiggedPair(style: StyleKey | ''): { before: TreeScore; after: TreeScore } {
+    const tree = createTree('juniper', 'cutting', 0);
+    addBranch(tree, -1, 6, 120, 5);
+    tree.trunk.movement.push({ y: 3, angleDeg: 30 });
+    tree.targetStyle = style;
+    const before = scoreTree(tree);
+    addBranch(tree, 0, 2, 80, 1.5);
+    addBranch(tree, 0, 2.5, 10, 1.2);
+    addBranch(tree, 2, 1, 300, 2);
+    return { before, after: scoreTree(tree) };
+  }
+
+  it.each(['', ...STYLE_KEYS.filter((k) => !READS_TWIGS.includes(k))] as const)(
     'gives the same score and breakdown with or without twigs (style %s)',
     (style) => {
-      const tree = createTree('juniper', 'cutting', 0);
-      addBranch(tree, -1, 6, 120, 5);
-      tree.trunk.movement.push({ y: 3, angleDeg: 30 });
-      tree.targetStyle = style;
-      const before = scoreTree(tree);
-      addBranch(tree, 0, 2, 80, 1.5);
-      addBranch(tree, 0, 2.5, 10, 1.2);
-      addBranch(tree, 2, 1, 300, 2);
-      expect(scoreTree(tree)).toEqual(before);
+      const { before, after } = twiggedPair(style);
+      expect(after).toEqual(before);
     },
   );
+
+  it.each(READS_TWIGS)('lets twigs move only the style criterion (style %s)', (style) => {
+    const { before, after } = twiggedPair(style);
+    const plain = (s: TreeScore) => s.breakdown.filter((c) => !c.label.startsWith('Style'));
+    expect(plain(after)).toEqual(plain(before));
+    expect(after.breakdown[6]?.value).not.toBe(before.breakdown[6]?.value);
+  });
 });

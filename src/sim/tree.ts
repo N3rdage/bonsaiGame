@@ -10,6 +10,7 @@
  */
 
 import type { BonsaiTree, Branch, GameState, Origin, SpeciesKey, StyleKey } from './types';
+import { clamp } from './vec3';
 
 export const DISPLAYED_PREFIX = 'displayed:';
 
@@ -123,6 +124,32 @@ export function twigsOf(tree: BonsaiTree, branchId: number): Branch[] {
 /** The branch a twig grows from; undefined for a trunk branch or a dangling parent id. */
 export function parentBranch(tree: BonsaiTree, branch: Branch): Branch | undefined {
   return isTwig(branch) ? tree.branches[branch.parentId] : undefined;
+}
+
+/** Where `branch` meets the trunk, as a fraction of trunk height: its own origin, or its parent's for a twig. */
+export function trunkAttachFraction(tree: BonsaiTree, branch: Branch): number {
+  const onTrunk = parentBranch(tree, branch) ?? branch;
+  return clamp(onTrunk.originY / tree.trunk.heightCm, 0, 1);
+}
+
+/** Branches whose origin sits at or below this fraction of trunk height carry no foliage. */
+export const FOLIAGE_MIN_ORIGIN_FRACTION = 0.3;
+
+/**
+ * The prototype's `build_branch` gate: only branches starting above 30% of
+ * trunk height leaf out. A twig passes when the branch it grows from does.
+ */
+export function branchCarriesFoliage(tree: BonsaiTree, branch: Branch): boolean {
+  return trunkAttachFraction(tree, branch) > FOLIAGE_MIN_ORIGIN_FRACTION;
+}
+
+/**
+ * Whether `branch` bears a foliage pad: it carries foliage and has no twigs to
+ * pass it to. The viewer draws a pad on exactly these, and the broom score
+ * reads where they sit.
+ */
+export function branchBearsPad(tree: BonsaiTree, branch: Branch): boolean {
+  return branchCarriesFoliage(tree, branch) && twigsOf(tree, branch.id).length === 0;
 }
 
 /**

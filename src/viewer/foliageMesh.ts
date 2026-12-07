@@ -23,14 +23,11 @@ import type { BonsaiTree, Branch, SpeciesLook, Vec3 } from '../sim/types';
 import { DISPLAY_SCALE, branchPoint } from '../sim/geometry';
 import type { Season } from '../sim/seasons';
 import { getSpecies, speciesSeasonalColor } from '../sim/species';
-import { parentBranch, twigsOf } from '../sim/tree';
-import { clamp } from '../sim/vec3';
+import { branchBearsPad } from '../sim/tree';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
 import { seededRandom } from './seededRandom';
 
-/** Branches whose origin sits at or below this fraction of trunk height carry no foliage. */
-export const FOLIAGE_MIN_ORIGIN_FRACTION = 0.3;
 /** Leaves per cluster: floor(base + density * per-density). */
 export const LEAF_COUNT_BASE = 4;
 export const LEAF_COUNT_PER_DENSITY = 6;
@@ -75,20 +72,6 @@ export function padLeafCount(lengthCm: number, density: number, countScale = 1):
   const perCm = PAD_LEAVES_PER_CM_BASE + density * PAD_LEAVES_PER_CM_PER_DENSITY;
   const grown = Math.floor(Math.max(0, lengthCm) * perCm * countScale);
   return Math.min(PAD_LEAF_CAP, Math.max(leafCount(density, countScale), grown));
-}
-
-/**
- * The `build_branch` gate: only branches starting above 30% of trunk height
- * leaf out. A twig passes when the branch it grows from does.
- */
-export function branchCarriesFoliage(tree: BonsaiTree, branch: Branch): boolean {
-  const onTrunk = parentBranch(tree, branch) ?? branch;
-  return clamp(onTrunk.originY / tree.trunk.heightCm, 0, 1) > FOLIAGE_MIN_ORIGIN_FRACTION;
-}
-
-/** Whether `branch` draws a pad: it carries foliage and has no twigs to pass it to. */
-export function branchBearsPad(tree: BonsaiTree, branch: Branch): boolean {
-  return branchCarriesFoliage(tree, branch) && twigsOf(tree, branch.id).length === 0;
 }
 
 /** Stable per-branch seed, so rebuilds never reroll the leaves (the prototype's jitter fix). */
