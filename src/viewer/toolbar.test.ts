@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BRANCH_BEND_PER_CLICK, TRUNK_BEND_PER_EVENT } from '../sim/geometry';
 import { createNewGameState } from '../sim/state';
+import { addBranch } from '../sim/tree';
 import {
+  MAX_DEAD_BRANCHES,
   PINCH_COOLDOWN_DAYS,
   PINCH_REMOVES_CM,
   WIRE_SET_DAYS,
@@ -221,6 +223,22 @@ describe('buildToolbarModel', () => {
       ['cut', 'remove', 'Remove', false],
       ['cut', 'jin', 'Make jin', true],
     ]);
+  });
+
+  it('says why Make jin does nothing once the tree carries the most jin, in winter', () => {
+    const tree = starter();
+    const jin = ui({ mode: 'prune', pruneAction: 'jin' });
+    expect(buildToolbarModel(tree, jin, 10, 100).help).toEqual([PRUNE_HELP.jin, CAMERA_HELP]);
+    while (tree.branches.length < MAX_DEAD_BRANCHES) addBranch(tree, -1, 1, 0, 5);
+    for (const b of tree.branches.slice(0, MAX_DEAD_BRANCHES)) b.dead = true;
+    const full = `This tree carries ${String(MAX_DEAD_BRANCHES)} jins, the most it can: prune one away to make another`;
+    expect(buildToolbarModel(tree, jin, 10, 100).help).toEqual([full, CAMERA_HELP]);
+    expect(buildToolbarModel(tree, jin, 10, 10).help).toEqual([
+      'Prune: requires winter',
+      CAMERA_HELP,
+    ]);
+    const remove = ui({ mode: 'prune', pruneAction: 'remove' });
+    expect(buildToolbarModel(tree, remove, 10, 100).help).toEqual([PRUNE_HELP.remove, CAMERA_HELP]);
   });
 
   it('says why a wire on dead wood was refused', () => {

@@ -121,6 +121,11 @@ export function trunkBranches(tree: BonsaiTree): Branch[] {
   return tree.branches.filter((b) => !isTwig(b) && !b.dead);
 }
 
+/** How many trunk branches are jin (dead wood). */
+export function deadBranchCount(tree: BonsaiTree): number {
+  return tree.branches.filter((b) => !isTwig(b) && b.dead).length;
+}
+
 /** The twigs growing from branch `branchId`, in `tree.branches` order. */
 export function twigsOf(tree: BonsaiTree, branchId: number): Branch[] {
   return tree.branches.filter((b) => b.parentId === branchId);

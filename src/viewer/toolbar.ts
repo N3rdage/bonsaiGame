@@ -10,7 +10,9 @@
 import { BRANCH_BEND_PER_CLICK, TRUNK_BEND_PER_EVENT } from '../sim/geometry';
 import type { WireRefusal } from '../sim/pots';
 import { getSpecies } from '../sim/species';
+import { deadBranchCount } from '../sim/tree';
 import {
+  MAX_DEAD_BRANCHES,
   PINCH_COOLDOWN_DAYS,
   PINCH_REMOVES_CM,
   WIRE_SET_DAYS,
@@ -289,15 +291,21 @@ export const PRUNE_HELP: Record<PruneAction, string> = {
   jin: 'Click a branch to make it jin: it stays as bare, bleached dead wood',
 };
 
+/** Prune mode's help line in winter, Make jin chosen, when the tree already carries all the jin it can. */
+const JIN_FULL_HELP = `This tree carries ${String(MAX_DEAD_BRANCHES)} jins, the most it can: prune one away to make another`;
+
 function helpLines(
   ui: ViewerUiState,
   wireStock: number,
   day: number,
   pinch: PinchStatus | undefined,
   refusal: WireRefusal | undefined,
+  jinFull: boolean,
 ): string[] {
   if (ui.mode === 'prune') {
-    return [isPruneSeason(day) ? PRUNE_HELP[ui.pruneAction] : PRUNE_OUT_OF_SEASON, CAMERA_HELP];
+    if (!isPruneSeason(day)) return [PRUNE_OUT_OF_SEASON, CAMERA_HELP];
+    const first = ui.pruneAction === 'jin' && jinFull ? JIN_FULL_HELP : PRUNE_HELP[ui.pruneAction];
+    return [first, CAMERA_HELP];
   }
   if (ui.mode === 'pinch') return [pinchHelp(pinch), CAMERA_HELP];
   if (ui.mode !== 'wire') return [CAMERA_HELP];
@@ -333,7 +341,7 @@ export function buildToolbarModel(
     info: treeInfo(tree),
     modes: MODES.map(([mode, label]) => ({ mode, label, selected: ui.mode === mode })),
     subRow: subRow(ui),
-    help: helpLines(ui, wireStock, day, pinch, refusal),
+    help: helpLines(ui, wireStock, day, pinch, refusal, deadBranchCount(tree) >= MAX_DEAD_BRANCHES),
     branchCaptions: branchCaptions(tree, ui, day),
   };
 }

@@ -21,9 +21,11 @@ import {
   saveSlotMetadata,
   serializeState,
 } from './save';
+import { MAX_NATURAL_BRANCHES, MAX_TWIGS_PER_BRANCH } from './growth';
 import { scoreTree } from './scoring';
 import { START_ROOM, createNewGameState } from './state';
 import { MAX_TREE_NAME_LENGTH, addBranch } from './tree';
+import { MAX_DEAD_BRANCHES } from './training';
 import type { BonsaiTree, GameState } from './types';
 
 function must<T>(v: T | undefined): T {
@@ -905,6 +907,25 @@ describe('untrusted save text', () => {
     );
     const v1 = { version: 1, trees: many(MAX_SAVE_TREES + 1, { species_key: 'pine' }) };
     expect(() => importPrototypeSave(v1)).toThrow('Prototype save trees: 501 entries exceed');
+  });
+
+  it('loads a tree at the worst-case branch bound, below the cap', () => {
+    const state = createNewGameState();
+    const tree = must(state.trees[0]);
+    tree.branches = [];
+    for (let i = 0; i < MAX_NATURAL_BRANCHES + MAX_DEAD_BRANCHES; i++) {
+      const id = addBranch(tree, -1, 1, 0, 5);
+      const branch = must(tree.branches[id]);
+      if (i >= MAX_NATURAL_BRANCHES) {
+        branch.dead = true;
+        continue;
+      }
+      for (let t = 0; t < MAX_TWIGS_PER_BRANCH; t++) addBranch(tree, id, 2, 90, 1.5);
+    }
+    const worst = MAX_NATURAL_BRANCHES * (1 + MAX_TWIGS_PER_BRANCH) + MAX_DEAD_BRANCHES;
+    expect(tree.branches).toHaveLength(worst);
+    expect(worst).toBeLessThanOrEqual(MAX_SAVE_BRANCHES);
+    expect(deserializeSave(serializeState(state, NOW))).toEqual(state);
   });
 
   it('loads the placed cap and refuses one more item', () => {
