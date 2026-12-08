@@ -22,6 +22,7 @@ import type { BonsaiTree } from '../sim/types';
 import {
   uiStripHeight,
   type BendDir,
+  type PruneAction,
   type ViewerMode,
   type ViewerUiState,
   type WireAction,
@@ -73,6 +74,8 @@ export const SUBROW_GAP = MIN_TAP_GAP_CSS;
 export const SUBROW_SEPARATOR = 24;
 export const SUBROW_LABEL_WIDTH = 50;
 export const ACTION_TOGGLE_WIDTH = 80;
+/** Prune mode's Remove and Make jin toggles. */
+export const CUT_TOGGLE_WIDTH = 92;
 export const DIR_TOGGLE_WIDTH = 56;
 export const SHOW_TOGGLE_WIDTH = 92;
 /** The group separator on viewports narrower than `SUBROW_ONE_LINE_WIDTH`. */
@@ -155,9 +158,12 @@ interface Toggle<K extends string, V extends string> {
   selected: boolean;
 }
 
-/** A sub-row toggle; `kind` names its data attribute (`data-action`, `data-dir`, `data-show`). */
+/** A sub-row toggle; `kind` names its data attribute (`data-action`, `data-cut`, `data-dir`, `data-show`). */
 export type ToolbarToggle =
-  Toggle<'action', WireAction> | Toggle<'dir', BendDir> | Toggle<'show', ShowFilter>;
+  | Toggle<'action', WireAction>
+  | Toggle<'cut', PruneAction>
+  | Toggle<'dir', BendDir>
+  | Toggle<'show', ShowFilter>;
 
 export interface SubRowGroup {
   label: string;
@@ -170,7 +176,7 @@ export interface ToolbarModel {
   height: number;
   info: readonly [string, string];
   modes: ModeButton[];
-  /** Wire mode only; empty otherwise. */
+  /** Wire and prune modes only; empty otherwise. */
   subRow: SubRowGroup[];
   /** Bottom help lines, top to bottom. */
   help: string[];
@@ -207,6 +213,21 @@ export function treeInfo(tree: BonsaiTree): readonly [string, string] {
 }
 
 function subRow(ui: ViewerUiState): SubRowGroup[] {
+  if (ui.mode === 'prune') {
+    const cut = (value: PruneAction, label: string): ToolbarToggle => ({
+      kind: 'cut',
+      value,
+      label,
+      selected: ui.pruneAction === value,
+    });
+    return [
+      {
+        label: 'Cut:',
+        toggleWidth: CUT_TOGGLE_WIDTH,
+        toggles: [cut('remove', 'Remove'), cut('jin', 'Make jin')],
+      },
+    ];
+  }
   if (ui.mode !== 'wire') return [];
   const action: SubRowGroup = {
     label: 'Action:',
@@ -256,9 +277,16 @@ export function pinchHelp(last: PinchStatus | undefined): string {
   }
 }
 
-/** Wire mode's help line after a refused trunk bend: why, and that no wire was used. */
+/** Wire mode's help line after a refused bend: why, and that no wire was used. */
 const WIRE_REFUSAL_HELP: Record<WireRefusal, string> = {
   'into-pot': 'That bend would push the trunk into the pot, so no wire was used',
+  'dead-wood': 'That branch is jin: dead wood takes no wire, so none was used',
+};
+
+/** Prune mode's help line in winter: what a click does. */
+export const PRUNE_HELP: Record<PruneAction, string> = {
+  remove: 'Click a branch to cut it off with its twigs',
+  jin: 'Click a branch to make it jin: it stays as bare, bleached dead wood',
 };
 
 function helpLines(
@@ -268,7 +296,9 @@ function helpLines(
   pinch: PinchStatus | undefined,
   refusal: WireRefusal | undefined,
 ): string[] {
-  if (ui.mode === 'prune' && !isPruneSeason(day)) return [PRUNE_OUT_OF_SEASON, CAMERA_HELP];
+  if (ui.mode === 'prune') {
+    return [isPruneSeason(day) ? PRUNE_HELP[ui.pruneAction] : PRUNE_OUT_OF_SEASON, CAMERA_HELP];
+  }
   if (ui.mode === 'pinch') return [pinchHelp(pinch), CAMERA_HELP];
   if (ui.mode !== 'wire') return [CAMERA_HELP];
   const what =

@@ -66,6 +66,7 @@ function makeBranch(over: Partial<Branch> = {}): Branch {
     wired: false,
     bend: 0,
     bendV: 0,
+    dead: false,
     ...over,
   };
 }

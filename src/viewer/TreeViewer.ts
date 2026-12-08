@@ -33,6 +33,7 @@ import type { Season } from '../sim/seasons';
 import {
   applyWire,
   clipBranch,
+  jinBranch,
   pinchBranch,
   pruneBranch,
   removeWire,
@@ -84,6 +85,7 @@ import {
   trunkBendWorldAngle,
   uiStripHeight,
   type BendDir,
+  type PruneAction,
   type ScreenPoint,
   type ViewerMode,
   type ViewerUiState,
@@ -103,7 +105,7 @@ import {
   type ToolbarModel,
   type ToolbarToggle,
 } from './toolbar';
-import { buildTreeMesh, type TreeMeshOptions } from './treeMesh';
+import { buildDeadWoodMesh, buildTreeMesh, type TreeMeshOptions } from './treeMesh';
 import { placeCamera } from './threeCamera';
 import {
   INK_RGB,
@@ -263,6 +265,11 @@ export class TreeViewer {
     vertexColors: true,
     gradientMap: this.gradient,
   });
+  // Jin (dead wood): the vertex colour alone, no bark grain.
+  private readonly deadWoodMaterial = new MeshToonMaterial({
+    vertexColors: true,
+    gradientMap: this.gradient,
+  });
   // The prototype's foliage pass, toon-lit: alpha test at 128 of 255 and the
   // vertex colour tinting the neutral sprite into each species' seasonal
   // colour. The map is assigned once the textures have loaded.
@@ -313,6 +320,7 @@ export class TreeViewer {
   private pot: Mesh | undefined;
   private tree: BonsaiTree | undefined;
   private treeMesh: Mesh | undefined;
+  private deadWoodMesh: Mesh | undefined;
   private foliageMesh: Mesh | undefined;
   /** `tree.revision` the current tree mesh was built from, -1 when none. */
   private builtRevision = -1;
@@ -597,6 +605,10 @@ export class TreeViewer {
     this.updateUi({ wireAction });
   }
 
+  setPruneAction(pruneAction: PruneAction): void {
+    this.updateUi({ pruneAction });
+  }
+
   setBendDir(bendDir: BendDir): void {
     this.updateUi({ bendDir });
   }
@@ -635,6 +647,7 @@ export class TreeViewer {
     if (this.frame !== undefined) cancelAnimationFrame(this.frame);
     this.renderer?.dispose();
     this.potMaterial.dispose();
+    this.deadWoodMaterial.dispose();
     this.barkMaterial.dispose();
     this.foliageMaterial.dispose();
     this.outlineMaterial.dispose();
@@ -673,6 +686,7 @@ export class TreeViewer {
       foliageReady: this.texturesReady,
       mode: this.ui.mode,
       wireAction: this.ui.wireAction,
+      pruneAction: this.ui.pruneAction,
       bendDir: this.ui.bendDir,
       showWired: this.ui.showWired,
       showUnwired: this.ui.showUnwired,
@@ -684,6 +698,7 @@ export class TreeViewer {
       branchCount: branches.length,
       lengths: branches.map((b) => b.length),
       bends: branches.map(({ bend, bendV, wired }) => ({ bend, bendV, wired })),
+      dead: branches.map((b) => b.dead),
       trunkEvents: this.tree?.trunk.movement.length ?? 0,
       vitality: this.tree?.vitality ?? 0,
     };
@@ -724,9 +739,11 @@ export class TreeViewer {
   private disposeMeshes(): void {
     this.disposeMesh(this.pot);
     this.disposeMesh(this.treeMesh);
+    this.disposeMesh(this.deadWoodMesh);
     this.disposeMesh(this.foliageMesh);
     this.pot = undefined;
     this.treeMesh = undefined;
+    this.deadWoodMesh = undefined;
     this.foliageMesh = undefined;
     this.tree = undefined;
     this.season = undefined;
@@ -742,6 +759,10 @@ export class TreeViewer {
       this.barkMaterial,
     );
     this.world.add(this.treeMesh);
+    // Dead wood is bare: toon-lit vertex colour with no bark texture.
+    this.disposeMesh(this.deadWoodMesh);
+    this.deadWoodMesh = this.inked(toGeometry(buildDeadWoodMesh(tree)), this.deadWoodMaterial);
+    this.world.add(this.deadWoodMesh);
     this.builtRevision = tree.revision;
   }
 
@@ -1045,6 +1066,9 @@ export class TreeViewer {
       case 'action':
         this.setWireAction(toggle.value);
         break;
+      case 'cut':
+        this.setPruneAction(toggle.value);
+        break;
       case 'dir':
         this.setBendDir(toggle.value);
         break;
@@ -1089,12 +1113,18 @@ export class TreeViewer {
       this.lastPinch = pinchBranch(tree, state, id);
       if (this.lastPinch === 'ok' || this.lastPinch === 'twig') this.onSound?.('snip');
     } else if (ui.mode === 'prune') {
-      if (pruneBranch(tree, state, id)) this.onSound?.('snip');
+      const cut = ui.pruneAction === 'jin' ? jinBranch : pruneBranch;
+      if (cut(tree, state, id)) this.onSound?.('snip');
     } else if (ui.mode === 'wire') {
       const branch = tree.branches[id];
       if (!branch) return;
       if (ui.wireAction === 'remove') {
         if (branch.wired) this.setPendingWireRemoval(id);
+        return;
+      }
+      if (branch.dead) {
+        this.wireRefusal = 'dead-wood';
+        this.requestRender();
         return;
       }
       const sign = branchBendSign(tree, branch, ui.bendDir, bendAxis(ui.bendDir), this.project);

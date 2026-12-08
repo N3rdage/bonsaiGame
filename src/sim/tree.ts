@@ -101,6 +101,7 @@ export function addBranch(
     wired: false,
     bend: 0, // horizontal sweep (degrees, around world +z)
     bendV: 0, // vertical sweep (degrees, around horizontal axis perpendicular to initial direction)
+    dead: false,
   });
   tree.revision++;
   return id;
@@ -111,9 +112,13 @@ export function isTwig(branch: Branch): boolean {
   return branch.parentId >= 0;
 }
 
-/** The branches that grow from the trunk itself, in `tree.branches` order. */
+/**
+ * The live branches that grow from the trunk itself, in `tree.branches` order.
+ * Jin (dead) branches are left out, so they never count toward the branch
+ * count, the style scores, the natural branch cap or the twig rolls.
+ */
 export function trunkBranches(tree: BonsaiTree): Branch[] {
-  return tree.branches.filter((b) => !isTwig(b));
+  return tree.branches.filter((b) => !isTwig(b) && !b.dead);
 }
 
 /** The twigs growing from branch `branchId`, in `tree.branches` order. */
@@ -138,9 +143,10 @@ export const FOLIAGE_MIN_ORIGIN_FRACTION = 0.3;
 /**
  * The prototype's `build_branch` gate: only branches starting above 30% of
  * trunk height leaf out. A twig passes when the branch it grows from does.
+ * Dead wood (jin) carries none.
  */
 export function branchCarriesFoliage(tree: BonsaiTree, branch: Branch): boolean {
-  return trunkAttachFraction(tree, branch) > FOLIAGE_MIN_ORIGIN_FRACTION;
+  return !branch.dead && trunkAttachFraction(tree, branch) > FOLIAGE_MIN_ORIGIN_FRACTION;
 }
 
 /**

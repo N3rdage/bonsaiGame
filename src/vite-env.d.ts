@@ -414,6 +414,8 @@ interface BonsaiViewerHook {
   readonly mode: string;
   /** What a wire-mode click does: 'bend' or 'remove'. */
   readonly wireAction: string;
+  /** What a prune-mode click does: 'remove' or 'jin'. */
+  readonly pruneAction: string;
   /** Screen-relative bend direction: 'up', 'left', 'down' or 'right'. */
   readonly bendDir: string;
   /** Wire + bend: hotspots shown on branches that already carry wire. */
@@ -440,6 +442,8 @@ interface BonsaiViewerHook {
     readonly bendV: number;
     readonly wired: boolean;
   }[];
+  /** Whether each branch is jin (dead wood), by index; empty when closed. */
+  readonly dead: readonly boolean[];
   /** Trunk bend events (`tree.trunk.movement.length`), or 0 when closed. */
   readonly trunkEvents: number;
   /** The tree's vitality, or 0 when closed. */

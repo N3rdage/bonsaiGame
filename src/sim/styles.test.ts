@@ -32,6 +32,7 @@ function makeTree(
     wired: false,
     bend: 0,
     bendV: 0,
+    dead: false,
     ...b,
   }));
   return {

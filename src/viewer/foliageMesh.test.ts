@@ -156,6 +156,15 @@ describe('the foliage gate', () => {
     expect(buildFoliageMesh(above, 'summer').positions.length / 3).toBe(20 * 12);
   });
 
+  it('gives dead wood (jin) no foliage', () => {
+    const tree = oneBranchTree(5);
+    expect(buildFoliageMesh(tree, 'summer').positions.length).toBeGreaterThan(0);
+    firstBranch(tree).dead = true;
+    expect(branchCarriesFoliage(tree, firstBranch(tree))).toBe(false);
+    expect(branchBearsPad(tree, firstBranch(tree))).toBe(false);
+    expect(buildFoliageMesh(tree, 'summer').positions).toHaveLength(0);
+  });
+
   it('moves a branch pad onto its twigs, each sized by its own length', () => {
     const tree = oneBranchTree(5);
     addBranch(tree, 0, 2, 90, 1.5);

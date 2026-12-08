@@ -79,6 +79,8 @@ export interface Branch {
   bend: number;
   /** Vertical sweep, degrees, around the horizontal axis perpendicular to the initial direction. */
   bendV: number;
+  /** Jin: dead wood left on the tree, bare and bleached. It never grows, twigs or leafs out. */
+  dead: boolean;
 }
 
 export interface WireRecord {

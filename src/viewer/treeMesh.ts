@@ -40,6 +40,8 @@ export const BRANCH_MIN_RADIUS = 0.005;
 
 /** Training wire in a dark ink brown, below every species' bark, so the coil reads as a drawn line over it. */
 export const WIRE_RGB: Rgb = { r: 46, g: 30, b: 22 };
+/** Jin: weathered dead wood, a bleached silver-white well above every species' bark. */
+export const DEAD_WOOD_RGB: Rgb = { r: 226, g: 222, b: 210 };
 /** Wire radius as a fraction of the branch's base radius, unbent and at full bend. */
 export const WIRE_GAUGE_MIN = 0.15;
 export const WIRE_GAUGE_MAX = 0.3;
@@ -525,18 +527,32 @@ export function addTrunkWireCoil(list: TriangleList, tree: BonsaiTree): void {
 }
 
 /**
- * The trunk, then each branch in order (bark, then its wire if wired), as one
- * triangle list, in the species' bark colours; with `trunkWire`, the trunk's
- * coil last.
+ * The trunk, then each live branch in order (bark, then its wire if wired), as
+ * one triangle list, in the species' bark colours; with `trunkWire`, the
+ * trunk's coil last. Dead wood is `buildDeadWoodMesh`'s.
  */
 export function buildTreeMesh(tree: BonsaiTree, options: TreeMeshOptions = {}): MeshArrays {
   const list = new TriangleList();
   const bark = speciesBark(tree.speciesKey);
   buildTrunk(list, tree, bark.trunk);
   for (const branch of tree.branches) {
+    if (branch.dead) continue;
     buildBranchBark(list, tree, branch, bark.branch);
     if (branch.wired) addWireCoil(list, tree, branch);
   }
   if (options.trunkWire === true) addTrunkWireCoil(list, tree);
+  return list.build();
+}
+
+/**
+ * Jin (dead) branches as their own triangle list in `DEAD_WOOD_RGB`: the same
+ * tubes as live branches, drawn without the bark texture so they read bare
+ * and bleached. Empty when the tree has no dead wood.
+ */
+export function buildDeadWoodMesh(tree: BonsaiTree): MeshArrays {
+  const list = new TriangleList();
+  for (const branch of tree.branches) {
+    if (branch.dead) buildBranchBark(list, tree, branch, DEAD_WOOD_RGB);
+  }
   return list.build();
 }

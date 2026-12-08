@@ -3,6 +3,7 @@ import {
   bootWorld,
   closeViewer as closeByRoute,
   collectErrors,
+  continueGame,
   expect,
   openViewer as openByRoute,
   press,
@@ -12,7 +13,12 @@ import {
   test,
   toTitle,
 } from './drive';
+import { serializeState } from '../src/sim/save';
+import { createNewGameState } from '../src/sim/state';
 import { inputModeFor, keyProse } from '../src/world/keyHints';
+
+/** A day in the middle of the first winter, when pruning and jin are allowed. */
+const WINTER_DAY = 100;
 
 /** The help line as this project's input words it: taps on a touch screen, clicks and keys otherwise. */
 async function helpAs(page: Page, line: string): Promise<string> {
@@ -677,6 +683,40 @@ test.describe('viewer actions', () => {
     await expect(page.locator('#viewer-help .help-line').first()).toContainText(
       'pinched in the last 7 days',
     );
+    await closeViewer(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('makes a branch jin in winter: it stays, dead, and takes no wire', async ({ page }) => {
+    const errors = collectErrors(page);
+    const state = createNewGameState();
+    state.day = WINTER_DAY;
+    state.seasonTipShown = true;
+    await page.goto('/');
+    await page.evaluate(
+      (text) => {
+        localStorage.setItem('bonsai.save.1', text);
+      },
+      serializeState(state, new Date(2026, 11, 7, 0, 0)),
+    );
+    await toTitle(page);
+    await continueGame(page);
+    await page.waitForFunction(() => window.__bonsai?.ready === true);
+    await openByRoute(page);
+    await page.waitForFunction(() => window.__bonsai?.viewer?.foliageReady === true);
+    await pressMode(page, 'prune');
+    await expect(page.locator('#viewer-toolbar [data-cut]')).toHaveText(['Remove', 'Make jin']);
+    const jin = await clickToolbar(page, '[data-cut="jin"]');
+    expect(jin.pruneAction).toBe('jin');
+    const after = await clickHotspot(page, 'branch', 0);
+    expect(after.branchCount).toBe(jin.branchCount);
+    expect(after.dead).toEqual([true, false, false, false]);
+    // Dead wood is not offered for jin again.
+    expect(after.hotspots.map((h) => h.id)).toEqual([1, 2, 3]);
+    await pressMode(page, 'wire');
+    const refused = await clickHotspot(page, 'branch', 0);
+    expect(refused.wireStock).toBe(10);
+    await expect(page.locator('#viewer-help .help-line').first()).toContainText('dead wood');
     await closeViewer(page);
     expect(errors).toEqual([]);
   });

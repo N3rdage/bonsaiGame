@@ -22,6 +22,7 @@ import {
   CAMERA_BUTTON_GAP,
   CAMERA_BUTTON_SIZE,
   CAMERA_HELP,
+  PRUNE_HELP,
   CAPTION_GAP,
   DIR_TOGGLE_WIDTH,
   EXIT_BUTTON_WIDTH,
@@ -198,10 +199,34 @@ describe('buildToolbarModel', () => {
   });
 
   it('selects the current mode', () => {
-    const model = buildToolbarModel(starter(), ui({ mode: 'prune' }), 10, 0);
-    expect(model.modes.filter((m) => m.selected).map((m) => m.mode)).toEqual(['prune']);
+    const model = buildToolbarModel(starter(), ui({ mode: 'clip' }), 10, 0);
+    expect(model.modes.filter((m) => m.selected).map((m) => m.mode)).toEqual(['clip']);
     expect(model.height).toBe(60);
     expect(model.subRow).toEqual([]);
+  });
+
+  it('offers Remove and Make jin in prune mode, on the taller strip', () => {
+    const toggles = (pruneAction: 'remove' | 'jin') => {
+      const model = buildToolbarModel(starter(), ui({ mode: 'prune', pruneAction }), 10, 100);
+      expect(model.height).toBe(124);
+      expect(model.subRow.map((g) => [g.label, g.toggleWidth])).toEqual([['Cut:', 92]]);
+      expect(model.help).toEqual([PRUNE_HELP[pruneAction], CAMERA_HELP]);
+      return model.subRow[0]?.toggles.map((t) => [t.kind, t.value, t.label, t.selected]);
+    };
+    expect(toggles('remove')).toEqual([
+      ['cut', 'remove', 'Remove', true],
+      ['cut', 'jin', 'Make jin', false],
+    ]);
+    expect(toggles('jin')).toEqual([
+      ['cut', 'remove', 'Remove', false],
+      ['cut', 'jin', 'Make jin', true],
+    ]);
+  });
+
+  it('says why a wire on dead wood was refused', () => {
+    expect(
+      buildToolbarModel(starter(), ui({ mode: 'wire' }), 10, 0, undefined, 'dead-wood').help,
+    ).toEqual(['That branch is jin: dead wood takes no wire, so none was used', CAMERA_HELP]);
   });
 
   it('notes that pruning requires winter, in prune mode only, from the game day', () => {
@@ -213,6 +238,7 @@ describe('buildToolbarModel', () => {
     }
     for (const day of [85, 100, 112]) {
       expect(buildToolbarModel(starter(), ui({ mode: 'prune' }), 10, day).help).toEqual([
+        PRUNE_HELP.remove,
         CAMERA_HELP,
       ]);
     }

@@ -83,6 +83,21 @@ describe('treeDailyTick', () => {
     expect(tree.revision).toBe(before.revision + 1);
   });
 
+  it('never grows or twigs dead wood (jin), and leaves it out of the natural branch cap', () => {
+    const { state, tree } = fixture(SUMMER);
+    const dead = tree.branches[0];
+    if (!dead) throw new Error('fixture has no branch');
+    dead.dead = true;
+    dead.length = TWIG_MIN_PARENT_CM + 5;
+    const before = structuredClone(dead);
+    for (let day = 0; day < 30; day++) treeDailyTick(tree, state, false, ALWAYS);
+    expect(dead).toEqual(before);
+    expect(twigsOf(tree, dead.id)).toEqual([]);
+    expect(twigsOf(tree, 1).length).toBeGreaterThan(0);
+    expect(trunkBranches(tree)).not.toContain(dead);
+    expect(trunkBranches(tree)).toHaveLength(MAX_NATURAL_BRANCHES);
+  });
+
   it('with vigor 50 the post-drift vigor (49.8) scales growth to 0.996', () => {
     const { state, tree } = fixture(SUMMER);
     treeDailyTick(tree, state, false, NEVER);
