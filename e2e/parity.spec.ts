@@ -108,7 +108,10 @@ async function stuck(page: Page, expected: string): Promise<Error> {
  * After a sleep: waits until the player is awake in the bedroom, the wake's
  * fade over (the hook's `fade` back to null), no panel open and the 3D world
  * drawing the bedroom, so the HUD's buttons are shown, a tap on Menu lands and
- * the player's feet read are the bedroom's.
+ * the player's feet read are the bedroom's. With the 3D body loaded, it also waits
+ * until the wake is over (`shot` back to null). While the body lies in the bed
+ * and stands up, the hook reads its feet on the mattress, and a walk started
+ * then sees them stand still and stops as pinned.
  */
 async function untilAwake(page: Page): Promise<void> {
   await until(
@@ -118,6 +121,7 @@ async function untilAwake(page: Page): Promise<void> {
       window.__bonsai?.panel === '' &&
       window.__bonsai.room === 'bedroom' &&
       (window.__bonsai.world3d?.on !== true || window.__bonsai.world3d.room === 'bedroom') &&
+      (window.__bonsai.world3d?.bodyLoaded !== true || window.__bonsai.world3d.shot === null) &&
       (window.__bonsai.fade ?? null) === null,
   );
 }
