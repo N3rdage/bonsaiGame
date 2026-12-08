@@ -250,9 +250,9 @@ export const MAX_DEAD_BRANCHES = 5;
  * as a prune cuts them, its wire comes off holding the bend (dead wood keeps
  * its shape), and foliage thins by 0.1 as for a prune. Pruning's season gate
  * applies. Refuses, changing nothing, unless `pruneCheck` is `ok`, the tree
- * carries fewer than `MAX_DEAD_BRANCHES` jins (pruning one away frees a place)
- * and the branch is a live trunk branch: a twig is too slight to leave as dead wood,
- * and the pad and twig rules read every twig as live.
+ * carries fewer than `MAX_DEAD_BRANCHES` jins (pruning one away frees a
+ * place) and the branch is a live trunk branch: a twig is too slight to leave
+ * as dead wood, and the pad and twig rules read every twig as live.
  */
 export function jinBranch(tree: BonsaiTree, state: GameState, branchId: number): boolean {
   if (pruneCheck(tree, branchId, state) !== 'ok') return false;
