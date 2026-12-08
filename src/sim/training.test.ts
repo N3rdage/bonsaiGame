@@ -3,8 +3,9 @@ import { MAX_TWIGS_PER_BRANCH } from './growth';
 import { MAX_SAVE_HISTORY, deserializeSave, serializeState } from './save';
 import { seasonForDay } from './seasons';
 import { createNewGameState } from './state';
-import { addBranch, createTree, twigsOf } from './tree';
+import { addBranch, createTree, deadBranchCount, twigsOf } from './tree';
 import {
+  MAX_DEAD_BRANCHES,
   PINCH_COOLDOWN_DAYS,
   PINCH_REMOVES_CM,
   PINCH_TWIG_CHANCE,
@@ -372,6 +373,20 @@ describe('jinBranch', () => {
       [1, -1, false],
       [2, 1, false],
     ]);
+  });
+
+  it('carries at most MAX_DEAD_BRANCHES jins; pruning one away frees a place', () => {
+    expect(MAX_DEAD_BRANCHES).toBe(5);
+    const { state, tree } = fixture();
+    state.day = WINTER_DAY;
+    while (tree.branches.length < MAX_DEAD_BRANCHES + 2) addBranch(tree, -1, 1, 0, 5);
+    for (let id = 0; id < MAX_DEAD_BRANCHES; id++) expect(jinBranch(tree, state, id)).toBe(true);
+    const before = structuredClone(tree);
+    expect(jinBranch(tree, state, MAX_DEAD_BRANCHES)).toBe(false);
+    expect(tree).toEqual(before);
+    expect(pruneBranch(tree, state, 0)).toBe(true);
+    expect(jinBranch(tree, state, MAX_DEAD_BRANCHES - 1)).toBe(true);
+    expect(deadBranchCount(tree)).toBe(MAX_DEAD_BRANCHES);
   });
 
   it('dead wood takes no wire, no pinch, and a clip leaves the foliage alone', () => {
