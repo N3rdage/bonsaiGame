@@ -9,7 +9,15 @@
  * species.ts as `getSpecies(tree.speciesKey)`.
  */
 
-import type { BonsaiTree, Branch, GameState, Origin, SpeciesKey, StyleKey } from './types';
+import type {
+  BonsaiTree,
+  Branch,
+  GameState,
+  Origin,
+  SpeciesKey,
+  StyleKey,
+  TrunkMovement,
+} from './types';
 import { clamp } from './vec3';
 
 export const DISPLAYED_PREFIX = 'displayed:';
@@ -49,6 +57,7 @@ export function createTree(speciesKey: SpeciesKey, origin: Origin, id: number): 
       baseLeanDeg: 0,
       baseAngleDeg: 0,
     },
+    secondaryTrunks: [],
     branches: [],
     foliageDensity: cutting ? 0.25 : 0.1,
 
@@ -82,7 +91,10 @@ export function spawnTree(state: GameState, speciesKey: SpeciesKey, origin: Orig
   return createTree(speciesKey, origin, id);
 }
 
-/** Append a branch and return its id (its index in `tree.branches`). */
+/**
+ * Append a branch and return its id (its index in `tree.branches`). A trunk
+ * branch grows from the main trunk; a twig from its parent's trunk.
+ */
 export function addBranch(
   tree: BonsaiTree,
   parentId: number,
@@ -94,6 +106,7 @@ export function addBranch(
   tree.branches.push({
     id,
     parentId,
+    trunkId: parentId >= 0 ? (tree.branches[parentId]?.trunkId ?? -1) : -1,
     originY: yCm,
     angle: angleDeg,
     length: lengthCm,
@@ -105,6 +118,19 @@ export function addBranch(
   });
   tree.revision++;
   return id;
+}
+
+/** The shape every trunk shares, the main trunk's and each secondary's. */
+export interface TrunkShape {
+  readonly heightCm: number;
+  readonly girthMm: number;
+  readonly taper: number;
+  readonly movement: readonly TrunkMovement[];
+}
+
+/** The tree's trunks: the main trunk first, then the secondaries in `secondaryTrunks` order. */
+export function allTrunks(tree: BonsaiTree): readonly TrunkShape[] {
+  return [tree.trunk, ...tree.secondaryTrunks];
 }
 
 /** A twig hangs off another branch (`parentId` is that branch's id); a trunk branch has `parentId` -1. */

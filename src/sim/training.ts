@@ -244,6 +244,9 @@ export function pruneBranch(tree: BonsaiTree, state: GameState, branchId: number
  */
 export const MAX_DEAD_BRANCHES = 5;
 
+/** The most trunks a tree carries beside the main one (`secondaryTrunks`). */
+export const MAX_SECONDARY_TRUNKS = 4;
+
 /**
  * Make a branch jin: it stays on the tree as dead wood, bare and bleached
  * (`dead`), and never grows, twigs or leafs out again. Its twigs are cut away

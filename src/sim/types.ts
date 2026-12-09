@@ -61,11 +61,30 @@ export interface Trunk {
   baseAngleDeg: number;
 }
 
+/**
+ * A further trunk growing from the main one (`BonsaiTree.trunk`). Its height,
+ * girth, taper and movement read as the main trunk's do; the root base's lean
+ * stays on the main trunk alone, since it tilts the whole base.
+ */
+export interface SecondaryTrunk {
+  heightCm: number;
+  girthMm: number;
+  /** 0..1, fraction of base girth lost by the apex. */
+  taper: number;
+  movement: TrunkMovement[];
+  /** Where it leaves the main trunk, cm up from the soil, in [0, main trunk height]. */
+  originCm: number;
+  /** Its heading around world +z, degrees in [0, 360), as `TrunkMovement.angleDeg`. */
+  angleDeg: number;
+}
+
 export interface Branch {
   /** Index in `tree.branches`; renumbered on prune. */
   id: number;
   /** -1 for a trunk branch; for a twig, the id of the branch it grows from. */
   parentId: number;
+  /** The trunk it grows from: -1 for the main trunk, else an index in `tree.secondaryTrunks`. A twig carries its parent's. */
+  trunkId: number;
   /** Attachment height up the trunk, cm; for a twig, cm along its parent branch. */
   originY: number;
   /** Attachment angle around the trunk (a twig's heading), degrees. */
@@ -148,7 +167,10 @@ export interface BonsaiTree {
   location: string;
   timeAccel: number;
 
+  /** The main trunk. */
   trunk: Trunk;
+  /** The trunks beside the main one, at most MAX_SECONDARY_TRUNKS (training.ts); `allTrunks` (tree.ts) lists every trunk. */
+  secondaryTrunks: SecondaryTrunk[];
   branches: Branch[];
   /** 0..1 */
   foliageDensity: number;
