@@ -144,6 +144,8 @@ The tree remembers when each wire was applied. If you remove a wire after 8+ wee
 
 Wire mode's **Raise** action turns a low branch into a second trunk, for one wire, in spring or summer: a live branch growing from the main trunk's lowest third becomes a trunk as long and thick as it was, heading the same way, and its twigs become that trunk's branches. A tree carries at most four trunks beside the main one (`MAX_SECONDARY_TRUNKS` in `training.ts`); a refused raise uses no wire, and the help line says why.
 
+Two styles are built from raised trunks. **Twin Trunk (Sokan)** wants exactly one second trunk that splits off in the lowest fifth of the main trunk, grows to 0.6 to 0.85 of its height, stays thinner, and keeps its top on its own side rather than crossing the main trunk. **Clump (Kabudachi)** wants two to four second trunks, each shorter than the main one, with their tops spread all round it. Every species suits both. On any tree the branch count and the angular and vertical spreads read the branches of every trunk, each branch's height measured up its own trunk, and a second trunk leaning with a windswept tree's growth adds to its sweep while one leaning against it takes away.
+
 **Important:** wiring a branch that's too thick for the bend angle causes damage. The thicker the branch, the gentler the bend has to be. This is realistic — in real bonsai, a thick branch bent too hard will snap or split.
 
 ### Pots and resources
