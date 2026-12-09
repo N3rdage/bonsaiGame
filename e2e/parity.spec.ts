@@ -36,6 +36,7 @@ import {
   walkToRow,
 } from './drive';
 import { WATER_POUR } from '../src/sim/growth';
+import { HOTSPOT_RADIUS, uiStripHeight } from '../src/viewer/hotspots';
 import { DISPLAY_REVENUE_RATE, roundHalfToEven } from '../src/sim/world';
 import { explore, exploreSeed } from './explore';
 import {
@@ -432,7 +433,7 @@ test.describe('the playthrough', () => {
     // tree, on spot 0 (170, 160); it came from a cutting with two branches and
     // has grown more by winter.
     // Leaves: a winter day in the shed beside the New Juniper, the viewer and
-    // the inspector closed, the juniper one branch fewer.
+    // the inspector closed, the juniper a branch fewer.
     await test.step('sleep into winter, then prune a branch of the new juniper in the viewer', async () => {
       let h = await hook(page);
       for (let weeks = 0; h.season !== 'winter' && weeks < 10; weeks++) {
@@ -455,20 +456,29 @@ test.describe('the playthrough', () => {
         () => window.__bonsai?.viewer?.open === true && window.__bonsai.viewer.renders >= 1,
       );
       await setMode(page, 'prune');
+      // Prune mode's Cut row makes the toolbar strip taller, and on a small tree
+      // a branch's hotspot can sit under it, out of a player's reach until the
+      // camera moves. The run taps the first branch it can reach below the strip.
+      const below = uiStripHeight('prune') + HOTSPOT_RADIUS;
       await until(
         page,
-        'the viewer in prune mode with branch 0 to tap',
-        () =>
+        'the viewer in prune mode with a branch to tap below the toolbar',
+        (top) =>
           window.__bonsai?.viewer?.mode === 'prune' &&
-          window.__bonsai.viewer.hotspots.some((s) => s.kind === 'branch' && s.id === 0),
+          window.__bonsai.viewer.hotspots.some((s) => s.kind === 'branch' && s.y > top),
+        below,
       );
-      const branches = (await hook(page)).viewer?.branchCount ?? NaN;
+      const viewer = (await hook(page)).viewer;
+      const branches = viewer?.branchCount ?? NaN;
       expect(branches, 'the juniper has a branch to spare').toBeGreaterThanOrEqual(2);
-      await pressHotspot(page, 'branch', 0);
+      const target = viewer?.hotspots.find((s) => s.kind === 'branch' && s.y > below);
+      if (!target) throw await stuck(page, 'a branch hotspot below the toolbar');
+      await pressHotspot(page, 'branch', target.id);
+      // A pruned branch takes its twigs with it, so the count can drop by more than one.
       await until(
         page,
-        'branch 0 pruned away',
-        (n) => window.__bonsai?.viewer?.branchCount === n - 1,
+        `branch ${String(target.id)} pruned away`,
+        (n) => (window.__bonsai?.viewer?.branchCount ?? n) < n,
         branches,
       );
       await closeViewer(page);
