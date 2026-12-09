@@ -93,7 +93,8 @@ export function spawnTree(state: GameState, speciesKey: SpeciesKey, origin: Orig
 
 /**
  * Append a branch and return its id (its index in `tree.branches`). A trunk
- * branch grows from the main trunk; a twig from its parent's trunk.
+ * branch grows from trunk `trunkId` (the main trunk by default); a twig from
+ * its parent's trunk.
  */
 export function addBranch(
   tree: BonsaiTree,
@@ -101,12 +102,13 @@ export function addBranch(
   yCm: number,
   angleDeg: number,
   lengthCm: number,
+  trunkId = -1,
 ): number {
   const id = tree.branches.length;
   tree.branches.push({
     id,
     parentId,
-    trunkId: parentId >= 0 ? (tree.branches[parentId]?.trunkId ?? -1) : -1,
+    trunkId: parentId >= 0 ? (tree.branches[parentId]?.trunkId ?? -1) : trunkId,
     originY: yCm,
     angle: angleDeg,
     length: lengthCm,

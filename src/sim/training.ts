@@ -277,6 +277,29 @@ export function jinBranch(tree: BonsaiTree, state: GameState, branchId: number):
 }
 
 /**
+ * Cut secondary trunk `trunkId` away at its base, with every branch and twig
+ * on it; the survivors are renumbered as a prune renumbers them, and branches
+ * on later secondaries follow their trunk's new index. Foliage thins by 0.1
+ * as for a prune. The main trunk cannot be cut. Pruning's season gate
+ * applies: refuses, changing nothing, outside `PRUNE_SEASONS` or when
+ * `trunkId` names no secondary.
+ */
+export function pruneTrunk(tree: BonsaiTree, state: GameState, trunkId: number): boolean {
+  if (!isPruneSeason(state.day)) return false;
+  if (trunkId < 0 || trunkId >= tree.secondaryTrunks.length) return false;
+  removeBranches(tree, state, (b) => b.trunkId === trunkId);
+  for (const b of tree.branches) {
+    if (b.trunkId > trunkId) b.trunkId -= 1;
+  }
+  tree.secondaryTrunks.splice(trunkId, 1);
+  tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.1);
+
+  markDirty(tree);
+  tutorialAdvanceIf(state, TUTORIAL_TRAIN);
+  return true;
+}
+
+/**
  * Drop the branches `drop` picks and renumber the survivors in order, keeping
  * the training histories aligned with the new ids.
  */
@@ -313,19 +336,24 @@ function removeBranches(tree: BonsaiTree, state: GameState, drop: (b: Branch) =>
 }
 
 /**
- * Add a trunk bend event at `heightCm` toward `angleDeg`. Consumes 1 wire. A
- * bend that would put more of the trunk inside the pot is refused (see
- * `trunkBendRefusal`): nothing changes and no wire is used.
+ * Add a bend event at `heightCm` (along that trunk's own arc) toward
+ * `angleDeg` to trunk `trunkId`: -1, the default, for the main trunk, else a
+ * secondary's index. Consumes 1 wire. A bend that would put more of the trunks
+ * inside the pot is refused (see `trunkBendRefusal`), as is a `trunkId` that
+ * names no trunk: nothing changes and no wire is used.
  */
 export function wireTrunk(
   tree: BonsaiTree,
   state: GameState,
   heightCm: number,
   angleDeg: number,
+  trunkId = -1,
 ): boolean {
-  if (trunkBendRefusal(tree, heightCm, angleDeg) !== null) return false;
+  const trunk = trunkId === -1 ? tree.trunk : tree.secondaryTrunks[trunkId];
+  if (trunk === undefined) return false;
+  if (trunkBendRefusal(tree, heightCm, angleDeg, trunkId) !== null) return false;
   if (!inventoryRemove(state.inventory, 'wire', 1)) return false;
-  tree.trunk.movement.push({ y: heightCm, angleDeg });
+  trunk.movement.push({ y: heightCm, angleDeg });
   markDirty(tree);
   tutorialAdvanceIf(state, TUTORIAL_TRAIN);
   return true;

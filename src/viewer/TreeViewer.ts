@@ -28,6 +28,7 @@ import {
   type Texture,
 } from 'three';
 import type { SoundKey } from '../platform/audio';
+import { trunkShapeOf } from '../sim/geometry';
 import { trunkBendRefusal, type WireRefusal } from '../sim/pots';
 import type { Season } from '../sim/seasons';
 import {
@@ -1096,7 +1097,7 @@ export class TreeViewer {
    * winter (the help line says why); a successful one bumps
    * `tree.revision`, so the next frame rebuilds the mesh and the toolbar.
    */
-  private onHotspot({ kind, id, t }: WorldHotspot): void {
+  private onHotspot({ kind, id, trunkId, t }: WorldHotspot): void {
     const { tree, state, ui } = this;
     if (!tree || !state || this.pendingWireRemoval >= 0) return;
     // A pending frame means the buttons may be stale (a prune renumbers branches): wait for it.
@@ -1104,9 +1105,9 @@ export class TreeViewer {
     this.wireRefusal = undefined;
     if (kind === 'trunk') {
       const angle = trunkBendWorldAngle(ui.bendDir, this.cam.yaw);
-      const heightCm = t * tree.trunk.heightCm;
-      this.wireRefusal = trunkBendRefusal(tree, heightCm, angle) ?? undefined;
-      if (wireTrunk(tree, state, heightCm, angle)) this.onSound?.('wire');
+      const heightCm = t * trunkShapeOf(tree, trunkId).heightCm;
+      this.wireRefusal = trunkBendRefusal(tree, heightCm, angle, trunkId) ?? undefined;
+      if (wireTrunk(tree, state, heightCm, angle, trunkId)) this.onSound?.('wire');
     } else if (ui.mode === 'clip') {
       if (clipBranch(tree, state, id, 1)) this.onSound?.('snip');
     } else if (ui.mode === 'pinch') {

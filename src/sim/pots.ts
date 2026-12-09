@@ -5,7 +5,7 @@
  * (`_draw_pot` in archive/gamemaker/objects/obj_viewer_3d/Draw_0.gml).
  */
 
-import { DISPLAY_SCALE, trunkFrames } from './geometry';
+import { DISPLAY_SCALE, trunkFramesOf } from './geometry';
 import type { BonsaiTree, PotShape } from './types';
 
 export interface PotDimensions {
@@ -139,13 +139,14 @@ export function nextBaseHeading(deg: number): number {
 }
 
 /**
- * How many of the trunk's samples below the soil surface (the trunk base, z =
- * 0) lie inside the pot's rim: horizontally within the rim's outer edge
- * (`rTopCm + lipCm`, an ellipse for the oval and slab pots, whose y radius is
- * `aspect` times the x radius). Those points are trunk passing through the
- * pot's wall or floor. Points above the soil are the trunk rising from it and
- * never foul. `below` counts every sample under the soil, so `fouled / below`
- * is the share of the descent that is inside the pot.
+ * How many of the trunks' samples below the soil surface (the trunk base, z =
+ * 0) lie inside the pot's rim, over every trunk, the main one and each
+ * secondary: horizontally within the rim's outer edge (`rTopCm + lipCm`, an
+ * ellipse for the oval and slab pots, whose y radius is `aspect` times the x
+ * radius). Those points are trunk passing through the pot's wall or floor.
+ * Points above the soil are a trunk rising from it and never foul. `below`
+ * counts every sample under the soil, so `fouled / below` is the share of the
+ * descent that is inside the pot.
  */
 export function potFouling(tree: BonsaiTree): { fouled: number; below: number } {
   const dims = POT_DIMENSIONS[tree.potShape];
@@ -153,10 +154,12 @@ export function potFouling(tree: BonsaiTree): { fouled: number; below: number } 
   const ry = rx * dims.aspect;
   let fouled = 0;
   let below = 0;
-  for (const { pos } of trunkFrames(tree)) {
-    if (pos.z >= 0) continue;
-    below += 1;
-    if ((pos.x / rx) ** 2 + (pos.y / ry) ** 2 < 1) fouled += 1;
+  for (let trunkId = -1; trunkId < tree.secondaryTrunks.length; trunkId++) {
+    for (const { pos } of trunkFramesOf(tree, trunkId)) {
+      if (pos.z >= 0) continue;
+      below += 1;
+      if ((pos.x / rx) ** 2 + (pos.y / ry) ** 2 < 1) fouled += 1;
+    }
   }
   return { fouled, below };
 }
@@ -168,19 +171,28 @@ export function potFouling(tree: BonsaiTree): { fouled: number; below: number } 
 export type WireRefusal = 'into-pot' | 'dead-wood';
 
 /**
- * Whether a trunk bend at `heightCm` toward `angleDeg` is refused: it is when
- * it leaves more of the trunk inside the pot than there is now. A tree that
- * already fouls its pot may still bend, as long as the bend does not add to it.
- * The bend is tried on a copy; `tree` is untouched.
+ * Whether a bend at `heightCm` toward `angleDeg` on trunk `trunkId` (-1, the
+ * default, for the main trunk, else a secondary's index) is refused: it is
+ * when it leaves more of the tree's trunks inside the pot than there is now. A
+ * tree that already fouls its pot may still bend, as long as the bend does not
+ * add to it. The bend is tried on a copy; `tree` is untouched.
  */
 export function trunkBendRefusal(
   tree: BonsaiTree,
   heightCm: number,
   angleDeg: number,
+  trunkId = -1,
 ): WireRefusal | null {
-  const bent: BonsaiTree = {
-    ...tree,
-    trunk: { ...tree.trunk, movement: [...tree.trunk.movement, { y: heightCm, angleDeg }] },
-  };
+  const event = { y: heightCm, angleDeg };
+  const secondary = tree.secondaryTrunks[trunkId];
+  const bent: BonsaiTree =
+    secondary === undefined
+      ? { ...tree, trunk: { ...tree.trunk, movement: [...tree.trunk.movement, event] } }
+      : {
+          ...tree,
+          secondaryTrunks: tree.secondaryTrunks.map((s) =>
+            s === secondary ? { ...s, movement: [...s.movement, event] } : s,
+          ),
+        };
   return potFouling(bent).fouled > potFouling(tree).fouled ? 'into-pot' : null;
 }

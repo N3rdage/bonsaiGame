@@ -157,7 +157,7 @@ export const STYLES: Record<StyleKey, Style> = {
       // Reward the trunk tip dropping below the base. Full marks at a drop
       // equal to ~half the trunk's arc length below the base (a textbook
       // Kengai descent). Linear scale below that. The drop is then multiplied
-      // by the share of the trunk's below-soil samples that clear the pot's
+      // by the share of every trunk's below-soil samples that clear the pot's
       // rim (potFouling): a trunk running down through the pot scores in
       // proportion to how little of its descent is inside it.
       const frames = trunkFrames(tree);

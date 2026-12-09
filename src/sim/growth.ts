@@ -17,7 +17,15 @@ import {
   type Season,
 } from './seasons';
 import { getSpecies } from './species';
-import { addBranch, appendToLog, markDirty, trunkBranches, twigsOf } from './tree';
+import { trunkShapeOf } from './geometry';
+import {
+  addBranch,
+  allTrunks,
+  appendToLog,
+  markDirty,
+  trunkBranches,
+  twigsOf,
+} from './tree';
 import type {
   BonsaiTree,
   GameState,
@@ -63,7 +71,10 @@ export const REPOT_COOLDOWN_DAYS = 60;
 /** The seasons a tree can be repotted in. */
 export const REPOT_SEASONS: readonly Season[] = ['spring'];
 
-/** Natural branch spawning stops once a tree has this many trunk branches (twigs aside). */
+/** A secondary trunk grows no taller than this fraction of the main trunk's height. */
+export const SECONDARY_TRUNK_MAX_HEIGHT_FRACTION = 0.9;
+
+/** Natural branch spawning stops once a tree has this many trunk branches across all its trunks (twigs aside). */
 export const MAX_NATURAL_BRANCHES = 15;
 
 /** A trunk branch this long (cm) or longer sprouts twigs. */
@@ -134,6 +145,13 @@ export function treeDailyTick(
     tree.trunk.heightCm += 0.02 * growthMult;
   }
   tree.trunk.girthMm += 0.05 * growthMult;
+  const secondaryCap = tree.trunk.heightCm * SECONDARY_TRUNK_MAX_HEIGHT_FRACTION;
+  for (const secondary of tree.secondaryTrunks) {
+    if (secondary.heightCm < secondaryCap) {
+      secondary.heightCm = Math.min(secondaryCap, secondary.heightCm + 0.02 * growthMult);
+    }
+    secondary.girthMm += 0.05 * growthMult;
+  }
 
   for (const branch of tree.branches) {
     if (branch.dead) continue;
@@ -158,10 +176,16 @@ export function treeDailyTick(
   markDirty(tree);
 }
 
-/** Add a trunk branch at a height/angle that spreads branches up and around. */
+/**
+ * Add a trunk branch at a height/angle that spreads branches up and around its
+ * trunk. With secondary trunks, the trunk is drawn first, in proportion to each
+ * trunk's height; a single-trunk tree draws no value for it. Height, side and
+ * spacing then follow the chosen trunk's own height and branches.
+ */
 export function spawnBranchNaturally(tree: BonsaiTree, rng: Rng = Math.random): void {
-  const count = trunkBranches(tree).length;
-  const trunkH = tree.trunk.heightCm;
+  const trunkId = tree.secondaryTrunks.length > 0 ? pickTrunk(tree, rng()) : -1;
+  const count = trunkBranches(tree).filter((b) => b.trunkId === trunkId).length;
+  const trunkH = trunkShapeOf(tree, trunkId).heightCm;
 
   let targetT = 0.3 + count * 0.08 + randomRange(rng, -0.05, 0.05);
   targetT = clamp(targetT, 0.2, 0.95);
@@ -173,7 +197,18 @@ export function spawnBranchNaturally(tree: BonsaiTree, rng: Rng = Math.random): 
   const angle = baseAngle + randomRange(rng, -30, 30);
   const length = randomRange(rng, 2, 4);
 
-  addBranch(tree, -1, y, angle, length);
+  addBranch(tree, -1, y, angle, length, trunkId);
+}
+
+/** The trunk (-1 main, else a secondary's index) `roll` in [0, 1) lands on, weighted by height. */
+function pickTrunk(tree: BonsaiTree, roll: number): number {
+  const heights = allTrunks(tree).map((t) => Math.max(0, t.heightCm));
+  let at = roll * heights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < heights.length; i++) {
+    at -= heights[i] ?? 0;
+    if (at < 0) return i - 1;
+  }
+  return -1;
 }
 
 /**

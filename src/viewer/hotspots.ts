@@ -9,7 +9,12 @@
  * here mutates the tree.
  */
 
-import { BRANCH_BEND_PER_CLICK, branchPoint, trunkFrameAt } from '../sim/geometry';
+import {
+  BRANCH_BEND_PER_CLICK,
+  branchPoint,
+  trunkFrameAtOf,
+  trunkShapeOf,
+} from '../sim/geometry';
 import type { BonsaiTree, Branch, Vec3 } from '../sim/types';
 import type { Rgb } from './potPalette';
 import { MIN_TAP_CSS } from './tapTarget';
@@ -112,8 +117,10 @@ export function nearestHotspot<T extends ScreenPoint>(
 
 export interface WorldHotspot {
   kind: 'branch' | 'trunk';
-  /** Branch index for a branch hotspot; 0-based slot up the trunk for a trunk one. */
+  /** Branch index for a branch hotspot; for a trunk one, 0-based slot up the trunks, the main trunk's first. */
   id: number;
+  /** The trunk a trunk hotspot sits on (-1 main, else a secondary's index); the branch's for a branch one. */
+  trunkId: number;
   label: string;
   /** Fraction along the branch or the trunk's arc where it sits. */
   t: number;
@@ -155,6 +162,7 @@ export function hotspotWorldPoints(tree: BonsaiTree, ui: ViewerUiState): WorldHo
     hotspots.push({
       kind: 'branch',
       id: i,
+      trunkId: branch.trunkId,
       label: String(i),
       t: BRANCH_HOTSPOT_T,
       world: branchPoint(tree, branch, BRANCH_HOTSPOT_T),
@@ -162,16 +170,20 @@ export function hotspotWorldPoints(tree: BonsaiTree, ui: ViewerUiState): WorldHo
     });
   });
   if (ui.mode === 'wire' && ui.wireAction === 'bend') {
-    for (let i = 0; i < TRUNK_HOTSPOT_COUNT; i++) {
-      const t = lerp(TRUNK_HOTSPOT_T_LO, TRUNK_HOTSPOT_T_HI, i / (TRUNK_HOTSPOT_COUNT - 1));
-      hotspots.push({
-        kind: 'trunk',
-        id: i,
-        label: String(Math.round(t * tree.trunk.heightCm)),
-        t,
-        world: trunkFrameAt(tree, t).pos,
-        color: TRUNK_HOTSPOT_COLOR,
-      });
+    for (let trunkId = -1; trunkId < tree.secondaryTrunks.length; trunkId++) {
+      const heightCm = trunkShapeOf(tree, trunkId).heightCm;
+      for (let i = 0; i < TRUNK_HOTSPOT_COUNT; i++) {
+        const t = lerp(TRUNK_HOTSPOT_T_LO, TRUNK_HOTSPOT_T_HI, i / (TRUNK_HOTSPOT_COUNT - 1));
+        hotspots.push({
+          kind: 'trunk',
+          id: (trunkId + 1) * TRUNK_HOTSPOT_COUNT + i,
+          trunkId,
+          label: String(Math.round(t * heightCm)),
+          t,
+          world: trunkFrameAtOf(tree, trunkId, t).pos,
+          color: TRUNK_HOTSPOT_COLOR,
+        });
+      }
     }
   }
   return hotspots;
