@@ -14,6 +14,7 @@ import {
   TWIG_STEP,
   REPOT_SEASONS,
   REPOT_VIGOR,
+  SECONDARY_TRUNK_MAX_HEIGHT_FRACTION,
   VITALITY_LOSS_DRY,
   VITALITY_LOSS_WET,
   VITALITY_RECOVERY_PER_DAY,
@@ -293,6 +294,92 @@ describe('spawnBranchNaturally', () => {
     spawnBranchNaturally(tree, () => 0.5);
     expect(tree.branches[2]?.angle).toBe(180);
     expect(tree.branches[2]?.originY).toBeCloseTo(0.38 * 20, 10);
+  });
+});
+
+describe('secondary trunks', () => {
+  function withSecondary(tree: BonsaiTree, heightCm: number): void {
+    tree.secondaryTrunks.push({
+      heightCm,
+      girthMm: 4,
+      taper: 0.3,
+      movement: [],
+      originCm: 2,
+      angleDeg: 0,
+    });
+  }
+
+  it('pins the 90% height cap', () => {
+    expect(SECONDARY_TRUNK_MAX_HEIGHT_FRACTION).toBe(0.9);
+  });
+
+  it("grows each secondary at the main trunk's rates", () => {
+    const { state, tree } = fixture(SUMMER);
+    tree.vigor = 50.2;
+    tree.trunk.heightCm = 20;
+    withSecondary(tree, 5);
+    withSecondary(tree, 8);
+    treeDailyTick(tree, state, false, NEVER);
+    expect(tree.secondaryTrunks[0]?.heightCm).toBeCloseTo(5.02, 10);
+    expect(tree.secondaryTrunks[0]?.girthMm).toBeCloseTo(4.05, 10);
+    expect(tree.secondaryTrunks[1]?.heightCm).toBeCloseTo(8.02, 10);
+    expect(tree.secondaryTrunks[1]?.girthMm).toBeCloseTo(4.05, 10);
+  });
+
+  it("stops a secondary at 90% of the main trunk's height, but its girth goes on", () => {
+    const { state, tree } = fixture(SUMMER);
+    tree.vigor = 50.2;
+    tree.trunk.heightCm = 20;
+    // The main trunk grows first, to 20.02, so the cap is 18.018.
+    withSecondary(tree, 18.1);
+    withSecondary(tree, 18.01);
+    treeDailyTick(tree, state, false, NEVER);
+    expect(tree.secondaryTrunks[0]?.heightCm).toBe(18.1);
+    expect(tree.secondaryTrunks[0]?.girthMm).toBeCloseTo(4.05, 10);
+    expect(tree.secondaryTrunks[1]?.heightCm).toBeCloseTo(18.018, 10);
+  });
+
+  it('caps natural branches at MAX_NATURAL_BRANCHES across every trunk', () => {
+    const { state, tree } = fixture(SUMMER);
+    tree.trunk.heightCm = 20;
+    withSecondary(tree, 15);
+    for (let day = 0; day < 60; day++) treeDailyTick(tree, state, false, ALWAYS);
+    expect(trunkBranches(tree)).toHaveLength(MAX_NATURAL_BRANCHES);
+  });
+
+  it('places a branch on a trunk drawn in proportion to height, spaced on that trunk', () => {
+    const tree = createTree('juniper', 'seed', 1);
+    tree.trunk.heightCm = 20;
+    withSecondary(tree, 10);
+    withSecondary(tree, 10);
+    // Heights 20, 10, 10: a roll below 0.5 is the main trunk, then 0.25 each.
+    const rolls = (trunkRoll: number): (() => number) => {
+      const values = [trunkRoll];
+      return () => values.shift() ?? 0.5;
+    };
+    spawnBranchNaturally(tree, rolls(0.49));
+    spawnBranchNaturally(tree, rolls(0.5));
+    spawnBranchNaturally(tree, rolls(0.74));
+    spawnBranchNaturally(tree, rolls(0.75));
+    spawnBranchNaturally(tree, rolls(0.99));
+    expect(tree.branches.map((b) => b.trunkId)).toEqual([-1, 0, 0, 1, 1]);
+    // Count and side are each trunk's own: first branch at 0.3, second at 0.38 and 180.
+    expect(tree.branches.map((b) => b.angle)).toEqual([0, 0, 180, 0, 180]);
+    expect(tree.branches[0]?.originY).toBeCloseTo(0.3 * 20, 10);
+    expect(tree.branches[1]?.originY).toBeCloseTo(0.3 * 10, 10);
+    expect(tree.branches[2]?.originY).toBeCloseTo(0.38 * 10, 10);
+  });
+
+  it('draws no trunk roll for a tree with one trunk', () => {
+    const tree = createTree('juniper', 'seed', 1);
+    tree.trunk.heightCm = 10;
+    let draws = 0;
+    spawnBranchNaturally(tree, () => {
+      draws++;
+      return 0;
+    });
+    expect(draws).toBe(3);
+    expect(tree.branches[0]?.trunkId).toBe(-1);
   });
 });
 

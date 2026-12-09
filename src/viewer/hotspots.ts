@@ -9,12 +9,7 @@
  * here mutates the tree.
  */
 
-import {
-  BRANCH_BEND_PER_CLICK,
-  branchPoint,
-  trunkFrameAtOf,
-  trunkShapeOf,
-} from '../sim/geometry';
+import { BRANCH_BEND_PER_CLICK, branchPoint, trunkFrameAtOf, trunkShapeOf } from '../sim/geometry';
 import type { BonsaiTree, Branch, Vec3 } from '../sim/types';
 import type { Rgb } from './potPalette';
 import { MIN_TAP_CSS } from './tapTarget';

@@ -18,14 +18,7 @@ import {
 } from './seasons';
 import { getSpecies } from './species';
 import { trunkShapeOf } from './geometry';
-import {
-  addBranch,
-  allTrunks,
-  appendToLog,
-  markDirty,
-  trunkBranches,
-  twigsOf,
-} from './tree';
+import { addBranch, allTrunks, appendToLog, markDirty, trunkBranches, twigsOf } from './tree';
 import type {
   BonsaiTree,
   GameState,
