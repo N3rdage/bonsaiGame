@@ -10,7 +10,14 @@ import { inventoryHas, inventoryRemove } from './inventory';
 import { trunkBendRefusal } from './pots';
 import { seasonForDay, seasonGrowthMultiplier, type Season } from './seasons';
 import { getSpecies } from './species';
-import { appendToLog, deadBranchCount, markDirty, twigsOf } from './tree';
+import {
+  CUTTING_TRUNK_GIRTH_MM,
+  CUTTING_TRUNK_HEIGHT_CM,
+  appendToLog,
+  deadBranchCount,
+  markDirty,
+  twigsOf,
+} from './tree';
 import { TUTORIAL_TRAIN, tutorialAdvanceIf } from './tutorial';
 import type { BonsaiTree, Branch, GameState, Rng, WireRecord } from './types';
 
@@ -358,6 +365,49 @@ export function raiseAsTrunk(tree: BonsaiTree, state: GameState, branchId: numbe
 
   markDirty(tree);
   tutorialAdvanceIf(state, TUTORIAL_TRAIN);
+  return 'ok';
+}
+
+/**
+ * A cutting planted as a trunk points this many degrees round from the main
+ * trunk's base heading, so the two lean away from each other.
+ */
+export const CUTTING_TRUNK_HEADING_OFFSET_DEG = 180;
+
+export type CuttingTrunkStatus = 'ok' | 'not_juniper' | 'full' | 'no_cutting';
+
+/**
+ * Whether a juniper cutting from the inventory can be planted as a trunk of
+ * `tree`: only a juniper takes a cutting, there must be room for another
+ * trunk, and a cutting must be in stock. The season is the repot's own gate.
+ */
+export function cuttingTrunkCheck(tree: BonsaiTree, state: GameState): CuttingTrunkStatus {
+  if (tree.speciesKey !== 'juniper') return 'not_juniper';
+  if (tree.secondaryTrunks.length >= MAX_SECONDARY_TRUNKS) return 'full';
+  if (!inventoryHas(state.inventory, 'cutting_juniper', 1)) return 'no_cutting';
+  return 'ok';
+}
+
+/**
+ * Plant a juniper cutting from the inventory at the soil as a secondary trunk,
+ * as tall and thick as a fresh cutting's trunk, with the main trunk's taper,
+ * no movement and a heading `CUTTING_TRUNK_HEADING_OFFSET_DEG` from the main
+ * trunk's. Consumes the cutting. Refuses, changing nothing, unless
+ * `cuttingTrunkCheck` is `ok`. The repot's season gate is `repotTree`'s.
+ */
+export function plantCuttingAsTrunk(tree: BonsaiTree, state: GameState): CuttingTrunkStatus {
+  const status = cuttingTrunkCheck(tree, state);
+  if (status !== 'ok') return status;
+  if (!inventoryRemove(state.inventory, 'cutting_juniper', 1)) return 'no_cutting';
+  tree.secondaryTrunks.push({
+    heightCm: CUTTING_TRUNK_HEIGHT_CM,
+    girthMm: CUTTING_TRUNK_GIRTH_MM,
+    taper: tree.trunk.taper,
+    movement: [],
+    originCm: 0,
+    angleDeg: (((tree.trunk.baseAngleDeg + CUTTING_TRUNK_HEADING_OFFSET_DEG) % 360) + 360) % 360,
+  });
+  markDirty(tree);
   return 'ok';
 }
 
