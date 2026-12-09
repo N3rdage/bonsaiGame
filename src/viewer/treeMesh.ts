@@ -22,10 +22,9 @@ import {
   trunkFrameAtOf,
   trunkFramesOf,
   trunkRadiusAt,
-  trunkShapeOf,
 } from '../sim/geometry';
 import { getSpecies } from '../sim/species';
-import { isTwig, parentBranch } from '../sim/tree';
+import { isTwig, parentBranch, trunkShapeOf } from '../sim/tree';
 import { clamp, dcos, dsin } from '../sim/vec3';
 import { hexToRgb } from './foliageMesh';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';

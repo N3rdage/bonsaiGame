@@ -149,7 +149,6 @@ Wire mode's **Raise** action turns a low branch into a second trunk, for one wir
 ### Pots and resources
 
 - **Pots** are needed to plant cuttings and seeds. Each one planted consumes one pot.
-- **Pots** are needed to plant cuttings. Each cutting consumes one pot.
 - **Fertilizer** is consumed when you skip time forward on a tree. Cost is roughly half a fertilizer per day skipped.
 - **Wire** is used up by each bend and each raise in the 3D viewer's wire mode.
 - The **shop**, reached from the bicycle in the front garden (E: Go to the shop), sells clay, pots, wire, fertilizer, fancy pots, premium soil, seed packets, and furniture for the greenhouse: pedestals ($30) and floor shelves ($50).

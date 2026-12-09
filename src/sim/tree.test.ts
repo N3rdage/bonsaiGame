@@ -5,6 +5,8 @@ import {
   MAX_TREE_NAME_LENGTH,
   addBranch,
   allTrunks,
+  branchBearsPad,
+  branchCarriesFoliage,
   carriedTree,
   createTree,
   displayedPedestalKey,
@@ -20,8 +22,9 @@ import {
   spawnTree,
   treeOnPedestal,
   treesInRoom,
+  trunkAttachFraction,
 } from './tree';
-import type { BonsaiTree, GameState } from './types';
+import type { BonsaiTree, Branch, GameState } from './types';
 
 describe('createTree', () => {
   it('applies the prototype defaults', () => {
@@ -286,5 +289,57 @@ describe('renameTree and setTargetStyle', () => {
     setTargetStyle(t, '');
     expect(t.targetStyle).toBe('');
     expect(t.revision).toBe(revision);
+  });
+});
+
+describe('foliage gate on each branch own trunk', () => {
+  function twinTrunkTree(): BonsaiTree {
+    const t = createTree('pine', 'seed', 0);
+    t.trunk.heightCm = 100;
+    t.secondaryTrunks.push({
+      heightCm: 10,
+      girthMm: 4,
+      taper: 0.5,
+      movement: [],
+      originCm: 40,
+      angleDeg: 90,
+    });
+    return t;
+  }
+
+  function branchAt(t: BonsaiTree, index: number): Branch {
+    const b = t.branches[index];
+    if (!b) throw new Error('no branch');
+    return b;
+  }
+
+  it('gives a twig high on a short secondary trunk foliage and a pad', () => {
+    const t = twinTrunkTree();
+    addBranch(t, -1, 8, 0, 4);
+    branchAt(t, 0).trunkId = 0;
+    addBranch(t, 0, 2, 0, 2);
+    const twig = branchAt(t, 1);
+    twig.trunkId = 0;
+    // 8 cm is under 30% of the main trunk height (100 cm); only its own trunk height lifts it.
+    expect(trunkAttachFraction(t, twig)).toBeCloseTo(0.8);
+    expect(branchCarriesFoliage(t, twig)).toBe(true);
+    expect(branchBearsPad(t, twig)).toBe(true);
+  });
+
+  it('gives a branch low on a secondary trunk no foliage', () => {
+    const t = twinTrunkTree();
+    addBranch(t, -1, 3, 0, 4);
+    const low = branchAt(t, 0);
+    low.trunkId = 0;
+    expect(trunkAttachFraction(t, low)).toBeCloseTo(0.3);
+    expect(branchCarriesFoliage(t, low)).toBe(false);
+  });
+
+  it('keeps the main-trunk gate at 30% of its height', () => {
+    const t = twinTrunkTree();
+    addBranch(t, -1, 29, 0, 4);
+    addBranch(t, -1, 31, 0, 4);
+    expect(branchCarriesFoliage(t, branchAt(t, 0))).toBe(false);
+    expect(branchCarriesFoliage(t, branchAt(t, 1))).toBe(true);
   });
 });
