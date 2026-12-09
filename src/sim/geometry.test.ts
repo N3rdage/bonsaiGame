@@ -14,8 +14,8 @@ import {
   trunkFrames,
   trunkFramesOf,
   trunkRadiusAt,
-  trunkShapeOf,
 } from './geometry';
+import { trunkShapeOf } from './tree';
 import { darccos, dcos, dsin, vec3, vec3Length, vec3Rotate } from './vec3';
 
 function makeTree(trunk: Partial<BonsaiTree['trunk']> = {}, branches: Branch[] = []): BonsaiTree {

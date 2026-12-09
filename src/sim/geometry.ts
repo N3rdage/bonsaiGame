@@ -13,7 +13,7 @@
  */
 
 import type { BonsaiTree, Branch, Frame, SecondaryTrunk, TrunkMovement, Vec3 } from './types';
-import { isTwig, parentBranch, type TrunkShape } from './tree';
+import { isTwig, parentBranch, trunkShapeOf, type TrunkShape } from './tree';
 import { clamp, dcos, dsin, vec3, vec3Normalize, vec3Rotate } from './vec3';
 
 /**
@@ -49,11 +49,6 @@ export function trunkRadiusAt(trunk: TrunkShape, t: number): number {
  * starts as a clear fork and the player's own bends build on it.
  */
 export const SECONDARY_DIVERGENCE_DEG = TRUNK_BEND_PER_EVENT;
-
-/** The trunk `trunkId` names: the main trunk for -1 or an index no secondary has. */
-export function trunkShapeOf(tree: BonsaiTree, trunkId: number): TrunkShape {
-  return tree.secondaryTrunks[trunkId] ?? tree.trunk;
-}
 
 interface FrameCache {
   signature: string;

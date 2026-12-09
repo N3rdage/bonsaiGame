@@ -28,7 +28,7 @@ import {
   type Texture,
 } from 'three';
 import type { SoundKey } from '../platform/audio';
-import { trunkShapeOf } from '../sim/geometry';
+import { trunkShapeOf } from '../sim/tree';
 import { trunkBendRefusal, type WireRefusal } from '../sim/pots';
 import type { Season } from '../sim/seasons';
 import {

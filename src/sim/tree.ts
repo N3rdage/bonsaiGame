@@ -135,6 +135,11 @@ export function allTrunks(tree: BonsaiTree): readonly TrunkShape[] {
   return [tree.trunk, ...tree.secondaryTrunks];
 }
 
+/** The trunk `trunkId` names: the main trunk for -1 or an index no secondary has. */
+export function trunkShapeOf(tree: BonsaiTree, trunkId: number): TrunkShape {
+  return tree.secondaryTrunks[trunkId] ?? tree.trunk;
+}
+
 /** A twig hangs off another branch (`parentId` is that branch's id); a trunk branch has `parentId` -1. */
 export function isTwig(branch: Branch): boolean {
   return branch.parentId >= 0;
@@ -164,10 +169,14 @@ export function parentBranch(tree: BonsaiTree, branch: Branch): Branch | undefin
   return isTwig(branch) ? tree.branches[branch.parentId] : undefined;
 }
 
-/** Where `branch` meets the trunk, as a fraction of trunk height: its own origin, or its parent's for a twig. */
+/**
+ * Where `branch` meets its trunk, as a fraction of its own trunk's height (the
+ * main trunk's, or the secondary trunk it grows on): its own origin, or its
+ * parent's for a twig.
+ */
 export function trunkAttachFraction(tree: BonsaiTree, branch: Branch): number {
   const onTrunk = parentBranch(tree, branch) ?? branch;
-  return clamp(onTrunk.originY / tree.trunk.heightCm, 0, 1);
+  return clamp(onTrunk.originY / trunkShapeOf(tree, onTrunk.trunkId).heightCm, 0, 1);
 }
 
 /** Branches whose origin sits at or below this fraction of trunk height carry no foliage. */
@@ -175,7 +184,7 @@ export const FOLIAGE_MIN_ORIGIN_FRACTION = 0.3;
 
 /**
  * The prototype's `build_branch` gate: only branches starting above 30% of
- * trunk height leaf out. A twig passes when the branch it grows from does.
+ * their own trunk's height leaf out. A twig passes when the branch it grows from does.
  * Dead wood (jin) carries none.
  */
 export function branchCarriesFoliage(tree: BonsaiTree, branch: Branch): boolean {
