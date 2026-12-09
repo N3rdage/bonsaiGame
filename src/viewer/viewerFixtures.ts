@@ -12,7 +12,7 @@ import { addBranch, createTree, markDirty } from '../sim/tree';
 import type { BonsaiTree, GameState } from '../sim/types';
 
 export type ViewerFixtureKey =
-  'cutting' | 'bent' | 'cascade' | 'maple' | 'twigs' | 'pine' | 'wired' | 'fancy';
+  'cutting' | 'bent' | 'cascade' | 'maple' | 'twigs' | 'pine' | 'wired' | 'fancy' | 'twin';
 
 /** Screen-right at the default yaw of 45 (world (-1,-1,0)), as the prototype's trunk wiring UI used. */
 export const SCREEN_RIGHT_ANGLE = -135;
@@ -72,6 +72,26 @@ export const WIRED_BEND_DEG = 40;
  * first day it can go into a fancy pot is the first day of the second spring.
  */
 export const FANCY_REPOT_DAY = DAYS_PER_SEASON * SEASONS.length + 1;
+
+/**
+ * The twin fixture: a juniper whose main trunk is TWIN_MAIN_HEIGHT_CM tall and
+ * whose second trunk leaves it TWIN_ORIGIN_CM up, TWIN_SECONDARY_FRACTION of
+ * the main height tall and thinner, heading TWIN_ANGLE_DEG with one bend.
+ */
+export const TWIN_MAIN_HEIGHT_CM = 20;
+export const TWIN_MAIN_GIRTH_MM = 12;
+export const TWIN_FOLIAGE_DENSITY = 0.5;
+export const TWIN_ORIGIN_CM = 3;
+export const TWIN_SECONDARY_FRACTION = 0.7;
+export const TWIN_GIRTH_FRACTION = 0.7;
+export const TWIN_ANGLE_DEG = 90;
+export const TWIN_BEND_CM = 7;
+/** [trunkId, originY cm, angle deg, length cm] per branch. */
+export const TWIN_BRANCHES: readonly (readonly [number, number, number, number])[] = [
+  [-1, 12, 270, 7],
+  [0, 8, 90, 6],
+  [0, 11, 200, 5],
+];
 
 function starter(): { state: GameState; tree: BonsaiTree } {
   const state = createNewGameState();
@@ -134,6 +154,33 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => BonsaiTree> = {
     if (!applyWire(tree, state, WIRED_BRANCH_ID, WIRED_BEND_DEG)) {
       throw new Error('wired fixture: applyWire refused');
     }
+    return tree;
+  },
+
+  /**
+   * Built by pushing a `SecondaryTrunk` straight onto the tree, since no sim
+   * action makes one yet; its branches come from `addBranch` with the trunk set.
+   */
+  twin: () => {
+    const tree = createTree('juniper', 'cutting', 1);
+    tree.trunk.heightCm = TWIN_MAIN_HEIGHT_CM;
+    tree.trunk.girthMm = TWIN_MAIN_GIRTH_MM;
+    tree.foliageDensity = TWIN_FOLIAGE_DENSITY;
+    tree.secondaryTrunks.push({
+      heightCm: TWIN_MAIN_HEIGHT_CM * TWIN_SECONDARY_FRACTION,
+      girthMm: tree.trunk.girthMm * TWIN_GIRTH_FRACTION,
+      taper: tree.trunk.taper,
+      movement: [{ y: TWIN_BEND_CM, angleDeg: TWIN_ANGLE_DEG }],
+      originCm: TWIN_ORIGIN_CM,
+      angleDeg: TWIN_ANGLE_DEG,
+    });
+    markDirty(tree);
+    for (const [trunkId, y, angle, length] of TWIN_BRANCHES) {
+      const id = addBranch(tree, -1, y, angle, length);
+      const branch = tree.branches[id];
+      if (branch) branch.trunkId = trunkId;
+    }
+    markDirty(tree);
     return tree;
   },
 

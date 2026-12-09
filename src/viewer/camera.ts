@@ -7,8 +7,8 @@
  * Angles are in degrees; the world is z-up.
  */
 
-import type { BonsaiTree, Vec3 } from '../sim/types';
-import { trunkFrames } from '../sim/geometry';
+import type { BonsaiTree, Frame, Vec3 } from '../sim/types';
+import { trunkFramesOf } from '../sim/geometry';
 import { clamp, dcos, dsin } from '../sim/vec3';
 import { potDisplayDims } from './potGeometry';
 
@@ -103,6 +103,15 @@ export function resetCamera(cam: OrbitCamera, home: Vec3): OrbitCamera {
   };
 }
 
+/** The frames of the main trunk, then of each secondary trunk. */
+function allTrunkFrames(tree: BonsaiTree): Frame[] {
+  const frames: Frame[] = [];
+  for (let trunkId = -1; trunkId < tree.secondaryTrunks.length; trunkId++) {
+    frames.push(...trunkFramesOf(tree, trunkId));
+  }
+  return frames;
+}
+
 /** An axis-aligned box, in display units. */
 export interface Bounds {
   min: Vec3;
@@ -110,7 +119,7 @@ export interface Bounds {
 }
 
 /**
- * Where the orbit centre may be panned to: the box around the trunk's frames
+ * Where the orbit centre may be panned to: the box around the trunks' frames
  * and the pot (rim radius wide, down to the feet), so the tree cannot be panned
  * out of view.
  */
@@ -118,7 +127,7 @@ export function panBoundsForTree(tree: BonsaiTree): Bounds {
   const { rTop, depth, footH } = potDisplayDims(tree.potShape);
   const min = { x: -rTop, y: -rTop, z: -depth - footH };
   const max = { x: rTop, y: rTop, z: 0 };
-  for (const { pos } of trunkFrames(tree)) {
+  for (const { pos } of allTrunkFrames(tree)) {
     min.x = Math.min(min.x, pos.x);
     min.y = Math.min(min.y, pos.y);
     min.z = Math.min(min.z, pos.z);
@@ -173,14 +182,14 @@ export function panCamera(
 }
 
 /**
- * Orbit target height, in display units: halfway between the trunk's lowest
+ * Orbit target height, in display units: halfway between the trunks' lowest
  * and highest points, soil level counted. That is halfway up a straight trunk,
  * and centres a cascade that hangs below its pot on the whole tree.
  */
 export function targetZForTree(tree: BonsaiTree): number {
   let low = 0;
   let high = 0;
-  for (const { pos } of trunkFrames(tree)) {
+  for (const { pos } of allTrunkFrames(tree)) {
     low = Math.min(low, pos.z);
     high = Math.max(high, pos.z);
   }

@@ -3,7 +3,7 @@ import { trunkFrames } from '../sim/geometry';
 import { REPOT_COOLDOWN_DAYS } from '../sim/growth';
 import { SEASONS, seasonForDay, type Season } from '../sim/seasons';
 import { createNewGameState } from '../sim/state';
-import { branchCarriesFoliage } from '../sim/tree';
+import { branchCarriesFoliage, markDirty } from '../sim/tree';
 import type { BonsaiTree } from '../sim/types';
 import { darccos } from '../sim/vec3';
 import { buildFoliageMesh } from './foliageMesh';
@@ -35,6 +35,7 @@ describe('viewer fixtures', () => {
     expect(isViewerFixtureKey('pine')).toBe(true);
     expect(isViewerFixtureKey('wired')).toBe(true);
     expect(isViewerFixtureKey('fancy')).toBe(true);
+    expect(isViewerFixtureKey('twin')).toBe(true);
     expect(isViewerFixtureKey('starter')).toBe(false);
     expect(isViewerFixtureKey('toString')).toBe(false);
     expect(isViewerFixtureKey(null)).toBe(false);
@@ -194,5 +195,33 @@ describe('viewer fixture foliage', () => {
   it('wired and fancy keep the starter foliage (wire and pot add no leaves)', () => {
     expect(foliage(VIEWER_FIXTURES.wired(), 'spring')).toBe(2520);
     expect(foliage(VIEWER_FIXTURES.fancy(), 'spring')).toBe(2520);
+  });
+
+  it('twin is a juniper with a second, thinner trunk and branches on both', () => {
+    const tree = VIEWER_FIXTURES.twin();
+    expect(tree.speciesKey).toBe('juniper');
+    expect(tree.secondaryTrunks).toHaveLength(1);
+    const second = tree.secondaryTrunks[0];
+    expect(second?.heightCm).toBeCloseTo(tree.trunk.heightCm * 0.7, 9);
+    expect(second?.girthMm).toBeLessThan(tree.trunk.girthMm);
+    expect(tree.branches.slice(-3).map((b) => b.trunkId)).toEqual([-1, 0, 0]);
+  });
+
+  it('twin draws more than the same tree without its second trunk', () => {
+    const tree = VIEWER_FIXTURES.twin();
+    const single = VIEWER_FIXTURES.twin();
+    single.secondaryTrunks.length = 0;
+    for (const b of single.branches) b.trunkId = -1;
+    markDirty(single);
+    const count = (t: BonsaiTree): number => buildTreeMesh(t).positions.length / 3;
+    expect(count(tree)).toBeGreaterThan(count(single));
+  });
+
+  it('draws a tree with no secondaries exactly as its main trunk alone', () => {
+    const tree = VIEWER_FIXTURES.maple();
+    const frames = trunkFrames(tree);
+    // Trunk rings (10 segments x 2 triangles x 3) per band, then 72 triangles per branch.
+    const trunkVertices = (frames.length - 1) * 10 * 6;
+    expect(vertices('maple')).toBe(trunkVertices + tree.branches.length * 72 * 3);
   });
 });

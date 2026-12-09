@@ -19,8 +19,10 @@ import {
   DISPLAY_SCALE,
   branchFrameAt,
   trunkFrameAt,
-  trunkFrames,
+  trunkFrameAtOf,
+  trunkFramesOf,
   trunkRadiusAt,
+  trunkShapeOf,
 } from '../sim/geometry';
 import { getSpecies } from '../sim/species';
 import { isTwig, parentBranch } from '../sim/tree';
@@ -278,15 +280,19 @@ function dist(a: Vec3, b: Vec3): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 }
 
+/** The main trunk's bark tube, then each secondary's, in the trunk bark colour. */
 function buildTrunk(list: TriangleList, tree: BonsaiTree, bark: Rgb): void {
-  const frames = trunkFrames(tree);
-  const n = frames.length;
-  const tube = new Tube(list, bark);
-  frames.forEach((f, i) => {
-    const t = n > 1 ? i / (n - 1) : 0;
-    const r = trunkRadiusAt(tree.trunk, t);
-    tube.ring(f.pos, buildRingWithBasis(f.pos, r, TRUNK_RING_SEGMENTS, f.normal, f.binormal));
-  });
+  for (let trunkId = -1; trunkId < tree.secondaryTrunks.length; trunkId++) {
+    const frames = trunkFramesOf(tree, trunkId);
+    const shape = trunkShapeOf(tree, trunkId);
+    const n = frames.length;
+    const tube = new Tube(list, bark);
+    frames.forEach((f, i) => {
+      const t = n > 1 ? i / (n - 1) : 0;
+      const r = trunkRadiusAt(shape, t);
+      tube.ring(f.pos, buildRingWithBasis(f.pos, r, TRUNK_RING_SEGMENTS, f.normal, f.binormal));
+    });
+  }
 }
 
 /**
@@ -393,10 +399,11 @@ function anchorHost(
       endAngle: dsin(turn) >= 0 ? 0 : 180,
     };
   }
-  const t = clamp(branch.originY / tree.trunk.heightCm, 0, 1);
+  const trunk = trunkShapeOf(tree, branch.trunkId);
+  const t = clamp(branch.originY / trunk.heightCm, 0, 1);
   return {
-    f: trunkFrameAt(tree, t),
-    hostR: trunkRadiusAt(tree.trunk, t),
+    f: trunkFrameAtOf(tree, branch.trunkId, t),
+    hostR: trunkRadiusAt(trunk, t),
     endAngle: branch.angle,
   };
 }
