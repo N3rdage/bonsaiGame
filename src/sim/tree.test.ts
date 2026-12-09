@@ -4,6 +4,7 @@ import {
   DISPLAYED_PREFIX,
   MAX_TREE_NAME_LENGTH,
   addBranch,
+  allTrunks,
   carriedTree,
   createTree,
   displayedPedestalKey,
@@ -51,6 +52,7 @@ describe('createTree', () => {
       {
         id: 0,
         parentId: -1,
+        trunkId: -1,
         originY: 3,
         angle: 45,
         length: 3,
@@ -63,6 +65,7 @@ describe('createTree', () => {
       {
         id: 1,
         parentId: -1,
+        trunkId: -1,
         originY: 5,
         angle: 225,
         length: 2.5,
@@ -94,6 +97,45 @@ describe('addBranch', () => {
     expect(t.branches[0]?.girth).toBeCloseTo(3.6);
     expect(t.branches[1]?.girth).toBe(2);
     expect(t.revision).toBe(2);
+  });
+
+  it('grows a trunk branch from the main trunk and a twig from its parent trunk', () => {
+    const t = createTree('pine', 'seed', 0);
+    t.secondaryTrunks.push({
+      heightCm: 5,
+      girthMm: 2,
+      taper: 0.7,
+      movement: [],
+      originCm: 1,
+      angleDeg: 90,
+    });
+    addBranch(t, -1, 1, 0, 4);
+    const first = t.branches[0];
+    if (first) first.trunkId = 0;
+    addBranch(t, 0, 2, 90, 1.5);
+    addBranch(t, 1, 1, 90, 1);
+    addBranch(t, -1, 1, 180, 4);
+    expect(t.branches.map((b) => b.trunkId)).toEqual([0, 0, 0, -1]);
+  });
+});
+
+describe('allTrunks', () => {
+  it('is the main trunk alone for a new tree', () => {
+    const t = createTree('juniper', 'cutting', 0);
+    expect(t.secondaryTrunks).toEqual([]);
+    expect(allTrunks(t)).toEqual([t.trunk]);
+  });
+
+  it('lists the main trunk first, then the secondaries in order', () => {
+    const t = createTree('juniper', 'cutting', 0);
+    const second = { heightCm: 6, girthMm: 3, taper: 0.5, movement: [], originCm: 2, angleDeg: 0 };
+    const third = { ...second, heightCm: 4, angleDeg: 180 };
+    t.secondaryTrunks.push(second, third);
+    const trunks = allTrunks(t);
+    expect(trunks).toHaveLength(3);
+    expect(trunks[0]).toBe(t.trunk);
+    expect(trunks[1]).toBe(second);
+    expect(trunks[2]).toBe(third);
   });
 });
 

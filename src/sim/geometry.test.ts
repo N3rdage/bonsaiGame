@@ -42,6 +42,7 @@ function makeTree(trunk: Partial<BonsaiTree['trunk']> = {}, branches: Branch[] =
       baseAngleDeg: 0,
       ...trunk,
     },
+    secondaryTrunks: [],
     branches,
     foliageDensity: 0.5,
     wiresApplied: [],
@@ -59,6 +60,7 @@ function makeBranch(over: Partial<Branch> = {}): Branch {
   return {
     id: 0,
     parentId: -1,
+    trunkId: -1,
     originY: 10,
     angle: 0,
     length: 8,

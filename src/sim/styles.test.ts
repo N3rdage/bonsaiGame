@@ -25,6 +25,7 @@ function makeTree(
   const branches: Branch[] = (opts.branches ?? []).map((b, i) => ({
     id: i,
     parentId: -1,
+    trunkId: -1,
     originY: 10,
     angle: 0,
     length: 8,
@@ -61,6 +62,7 @@ function makeTree(
       baseLeanDeg: opts.baseLeanDeg ?? 0,
       baseAngleDeg: opts.baseAngleDeg ?? 0,
     },
+    secondaryTrunks: [],
     branches,
     foliageDensity: 0.5,
     wiresApplied: [],

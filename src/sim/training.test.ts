@@ -6,6 +6,7 @@ import { createNewGameState } from './state';
 import { addBranch, createTree, deadBranchCount, twigsOf } from './tree';
 import {
   MAX_DEAD_BRANCHES,
+  MAX_SECONDARY_TRUNKS,
   PINCH_COOLDOWN_DAYS,
   PINCH_REMOVES_CM,
   PINCH_TWIG_CHANCE,
@@ -373,6 +374,10 @@ describe('jinBranch', () => {
       [1, -1, false],
       [2, 1, false],
     ]);
+  });
+
+  it('caps the trunks beside the main one at four', () => {
+    expect(MAX_SECONDARY_TRUNKS).toBe(4);
   });
 
   it('carries at most MAX_DEAD_BRANCHES jins; pruning one away frees a place', () => {

@@ -25,7 +25,15 @@
  * finite number reads as 0, the lean is clamped to MAX_BASE_LEAN_DEG and the
  * heading is normalised to [0, 360). Version 11 (`SaveFileV11`) adds whether
  * each branch is jin (`dead`), read as live from older saves and prototype
- * saves (`migrateDeadWood`) and from a value that is not `true`.
+ * saves (`migrateDeadWood`) and from a value that is not `true`. Version 12
+ * (`SaveFileV12`) adds each tree's trunks beside the main one
+ * (`secondaryTrunks`) and the trunk each branch grows from (`trunkId`), read as
+ * none and the main trunk (-1) from older saves and prototype saves
+ * (`migrateSecondaryTrunks`); in a version-12 save more than
+ * MAX_SECONDARY_TRUNKS is refused, a secondary's numbers are coerced as the main
+ * trunk's, its origin clamped to the main trunk's height and its heading
+ * normalised to [0, 360), and a `trunkId` that names no trunk reads as -1, a
+ * twig's as its parent's.
  * Storage is injected (MemorySaveStorage here, localStorage in src/platform)
  * so this module stays free of DOM APIs.
  */
@@ -38,7 +46,9 @@ import { STYLE_KEYS } from './styles';
 import { START_ROOM } from './state';
 import { SECONDS_PER_DAY } from './timeOfDay';
 import { DISPLAYED_PREFIX, MAX_TREE_NAME_LENGTH, createTree } from './tree';
+import { MAX_SECONDARY_TRUNKS } from './training';
 import { tutorialStepFromSave } from './tutorial';
+import { clamp } from './vec3';
 import type {
   BonsaiTree,
   Branch,
@@ -52,13 +62,14 @@ import type {
   PlacedItem,
   PruneRecord,
   RepotRecord,
+  SecondaryTrunk,
   SpeciesKey,
   StyleKey,
   TrunkMovement,
   WireRecord,
 } from './types';
 
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 export const SAVE_SLOT_COUNT = 3;
 
 // Size caps on untrusted save text. A save over a count cap or the key cap is
@@ -81,8 +92,9 @@ export const MAX_SAVE_STYLE_TAGS = 32;
 export const MAX_SAVE_KEY_LENGTH = 64;
 
 /**
- * The shape `serializeState` writes. Version 10 was this shape without the
- * branches' `dead`; version 9 was version 10 without the
+ * The shape `serializeState` writes. Version 11 was this shape without the
+ * trees' `secondaryTrunks` and the branches' `trunkId`; version 10 was version
+ * 11 without the branches' `dead`; version 9 was version 10 without the
  * trunks' `baseLeanDeg` and `baseAngleDeg`; version 8 was version 9 without the
  * trees' `potShape` and their repot records' `toShape`; version 7 was version 8 without
  * `room`; version 6 was version 7 without `timeOfDayS`; version 5 was version 6 with its greenhouse items laid out on
@@ -90,8 +102,8 @@ export const MAX_SAVE_KEY_LENGTH = 64;
  * `nextPlacedId`; version 3 was version 4 with the old display keys; version 2
  * was version 3 without `seasonTipShown`.
  */
-export interface SaveFileV11 {
-  version: 11;
+export interface SaveFileV12 {
+  version: 12;
   savedAt: string;
   day: number;
   /** Game seconds into the day, in [0, SECONDS_PER_DAY). */
@@ -156,9 +168,9 @@ export function formatSaveTimestamp(date: Date): string {
   );
 }
 
-/** Writes a version-11 save. `state.paused` is transient and never written; loads start unpaused. */
+/** Writes a version-12 save. `state.paused` is transient and never written; loads start unpaused. */
 export function serializeState(state: GameState, now: Date): string {
-  const file: SaveFileV11 = {
+  const file: SaveFileV12 = {
     version: SAVE_VERSION,
     savedAt: formatSaveTimestamp(now),
     day: state.day,
@@ -194,6 +206,11 @@ export function deserializeSave(text: string): GameState {
   const raw = parseSaveText(text);
   // GameMaker writes the prototype's version as 1.0; Number() compares it as 1.
   const version = Number(raw.version);
+  if (version === 12) return readV8Save(raw, 'Save v12');
+  return migrateSecondaryTrunks(readBeforeV12(raw, version));
+}
+
+function readBeforeV12(raw: Record<string, unknown>, version: number): GameState {
   if (version === 11) return readV8Save(raw, 'Save v11');
   if (version === 10) return migrateDeadWood(readV8Save(raw, 'Save v10'));
   if (version === 9) return migrateDeadWood(migrateBaseLean(readV8Save(raw, 'Save v9')));
@@ -245,6 +262,19 @@ function migrateBaseLean(state: GameState): GameState {
 function migrateDeadWood(state: GameState): GameState {
   for (const tree of state.trees) {
     for (const branch of tree.branches) branch.dead = false;
+  }
+  return state;
+}
+
+/**
+ * Every save from before version 12, and every prototype save, passes through
+ * here: no tree had a second trunk yet, so each has only its main trunk and
+ * every branch grows from it, whatever stray value the save carries.
+ */
+function migrateSecondaryTrunks(state: GameState): GameState {
+  for (const tree of state.trees) {
+    tree.secondaryTrunks = [];
+    for (const branch of tree.branches) branch.trunkId = -1;
   }
   return state;
 }
@@ -328,6 +358,27 @@ function styleKey(v: unknown): StyleKey | '' {
   return STYLE_KEYS.find((k) => k === v) ?? '';
 }
 
+/** A branch's `trunkId`: an index below `secondaryCount`, else -1 for the main trunk. */
+function trunkId(v: unknown, secondaryCount: number): number {
+  const id = num(v, -1);
+  return Number.isInteger(id) && id >= 0 && id < secondaryCount ? id : -1;
+}
+
+/**
+ * The trunk branch a twig grows from, following parent ids; the branch itself
+ * for a trunk branch. A dangling or cyclic parent chain stops at the last
+ * branch reached.
+ */
+function rootBranch(branches: readonly Branch[], branch: Branch): Branch {
+  let root = branch;
+  for (let steps = 0; root.parentId >= 0 && steps < branches.length; steps++) {
+    const parent = branches[root.parentId];
+    if (parent === undefined) break;
+    root = parent;
+  }
+  return root;
+}
+
 /**
  * Saved counts over an all-zero inventory. The prototype replaced the whole
  * inventory struct on load and read absent keys as 0, so a key an old save
@@ -396,6 +447,7 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
     t.styleTags = capped(data.styleTags, MAX_SAVE_STYLE_TAGS, `${where} styleTags`).map(String);
   }
 
+  const fresh = { ...t.trunk };
   if (isRecord(data.trunk)) {
     const tr = data.trunk;
     t.trunk.heightCm = num(tr.heightCm, t.trunk.heightCm);
@@ -414,6 +466,30 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
       }),
     );
   }
+  // A secondary's numbers fall back to a new tree's main trunk, as the main trunk's do.
+  t.secondaryTrunks = mapArray(
+    data.secondaryTrunks,
+    t.secondaryTrunks,
+    MAX_SECONDARY_TRUNKS,
+    `${where} secondaryTrunks`,
+    (r): SecondaryTrunk => ({
+      heightCm: num(r.heightCm, fresh.heightCm),
+      girthMm: num(r.girthMm, fresh.girthMm),
+      taper: num(r.taper, fresh.taper),
+      movement: mapArray(
+        r.movement,
+        [],
+        MAX_SAVE_TRUNK_MOVEMENTS,
+        `${where} secondary trunk movement`,
+        (m): TrunkMovement => ({
+          y: num(m.y, 0),
+          angleDeg: num(m.angleDeg, 0),
+        }),
+      ),
+      originCm: clamp(num(r.originCm, 0), 0, t.trunk.heightCm),
+      angleDeg: baseHeading(r.angleDeg),
+    }),
+  );
 
   t.branches = mapArray(
     data.branches,
@@ -423,6 +499,7 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
     (r): Branch => ({
       id: int(r.id, 0),
       parentId: int(r.parentId, -1),
+      trunkId: trunkId(r.trunkId, t.secondaryTrunks.length),
       originY: num(r.originY, 0),
       angle: num(r.angle, 0),
       length: num(r.length, 0),
@@ -433,6 +510,7 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
       dead: r.dead === true,
     }),
   );
+  for (const branch of t.branches) branch.trunkId = rootBranch(t.branches, branch).trunkId;
   t.wiresApplied = mapArray(
     data.wiresApplied,
     t.wiresApplied,
@@ -509,7 +587,7 @@ function coerceTrees(trees: unknown, where: string): BonsaiTree[] {
 export function importPrototypeSave(raw: unknown): GameState {
   if (!isRecord(raw)) throw new Error('Prototype save is not an object');
   const trees = coerceTrees(camelizeKeys(raw.trees), 'Prototype save');
-  return migrateDisplayKeys({
+  const state = migrateDisplayKeys({
     day: int(raw.game_day, 0),
     // The prototype's clock accumulator was never saved; the game wakes at morning.
     timeOfDayS: 0,
@@ -528,6 +606,7 @@ export function importPrototypeSave(raw: unknown): GameState {
     nextPlacedId: 0,
     paused: false,
   });
+  return migrateSecondaryTrunks(state);
 }
 
 // ---------------------------------------------------------------------------
