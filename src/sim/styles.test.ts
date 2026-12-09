@@ -6,6 +6,7 @@ import {
   BROOM_UPPER_FRACTION,
   CLUMP_TRUNK_BAND,
   STYLES,
+  SECONDARY_UPRIGHT_DEG,
   STYLE_KEYS,
   TWIN_TRUNK_HEIGHT_BAND,
   TWIN_TRUNK_SPLIT,
@@ -526,5 +527,19 @@ describe('windswept with secondary trunks', () => {
     const against = makeTree({ branches: swept() });
     against.secondaryTrunks.push(secondary({ angleDeg: 225 }));
     expect(score('windswept', against)).toBeCloseTo(WINDSWEPT_BRANCH_SHARE * 0.5, 9);
+  });
+
+  it('leaves out a secondary wired back upright, whatever its float noise', () => {
+    expect(SECONDARY_UPRIGHT_DEG).toBe(1);
+    // One bend against its heading cancels its SECONDARY_DIVERGENCE_DEG.
+    for (const angleDeg of [0, 90, 200, 315]) {
+      const movement: TrunkMovement[] = [{ y: 1, angleDeg: angleDeg + 180 }];
+      const tree = makeTree({ branches: swept() });
+      tree.secondaryTrunks.push(secondary({ angleDeg, movement }));
+      expect(score('windswept', tree)).toBeCloseTo(
+        score('windswept', makeTree({ branches: swept() })),
+        9,
+      );
+    }
   });
 });

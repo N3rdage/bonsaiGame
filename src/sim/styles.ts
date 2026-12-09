@@ -68,11 +68,18 @@ function band(value: number, lo: number, hi: number, falloff: number): number {
   return Math.max(0, 1 - Math.max(lo - value, value - hi, 0) / falloff);
 }
 
-/** The world heading, in radians, the top of secondary trunk `trunkId` leans toward. */
+/** A secondary trunk's top leaning less than this, in degrees from vertical, leans no way. */
+export const SECONDARY_UPRIGHT_DEG = 1;
+
+/**
+ * The world heading, in radians, the top of secondary trunk `trunkId` leans
+ * toward; undefined when its top stands within SECONDARY_UPRIGHT_DEG of vertical.
+ */
 function secondaryLeanHeading(tree: BonsaiTree, trunkId: number): number | undefined {
   const frames = trunkFramesOf(tree, trunkId);
   const apex = frames[frames.length - 1];
-  return apex === undefined ? undefined : Math.atan2(apex.tangent.y, apex.tangent.x);
+  if (apex === undefined || leanDeg(apex.tangent.z) < SECONDARY_UPRIGHT_DEG) return undefined;
+  return Math.atan2(apex.tangent.y, apex.tangent.x);
 }
 
 /**
@@ -261,7 +268,8 @@ export const STYLES: Record<StyleKey, Style> = {
       // heading (1 = all one way, 0 = scattered). Branch and twig angles are
       // both world headings, so they sum directly. Each secondary trunk adds
       // the heading its top leans toward, so one leaning with the rest adds
-      // to the sweep and one leaning against it takes away.
+      // to the sweep and one leaning against it takes away. A secondary
+      // wired back upright leans no way and adds nothing.
       const headings = tree.branches.map((branch) => degToRad(branch.angle));
       tree.secondaryTrunks.forEach((_, trunkId) => {
         const heading = secondaryLeanHeading(tree, trunkId);
