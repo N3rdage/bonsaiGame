@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { UI_STRIP_HEIGHT_WIRE } from '../src/viewer/hotspots';
 import {
   bootWorld,
   collectErrors,
@@ -133,9 +134,10 @@ test.describe('desktop window resize', () => {
     }
 
     // The wire sub-row stays on one line at 824 px wide (SUBROW_ONE_LINE_WIDTH in
-    // src/viewer/toolbar.ts), so the toolbar keeps its 110 px wire-mode height.
+    // src/viewer/toolbar.ts), so the toolbar is exactly the wire-mode strip tall
+    // (UI_STRIP_HEIGHT_WIRE); a sub-row wrapped onto a second line would make it taller.
     const toolbar = await page.locator('#viewer-toolbar').boundingBox();
-    expect(toolbar?.height).toBe(110);
+    expect(toolbar?.height).toBe(UI_STRIP_HEIGHT_WIRE);
     expect(errors).toEqual([]);
   });
 
