@@ -563,11 +563,11 @@ describe('raiseAsTrunk', () => {
     expect(loaded.trees[0]?.branches).toEqual(tree.branches);
   });
 
-  it.each<[RaiseStatus, (s: GameState, t: BonsaiTree) => number]>([
+  it.each<[RaiseStatus, (f: { state: GameState; tree: BonsaiTree }) => number]>([
     ['no_branch', () => 9],
     [
       'jin',
-      (s, t) => {
+      ({ tree: t }) => {
         if (t.branches[1]) t.branches[1].dead = true;
         return 1;
       },
@@ -576,7 +576,7 @@ describe('raiseAsTrunk', () => {
     ['too_high', () => 2],
     [
       'too_high',
-      (s, t) => {
+      ({ tree: t }) => {
         t.secondaryTrunks.push(secondaryTrunk());
         if (t.branches[1]) t.branches[1].trunkId = 0;
         return 1;
@@ -584,7 +584,7 @@ describe('raiseAsTrunk', () => {
     ],
     [
       'full',
-      (s, t) => {
+      ({ tree: t }) => {
         while (t.secondaryTrunks.length < MAX_SECONDARY_TRUNKS)
           t.secondaryTrunks.push(secondaryTrunk());
         return 1;
@@ -592,28 +592,28 @@ describe('raiseAsTrunk', () => {
     ],
     [
       'out_of_season',
-      (s) => {
+      ({ state: s }) => {
         s.day = AUTUMN_DAY;
         return 1;
       },
     ],
     [
       'out_of_season',
-      (s) => {
+      ({ state: s }) => {
         s.day = WINTER_DAY;
         return 1;
       },
     ],
     [
       'no_wire',
-      (s) => {
+      ({ state: s }) => {
         s.inventory.wire = 0;
         return 1;
       },
     ],
   ])('refuses with %s, changing nothing and using no wire', (status, setup) => {
     const { state, tree } = lowBranches();
-    const id = setup(state, tree);
+    const id = setup({ state, tree });
     const before = structuredClone(tree);
     const wire = state.inventory.wire;
     expect(raiseTrunkCheck(tree, id, state)).toBe(status);
