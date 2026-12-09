@@ -76,6 +76,7 @@ test.describe('tree inspector sub-panels', () => {
     await page.waitForFunction((k) => window.__bonsai?.panel === k, `repot:${String(starter.id)}`);
     h = await hook(page);
     expect(ids(h)).toEqual([
+      'panel-repot-cutting',
       'panel-pot-shape',
       'panel-base-lean',
       'panel-base-heading',
