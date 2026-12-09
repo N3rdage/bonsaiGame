@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { branchPoint, trunkFrameAt } from '../sim/geometry';
+import { branchPoint, trunkFrameAt, trunkFrameAtOf } from '../sim/geometry';
 import { createNewGameState } from '../sim/state';
 import type { BonsaiTree, Branch, Vec3 } from '../sim/types';
 import {
@@ -152,6 +152,31 @@ describe('hotspotWorldPoints', () => {
     });
     // The starter's trunk is 25 cm: heights in whole cm.
     expect(trunk.map((h) => h.label)).toEqual(['5', '10', '15', '20']);
+  });
+
+  it('puts four trunk hotspots on each secondary trunk, naming its trunk', () => {
+    const tree = starter();
+    tree.secondaryTrunks.push({
+      heightCm: 10,
+      girthMm: 4,
+      taper: 0.3,
+      movement: [],
+      originCm: 5,
+      angleDeg: 90,
+    });
+    const trunk = hotspotWorldPoints(tree, ui({ mode: 'wire' })).filter((h) => h.kind === 'trunk');
+    expect(trunk.map((h) => [h.id, h.trunkId])).toEqual([
+      [0, -1],
+      [1, -1],
+      [2, -1],
+      [3, -1],
+      [4, 0],
+      [5, 0],
+      [6, 0],
+      [7, 0],
+    ]);
+    expect(trunk.slice(4).map((h) => h.label)).toEqual(['2', '4', '6', '8']);
+    expect(trunk[4]?.world).toEqual(trunkFrameAtOf(tree, 0, 0.2).pos);
   });
 
   it('rounds trunk labels to whole cm', () => {

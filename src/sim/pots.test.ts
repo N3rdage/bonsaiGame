@@ -174,4 +174,34 @@ describe('pot fouling', () => {
     expect(trunkBendRefusal(clear, 12, 0)).toBeNull();
     expect(trunkBendRefusal(treeWith(events(9, 0)), 10, 180)).toBeNull();
   });
+
+  /** A secondary from the base, leaving 20 degrees out, with `movement` along its own arc. */
+  function withSecondary(tree: BonsaiTree, movement: TrunkMovement[]): BonsaiTree {
+    tree.secondaryTrunks.push({
+      heightCm: 30,
+      girthMm: 4,
+      taper: 0.3,
+      movement,
+      originCm: 0,
+      angleDeg: 0,
+    });
+    return tree;
+  }
+
+  it('reads every trunk: a secondary dropping through the pot fouls it', () => {
+    const { fouled, below } = potFouling(withSecondary(treeWith([]), events(8, 0)));
+    expect(below).toBeGreaterThan(0);
+    expect(fouled).toBe(below);
+  });
+
+  it('tries a bend on the trunk it names, leaving the tree alone', () => {
+    const tree = withSecondary(treeWith([]), events(3, 0));
+    const before = structuredClone(tree);
+    expect(trunkBendRefusal(tree, 0, 0, 0)).toBe('into-pot');
+    expect(trunkBendRefusal(tree, 12, 0, 0)).toBeNull();
+    // A bend at the main trunk's base tilts the secondary leaving it down into the pot too.
+    expect(trunkBendRefusal(tree, 0, 0)).toBe('into-pot');
+    expect(trunkBendRefusal(tree, 10, 180)).toBeNull();
+    expect(tree).toEqual(before);
+  });
 });

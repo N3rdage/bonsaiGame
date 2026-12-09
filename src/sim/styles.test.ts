@@ -233,6 +233,25 @@ describe('cascade', () => {
     expect(fouled).toBeLessThan(below);
     expect(score('cascade', tree)).toBeCloseTo(1 - fouled / below, 9);
   });
+
+  it('counts a secondary trunk running down through the pot against the clearance', () => {
+    const clear: TrunkMovement[] = [];
+    for (let i = 0; i < 4; i++) clear.push({ y: 0, angleDeg: 0 });
+    for (let i = 0; i < 5; i++) clear.push({ y: 12, angleDeg: 0 });
+    const tree = makeTree({ movement: clear });
+    tree.secondaryTrunks.push({
+      heightCm: 30,
+      girthMm: 4,
+      taper: 0.3,
+      movement: Array.from({ length: 8 }, () => ({ y: 0, angleDeg: 180 })),
+      originCm: 0,
+      angleDeg: 180,
+    });
+    const { fouled, below } = potFouling(tree);
+    expect(fouled).toBeGreaterThan(0);
+    expect(score('cascade', tree)).toBeCloseTo(1 - fouled / below, 9);
+    expect(score('cascade', tree)).toBeLessThan(1);
+  });
 });
 
 describe('broom', () => {

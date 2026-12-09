@@ -258,8 +258,9 @@ export function trunkFrameAt(tree: BonsaiTree, t: number): Frame {
 
 /**
  * Where a branch starts. A trunk branch attaches to the surface of its own
- * trunk (`branch.trunkId`) at `originY` cm up that trunk's arc, in a direction expressed in the trunk's LOCAL basis:
- * cos(angle) along normal, sin(angle) along binormal. A twig starts on its
+ * trunk (`branch.trunkId`) at `originY` cm up that trunk's arc, in a direction
+ * expressed in the trunk's LOCAL basis: cos(angle) along normal, sin(angle)
+ * along binormal. A twig starts on its
  * parent's centreline, `originY` cm along the parent's (bent) curve.
  */
 export function branchBase(tree: BonsaiTree, branch: Branch): Vec3 {

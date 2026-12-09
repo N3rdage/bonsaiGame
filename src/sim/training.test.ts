@@ -19,11 +19,12 @@ import {
   pinchCheck,
   pruneBranch,
   pruneCheck,
+  pruneTrunk,
   removeWire,
   wireTrunk,
 } from './training';
 import { TUTORIAL_TAKE_CUTTING, TUTORIAL_TRAIN } from './tutorial';
-import type { BonsaiTree, GameState, TrunkMovement } from './types';
+import type { BonsaiTree, GameState, SecondaryTrunk, TrunkMovement } from './types';
 
 function fixture(): { state: GameState; tree: BonsaiTree } {
   const state = createNewGameState();
@@ -34,6 +35,10 @@ function fixture(): { state: GameState; tree: BonsaiTree } {
   addBranch(tree, -1, 1.5, 180, 4);
   addBranch(tree, -1, 1.8, 90, 6);
   return { state, tree };
+}
+
+function secondaryTrunk(): SecondaryTrunk {
+  return { heightCm: 10, girthMm: 4, taper: 0.3, movement: [], originCm: 2, angleDeg: 0 };
 }
 
 describe('applyWire', () => {
@@ -409,6 +414,66 @@ describe('jinBranch', () => {
   });
 });
 
+describe('pruneTrunk', () => {
+  /** Branches 0 and 1 on the main trunk, 2 (with twig 3) on secondary 0, 4 (with twig 5) on secondary 1. */
+  function threeTrunks(): { state: GameState; tree: BonsaiTree } {
+    const state = createNewGameState();
+    state.day = WINTER_DAY;
+    const tree = createTree('juniper', 'seed', 99);
+    tree.secondaryTrunks.push(secondaryTrunk(), { ...secondaryTrunk(), angleDeg: 180 });
+    addBranch(tree, -1, 1, 0, 5);
+    addBranch(tree, -1, 1.5, 180, 6);
+    addBranch(tree, -1, 3, 90, 5, 0);
+    addBranch(tree, 2, 2, 120, 1);
+    addBranch(tree, -1, 4, 270, 5, 1);
+    addBranch(tree, 4, 2, 300, 1);
+    return { state, tree };
+  }
+
+  it('cuts a secondary with its branches and twigs, renumbering the rest', () => {
+    const { state, tree } = threeTrunks();
+    tree.foliageDensity = 0.5;
+    const second = tree.secondaryTrunks[1];
+    const rev = tree.revision;
+    expect(pruneTrunk(tree, state, 0)).toBe(true);
+    expect(tree.secondaryTrunks).toEqual([second]);
+    expect(tree.branches.map((b) => [b.id, b.parentId, b.trunkId, b.angle])).toEqual([
+      [0, -1, -1, 0],
+      [1, -1, -1, 180],
+      [2, -1, 0, 270],
+      [3, 2, 0, 300],
+    ]);
+    expect(tree.foliageDensity).toBeCloseTo(0.4, 10);
+    expect(tree.revision).toBeGreaterThan(rev);
+  });
+
+  it('keeps the histories on their branches, retiring the cut ones', () => {
+    const { state, tree } = threeTrunks();
+    applyWire(tree, state, 2, 15);
+    applyWire(tree, state, 4, 15);
+    clipBranch(tree, state, 4, 1);
+    pinchBranch(tree, state, 2, () => 0.99);
+    pinchBranch(tree, state, 5, () => 0.99);
+    expect(pruneTrunk(tree, state, 0)).toBe(true);
+    expect(tree.wiresApplied.map((w) => [w.branchId, w.removedDay])).toEqual([
+      [-1, WINTER_DAY],
+      [2, -1],
+    ]);
+    expect(tree.clipsHistory.map((c) => c.branchId)).toEqual([2]);
+    expect(tree.pinchesHistory.map((p) => p.branchId)).toEqual([3]);
+  });
+
+  it('refuses the main trunk, a missing trunk and any day outside winter', () => {
+    const { state, tree } = threeTrunks();
+    const before = structuredClone(tree);
+    expect(pruneTrunk(tree, state, -1)).toBe(false);
+    expect(pruneTrunk(tree, state, 2)).toBe(false);
+    state.day = 10;
+    expect(pruneTrunk(tree, state, 0)).toBe(false);
+    expect(tree).toEqual(before);
+  });
+});
+
 describe('wireTrunk', () => {
   it('consumes 1 wire and appends a movement event', () => {
     const { state, tree } = fixture();
@@ -424,6 +489,32 @@ describe('wireTrunk', () => {
     state.inventory.wire = 0;
     expect(wireTrunk(tree, state, 5, 90)).toBe(false);
     expect(tree.trunk.movement).toEqual([]);
+  });
+
+  it('bends a secondary trunk, and refuses a trunk id that names none', () => {
+    const { state, tree } = fixture();
+    tree.secondaryTrunks.push(secondaryTrunk(), secondaryTrunk());
+    expect(wireTrunk(tree, state, 3, 45, 1)).toBe(true);
+    expect(tree.secondaryTrunks[1]?.movement).toEqual([{ y: 3, angleDeg: 45 }]);
+    expect(tree.secondaryTrunks[0]?.movement).toEqual([]);
+    expect(tree.trunk.movement).toEqual([]);
+    expect(wireTrunk(tree, state, 3, 45, 2)).toBe(false);
+    expect(state.inventory.wire).toBe(9);
+  });
+
+  it('refuses a secondary bend that would put that trunk into the pot', () => {
+    const { state, tree } = fixture();
+    tree.trunk.heightCm = 30;
+    tree.secondaryTrunks.push({ ...secondaryTrunk(), heightCm: 30, originCm: 0 });
+    // Leaving the base 20 degrees out, three bends lay it level, as four do the main trunk.
+    const level = Array.from({ length: 3 }, () => ({ y: 0, angleDeg: 0 }));
+    for (const event of level) tree.secondaryTrunks[0]?.movement.push(event);
+    const before = structuredClone(tree);
+    expect(wireTrunk(tree, state, 0, 0, 0)).toBe(false);
+    expect(tree).toEqual(before);
+    expect(state.inventory.wire).toBe(10);
+    expect(wireTrunk(tree, state, 12, 0, 0)).toBe(true);
+    expect(tree.secondaryTrunks[0]?.movement).toHaveLength(4);
   });
 
   describe('against the pot', () => {
