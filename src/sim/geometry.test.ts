@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { BonsaiTree, Branch, TrunkMovement } from './types';
+import type { BonsaiTree, Branch, SecondaryTrunk, TrunkMovement, Vec3 } from './types';
 import {
   BRANCH_BEND_PER_CLICK,
   DISPLAY_SCALE,
+  SECONDARY_DIVERGENCE_DEG,
   TRUNK_BEND_PER_EVENT,
   TRUNK_MIN_RADIUS,
   branchBase,
   branchFrameAt,
   branchPoint,
   trunkFrameAt,
+  trunkFrameAtOf,
   trunkFrames,
+  trunkFramesOf,
   trunkRadiusAt,
+  trunkShapeOf,
 } from './geometry';
 import { darccos, dcos, dsin, vec3, vec3Length, vec3Rotate } from './vec3';
 
@@ -490,5 +494,121 @@ describe('trunkFrames with a base lean', () => {
     expect(leanOf(trunkFrames(tree).at(-1)?.tangent.z ?? 1)).toBeCloseTo(65, 9);
     tree.trunk.baseAngleDeg = 180;
     expect(leanOf(trunkFrames(tree).at(-1)?.tangent.z ?? 1)).toBeCloseTo(25, 9);
+  });
+});
+
+function secondary(over: Partial<SecondaryTrunk> = {}): SecondaryTrunk {
+  return {
+    heightCm: 14,
+    girthMm: 6,
+    taper: 0.4,
+    movement: [],
+    originCm: 4,
+    angleDeg: 90,
+    ...over,
+  };
+}
+
+function twin(over: Partial<SecondaryTrunk> = {}, trunk: Partial<BonsaiTree['trunk']> = {}) {
+  const tree = makeTree(trunk);
+  tree.secondaryTrunks.push(secondary(over));
+  return tree;
+}
+
+const dot = (a: Vec3, b: Vec3): number => a.x * b.x + a.y * b.y + a.z * b.z;
+
+describe('secondary trunk frames', () => {
+  it('leaves a tree with no secondaries on its main frames', () => {
+    const tree = makeTree({ movement: [{ y: 5, angleDeg: 30 }] });
+    expect(trunkFramesOf(tree, -1)).toBe(trunkFrames(tree));
+    expect(trunkFramesOf(tree, 0)).toBe(trunkFrames(tree));
+    expect(trunkShapeOf(tree, 3)).toBe(tree.trunk);
+    expect(trunkFrameAtOf(tree, -1, 0.4)).toEqual(trunkFrameAt(tree, 0.4));
+  });
+
+  it('starts on the main trunk at its origin', () => {
+    const tree = twin({ originCm: 5 }, { movement: [{ y: 2, angleDeg: 200 }] });
+    const first = trunkFramesOf(tree, 0)[0];
+    const at = trunkFrameAt(tree, 5 / 20);
+    expect(first?.pos.x).toBeCloseTo(at.pos.x, 9);
+    expect(first?.pos.y).toBeCloseTo(at.pos.y, 9);
+    expect(first?.pos.z).toBeCloseTo(at.pos.z, 9);
+  });
+
+  it('diverges by one bend from the main tangent, toward its heading', () => {
+    const tree = twin({ angleDeg: 90 });
+    const main = trunkFrameAt(tree, 4 / 20).tangent;
+    const first = trunkFramesOf(tree, 0)[0];
+    expect(first).toBeDefined();
+    if (!first) return;
+    expect(darccos(dot(first.tangent, main))).toBeCloseTo(SECONDARY_DIVERGENCE_DEG, 6);
+    expect(SECONDARY_DIVERGENCE_DEG).toBe(TRUNK_BEND_PER_EVENT);
+    expect(first.tangent.y).toBeGreaterThan(0);
+    expect(first.tangent.x).toBeCloseTo(0, 9);
+  });
+
+  it('is bent by its own events alone', () => {
+    const plain = twin();
+    const bent = twin({ movement: [{ y: 6, angleDeg: 90 }] });
+    expect(trunkFrames(bent)).toEqual(trunkFrames(plain));
+    const a = trunkFramesOf(plain, 0);
+    const b = trunkFramesOf(bent, 0);
+    expect(b[0]).toEqual(a[0]);
+    const top = b.at(-1);
+    const topPlain = a.at(-1);
+    expect(
+      darccos(dot(top?.tangent ?? vec3(0, 0, 1), topPlain?.tangent ?? vec3(0, 0, 1))),
+    ).toBeCloseTo(TRUNK_BEND_PER_EVENT, 6);
+  });
+
+  it('is tilted by the root lean with the rest of the tree', () => {
+    const upright = twin();
+    const leaning = twin({}, { baseLeanDeg: 15, baseAngleDeg: 180 });
+    const a = trunkFramesOf(upright, 0)[0];
+    const b = trunkFramesOf(leaning, 0)[0];
+    expect(a).toBeDefined();
+    expect(b).toBeDefined();
+    if (!a || !b) return;
+    expect(b.tangent.x).toBeLessThan(a.tangent.x - 0.1);
+    expect(b.pos.x).toBeLessThan(a.pos.x);
+  });
+
+  it('takes its arc length from heightCm', () => {
+    const frames = trunkFramesOf(twin({ heightCm: 10 }), 0);
+    let length = 0;
+    for (let i = 1; i < frames.length; i++) {
+      const p = frames[i - 1]?.pos ?? vec3(0, 0, 0);
+      const q = frames[i]?.pos ?? vec3(0, 0, 0);
+      length += vec3Length(vec3(q.x - p.x, q.y - p.y, q.z - p.z));
+    }
+    expect(length).toBeCloseTo((10 / 100) * DISPLAY_SCALE, 6);
+  });
+
+  it('puts a branch of the secondary on its surface', () => {
+    const tree = twin({ movement: [{ y: 5, angleDeg: 10 }] });
+    const branch = makeBranch({ trunkId: 0, originY: 7, angle: 50 });
+    tree.branches.push(branch);
+    const t = 7 / 14;
+    const centre = trunkFrameAtOf(tree, 0, t).pos;
+    const base = branchBase(tree, branch);
+    const d = vec3Length(vec3(base.x - centre.x, base.y - centre.y, base.z - centre.z));
+    expect(d).toBeCloseTo(trunkRadiusAt(secondary(), t), 9);
+    expect(d).not.toBeCloseTo(trunkRadiusAt(tree.trunk, t), 3);
+  });
+
+  it('recomputes when a secondary changes', () => {
+    const tree = twin();
+    const before = trunkFramesOf(tree, 0);
+    expect(trunkFramesOf(tree, 0)).toBe(before);
+    const sec = tree.secondaryTrunks[0];
+    if (!sec) throw new Error('no secondary');
+    sec.movement.push({ y: 3, angleDeg: 45 });
+    const after = trunkFramesOf(tree, 0);
+    expect(after).not.toBe(before);
+    expect(after.at(-1)).not.toEqual(before.at(-1));
+    sec.originCm = 8;
+    expect(trunkFramesOf(tree, 0)).not.toBe(after);
+    tree.trunk.movement.push({ y: 1, angleDeg: 0 });
+    expect(trunkFramesOf(tree, 0)[0]).not.toEqual(after[0]);
   });
 });

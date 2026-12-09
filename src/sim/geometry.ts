@@ -8,10 +8,12 @@
  * Ported from archive/gamemaker/scripts/scr_bonsai_mesh/scr_bonsai_mesh.gml:
  * the macros at the top plus trunk_frames, trunk_frame_at, branch_point and
  * branch_frame_at. The vertex-buffer mesh builder itself is not ported here.
+ * Secondary trunks have no prototype counterpart; they share the main trunk's
+ * frame integration.
  */
 
-import type { BonsaiTree, Branch, Frame, Trunk, TrunkMovement, Vec3 } from './types';
-import { isTwig, parentBranch } from './tree';
+import type { BonsaiTree, Branch, Frame, SecondaryTrunk, TrunkMovement, Vec3 } from './types';
+import { isTwig, parentBranch, type TrunkShape } from './tree';
 import { clamp, dcos, dsin, vec3, vec3Normalize, vec3Rotate } from './vec3';
 
 /**
@@ -36,49 +38,130 @@ function lerp(a: number, b: number, f: number): number {
  * at the apex, never under `TRUNK_MIN_RADIUS`. The trunk's bark rings, branch
  * bases and wire anchors all read it, so they meet on the same surface.
  */
-export function trunkRadiusAt(trunk: Trunk, t: number): number {
+export function trunkRadiusAt(trunk: TrunkShape, t: number): number {
   const base = (trunk.girthMm / 1000 / 2) * DISPLAY_SCALE;
   return Math.max(lerp(base, base * (1 - trunk.taper), t), TRUNK_MIN_RADIUS);
 }
 
 /**
- * Sample N+1 parallel-transported frames along the trunk's curve. Frame i has
- * { pos, tangent, normal, binormal }, an orthonormal right-handed basis where
- * tangent is the trunk's local "up" direction. The starting tangent is world
- * +z tilted `trunk.baseLeanDeg` toward (cos baseAngleDeg, sin baseAngleDeg, 0),
- * the angle the tree was planted at; each `trunk.movement` event below the current sample height deflects the
- * tangent (and the whole frame, via Rodrigues) by TRUNK_BEND_PER_EVENT degrees
- * toward (cos angleDeg, sin angleDeg, 0). Position integrates from tangent
- * step-by-step, so trunk.heightCm reads as arc length: a curved trunk is
- * shorter vertically than its arc length, which matches how wire-bent real
- * trunks behave.
+ * Degrees a secondary trunk diverges from the main trunk where it leaves it,
+ * toward the secondary's heading. It is one trunk-wire bend, so a twin trunk
+ * starts as a clear fork and the player's own bends build on it.
  */
+export const SECONDARY_DIVERGENCE_DEG = TRUNK_BEND_PER_EVENT;
+
+/** The trunk `trunkId` names: the main trunk for -1 or an index no secondary has. */
+export function trunkShapeOf(tree: BonsaiTree, trunkId: number): TrunkShape {
+  return tree.secondaryTrunks[trunkId] ?? tree.trunk;
+}
+
+interface FrameCache {
+  signature: string;
+  frames: Frame[];
+}
+
 /**
- * Frames are memoised per tree on a cheap signature of what feeds them
- * (revision, height, base lean, bend events), because scoring and the mesh builder ask
- * for them once per branch sample. Mutating the trunk without `markDirty`
- * still invalidates, since the signature reads the trunk itself.
+ * Frames are memoised per tree and trunk on a cheap signature of what feeds
+ * them, because scoring and the mesh builder ask for them once per branch
+ * sample. The main trunk's signature is its revision, height, base lean and
+ * bend events; a secondary's adds its origin, heading, height and bend events,
+ * and carries the main trunk's signature too, since it rides on the main
+ * trunk. Mutating a trunk without `markDirty` still invalidates, since the
+ * signature reads the trunks themselves.
  */
-const frameCache = new WeakMap<BonsaiTree, { signature: string; frames: Frame[] }>();
+const frameCache = new WeakMap<BonsaiTree, FrameCache>();
+const secondaryFrameCache = new WeakMap<BonsaiTree, Map<number, FrameCache>>();
+
+function movementSignature(trunk: TrunkShape): string {
+  return trunk.movement.map((m) => `${String(m.y)}:${String(m.angleDeg)}`).join(',');
+}
 
 function trunkSignature(tree: BonsaiTree): string {
   const { trunk } = tree;
-  const ev = trunk.movement.map((m) => `${String(m.y)}:${String(m.angleDeg)}`).join(',');
   const lean = `${String(trunk.baseLeanDeg)}:${String(trunk.baseAngleDeg)}`;
-  return `${String(tree.revision)}|${String(trunk.heightCm)}|${lean}|${ev}`;
+  return `${String(tree.revision)}|${String(trunk.heightCm)}|${lean}|${movementSignature(trunk)}`;
 }
 
+function secondarySignature(tree: BonsaiTree, secondary: SecondaryTrunk): string {
+  const { originCm, angleDeg, heightCm } = secondary;
+  const own = `${String(originCm)}:${String(angleDeg)}:${String(heightCm)}`;
+  return `${trunkSignature(tree)}#${own}|${movementSignature(secondary)}`;
+}
+
+/** Frames along the main trunk; see `trunkFramesOf`. */
 export function trunkFrames(tree: BonsaiTree): Frame[] {
-  const signature = trunkSignature(tree);
-  const hit = frameCache.get(tree);
+  return trunkFramesOf(tree, -1);
+}
+
+/**
+ * Sample N+1 parallel-transported frames along a trunk's curve: the main trunk
+ * for `trunkId` -1 (or an index no secondary has), else that secondary. Frame i
+ * has { pos, tangent, normal, binormal }, an orthonormal right-handed basis
+ * where tangent is the trunk's local "up" direction.
+ *
+ * The main trunk starts at the origin with world +z tilted `trunk.baseLeanDeg`
+ * toward (cos baseAngleDeg, sin baseAngleDeg, 0), the angle the tree was
+ * planted at. A secondary starts at the main trunk's frame `originCm` up it,
+ * turned SECONDARY_DIVERGENCE_DEG toward (cos angleDeg, sin angleDeg, 0), so the
+ * lean tilts every trunk. Each `movement` event below the current sample
+ * height deflects the tangent (and the whole frame, via Rodrigues) by
+ * TRUNK_BEND_PER_EVENT degrees toward (cos angleDeg, sin angleDeg, 0). Position
+ * integrates from tangent step-by-step, so `heightCm` reads as arc length: a
+ * curved trunk is shorter vertically than its arc length, which matches how
+ * wire-bent real trunks behave. A secondary's event `y` is cm along its own arc
+ * from where it leaves the main trunk.
+ */
+export function trunkFramesOf(tree: BonsaiTree, trunkId: number): Frame[] {
+  const secondary = tree.secondaryTrunks[trunkId];
+  if (secondary === undefined) {
+    const signature = trunkSignature(tree);
+    const hit = frameCache.get(tree);
+    if (hit?.signature === signature) return hit.frames;
+    const { trunk } = tree;
+    const leanAxis = vec3(-dsin(trunk.baseAngleDeg), dcos(trunk.baseAngleDeg), 0);
+    const upright: Frame = {
+      pos: vec3(0, 0, 0),
+      tangent: vec3(0, 0, 1),
+      normal: vec3(1, 0, 0),
+      binormal: vec3(0, 1, 0),
+    };
+    const frames = integrateFrames(trunk, rotateFrame(upright, leanAxis, trunk.baseLeanDeg));
+    frameCache.set(tree, { signature, frames });
+    return frames;
+  }
+
+  const signature = secondarySignature(tree, secondary);
+  let perTrunk = secondaryFrameCache.get(tree);
+  if (perTrunk === undefined) {
+    perTrunk = new Map();
+    secondaryFrameCache.set(tree, perTrunk);
+  }
+  const hit = perTrunk.get(trunkId);
   if (hit?.signature === signature) return hit.frames;
-  const frames = computeTrunkFrames(tree);
-  frameCache.set(tree, { signature, frames });
+  const fraction =
+    tree.trunk.heightCm > 0 ? clamp(secondary.originCm / tree.trunk.heightCm, 0, 1) : 0;
+  const divergeAxis = vec3(-dsin(secondary.angleDeg), dcos(secondary.angleDeg), 0);
+  const start = rotateFrame(
+    trunkFrameAtOf(tree, -1, fraction),
+    divergeAxis,
+    SECONDARY_DIVERGENCE_DEG,
+  );
+  const frames = integrateFrames(secondary, start);
+  perTrunk.set(trunkId, { signature, frames });
   return frames;
 }
 
-function computeTrunkFrames(tree: BonsaiTree): Frame[] {
-  const trunk = tree.trunk;
+function rotateFrame(f: Frame, axis: Vec3, deg: number): Frame {
+  return {
+    pos: f.pos,
+    tangent: vec3Rotate(f.tangent, axis, deg),
+    normal: vec3Rotate(f.normal, axis, deg),
+    binormal: vec3Rotate(f.binormal, axis, deg),
+  };
+}
+
+/** Integrate a trunk's frames from `start` (its first frame), bending at each movement event. */
+function integrateFrames(trunk: TrunkShape, start: Frame): Frame[] {
   const arcWorld = (trunk.heightCm / 100) * DISPLAY_SCALE;
   const segments = Math.max(8, Math.floor(arcWorld * 20));
 
@@ -88,13 +171,10 @@ function computeTrunkFrames(tree: BonsaiTree): Frame[] {
   const events: TrunkMovement[] = [...trunk.movement].sort((a, b) => a.y - b.y);
 
   const frames: Frame[] = [];
-  let pos = vec3(0, 0, 0);
-  // The lean the tree was planted at tilts the whole base frame toward
-  // baseAngleDeg, about the same world-frame axis the bend events use.
-  const leanAxis = vec3(-dsin(trunk.baseAngleDeg), dcos(trunk.baseAngleDeg), 0);
-  let T = vec3Rotate(vec3(0, 0, 1), leanAxis, trunk.baseLeanDeg);
-  let N = vec3Rotate(vec3(1, 0, 0), leanAxis, trunk.baseLeanDeg);
-  let B = vec3Rotate(vec3(0, 1, 0), leanAxis, trunk.baseLeanDeg);
+  let pos = start.pos;
+  let T = start.tangent;
+  let N = start.normal;
+  let B = start.binormal;
   const ds = segments > 0 ? arcWorld / segments : 0;
   let nextEvent = 0;
 
@@ -136,13 +216,14 @@ function lerpVec3(a: Vec3, b: Vec3, f: number): Vec3 {
 }
 
 /**
- * Frame at fractional height `t` in [0..1] along the trunk arc. Linearly
+ * Frame at fractional height `t` in [0..1] along the arc of trunk `trunkId`
+ * (-1 for the main trunk). Linearly
  * interpolates between sampled frames and renormalises: adjacent frames
  * differ only by small angles, so lerp+renormalise is a cheap stand-in for
  * slerp. Used by branchPoint and the wire anchor for any-height lookups.
  */
-export function trunkFrameAt(tree: BonsaiTree, t: number): Frame {
-  const frames = trunkFrames(tree);
+export function trunkFrameAtOf(tree: BonsaiTree, trunkId: number, t: number): Frame {
+  const frames = trunkFramesOf(tree, trunkId);
   const n = frames.length;
   const first = frames[0];
   if (first === undefined) {
@@ -170,9 +251,14 @@ export function trunkFrameAt(tree: BonsaiTree, t: number): Frame {
   };
 }
 
+/** Frame at fractional height `t` along the main trunk; see `trunkFrameAtOf`. */
+export function trunkFrameAt(tree: BonsaiTree, t: number): Frame {
+  return trunkFrameAtOf(tree, -1, t);
+}
+
 /**
- * Where a branch starts. A trunk branch attaches to the trunk's surface at
- * `originY` cm up it, in a direction expressed in the trunk's LOCAL basis:
+ * Where a branch starts. A trunk branch attaches to the surface of its own
+ * trunk (`branch.trunkId`) at `originY` cm up that trunk's arc, in a direction expressed in the trunk's LOCAL basis:
  * cos(angle) along normal, sin(angle) along binormal. A twig starts on its
  * parent's centreline, `originY` cm along the parent's (bent) curve.
  */
@@ -182,9 +268,9 @@ export function branchBase(tree: BonsaiTree, branch: Branch): Vec3 {
     const along = parent.length > 0 ? branch.originY / parent.length : 0;
     return branchPoint(tree, parent, clamp(along, 0, 1));
   }
-  const trunk = tree.trunk;
+  const trunk = trunkShapeOf(tree, branch.trunkId);
   const ot = clamp(branch.originY / trunk.heightCm, 0, 1);
-  const tf = trunkFrameAt(tree, ot);
+  const tf = trunkFrameAtOf(tree, branch.trunkId, ot);
   const trunkR = trunkRadiusAt(trunk, ot);
   const ca0 = dcos(branch.angle);
   const sa0 = dsin(branch.angle);
