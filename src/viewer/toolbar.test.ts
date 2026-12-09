@@ -4,10 +4,13 @@ import { createNewGameState } from '../sim/state';
 import { addBranch } from '../sim/tree';
 import {
   MAX_DEAD_BRANCHES,
+  MAX_SECONDARY_TRUNKS,
   PINCH_COOLDOWN_DAYS,
   PINCH_REMOVES_CM,
+  RAISE_SEASONS,
   WIRE_SET_DAYS,
   type PinchStatus,
+  type RaiseStatus,
 } from '../sim/training';
 import type { BonsaiTree } from '../sim/types';
 import { createViewerUiState, type ViewerUiState } from './hotspots';
@@ -91,19 +94,19 @@ describe('toolbar constants', () => {
   it('pins the wire sub-row layout', () => {
     expect([SUBROW_TOP, SUBROW_HEIGHT, SUBROW_GAP, SUBROW_SEPARATOR]).toEqual([68, 48, 8, 24]);
     expect(SUBROW_LABEL_WIDTH).toBe(50);
-    expect([ACTION_TOGGLE_WIDTH, DIR_TOGGLE_WIDTH, SHOW_TOGGLE_WIDTH]).toEqual([80, 56, 92]);
+    expect([ACTION_TOGGLE_WIDTH, DIR_TOGGLE_WIDTH, SHOW_TOGGLE_WIDTH]).toEqual([60, 56, 72]);
     expect(LABEL_COLOR).toEqual({ r: 180, g: 180, b: 180 });
   });
 
   it('narrows the sub-row separator below the one-line width', () => {
-    expect(SUBROW_ONE_LINE_WIDTH).toBe(830);
+    expect(SUBROW_ONE_LINE_WIDTH).toBe(818);
     expect(SUBROW_SEPARATOR_NARROW).toBe(12);
     expect(subRowSeparator(1280)).toBe(SUBROW_SEPARATOR);
     expect(subRowSeparator(SUBROW_ONE_LINE_WIDTH)).toBe(SUBROW_SEPARATOR);
     expect(subRowSeparator(SUBROW_ONE_LINE_WIDTH - 1)).toBe(SUBROW_SEPARATOR_NARROW);
-    // The S22 Ultra in landscape is 824 wide: the narrow row (806 px) fits on one line.
-    expect(subRowSeparator(824)).toBe(SUBROW_SEPARATOR_NARROW);
-    expect(SUBROW_ONE_LINE_WIDTH - 2 * (SUBROW_SEPARATOR - SUBROW_SEPARATOR_NARROW)).toBe(806);
+    // The S22 Ultra in landscape is 824 wide: the whole bend row fits on one line at the wide separator.
+    expect(subRowSeparator(824)).toBe(SUBROW_SEPARATOR);
+    expect(SUBROW_ONE_LINE_WIDTH - 2 * (SUBROW_SEPARATOR - SUBROW_SEPARATOR_NARROW)).toBe(794);
   });
 
   // archive/gamemaker/scripts/scr_ui/scr_ui.gml: ui_button and ui_toggle.
@@ -307,9 +310,9 @@ describe('buildToolbarModel', () => {
     const model = buildToolbarModel(starter(), ui({ mode: 'wire', showUnwired: false }), 10, 0);
     expect(model.height).toBe(124);
     expect(model.subRow.map((g) => [g.label, g.toggleWidth])).toEqual([
-      ['Action:', 80],
+      ['Action:', 60],
       ['Bend:', 56],
-      ['Show:', 92],
+      ['Show:', 72],
     ]);
     expect(
       model.subRow.map((g) => g.toggles.map((t) => [t.kind, t.value, t.label, t.selected])),
@@ -317,6 +320,7 @@ describe('buildToolbarModel', () => {
       [
         ['action', 'bend', 'Bend', true],
         ['action', 'remove', 'Remove', false],
+        ['action', 'raise', 'Raise', false],
       ],
       [
         ['dir', 'up', 'Up', false],
@@ -335,7 +339,59 @@ describe('buildToolbarModel', () => {
     const model = buildToolbarModel(starter(), ui({ mode: 'wire', wireAction: 'remove' }), 10, 0);
     expect(model.height).toBe(124);
     expect(model.subRow).toHaveLength(1);
-    expect(model.subRow[0]?.toggles.map((t) => t.selected)).toEqual([false, true]);
+    expect(model.subRow[0]?.toggles.map((t) => t.selected)).toEqual([false, true, false]);
+  });
+
+  it('keeps only the action group in wire + raise', () => {
+    const model = buildToolbarModel(starter(), ui({ mode: 'wire', wireAction: 'raise' }), 10, 0);
+    expect(model.height).toBe(124);
+    expect(model.subRow.map((g) => g.label)).toEqual(['Action:']);
+    expect(model.subRow[0]?.toggles.map((t) => [t.value, t.selected])).toEqual([
+      ['bend', false],
+      ['remove', false],
+      ['raise', true],
+    ]);
+  });
+
+  it('says what a raise does, then how the last one went, and why one was refused', () => {
+    const help = (raise?: RaiseStatus, wire = 10): string[] =>
+      buildToolbarModel(
+        starter(),
+        ui({ mode: 'wire', wireAction: 'raise' }),
+        wire,
+        0,
+        undefined,
+        'into-pot',
+        raise,
+      ).help;
+    expect(RAISE_SEASONS).toEqual(['spring', 'summer']);
+    const click =
+      'Click a low branch to raise it as a trunk (1 wire, spring or summer)  |  Wire: 10';
+    expect(help()).toEqual([click, CAMERA_HELP]);
+    expect(help('no_branch')).toEqual([click, CAMERA_HELP]);
+    expect(help(undefined, 0)[0]).toBe(
+      'Click a low branch to raise it as a trunk (1 wire, spring or summer)  |  Wire: 0  (out)',
+    );
+    expect(help('ok')[0]).toBe('Raised: that branch is now a trunk');
+    expect(help('jin')[0]).toBe(
+      'That branch is jin: dead wood cannot become a trunk, so no wire was used',
+    );
+    expect(help('twig')[0]).toBe('A twig is too slight to become a trunk, so no wire was used');
+    expect(help('too_high')[0]).toBe(
+      "Only a branch from the main trunk's lowest third can be raised, so no wire was used",
+    );
+    expect(MAX_SECONDARY_TRUNKS).toBe(4);
+    expect(help('full')[0]).toBe(
+      'This tree has 4 trunks beside the main one, the most it can, so no wire was used',
+    );
+    expect(help('out_of_season')[0]).toBe(
+      'A trunk can be raised only in spring or summer, so no wire was used',
+    );
+    expect(help('no_wire')[0]).toBe('Raising a trunk takes 1 wire, and there is none');
+    // The raise line belongs to raise alone.
+    expect(
+      buildToolbarModel(starter(), ui({ mode: 'wire' }), 10, 0, undefined, undefined, 'ok').help[0],
+    ).toMatch(/^Click branch or trunk/);
   });
 
   it('shows the bend help with the sim bend steps and the wire stock', () => {

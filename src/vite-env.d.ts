@@ -446,6 +446,8 @@ interface BonsaiViewerHook {
   readonly dead: readonly boolean[];
   /** Trunk bend events (`tree.trunk.movement.length`), or 0 when closed. */
   readonly trunkEvents: number;
+  /** Trunks beside the main one (`tree.secondaryTrunks.length`), or 0 when closed. */
+  readonly secondaryTrunks: number;
   /** The tree's vitality, or 0 when closed. */
   readonly vitality: number;
 }

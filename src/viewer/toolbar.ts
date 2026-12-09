@@ -13,12 +13,15 @@ import { getSpecies } from '../sim/species';
 import { deadBranchCount } from '../sim/tree';
 import {
   MAX_DEAD_BRANCHES,
+  MAX_SECONDARY_TRUNKS,
   PINCH_COOLDOWN_DAYS,
   PINCH_REMOVES_CM,
+  RAISE_SEASONS,
   WIRE_SET_DAYS,
   activeWireForBranch,
   isPruneSeason,
   type PinchStatus,
+  type RaiseStatus,
 } from '../sim/training';
 import type { BonsaiTree } from '../sim/types';
 import {
@@ -75,22 +78,25 @@ export const SUBROW_HEIGHT = MIN_TAP_CSS;
 export const SUBROW_GAP = MIN_TAP_GAP_CSS;
 export const SUBROW_SEPARATOR = 24;
 export const SUBROW_LABEL_WIDTH = 50;
-export const ACTION_TOGGLE_WIDTH = 80;
+/** Wire mode's Bend, Remove and Raise toggles: 'Remove' at 14 px monospace is about 51 px. */
+export const ACTION_TOGGLE_WIDTH = 60;
 /** Prune mode's Remove and Make jin toggles. */
 export const CUT_TOGGLE_WIDTH = 92;
 export const DIR_TOGGLE_WIDTH = 56;
-export const SHOW_TOGGLE_WIDTH = 92;
+/** 'Unwired' at 14 px monospace is about 59 px. */
+export const SHOW_TOGGLE_WIDTH = 72;
 /** The group separator on viewports narrower than `SUBROW_ONE_LINE_WIDTH`. */
 export const SUBROW_SEPARATOR_NARROW = 12;
 /**
- * The bend sub-row (Action, Bend and Show groups) on one line at
- * `SUBROW_SEPARATOR`, edge to edge: 830 px. Below it the narrow separator
- * keeps the row on one line down to 806 px, so the toolbar stays 110 px tall
- * on a phone in landscape (the S22 Ultra is 824 px wide).
+ * The bend sub-row (the Action group's three toggles, then the Bend and Show
+ * groups) on one line at `SUBROW_SEPARATOR`, edge to edge: 818 px, so it fits
+ * a phone in landscape (the S22 Ultra is 824 px wide) and the toolbar stays
+ * 110 px tall. Below it the narrow separator keeps the row on one line down
+ * to 794 px.
  */
 export const SUBROW_ONE_LINE_WIDTH =
   3 * SUBROW_LABEL_WIDTH +
-  2 * (SUBROW_GAP + ACTION_TOGGLE_WIDTH) +
+  3 * (SUBROW_GAP + ACTION_TOGGLE_WIDTH) +
   4 * (SUBROW_GAP + DIR_TOGGLE_WIDTH) +
   2 * (SUBROW_GAP + SHOW_TOGGLE_WIDTH) +
   2 * SUBROW_SEPARATOR;
@@ -237,6 +243,7 @@ function subRow(ui: ViewerUiState): SubRowGroup[] {
     toggles: [
       { kind: 'action', value: 'bend', label: 'Bend', selected: ui.wireAction === 'bend' },
       { kind: 'action', value: 'remove', label: 'Remove', selected: ui.wireAction === 'remove' },
+      { kind: 'action', value: 'raise', label: 'Raise', selected: ui.wireAction === 'raise' },
     ],
   };
   if (ui.wireAction !== 'bend') return [action];
@@ -285,6 +292,31 @@ const WIRE_REFUSAL_HELP: Record<WireRefusal, string> = {
   'dead-wood': 'That branch is jin: dead wood takes no wire, so none was used',
 };
 
+/** Wire mode's help line after a refused raise: why, and that no wire was used. */
+const RAISE_REFUSAL_HELP: Record<Exclude<RaiseStatus, 'ok' | 'no_branch'>, string> = {
+  jin: 'That branch is jin: dead wood cannot become a trunk, so no wire was used',
+  twig: 'A twig is too slight to become a trunk, so no wire was used',
+  too_high: "Only a branch from the main trunk's lowest third can be raised, so no wire was used",
+  full: `This tree has ${String(MAX_SECONDARY_TRUNKS)} trunks beside the main one, the most it can, so no wire was used`,
+  out_of_season: `A trunk can be raised only in ${RAISE_SEASONS.join(' or ')}, so no wire was used`,
+  no_wire: 'Raising a trunk takes 1 wire, and there is none',
+};
+
+/** Wire mode's help line with Raise chosen: what a click does, or how the last raise went. */
+export function raiseHelp(last: RaiseStatus | undefined, wireStock: number): string {
+  switch (last) {
+    case 'ok':
+      return 'Raised: that branch is now a trunk';
+    case undefined:
+    case 'no_branch': {
+      const out = wireStock <= 0 ? '  (out)' : '';
+      return `Click a low branch to raise it as a trunk (1 wire, ${RAISE_SEASONS.join(' or ')})  |  Wire: ${String(wireStock)}${out}`;
+    }
+    default:
+      return RAISE_REFUSAL_HELP[last];
+  }
+}
+
 /** Prune mode's help line in winter: what a click does. */
 export const PRUNE_HELP: Record<PruneAction, string> = {
   remove: 'Click a branch to cut it off with its twigs',
@@ -301,6 +333,7 @@ function helpLines(
   pinch: PinchStatus | undefined,
   refusal: WireRefusal | undefined,
   jinFull: boolean,
+  raise: RaiseStatus | undefined,
 ): string[] {
   if (ui.mode === 'prune') {
     if (!isPruneSeason(day)) return [PRUNE_OUT_OF_SEASON, CAMERA_HELP];
@@ -309,6 +342,7 @@ function helpLines(
   }
   if (ui.mode === 'pinch') return [pinchHelp(pinch), CAMERA_HELP];
   if (ui.mode !== 'wire') return [CAMERA_HELP];
+  if (ui.wireAction === 'raise') return [raiseHelp(raise, wireStock), CAMERA_HELP];
   const what =
     ui.wireAction === 'bend'
       ? `Click branch or trunk to bend (${String(BRANCH_BEND_PER_CLICK)}° per click on branches, ${String(TRUNK_BEND_PER_EVENT)}° on trunks)`
@@ -335,13 +369,22 @@ export function buildToolbarModel(
   day: number,
   pinch?: PinchStatus,
   refusal?: WireRefusal,
+  raise?: RaiseStatus,
 ): ToolbarModel {
   return {
     height: uiStripHeight(ui.mode),
     info: treeInfo(tree),
     modes: MODES.map(([mode, label]) => ({ mode, label, selected: ui.mode === mode })),
     subRow: subRow(ui),
-    help: helpLines(ui, wireStock, day, pinch, refusal, deadBranchCount(tree) >= MAX_DEAD_BRANCHES),
+    help: helpLines(
+      ui,
+      wireStock,
+      day,
+      pinch,
+      refusal,
+      deadBranchCount(tree) >= MAX_DEAD_BRANCHES,
+      raise,
+    ),
     branchCaptions: branchCaptions(tree, ui, day),
   };
 }

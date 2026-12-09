@@ -6,7 +6,7 @@
  */
 
 import { MAX_TWIGS_PER_BRANCH, TWIG_MIN_PARENT_CM, spawnTwig } from './growth';
-import { inventoryRemove } from './inventory';
+import { inventoryHas, inventoryRemove } from './inventory';
 import { trunkBendRefusal } from './pots';
 import { seasonForDay, seasonGrowthMultiplier, type Season } from './seasons';
 import { getSpecies } from './species';
@@ -297,6 +297,68 @@ export function pruneTrunk(tree: BonsaiTree, state: GameState, trunkId: number):
   markDirty(tree);
   tutorialAdvanceIf(state, TUTORIAL_TRAIN);
   return true;
+}
+
+/** A branch can be raised as a trunk only from this fraction of the main trunk's height or lower. */
+export const RAISE_MAX_ORIGIN_FRACTION = 1 / 3;
+/** Seasons a branch can be raised as a trunk in. */
+export const RAISE_SEASONS: readonly Season[] = ['spring', 'summer'];
+
+export type RaiseStatus =
+  'ok' | 'no_branch' | 'jin' | 'twig' | 'too_high' | 'full' | 'out_of_season' | 'no_wire';
+
+/**
+ * Whether branch `branchId` can be raised as a trunk now: the branch first (a
+ * live trunk branch on the main trunk from its lowest third; a branch on a
+ * secondary trunk reads as too high), then room for another trunk, the season
+ * and last the wire.
+ */
+export function raiseTrunkCheck(tree: BonsaiTree, branchId: number, state: GameState): RaiseStatus {
+  const branch = tree.branches[branchId];
+  if (branchId < 0 || branch === undefined) return 'no_branch';
+  if (branch.dead) return 'jin';
+  if (branch.parentId !== -1) return 'twig';
+  if (branch.trunkId !== -1) return 'too_high';
+  if (branch.originY > tree.trunk.heightCm * RAISE_MAX_ORIGIN_FRACTION) return 'too_high';
+  if (tree.secondaryTrunks.length >= MAX_SECONDARY_TRUNKS) return 'full';
+  if (!RAISE_SEASONS.includes(seasonForDay(state.day))) return 'out_of_season';
+  if (!inventoryHas(state.inventory, 'wire', 1)) return 'no_wire';
+  return 'ok';
+}
+
+/**
+ * Raise a low branch as a secondary trunk, for 1 wire. The new trunk leaves
+ * the main one where the branch did, toward the branch's heading, as long and
+ * as thick as the branch, with the main trunk's taper and no movement. The
+ * branch's twigs become the new trunk's branches at the same distance along
+ * it; the branch itself leaves `tree.branches` (its wire comes off with it)
+ * and the survivors are renumbered. Refuses, changing nothing and using no
+ * wire, unless `raiseTrunkCheck` is `ok`.
+ */
+export function raiseAsTrunk(tree: BonsaiTree, state: GameState, branchId: number): RaiseStatus {
+  const status = raiseTrunkCheck(tree, branchId, state);
+  const branch = tree.branches[branchId];
+  if (status !== 'ok' || branch === undefined) return status;
+  if (!inventoryRemove(state.inventory, 'wire', 1)) return 'no_wire';
+
+  const trunkId = tree.secondaryTrunks.length;
+  tree.secondaryTrunks.push({
+    heightCm: branch.length,
+    girthMm: branch.girth,
+    taper: tree.trunk.taper,
+    movement: [],
+    originCm: branch.originY,
+    angleDeg: ((branch.angle % 360) + 360) % 360,
+  });
+  for (const twig of twigsOf(tree, branchId)) {
+    twig.parentId = -1;
+    twig.trunkId = trunkId;
+  }
+  removeBranches(tree, state, (b) => b.id === branchId);
+
+  markDirty(tree);
+  tutorialAdvanceIf(state, TUTORIAL_TRAIN);
+  return 'ok';
 }
 
 /**

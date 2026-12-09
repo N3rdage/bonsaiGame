@@ -37,9 +37,11 @@ import {
   jinBranch,
   pinchBranch,
   pruneBranch,
+  raiseAsTrunk,
   removeWire,
   wireTrunk,
   type PinchStatus,
+  type RaiseStatus,
 } from '../sim/training';
 import type { BonsaiTree, GameState, PotShape, PotTier, Vec3 } from '../sim/types';
 import {
@@ -335,6 +337,8 @@ export class TreeViewer {
   private lastPinch: PinchStatus | undefined;
   /** Why the last trunk bend was refused, for the help line; cleared by the next hotspot click, a mode change and open. */
   private wireRefusal: WireRefusal | undefined;
+  /** How the last raise went, for the help line; cleared on a mode or wire action change and on open. */
+  private lastRaise: RaiseStatus | undefined;
   /** Hotspots on screen now, in CSS px, matching the overlay's buttons. */
   private hotspots: BonsaiViewerHotspot[] = [];
   private potTier: PotTier = 0;
@@ -558,6 +562,7 @@ export class TreeViewer {
     this.ui = createViewerUiState();
     this.lastPinch = undefined;
     this.wireRefusal = undefined;
+    this.lastRaise = undefined;
     this.pendingWireRemoval = -1;
     this.disposeMeshes();
     this.pot = this.inked(
@@ -598,11 +603,13 @@ export class TreeViewer {
     if (mode !== this.ui.mode) {
       this.lastPinch = undefined;
       this.wireRefusal = undefined;
+      this.lastRaise = undefined;
     }
     this.updateUi({ mode });
   }
 
   setWireAction(wireAction: WireAction): void {
+    if (wireAction !== this.ui.wireAction) this.lastRaise = undefined;
     this.updateUi({ wireAction });
   }
 
@@ -701,6 +708,7 @@ export class TreeViewer {
       bends: branches.map(({ bend, bendV, wired }) => ({ bend, bendV, wired })),
       dead: branches.map((b) => b.dead),
       trunkEvents: this.tree?.trunk.movement.length ?? 0,
+      secondaryTrunks: this.tree?.secondaryTrunks.length ?? 0,
       vitality: this.tree?.vitality ?? 0,
     };
   }
@@ -918,6 +926,7 @@ export class TreeViewer {
           this.state.day,
           this.lastPinch,
           this.wireRefusal,
+          this.lastRaise,
         );
         this.layoutHotspots(this.tree, model);
         this.toolbar.render(model, window.innerWidth);
@@ -1103,7 +1112,12 @@ export class TreeViewer {
     // A pending frame means the buttons may be stale (a prune renumbers branches): wait for it.
     if (this.frame !== undefined) return;
     this.wireRefusal = undefined;
-    if (kind === 'trunk') {
+    if (ui.mode === 'wire' && ui.wireAction === 'raise') {
+      // Raise mode shows no trunk hotspots; only a branch can be raised.
+      if (kind === 'trunk') return;
+      this.lastRaise = raiseAsTrunk(tree, state, id);
+      if (this.lastRaise === 'ok') this.onSound?.('wire');
+    } else if (kind === 'trunk') {
       const angle = trunkBendWorldAngle(ui.bendDir, this.cam.yaw);
       const heightCm = t * trunkShapeOf(tree, trunkId).heightCm;
       this.wireRefusal = trunkBendRefusal(tree, heightCm, angle, trunkId) ?? undefined;

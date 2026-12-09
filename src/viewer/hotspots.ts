@@ -16,7 +16,7 @@ import { MIN_TAP_CSS } from './tapTarget';
 
 export type ViewerMode = 'view' | 'wire' | 'clip' | 'pinch' | 'prune';
 /** What a click does in wire mode. */
-export type WireAction = 'bend' | 'remove';
+export type WireAction = 'bend' | 'remove' | 'raise';
 /** What a click does in prune mode: cut the branch off, or leave it as dead wood (jin). */
 export type PruneAction = 'remove' | 'jin';
 /** Screen-relative bend direction, shared by trunk and branch bends. */
@@ -136,6 +136,10 @@ function branchVisible(branch: Branch, ui: ViewerUiState): boolean {
   if (ui.mode === 'pinch') return !branch.dead;
   if (ui.mode !== 'wire') return true;
   if (ui.wireAction === 'remove') return branch.wired;
+  // Only a live branch on the main trunk can be raised (`raiseTrunkCheck`);
+  // the high ones still show, so a click says why they cannot.
+  if (ui.wireAction === 'raise')
+    return !branch.dead && branch.parentId === -1 && branch.trunkId === -1;
   return branch.wired ? ui.showWired : ui.showUnwired;
 }
 
@@ -145,6 +149,7 @@ function branchColor(branch: Branch, ui: ViewerUiState): Rgb {
   if (ui.mode === 'prune')
     return ui.pruneAction === 'jin' ? JIN_HOTSPOT_COLOR : PRUNE_HOTSPOT_COLOR;
   if (ui.wireAction === 'remove') return WIRE_REMOVE_HOTSPOT_COLOR;
+  if (ui.wireAction === 'raise') return TRUNK_HOTSPOT_COLOR;
   return branch.wired ? WIRE_BEND_WIRED_HOTSPOT_COLOR : WIRE_BEND_UNWIRED_HOTSPOT_COLOR;
 }
 

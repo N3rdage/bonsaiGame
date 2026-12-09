@@ -235,6 +235,28 @@ describe('hotspotWorldPoints', () => {
     expect(ids({ mode: 'prune', pruneAction: 'jin' })).toEqual([0, 1, 2]);
   });
 
+  it('offers live main-trunk branches to raise, wired or not, with no trunk hotspots', () => {
+    const tree = starter();
+    must(tree.branches[3]).parentId = 0;
+    must(tree.branches[2]).dead = true;
+    const raise = ui({ mode: 'wire', wireAction: 'raise', showWired: false, showUnwired: false });
+    expect(hotspotWorldPoints(tree, raise).map((h) => [h.kind, h.id])).toEqual([
+      ['branch', 0],
+      ['branch', 1],
+    ]);
+    expect(hotspotWorldPoints(tree, raise)[0]?.color).toEqual(TRUNK_HOTSPOT_COLOR);
+    tree.secondaryTrunks.push({
+      heightCm: 5,
+      girthMm: 3,
+      taper: 0.3,
+      movement: [],
+      originCm: 1,
+      angleDeg: 0,
+    });
+    must(tree.branches[1]).trunkId = 0;
+    expect(hotspotWorldPoints(tree, raise).map((h) => h.id)).toEqual([0]);
+  });
+
   it('ignores the wire filters outside wire mode', () => {
     const tree = VIEWER_FIXTURES.wired();
     const hs = hotspotWorldPoints(tree, ui({ mode: 'clip', showWired: false, showUnwired: false }));
