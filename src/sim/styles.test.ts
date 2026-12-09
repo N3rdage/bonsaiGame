@@ -79,7 +79,7 @@ function makeTree(
 const score = (key: StyleKey, tree: BonsaiTree) => getStyle(key).score(tree);
 
 describe('style table', () => {
-  it('lists six styles in prototype order, keyed consistently', () => {
+  it('lists the six prototype styles in order, then the multi-trunk ones', () => {
     expect(STYLE_KEYS).toEqual([
       'formal_upright',
       'informal_upright',
@@ -87,6 +87,8 @@ describe('style table', () => {
       'cascade',
       'broom',
       'windswept',
+      'twin_trunk',
+      'clump',
     ]);
     for (const key of STYLE_KEYS) {
       expect(STYLES[key].key).toBe(key);

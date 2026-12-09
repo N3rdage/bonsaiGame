@@ -6,13 +6,15 @@
  * Each style's `score(tree)` returns a 0..1 conformance value. Trunk-shape
  * styles (informal_upright, slanting, cascade, and windswept's lean) read the trunk's curve via
  * trunkFrames(tree), the same parallel-transported frame walk that drives the
- * renderer, so what the player sees IS what they're scored on.
+ * renderer, so what the player sees IS what they're scored on. The
+ * multi-trunk styles (twin_trunk, clump, and windswept's secondary trunks)
+ * read each secondary trunk's frames the same way, through trunkFramesOf.
  *
  * Ported from archive/gamemaker/scripts/scr_styles_data/scr_styles_data.gml.
  */
 
 import type { BonsaiTree, Style, StyleKey } from './types';
-import { DISPLAY_SCALE, trunkFrames } from './geometry';
+import { DISPLAY_SCALE, trunkFrames, trunkFramesOf } from './geometry';
 import { potFouling } from './pots';
 import { branchBearsPad, trunkAttachFraction, trunkBranches, twigsOf } from './tree';
 import { clamp, darccos, dcos, degToRad } from './vec3';
@@ -58,9 +60,51 @@ export const WINDSWEPT_LEAN_BAND = { lo: 15, hi: 45, falloff: 15 } as const;
 /** 1 inside WINDSWEPT_LEAN_BAND, linear to 0 at `falloff` degrees outside it. */
 export function windsweptLeanBand(lean: number): number {
   const { lo, hi, falloff } = WINDSWEPT_LEAN_BAND;
-  const outside = Math.max(lo - lean, lean - hi, 0);
-  return Math.max(0, 1 - outside / falloff);
+  return band(lean, lo, hi, falloff);
 }
+
+/** 1 inside [lo, hi], linear to 0 at `falloff` outside it. */
+function band(value: number, lo: number, hi: number, falloff: number): number {
+  return Math.max(0, 1 - Math.max(lo - value, value - hi, 0) / falloff);
+}
+
+/** The world heading, in radians, the top of secondary trunk `trunkId` leans toward. */
+function secondaryLeanHeading(tree: BonsaiTree, trunkId: number): number | undefined {
+  const frames = trunkFramesOf(tree, trunkId);
+  const apex = frames[frames.length - 1];
+  return apex === undefined ? undefined : Math.atan2(apex.tangent.y, apex.tangent.x);
+}
+
+/**
+ * Where the top of secondary trunk `trunkId` sits beside the main trunk, as a
+ * horizontal offset in world units: from the main trunk's sample nearest its
+ * top's height to its top.
+ */
+export function secondaryTopOffset(
+  tree: BonsaiTree,
+  trunkId: number,
+): { readonly x: number; readonly y: number } {
+  const own = trunkFramesOf(tree, trunkId);
+  const top = own[own.length - 1];
+  if (top === undefined) return { x: 0, y: 0 };
+  let nearest = top.pos;
+  let gap = Infinity;
+  for (const frame of trunkFrames(tree)) {
+    const dz = Math.abs(frame.pos.z - top.pos.z);
+    if (dz < gap) {
+      gap = dz;
+      nearest = frame.pos;
+    }
+  }
+  return { x: top.pos.x - nearest.x, y: top.pos.y - nearest.y };
+}
+
+/** A twin trunk's secondary splits at or below this fraction of the main trunk's height, falling to nothing `falloff` higher. */
+export const TWIN_TRUNK_SPLIT = { hi: 0.2, falloff: 0.2 } as const;
+/** A twin trunk's secondary is this fraction of the main trunk's height, falling to nothing `falloff` either side. */
+export const TWIN_TRUNK_HEIGHT_BAND = { lo: 0.6, hi: 0.85, falloff: 0.25 } as const;
+/** A clump's count of secondary trunks scores full marks in this band, falling to nothing `falloff` either side. */
+export const CLUMP_TRUNK_BAND = { lo: 2, hi: 4, falloff: 2 } as const;
 
 export const STYLE_KEYS: readonly StyleKey[] = [
   'formal_upright',
@@ -69,6 +113,8 @@ export const STYLE_KEYS: readonly StyleKey[] = [
   'cascade',
   'broom',
   'windswept',
+  'twin_trunk',
+  'clump',
 ];
 
 export const STYLES: Record<StyleKey, Style> = {
@@ -213,15 +259,21 @@ export const STYLES: Record<StyleKey, Style> = {
 
       // Sweep: the mean resultant length of every branch's and twig's
       // heading (1 = all one way, 0 = scattered). Branch and twig angles are
-      // both world headings, so they sum directly.
+      // both world headings, so they sum directly. Each secondary trunk adds
+      // the heading its top leans toward, so one leaning with the rest adds
+      // to the sweep and one leaning against it takes away.
+      const headings = tree.branches.map((branch) => degToRad(branch.angle));
+      tree.secondaryTrunks.forEach((_, trunkId) => {
+        const heading = secondaryLeanHeading(tree, trunkId);
+        if (heading !== undefined) headings.push(heading);
+      });
       let sx = 0;
       let sy = 0;
-      for (const branch of tree.branches) {
-        const a = degToRad(branch.angle);
+      for (const a of headings) {
         sx += Math.cos(a);
         sy += Math.sin(a);
       }
-      const sweep = Math.sqrt(sx * sx + sy * sy) / tree.branches.length;
+      const sweep = Math.sqrt(sx * sx + sy * sy) / headings.length;
 
       // Lean: the trunk's top leaning in the band, the way the growth is
       // swept. An upright trunk has no lean to agree with.
@@ -235,6 +287,62 @@ export const STYLES: Record<StyleKey, Style> = {
       );
       const leanPart = leanBand * agreement;
       return sweep * (WINDSWEPT_BRANCH_SHARE + (1 - WINDSWEPT_BRANCH_SHARE) * leanPart);
+    },
+  },
+  twin_trunk: {
+    key: 'twin_trunk',
+    displayName: 'Twin Trunk (Sokan)',
+    description: 'Two trunks from one root, the second smaller.',
+    score(tree: BonsaiTree): number {
+      // Exactly one secondary trunk, else 0. Then four factors multiplied:
+      //  - split: where it leaves the main trunk, as a fraction of the main
+      //    trunk's height, at or below TWIN_TRUNK_SPLIT.hi
+      //  - height: its height over the main trunk's in TWIN_TRUNK_HEIGHT_BAND
+      //  - thinner: 1 when its girth is below the main trunk's, else 0
+      //  - clear: 1 when its top stays on the side it split toward (its
+      //    secondaryTopOffset points along its heading), 0 when it crosses
+      const [twin] = tree.secondaryTrunks;
+      const main = tree.trunk;
+      if (twin === undefined || tree.secondaryTrunks.length !== 1 || main.heightCm <= 0) return 0;
+      const { hi, falloff } = TWIN_TRUNK_SPLIT;
+      const split = band(twin.originCm / main.heightCm, 0, hi, falloff);
+      const ratio = TWIN_TRUNK_HEIGHT_BAND;
+      const height = band(twin.heightCm / main.heightCm, ratio.lo, ratio.hi, ratio.falloff);
+      const thinner = twin.girthMm < main.girthMm ? 1 : 0;
+      const offset = secondaryTopOffset(tree, 0);
+      const a = degToRad(twin.angleDeg);
+      const clear = offset.x * Math.cos(a) + offset.y * Math.sin(a) > 0 ? 1 : 0;
+      return split * height * thinner * clear;
+    },
+  },
+  clump: {
+    key: 'clump',
+    displayName: 'Clump (Kabudachi)',
+    description: 'Three to five trunks from one root.',
+    score(tree: BonsaiTree): number {
+      // Three factors multiplied:
+      //  - count: the number of secondary trunks in CLUMP_TRUNK_BAND
+      //  - shorter: the share of secondaries shorter than the main trunk
+      //  - spread: 1 minus the mean resultant length of the directions of
+      //    their secondaryTopOffsets (1 = tops all round the main trunk,
+      //    0 = all to one side)
+      const n = tree.secondaryTrunks.length;
+      if (n === 0) return 0;
+      const { lo, hi, falloff } = CLUMP_TRUNK_BAND;
+      const count = band(n, lo, hi, falloff);
+      const shorter =
+        tree.secondaryTrunks.filter((t) => t.heightCm < tree.trunk.heightCm).length / n;
+      let sx = 0;
+      let sy = 0;
+      tree.secondaryTrunks.forEach((_, trunkId) => {
+        const { x, y } = secondaryTopOffset(tree, trunkId);
+        const len = Math.hypot(x, y);
+        if (len === 0) return;
+        sx += x / len;
+        sy += y / len;
+      });
+      const spread = 1 - Math.hypot(sx, sy) / n;
+      return count * shorter * spread;
     },
   },
 };

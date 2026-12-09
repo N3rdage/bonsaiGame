@@ -178,6 +178,8 @@ describe('style panel', () => {
       ['  Cascade (Kengai)', 'panel-style-cascade'],
       ['  Broom (Hokidachi)', 'panel-style-broom'],
       ['  Windswept (Fukinagashi)', 'panel-style-windswept'],
+      ['  Twin Trunk (Sokan)', 'panel-style-twin_trunk'],
+      ['  Clump (Kabudachi)', 'panel-style-clump'],
       ['> (none)', 'panel-style-none'],
     ]);
     expect(none.rows).toHaveLength(STYLE_KEYS.length + 2);

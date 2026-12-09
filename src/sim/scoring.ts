@@ -9,7 +9,7 @@
  */
 
 import { findStyle } from './styles';
-import { trunkBranches } from './tree';
+import { trunkBranches, trunkShapeOf } from './tree';
 import type { BonsaiTree, ScoreCriterion, TreeScore } from './types';
 import { degToRad } from './vec3';
 
@@ -79,6 +79,9 @@ export function scoreTree(tree: BonsaiTree): TreeScore {
     weight: BASE_WEIGHT,
   });
 
+  // Taper and proportion read the main trunk; the branch criteria read the
+  // live trunk branches of every trunk, secondaries included.
+
   // 3. Branch count: sweet spot 3-7.
   crits.push({
     label: 'Branch count',
@@ -100,16 +103,20 @@ export function scoreTree(tree: BonsaiTree): TreeScore {
   }
   crits.push({ label: 'Angular spread', value: vAng, weight: BASE_WEIGHT });
 
-  // 5. Vertical spread: std dev of originY / trunk height, sweet spot ~0.3.
+  // 5. Vertical spread: std dev of each branch's originY over the height of
+  //    the trunk it grows on, sweet spot ~0.3.
   let vVert = 0;
   if (n >= 2 && tree.trunk.heightCm > 0) {
-    const h = tree.trunk.heightCm;
+    const heights = branches.map((b) => {
+      const h = trunkShapeOf(tree, b.trunkId).heightCm;
+      return h > 0 ? b.originY / h : 0;
+    });
     let mean = 0;
-    for (const b of branches) mean += b.originY / h;
+    for (const t of heights) mean += t;
     mean /= n;
     let variance = 0;
-    for (const b of branches) {
-      const d = b.originY / h - mean;
+    for (const t of heights) {
+      const d = t - mean;
       variance += d * d;
     }
     vVert = scoreGauss(Math.sqrt(variance / n), VERTICAL_SPREAD_TARGET, VERTICAL_SPREAD_SIGMA);

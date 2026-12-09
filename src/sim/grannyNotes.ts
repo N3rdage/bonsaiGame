@@ -21,7 +21,13 @@ import {
   VERTICAL_SPREAD_TARGET,
 } from './scoring';
 import { createNewGameState } from './state';
-import { STYLE_KEYS, WINDSWEPT_LEAN_BAND } from './styles';
+import {
+  CLUMP_TRUNK_BAND,
+  STYLE_KEYS,
+  TWIN_TRUNK_HEIGHT_BAND,
+  TWIN_TRUNK_SPLIT,
+  WINDSWEPT_LEAN_BAND,
+} from './styles';
 import { applyWire, wireTrunk } from './training';
 import { addBranch, createTree } from './tree';
 import type { BonsaiTree, StyleKey } from './types';
@@ -98,8 +104,15 @@ export interface StyleNote {
 }
 
 interface Build {
-  /** [originY cm, angle degrees, length cm] of each branch; the length is `DEFAULT_BRANCH_CM` when left out. */
-  branches: readonly (readonly [number, number, number?])[];
+  /**
+   * [originY cm, angle degrees, length cm, trunk id] of each branch; the length
+   * is `DEFAULT_BRANCH_CM` and the trunk the main one (-1) when left out.
+   */
+  branches: readonly (readonly [number, number, number?, number?])[];
+  /** [origin cm, heading degrees, height cm, girth mm] of each secondary trunk; none unless given. */
+  trunks?: readonly (readonly [number, number, number, number])[];
+  /** [trunk id, height cm, angle degrees] of each bend on a secondary trunk. */
+  trunkBends?: readonly (readonly [number, number, number])[];
   /** [height cm, angle degrees] of each trunk bend. */
   bends?: readonly (readonly [number, number])[];
   /** Trunk height and girth, 30 cm and 40 mm unless given. */
@@ -111,6 +124,9 @@ interface Build {
   lean?: readonly [number, number];
 }
 
+/** A fraction as a whole percentage: `20%`. */
+const pct = (fraction: number): string => `${String(Math.round(fraction * 100))}%`;
+
 /** Every example twig sprouts halfway through each of `spawnTwig`'s rolls: 40 degrees either side of its branch, 1.5 cm long. */
 const twigRoll = (): number => 0.5;
 
@@ -120,7 +136,16 @@ const DEFAULT_BRANCH_CM = 8;
 /** A well-proportioned juniper (taper, proportion and foliage all in the sweet spot) that targets `key`. */
 function build(
   key: StyleKey,
-  { branches, bends = [], heightCm = 30, girthMm = 40, twigs = [], lean = [0, 0] }: Build,
+  {
+    branches,
+    bends = [],
+    heightCm = 30,
+    girthMm = 40,
+    twigs = [],
+    lean = [0, 0],
+    trunks = [],
+    trunkBends = [],
+  }: Build,
 ): BonsaiTree {
   const tree = createTree('juniper', 'seed', 0);
   tree.trunk.heightCm = heightCm;
@@ -128,8 +153,21 @@ function build(
   tree.trunk.taper = TAPER_TARGET;
   tree.foliageDensity = 0.5;
   tree.targetStyle = key;
-  for (const [y, angle, lengthCm = DEFAULT_BRANCH_CM] of branches) {
-    addBranch(tree, -1, y, angle, lengthCm);
+  for (const [originCm, angleDeg, h, g] of trunks) {
+    tree.secondaryTrunks.push({
+      heightCm: h,
+      girthMm: g,
+      taper: TAPER_TARGET,
+      movement: [],
+      originCm,
+      angleDeg,
+    });
+  }
+  for (const [trunkId, y, angleDeg] of trunkBends) {
+    tree.secondaryTrunks[trunkId]?.movement.push({ y, angleDeg });
+  }
+  for (const [y, angle, lengthCm = DEFAULT_BRANCH_CM, trunkId = -1] of branches) {
+    addBranch(tree, -1, y, angle, lengthCm, trunkId);
   }
   for (const [y, angleDeg] of bends) tree.trunk.movement.push({ y, angleDeg });
   twigs.forEach((count, parentId) => {
@@ -205,6 +243,38 @@ const CASCADE_EXAMPLE: Build = {
     [26, 0],
   ],
 };
+
+/** Six branches for a twin trunk: four on the main trunk, two (trunk 0) on the twin, each side's pointing away from the other. */
+const TWIN_BRANCHES: Build['branches'] = [
+  [8, 270, 12],
+  [10, 90, 11, 0],
+  [14, 0, 10],
+  [16, 180, 9, 0],
+  [20, 180, 8],
+  [24, 0, 6],
+];
+
+/** The good twin: it splits at 4 cm toward 90 degrees, 22 cm tall and 28 mm thick beside the 30 cm, 40 mm main trunk. */
+const TWIN: readonly [number, number, number, number] = [4, 90, 22, 28];
+
+/** Six branches for a clump: one on each of three secondary trunks, three high on the main trunk. */
+const CLUMP_BRANCHES: Build['branches'] = [
+  [6, 0, 12, 0],
+  [8, 120, 11, 1],
+  [10, 240, 10, 2],
+  [14, 60, 9],
+  [20, 180, 8],
+  [25, 300, 6],
+];
+
+/** Three secondary trunks from the foot, at `headings`, each `extraCm` taller than the good clump's. */
+const clumpTrunks = (headings: readonly number[], extraCm = 0) =>
+  headings.map((angle, i): readonly [number, number, number, number] => [
+    2,
+    angle,
+    20 - 2 * i + extraCm,
+    25 - 2 * i,
+  ]);
 
 function example(
   kind: 'good' | 'bad',
@@ -407,6 +477,64 @@ export function styleNote(key: StyleKey): StyleNote {
             'Branches all round',
             'The trunk leans, but the branches point every direction, so there is no wind here at all. Wire them round to the side it leans.',
             build(key, { branches: b([0, 60, 120, 180, 240, 300]), lean: [25, 35] }),
+          ),
+        ],
+      };
+    case 'twin_trunk':
+      return {
+        key,
+        note: `Twin trunk is two trunks from one root, a parent and its child. Raise a low branch into a second trunk to start one. The score wants exactly one second trunk, splitting off in the lowest ${pct(TWIN_TRUNK_SPLIT.hi)} of the main trunk, between ${pct(TWIN_TRUNK_HEIGHT_BAND.lo)} and ${pct(TWIN_TRUNK_HEIGHT_BAND.hi)} of its height and thinner than it, with its top staying on its own side.`,
+        examples: [
+          example(
+            'good',
+            'Parent and child',
+            'The second trunk leaves right at the foot, grows to about three quarters of the main one and stays slimmer, leaning gently away. Two trees that clearly belong together.',
+            build(key, { branches: TWIN_BRANCHES, trunks: [TWIN] }),
+          ),
+          example(
+            'bad',
+            'Split too high',
+            'The second trunk comes off halfway up, so it reads as a big branch, not a twin. A twin wants to split near the soil.',
+            build(key, { branches: TWIN_BRANCHES, trunks: [[15, 90, 22, 28]] }),
+          ),
+          example(
+            'bad',
+            'Crossing over',
+            'The second trunk was wired back across the main one, so the two cross. Bend it away to its own side.',
+            build(key, {
+              branches: TWIN_BRANCHES,
+              trunks: [TWIN],
+              trunkBends: [
+                [0, 2, 270],
+                [0, 4, 270],
+                [0, 6, 270],
+              ],
+            }),
+          ),
+        ],
+      };
+    case 'clump':
+      return {
+        key,
+        note: `Clump is a little thicket, several trunks rising from one root. The score wants ${String(CLUMP_TRUNK_BAND.lo)} to ${String(CLUMP_TRUNK_BAND.hi)} trunks beside the main one, every one of them shorter than it, with their tops spread all round it rather than leaning off to one side.`,
+        examples: [
+          example(
+            'good',
+            'A family round the parent',
+            'Three smaller trunks rise from the foot, one each way round the tall main trunk, like a little grove.',
+            build(key, { branches: CLUMP_BRANCHES, trunks: clumpTrunks([0, 120, 240]) }),
+          ),
+          example(
+            'bad',
+            'All to one side',
+            'The trunks are the right size, but they all lean off the same way, so the main trunk stands at the edge of its own clump. Spread them round.',
+            build(key, { branches: CLUMP_BRANCHES, trunks: clumpTrunks([80, 100, 120]) }),
+          ),
+          example(
+            'bad',
+            'Taller than the parent',
+            'The side trunks have outgrown the main one, so there is no leader. Keep them shorter.',
+            build(key, { branches: CLUMP_BRANCHES, trunks: clumpTrunks([0, 120, 240], 14) }),
           ),
         ],
       };
