@@ -10,6 +10,9 @@ import {
   PINCH_COOLDOWN_DAYS,
   PINCH_REMOVES_CM,
   PINCH_TWIG_CHANCE,
+  RAISE_MAX_ORIGIN_FRACTION,
+  RAISE_SEASONS,
+  type RaiseStatus,
   activeWireForBranch,
   applyWire,
   clipBranch,
@@ -20,6 +23,8 @@ import {
   pruneBranch,
   pruneCheck,
   pruneTrunk,
+  raiseAsTrunk,
+  raiseTrunkCheck,
   removeWire,
   wireTrunk,
 } from './training';
@@ -471,6 +476,150 @@ describe('pruneTrunk', () => {
     state.day = 10;
     expect(pruneTrunk(tree, state, 0)).toBe(false);
     expect(tree).toEqual(before);
+  });
+});
+
+describe('raiseAsTrunk', () => {
+  const SPRING_DAY = 10;
+  const SUMMER_DAY = 40;
+  const AUTUMN_DAY = 60;
+
+  /** A 9 cm main trunk (lowest third up to 3 cm): branch 0 low with twigs 3 and 4, 1 low, 2 high. */
+  function lowBranches(): { state: GameState; tree: BonsaiTree } {
+    const state = createNewGameState();
+    state.day = SPRING_DAY;
+    const tree = createTree('juniper', 'seed', 99);
+    tree.trunk.heightCm = 9;
+    tree.trunk.taper = 0.4;
+    addBranch(tree, -1, 2, -30, 6);
+    addBranch(tree, -1, 3, 90, 5);
+    addBranch(tree, -1, 3.1, 180, 5);
+    addBranch(tree, 0, 1.5, 200, 2);
+    addBranch(tree, 0, 4, 250, 1.5);
+    return { state, tree };
+  }
+
+  it('raises from the main trunk lowest third, in spring or summer, for 1 wire', () => {
+    expect(RAISE_MAX_ORIGIN_FRACTION).toBeCloseTo(1 / 3, 12);
+    expect(RAISE_SEASONS).toEqual(['spring', 'summer']);
+    expect(seasonForDay(SPRING_DAY)).toBe('spring');
+    expect(seasonForDay(SUMMER_DAY)).toBe('summer');
+    expect(seasonForDay(AUTUMN_DAY)).toBe('autumn');
+  });
+
+  it('turns the branch into a secondary trunk and its twigs into that trunk branches', () => {
+    const { state, tree } = lowBranches();
+    state.tutorialStep = TUTORIAL_TRAIN;
+    const raised = structuredClone(tree.branches[0]);
+    const rev = tree.revision;
+    expect(raiseTrunkCheck(tree, 0, state)).toBe('ok');
+    expect(raiseAsTrunk(tree, state, 0)).toBe('ok');
+    expect(state.inventory.wire).toBe(9);
+    expect(tree.secondaryTrunks).toEqual([
+      {
+        heightCm: 6,
+        girthMm: raised?.girth,
+        taper: 0.4,
+        movement: [],
+        originCm: 2,
+        angleDeg: 330,
+      },
+    ]);
+    expect(tree.branches.map((b) => [b.id, b.parentId, b.trunkId, b.originY, b.angle])).toEqual([
+      [0, -1, -1, 3, 90],
+      [1, -1, -1, 3.1, 180],
+      [2, -1, 0, 1.5, 200],
+      [3, -1, 0, 4, 250],
+    ]);
+    expect(tree.revision).toBeGreaterThan(rev);
+    expect(state.tutorialStep).not.toBe(TUTORIAL_TRAIN);
+  });
+
+  it('retires the raised branch wire and keeps the other histories on their branches', () => {
+    const { state, tree } = lowBranches();
+    applyWire(tree, state, 0, 15);
+    applyWire(tree, state, 3, 10);
+    clipBranch(tree, state, 1, 1);
+    pinchBranch(tree, state, 0, () => 0.99);
+    pinchBranch(tree, state, 4, () => 0.99);
+    state.day = SUMMER_DAY - 1;
+    expect(raiseAsTrunk(tree, state, 0)).toBe('ok');
+    expect(state.inventory.wire).toBe(7);
+    expect(tree.wiresApplied.map((w) => [w.branchId, w.removedDay])).toEqual([
+      [-1, SUMMER_DAY - 1],
+      [2, -1],
+    ]);
+    expect(tree.clipsHistory.map((c) => c.branchId)).toEqual([0]);
+    expect(tree.pinchesHistory.map((p) => p.branchId)).toEqual([3]);
+  });
+
+  it('raises in summer, and the new trunk survives a save round-trip', () => {
+    const { state, tree } = lowBranches();
+    state.day = SUMMER_DAY;
+    expect(raiseAsTrunk(tree, state, 1)).toBe('ok');
+    state.trees = [tree];
+    const loaded = deserializeSave(serializeState(state, new Date(0)));
+    expect(loaded.trees[0]?.secondaryTrunks).toEqual(tree.secondaryTrunks);
+    expect(loaded.trees[0]?.branches).toEqual(tree.branches);
+  });
+
+  it.each<[RaiseStatus, (s: GameState, t: BonsaiTree) => number]>([
+    ['no_branch', () => 9],
+    [
+      'jin',
+      (s, t) => {
+        if (t.branches[1]) t.branches[1].dead = true;
+        return 1;
+      },
+    ],
+    ['twig', () => 3],
+    ['too_high', () => 2],
+    [
+      'too_high',
+      (s, t) => {
+        t.secondaryTrunks.push(secondaryTrunk());
+        if (t.branches[1]) t.branches[1].trunkId = 0;
+        return 1;
+      },
+    ],
+    [
+      'full',
+      (s, t) => {
+        while (t.secondaryTrunks.length < MAX_SECONDARY_TRUNKS)
+          t.secondaryTrunks.push(secondaryTrunk());
+        return 1;
+      },
+    ],
+    [
+      'out_of_season',
+      (s) => {
+        s.day = AUTUMN_DAY;
+        return 1;
+      },
+    ],
+    [
+      'out_of_season',
+      (s) => {
+        s.day = WINTER_DAY;
+        return 1;
+      },
+    ],
+    [
+      'no_wire',
+      (s) => {
+        s.inventory.wire = 0;
+        return 1;
+      },
+    ],
+  ])('refuses with %s, changing nothing and using no wire', (status, setup) => {
+    const { state, tree } = lowBranches();
+    const id = setup(state, tree);
+    const before = structuredClone(tree);
+    const wire = state.inventory.wire;
+    expect(raiseTrunkCheck(tree, id, state)).toBe(status);
+    expect(raiseAsTrunk(tree, state, id)).toBe(status);
+    expect(tree).toEqual(before);
+    expect(state.inventory.wire).toBe(wire);
   });
 });
 
