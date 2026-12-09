@@ -259,7 +259,7 @@ test.describe('viewer toolbar', () => {
     await openViewer(page, '/?tree=wired');
     const wire = await clickToolbar(page, '[data-mode="wire"]');
     expect(summary(wire.hotspots)).toEqual([...branches, ...trunks]);
-    await expect(page.locator('#viewer-toolbar [data-action]')).toHaveCount(2);
+    await expect(page.locator('#viewer-toolbar [data-action]')).toHaveCount(3);
     await expect(page.locator('#viewer-toolbar [data-dir]')).toHaveCount(4);
     await expect(page.locator('#viewer-toolbar [data-show]')).toHaveCount(2);
 
@@ -717,6 +717,28 @@ test.describe('viewer actions', () => {
     const refused = await clickHotspot(page, 'branch', 0);
     expect(refused.wireStock).toBe(10);
     await expect(page.locator('#viewer-help .help-line').first()).toContainText('dead wood');
+    await closeViewer(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('raises a low branch as a trunk in spring, for one wire', async ({ page }) => {
+    const errors = collectErrors(page);
+    // A new game starts on day 0, spring; the sample tree's branch 0 leaves its 25 cm trunk at 8 cm.
+    await openViewer(page, '/');
+    await pressMode(page, 'wire');
+    await expect(page.locator('#viewer-toolbar [data-action]')).toHaveText([
+      'Bend',
+      'Remove',
+      'Raise',
+    ]);
+    const raise = await clickToolbar(page, '[data-action="raise"]');
+    expect(raise.wireAction).toBe('raise');
+    expect(raise.hotspots.every((h) => h.kind === 'branch')).toBe(true);
+    const after = await clickHotspot(page, 'branch', 0);
+    expect(after.secondaryTrunks).toBe(1);
+    expect(after.wireStock).toBe(raise.wireStock - 1);
+    expect(after.branchCount).toBe(raise.branchCount - 1);
+    await expect(page.locator('#viewer-help .help-line').first()).toContainText('Raised');
     await closeViewer(page);
     expect(errors).toEqual([]);
   });
