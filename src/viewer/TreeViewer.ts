@@ -708,6 +708,7 @@ export class TreeViewer {
       bends: branches.map(({ bend, bendV, wired }) => ({ bend, bendV, wired })),
       dead: branches.map((b) => b.dead),
       trunkEvents: this.tree?.trunk.movement.length ?? 0,
+      secondaryTrunks: this.tree?.secondaryTrunks.length ?? 0,
       vitality: this.tree?.vitality ?? 0,
     };
   }

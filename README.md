@@ -142,6 +142,8 @@ Prune mode's sub-row also offers **Make jin** for a branch growing from the trun
 
 The tree remembers when each wire was applied. If you remove a wire after 8+ weeks of game time (56 days), the bend becomes permanent. If you remove it earlier, the branch springs back partway. Wire mode's Remove action takes a wire off, after asking first.
 
+Wire mode's **Raise** action turns a low branch into a second trunk, for one wire, in spring or summer: a live branch growing from the main trunk's lowest third becomes a trunk as long and thick as it was, heading the same way, and its twigs become that trunk's branches. A tree carries at most four trunks beside the main one (`MAX_SECONDARY_TRUNKS` in `training.ts`); a refused raise uses no wire, and the help line says why.
+
 **Important:** wiring a branch that's too thick for the bend angle causes damage. The thicker the branch, the gentler the bend has to be. This is realistic — in real bonsai, a thick branch bent too hard will snap or split.
 
 ### Pots and resources
@@ -149,7 +151,7 @@ The tree remembers when each wire was applied. If you remove a wire after 8+ wee
 - **Pots** are needed to plant cuttings and seeds. Each one planted consumes one pot.
 - **Pots** are needed to plant cuttings. Each cutting consumes one pot.
 - **Fertilizer** is consumed when you skip time forward on a tree. Cost is roughly half a fertilizer per day skipped.
-- **Wire** is used up by each bend in the 3D viewer's wire mode.
+- **Wire** is used up by each bend and each raise in the 3D viewer's wire mode.
 - The **shop**, reached from the bicycle in the front garden (E: Go to the shop), sells clay, pots, wire, fertilizer, fancy pots, premium soil, seed packets, and furniture for the greenhouse: pedestals ($30) and floor shelves ($50).
 
 ### Saving
