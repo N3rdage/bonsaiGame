@@ -56,6 +56,29 @@ describe('scoreTree', () => {
     expect(scoreTree(jinned).breakdown[2]?.value).toBeCloseTo(0.75, 12); // still 2 branches
   });
 
+  it('counts branches on every trunk, each at its height up its own trunk', () => {
+    const tree = createTree('juniper', 'cutting', 0);
+    tree.branches = [];
+    tree.trunk.heightCm = 30;
+    tree.secondaryTrunks.push({
+      heightCm: 10,
+      girthMm: 3,
+      taper: 0.5,
+      movement: [],
+      originCm: 2,
+      angleDeg: 0,
+    });
+    addBranch(tree, -1, 15, 0, 5);
+    addBranch(tree, -1, 5, 180, 5, 0);
+    addBranch(tree, -1, 24, 90, 5);
+    addBranch(tree, -1, 8, 270, 5, 0);
+    // Count 4 -> 1; angles all round -> 1; heights 0.5, 0.5, 0.8, 0.8 -> sd 0.15.
+    const values = scoreTree(tree).breakdown.map((c) => c.value);
+    expect(values[2]).toBe(1);
+    expect(values[3]).toBeCloseTo(1, 12);
+    expect(values[4]).toBeCloseTo(Math.exp(-0.5), 12);
+  });
+
   it('lists the six base criteria at weight 1 then the vitality multiplier', () => {
     const s = scoreTree(createTree('juniper', 'cutting', 0));
     expect(s.breakdown.map((c) => c.label)).toEqual([

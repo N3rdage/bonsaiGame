@@ -16,7 +16,14 @@ import type { Season } from './seasons';
 export type SpeciesKey = 'juniper' | 'maple' | 'pine';
 
 export type StyleKey =
-  'formal_upright' | 'informal_upright' | 'slanting' | 'cascade' | 'broom' | 'windswept';
+  | 'formal_upright'
+  | 'informal_upright'
+  | 'slanting'
+  | 'cascade'
+  | 'broom'
+  | 'windswept'
+  | 'twin_trunk'
+  | 'clump';
 
 export type Origin = 'cutting' | 'seed';
 

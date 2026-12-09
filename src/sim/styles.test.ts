@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { BonsaiTree, Branch, StyleKey, TrunkMovement } from './types';
+import type { BonsaiTree, Branch, SecondaryTrunk, StyleKey, TrunkMovement } from './types';
 import { potFouling } from './pots';
 import {
   BROOM_BRANCH_SHARE,
   BROOM_UPPER_FRACTION,
+  CLUMP_TRUNK_BAND,
   STYLES,
+  SECONDARY_UPRIGHT_DEG,
   STYLE_KEYS,
+  TWIN_TRUNK_HEIGHT_BAND,
+  TWIN_TRUNK_SPLIT,
   WINDSWEPT_BRANCH_SHARE,
   WINDSWEPT_LEAN_BAND,
   broomCrown,
   getStyle,
+  secondaryTopOffset,
   windsweptLeanBand,
 } from './styles';
 
@@ -79,7 +84,7 @@ function makeTree(
 const score = (key: StyleKey, tree: BonsaiTree) => getStyle(key).score(tree);
 
 describe('style table', () => {
-  it('lists six styles in prototype order, keyed consistently', () => {
+  it('lists the six prototype styles in order, then the multi-trunk ones', () => {
     expect(STYLE_KEYS).toEqual([
       'formal_upright',
       'informal_upright',
@@ -87,6 +92,8 @@ describe('style table', () => {
       'cascade',
       'broom',
       'windswept',
+      'twin_trunk',
+      'clump',
     ]);
     for (const key of STYLE_KEYS) {
       expect(STYLES[key].key).toBe(key);
@@ -420,5 +427,119 @@ describe('a lean at the roots', () => {
     const leaning = makeTree({ movement, baseLeanDeg: 45 });
     expect(score('cascade', leaning)).toBeGreaterThan(0);
     expect(potFouling(leaning).fouled).toBe(0);
+  });
+});
+
+/** A secondary trunk for a `makeTree` tree (30 cm main trunk, 10 mm thick): low, thinner, 0.7 of its height. */
+function secondary(over: Partial<SecondaryTrunk> = {}): SecondaryTrunk {
+  return { heightCm: 21, girthMm: 6, taper: 0.5, movement: [], originCm: 3, angleDeg: 90, ...over };
+}
+
+function withTrunks(...trunks: SecondaryTrunk[]): BonsaiTree {
+  const tree = makeTree();
+  tree.secondaryTrunks.push(...trunks);
+  return tree;
+}
+
+const rounded = (values: number[]) => values.map((v) => Number(v.toFixed(9)));
+
+describe('twin_trunk', () => {
+  it('pins its constants', () => {
+    expect(TWIN_TRUNK_SPLIT).toEqual({ hi: 0.2, falloff: 0.2 });
+    expect(TWIN_TRUNK_HEIGHT_BAND).toEqual({ lo: 0.6, hi: 0.85, falloff: 0.25 });
+  });
+
+  it('scores 1 for one low, thinner secondary at 0.7 of the height, its top on its own side', () => {
+    expect(score('twin_trunk', withTrunks(secondary()))).toBe(1);
+  });
+
+  it('wants exactly one secondary trunk', () => {
+    expect(score('twin_trunk', withTrunks())).toBe(0);
+    expect(score('twin_trunk', withTrunks(secondary(), secondary({ angleDeg: 270 })))).toBe(0);
+  });
+
+  it('wants the split in the lowest fifth, falling to 0 at two fifths', () => {
+    const at = (fraction: number) =>
+      score('twin_trunk', withTrunks(secondary({ originCm: 30 * fraction })));
+    expect(rounded([0, 0.2, 0.3, 0.4, 0.5].map(at))).toEqual([1, 1, 0.5, 0, 0]);
+  });
+
+  it('wants 0.6 to 0.85 of the main trunk height, falling off 0.25 either side', () => {
+    const at = (ratio: number) =>
+      score('twin_trunk', withTrunks(secondary({ heightCm: 30 * ratio })));
+    expect(rounded([0.35, 0.475, 0.6, 0.85, 0.975, 1.1].map(at))).toEqual([0, 0.5, 1, 1, 0.5, 0]);
+  });
+
+  it('wants the secondary thinner than the main trunk', () => {
+    expect(score('twin_trunk', withTrunks(secondary({ girthMm: 10 })))).toBe(0);
+  });
+
+  it('scores 0 when the secondary is wired back across the main trunk', () => {
+    const movement: TrunkMovement[] = [2, 4, 6].map((y) => ({ y, angleDeg: 270 }));
+    expect(secondaryTopOffset(withTrunks(secondary()), 0).y).toBeGreaterThan(0);
+    const crossed = withTrunks(secondary({ movement }));
+    expect(secondaryTopOffset(crossed, 0).y).toBeLessThan(0);
+    expect(score('twin_trunk', crossed)).toBe(0);
+  });
+});
+
+describe('clump', () => {
+  const around = (headings: readonly number[], heightCm = 20) =>
+    withTrunks(...headings.map((angleDeg) => secondary({ angleDeg, heightCm })));
+
+  it('pins its constant', () => {
+    expect(CLUMP_TRUNK_BAND).toEqual({ lo: 2, hi: 4, falloff: 2 });
+  });
+
+  it('scores two to four shorter secondaries spread evenly round the main trunk 1', () => {
+    expect(score('clump', around([0, 180]))).toBeCloseTo(1, 9);
+    expect(score('clump', around([0, 120, 240]))).toBeCloseTo(1, 9);
+    expect(score('clump', around([0, 90, 180, 270]))).toBeCloseTo(1, 9);
+  });
+
+  it('scores no secondary or a lone one 0, and five half', () => {
+    expect(score('clump', around([]))).toBe(0);
+    expect(score('clump', around([0]))).toBe(0);
+    expect(score('clump', around([0, 72, 144, 216, 288]))).toBeCloseTo(0.5, 9);
+  });
+
+  it('scales by the share of secondaries shorter than the main trunk', () => {
+    expect(
+      score(
+        'clump',
+        withTrunks(secondary({ angleDeg: 0 }), secondary({ angleDeg: 180, heightCm: 30 })),
+      ),
+    ).toBeCloseTo(0.5, 9);
+  });
+
+  it('scores tops all to one side near 0', () => {
+    expect(score('clump', around([80, 90, 100]))).toBeLessThan(0.05);
+  });
+});
+
+describe('windswept with secondary trunks', () => {
+  const swept = (): Partial<Branch>[] => [{ angle: 45 }, { angle: 45 }, { angle: 45 }];
+
+  it('counts a secondary leaning with the sweep toward it and one leaning against it away', () => {
+    const along = makeTree({ branches: swept() });
+    along.secondaryTrunks.push(secondary({ angleDeg: 45 }));
+    expect(score('windswept', along)).toBeCloseTo(WINDSWEPT_BRANCH_SHARE, 9);
+    const against = makeTree({ branches: swept() });
+    against.secondaryTrunks.push(secondary({ angleDeg: 225 }));
+    expect(score('windswept', against)).toBeCloseTo(WINDSWEPT_BRANCH_SHARE * 0.5, 9);
+  });
+
+  it('leaves out a secondary wired back upright, whatever its float noise', () => {
+    expect(SECONDARY_UPRIGHT_DEG).toBe(1);
+    // One bend against its heading cancels its SECONDARY_DIVERGENCE_DEG.
+    for (const angleDeg of [0, 90, 200, 315]) {
+      const movement: TrunkMovement[] = [{ y: 1, angleDeg: angleDeg + 180 }];
+      const tree = makeTree({ branches: swept() });
+      tree.secondaryTrunks.push(secondary({ angleDeg, movement }));
+      expect(score('windswept', tree)).toBeCloseTo(
+        score('windswept', makeTree({ branches: swept() })),
+        9,
+      );
+    }
   });
 });
