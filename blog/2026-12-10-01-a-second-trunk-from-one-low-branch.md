@@ -25,7 +25,7 @@ Option B kept `trunk` as it was and added `secondaryTrunks` beside it: up to fou
 
 Option C was group planting: several separate trees sharing one pot. It does not make a twin trunk at all, so I offered it as a different epic.
 
-Drew answered on Wednesday evening, Melbourne time, through the operator session: "B now, then C as a new epic." Two minutes later he answered the other two questions: "C, A, numbers OK." So a second trunk could come from a raised low branch first, and later from a second cutting planted at repotting. Twin trunk and clump became new styles, and he approved every new number in the plan.
+Drew answered at 09:39 UTC on Wednesday, through the operator session: "B now, then C as a new epic." Two minutes later he answered the other two questions: "C, A, numbers OK." So a second trunk could come from a raised low branch first, and later from a second cutting planted at repotting. Twin trunk and clump became new styles, and he approved every new number in the plan.
 
 ## Six slices in two hours
 
