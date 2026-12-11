@@ -18,6 +18,7 @@ import {
   potOf,
   treesInPot,
 } from './pots';
+import { forestMult, scorePot } from './forestScore';
 import { sellPrice, sellTree } from './shop';
 import { scoreTree } from './scoring';
 import { createNewGameState } from './state';
@@ -308,10 +309,9 @@ describe('a forest moves as one pot', () => {
     expect(isDisplayed(state, a) && isDisplayed(state, b)).toBe(true);
   });
 
-  it('sells the pot and every tree in it, priced as their prices summed', () => {
+  it('sells the pot and every tree in it, priced on the forest score with the tree bonus', () => {
     const { state, a, b } = pair();
-    const each = (t: BonsaiTree): number => roundHalfToEven(scoreTree(t, state).total * 2);
-    const price = each(a) + each(b);
+    const price = roundHalfToEven(scorePot(state, a).total * 2 * forestMult(2));
     expect(sellPrice(b, state)).toBe(price);
     const money = state.money;
     expect(sellTree(state, b)).toBe(price);
