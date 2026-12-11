@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DISPLAY_SCALE } from '../sim/geometry';
 import { createTree, markDirty } from '../sim/tree';
 import type { BonsaiTree } from '../sim/types';
-import { forestMesh, matesOf, mergeMeshes, potOffset, translateMesh } from './forest';
+import { forestMesh, matesOf, mergeMeshes, offsetFrom, potOffset, translateMesh } from './forest';
 import type { MeshArrays } from './meshArrays';
 import { buildTreeMesh } from './treeMesh';
 import { FOREST_POT_ID, FOREST_TREES, VIEWER_FIXTURES } from './viewerFixtures';
@@ -91,6 +91,25 @@ describe('forestMesh', () => {
       expect(forest.positions[at + 2]).toBeCloseTo(own[2] ?? 0);
       at += own.length;
     }
+  });
+});
+
+describe('offsetFrom', () => {
+  it('puts the pot, and its ground, opposite the shown tree, and a mate at the difference', () => {
+    const shown = { potPosCm: { x: -4.5, y: 2 } };
+    const pot = offsetFrom(shown);
+    expect(pot.x).toBeCloseTo(-potOffset(shown).x);
+    expect(pot.y).toBeCloseTo(-potOffset(shown).y);
+    const mate = { potPosCm: { x: 6, y: -3.5 } };
+    const at = offsetFrom(shown, mate);
+    expect(at.x).toBeCloseTo(potOffset(mate).x - potOffset(shown).x);
+    expect(at.y).toBeCloseTo(potOffset(mate).y - potOffset(shown).y);
+  });
+
+  it('is nothing at all for a tree alone at the centre', () => {
+    const pot = offsetFrom({ potPosCm: { x: 0, y: 0 } });
+    expect(pot.x + 0).toBe(0);
+    expect(pot.y + 0).toBe(0);
   });
 });
 

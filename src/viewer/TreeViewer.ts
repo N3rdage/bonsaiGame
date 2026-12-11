@@ -65,7 +65,7 @@ import backdropUrl from './backdrop.png';
 import barkUrl from './bark.png';
 import foliageUrl from './foliage.png';
 import { buildFoliageMesh } from './foliageMesh';
-import { forestMesh, matesOf, potOffset } from './forest';
+import { forestMesh, matesOf, offsetFrom } from './forest';
 import {
   BACKDROP_CSS_PX_PER_TEXEL,
   BACKDROP_TEXTURE_PX,
@@ -326,6 +326,8 @@ export class TreeViewer {
   private tree: BonsaiTree | undefined;
   /** The other trees in the shown tree's pot, drawn with it at their `potPosCm`; not editable. */
   private mates: readonly BonsaiTree[] = [];
+  /** Where the shown tree's pot, with its ground, stands: off the origin when the tree is off the pot's centre. */
+  private potAt = { x: 0, y: 0 };
   private treeMesh: Mesh | undefined;
   private deadWoodMesh: Mesh | undefined;
   private foliageMesh: Mesh | undefined;
@@ -573,9 +575,17 @@ export class TreeViewer {
   ): void {
     this.meshOptions = options;
     this.potShown = pot;
-    this.ground?.position.setZ(groundZ(pot.tier, pot.shape));
+    // The shown tree stays at the origin (its hotspots and camera assume it);
+    // the pot, its ground and shadow, and the other trees in it move instead.
+    this.potAt = offsetFrom(tree);
+    this.ground?.position.set(this.potAt.x, this.potAt.y, groundZ(pot.tier, pot.shape));
     this.home = { x: 0, y: 0, z: targetZForTree(tree) };
-    this.panBounds = panBoundsForTree(tree, pot);
+    this.panBounds = panBoundsForTree(
+      tree,
+      pot,
+      this.potAt,
+      this.mates.map((m) => ({ tree: m, at: offsetFrom(tree, m) })),
+    );
     this.cam = { ...createOrbitCamera(), target: { ...this.home } };
     this.ui = createViewerUiState();
     this.lastPinch = undefined;
@@ -584,9 +594,7 @@ export class TreeViewer {
     this.pendingWireRemoval = -1;
     this.disposeMeshes();
     this.pot = this.inked(toGeometry(buildPotGeometry(pot.tier, pot.shape)), this.potMaterial);
-    // The shown tree stays at the origin (its hotspots and camera assume it); its pot moves instead.
-    const off = potOffset(tree);
-    this.pot.position.set(-off.x, -off.y, 0);
+    this.pot.position.set(this.potAt.x, this.potAt.y, 0);
     this.world.add(this.pot);
     this.tree = tree;
     this.season = season;
@@ -849,7 +857,11 @@ export class TreeViewer {
       this.groundMaterial,
     );
     this.ground.renderOrder = -1;
-    this.ground.position.setZ(groundZ(this.potShown.tier, this.potShown.shape));
+    this.ground.position.set(
+      this.potAt.x,
+      this.potAt.y,
+      groundZ(this.potShown.tier, this.potShown.shape),
+    );
     this.world.add(this.ground);
     // Without the texture the renderer's clear colour, the surround itself, stands in.
     this.backdropMap.value = backdrop;

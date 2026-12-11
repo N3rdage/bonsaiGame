@@ -23,6 +23,20 @@ export function potOffset(tree: Pick<BonsaiTree, 'potPosCm'>): { x: number; y: n
   return { x: tree.potPosCm.x * scale, y: tree.potPosCm.y * scale };
 }
 
+/**
+ * Where `other` stands as seen from `shown`, in display units: the viewer keeps
+ * the tree it shows at its origin, so the pot (`other` at the pot's centre,
+ * potPosCm 0, 0) and every other tree in it sit at this offset.
+ */
+export function offsetFrom(
+  shown: Pick<BonsaiTree, 'potPosCm'>,
+  other: Pick<BonsaiTree, 'potPosCm'> = { potPosCm: { x: 0, y: 0 } },
+): { x: number; y: number } {
+  const a = potOffset(shown);
+  const b = potOffset(other);
+  return { x: b.x - a.x, y: b.y - a.y };
+}
+
 /** `arrays` moved by (`dx`, `dy`) display units; the same arrays, untouched, when there is no move. */
 export function translateMesh(arrays: MeshArrays, dx: number, dy: number): MeshArrays {
   if (dx === 0 && dy === 0) return arrays;
@@ -67,11 +81,10 @@ export function forestMesh(
   build: (t: BonsaiTree) => MeshArrays,
   centre?: Pick<BonsaiTree, 'potPosCm'>,
 ): MeshArrays {
-  const from = centre ? potOffset(centre) : { x: 0, y: 0 };
   return mergeMeshes(
     [tree, ...mates].map((t) => {
-      const { x, y } = potOffset(t);
-      return translateMesh(build(t), x - from.x, y - from.y);
+      const { x, y } = centre ? offsetFrom(centre, t) : potOffset(t);
+      return translateMesh(build(t), x, y);
     }),
   );
 }

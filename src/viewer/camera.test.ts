@@ -215,6 +215,20 @@ describe('pan limits', () => {
     expect(min.z).toBeLessThan(-0.5);
   });
 
+  it('in a forest, boxes the pot where it stands and every other tree in it', () => {
+    const potAt = { x: 0.3, y: -0.1 };
+    const other = { tree: trunk(20), at: { x: 0.9, y: 0.4 } };
+    const { min, max } = panBoundsForTree(trunk(20), { shape: 'round' }, potAt, [other]);
+    expect(min.x).toBeCloseTo(Math.min(0, potAt.x - POT_R_TOP));
+    expect(min.y).toBeCloseTo(potAt.y - POT_R_TOP);
+    expect(max.x).toBeCloseTo(Math.max(potAt.x + POT_R_TOP, 0.9));
+    expect(max.y).toBeCloseTo(Math.max(potAt.y + POT_R_TOP, 0.4));
+    for (const { pos } of trunkFrames(other.tree)) {
+      expect(pos.x + other.at.x).toBeLessThanOrEqual(max.x);
+      expect(pos.y + other.at.y).toBeLessThanOrEqual(max.y);
+    }
+  });
+
   it('clamps the target into the box and leaves the rest of the camera alone', () => {
     const bounds = panBoundsForTree(trunk(20), { shape: 'round' });
     const cam = { ...createOrbitCamera(), target: { x: 9, y: -9, z: 9 } };
