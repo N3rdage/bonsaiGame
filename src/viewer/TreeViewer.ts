@@ -83,6 +83,7 @@ import {
   branchBendSign,
   branchBendTarget,
   createViewerUiState,
+  frameTopInset,
   hotspotWorldPoints,
   nearestHotspot,
   trunkBendWorldAngle,
@@ -109,7 +110,7 @@ import {
   type ToolbarToggle,
 } from './toolbar';
 import { buildDeadWoodMesh, buildTreeMesh, type TreeMeshOptions } from './treeMesh';
-import { placeCamera } from './threeCamera';
+import { frameViewport, placeCamera } from './threeCamera';
 import {
   INK_RGB,
   LIGHT_DIRECTION,
@@ -915,6 +916,7 @@ export class TreeViewer {
       ) {
         this.rebuildFoliageMesh(this.tree, this.season);
       }
+      this.frameCamera();
       placeCamera(this.camera, this.cam);
       this.renderer.render(this.scene, this.camera);
       this.renders += 1;
@@ -953,8 +955,21 @@ export class TreeViewer {
     this.outlineWidth.set((2 * OUTLINE_WIDTH_PX) / width, (2 * OUTLINE_WIDTH_PX) / height);
     this.backdropPeriod.value =
       BACKDROP_TEXTURE_PX * BACKDROP_CSS_PX_PER_TEXEL * this.renderer.getPixelRatio();
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
+    this.frameCamera();
+  }
+
+  /** Frames the camera in the canvas area below the toolbar strip of the current mode. */
+  private frameCamera(): void {
+    if (this.previewing) {
+      frameViewport(this.camera, this.previewRect.width, this.previewCanvasHeight, 0);
+    } else {
+      frameViewport(
+        this.camera,
+        window.innerWidth,
+        window.innerHeight,
+        frameTopInset(this.ui.mode),
+      );
+    }
   }
 
   private readonly onResize = (): void => {
@@ -982,7 +997,9 @@ export class TreeViewer {
 
   /** The pan scale's viewport height: the canvas's CSS height. */
   private get viewportHeight(): number {
-    return this.previewing ? this.previewCanvasHeight : window.innerHeight;
+    return this.previewing
+      ? this.previewCanvasHeight
+      : window.innerHeight - frameTopInset(this.ui.mode);
   }
 
   /** `cam`, its target kept inside the pan limits. */
