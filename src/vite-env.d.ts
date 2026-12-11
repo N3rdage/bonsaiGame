@@ -26,6 +26,8 @@ interface BonsaiTestHook {
   readonly scene: string;
   /** World: the season of the game day at the last publish. Title: ''. */
   readonly season: string;
+  /** Both scenes: the seeded start's key (`?scenario=`), '' for a normal game. */
+  readonly scenario: string;
   /** World: the game day at the last publish (the day clock moves it). Title: -1. */
   readonly day: number;
   readonly trees: number;
