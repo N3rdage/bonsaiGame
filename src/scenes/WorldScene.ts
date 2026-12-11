@@ -79,6 +79,7 @@ import {
   inspectorAction,
   inspectorPanel,
   type InspectorButtonId,
+  type InspectorView,
   type InspectorText,
 } from '../world/inspector';
 import { STEP_MS, fixedSteps, frameMs, joystickInput, keyboardInput } from '../world/input';
@@ -216,8 +217,9 @@ interface OpenPanel {
   readonly modal: boolean;
   readonly parts: Phaser.GameObjects.GameObject[];
   readonly buttons: { id: string; text: Phaser.GameObjects.Text }[];
-  /** The tree an open inspector shows. */
+  /** The tree an open inspector shows, and its view (the compact layout's toggle). */
   readonly tree?: BonsaiTree;
+  readonly view?: InspectorView;
   /** Removes what the panel put outside Phaser (the rename input). */
   readonly dispose?: () => void;
 }
@@ -1379,9 +1381,9 @@ export class WorldScene extends Phaser.Scene {
    * the hook's `panel` stays `tree:<id>` throughout. Greyed buttons are plain
    * text, not controls.
    */
-  private openInspector(tree: BonsaiTree): void {
+  private openInspector(tree: BonsaiTree, view: InspectorView = 'stats'): void {
     const { state } = this.ctx;
-    const m = inspectorPanel(tree, state, this.ui);
+    const m = inspectorPanel(tree, state, this.ui, view);
     const box = INSPECTOR_PANEL;
     const line = (l: InspectorText, color: string = PANEL_STYLE.text) =>
       this.text(l.x, l.y, l.text, { ...labelStyle(this.ui), color }).setOrigin(0, 0.5);
@@ -1440,6 +1442,9 @@ export class WorldScene extends Phaser.Scene {
         this.closePanel();
         this.openViewer(tree);
       },
+      breakdown: () => {
+        this.openInspector(tree, view === 'stats' ? 'score' : 'stats');
+      },
       rename: () => {
         this.openRename(tree);
       },
@@ -1454,7 +1459,7 @@ export class WorldScene extends Phaser.Scene {
       },
     };
     const buttons: OpenPanel['buttons'] = [];
-    for (const b of m.buttons) {
+    for (const b of m.toggle ? [m.toggle, ...m.buttons] : m.buttons) {
       if (b.enabled) {
         const text = this.hudButton(b.x, b.y, b.label, actions[b.id], 0, 0.5);
         buttons.push({ id: `panel-${b.id}`, text });
@@ -1481,7 +1486,7 @@ export class WorldScene extends Phaser.Scene {
     for (const b of buttons) b.text.setDepth(MODAL_DEPTH);
     this.destroyPanel();
     this.joystick = undefined;
-    this.panel = { key: m.key, modal: true, parts, buttons, tree };
+    this.panel = { key: m.key, modal: true, parts, buttons, tree, view };
     this.publishHook();
   }
 
@@ -1493,7 +1498,7 @@ export class WorldScene extends Phaser.Scene {
     if (inspectorAction(this.ctx.state, tree, id) && id === 'water') this.sfx.play('water');
     this.refreshTargets();
     this.refreshNear();
-    this.openInspector(tree);
+    this.openInspector(tree, this.panel?.view);
   }
 
   private closePanel(): void {
@@ -2072,7 +2077,7 @@ export class WorldScene extends Phaser.Scene {
     this.refreshNear();
     // obj_weather's season recheck: the season only changes with the day.
     if (this.weather && this.weather.season !== seasonForDay(state.day)) this.buildWeather();
-    if (this.panel?.tree) this.openInspector(this.panel.tree);
+    if (this.panel?.tree) this.openInspector(this.panel.tree, this.panel.view);
     this.hud.setText(hudText(state));
     const paid = revenue > 0 ? `Display revenue: +$${String(revenue)}` : '';
     if (revenue > 0) this.sfx.play('coin');
