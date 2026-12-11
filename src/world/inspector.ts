@@ -32,7 +32,7 @@ import { scoreTree } from '../sim/scoring';
 import { seasonForDay, seasonGrowthMultiplier, seasonLabel } from '../sim/seasons';
 import { getSpecies } from '../sim/species';
 import { findStyle } from '../sim/styles';
-import { potOf } from '../sim/pots';
+import { inForest, potOf, treesInPot } from '../sim/pots';
 import { trunkBranches } from '../sim/tree';
 import { TUTORIAL_SKIP_WEEK, TUTORIAL_WATER, tutorialAdvanceIf } from '../sim/tutorial';
 import type { BonsaiTree, GameState, Rng } from '../sim/types';
@@ -207,6 +207,15 @@ export interface InspectorModel {
   readonly footer: InspectorText;
 }
 
+/** The longest a stat line runs: the widest existing one (Age and Origin) at the small glyph width. */
+const FOREST_LINE_MAX = 42;
+
+/** `Forest of N: name, name, ...` (it stands in for the Species line, the forest sharing one), cut to one line. */
+function forestLine(trees: readonly BonsaiTree[]): string {
+  const line = `Forest of ${String(trees.length)}: ${trees.map(treeLabel).join(', ')}`;
+  return line.length <= FOREST_LINE_MAX ? line : `${line.slice(0, FOREST_LINE_MAX - 3)}...`;
+}
+
 /** The inspector of `tree` laid out at the screen's metrics `ui`; `view` matters only in the compact layout. */
 export function inspectorPanel(
   tree: BonsaiTree,
@@ -229,7 +238,7 @@ export function inspectorPanel(
   const soil = held.soil === 1 ? 'Akadama (slower vigor loss)' : 'Basic';
 
   const stats = [
-    `Species: ${species.displayName}`,
+    inForest(state, tree) ? forestLine(treesInPot(state, tree)) : `Species: ${species.displayName}`,
     `Age: ${String(tree.ageDays)} days  |  Origin: ${tree.origin}`,
     `Trunk: ${tree.trunk.heightCm.toFixed(1)} cm tall, ${tree.trunk.girthMm.toFixed(1)} mm thick`,
     `Branches: ${String(trunkBranches(tree).length)}  |  Style: ${style?.displayName ?? '(none)'}`,
@@ -274,7 +283,7 @@ export function inspectorPanel(
     textX: compact ? COMPACT_BAR_TEXT_X : BAR_TEXT_X,
   }));
 
-  const skipCost = skipTimeCost(SKIP_DAYS);
+  const skipCost = skipTimeCost(SKIP_DAYS) * treesInPot(state, tree).length;
   const fertilizer = state.inventory.fertilizer;
   const fed =
     state.day < tree.fertilizedUntilDay
