@@ -11,6 +11,7 @@
  */
 
 import { inventoryAdd } from './inventory';
+import { treesInPot } from './pots';
 import { scoreTree } from './scoring';
 import { isSold, setLocation } from './tree';
 import type { BonsaiTree, GameState, InventoryKey } from './types';
@@ -63,14 +64,22 @@ export function shopBuy(
   return true;
 }
 
-/** obj_ui_tree_sell_confirm: `round(score.total * 2)` coins, GameMaker's half-to-even round. */
+/**
+ * obj_ui_tree_sell_confirm: `round(score.total * 2)` coins, GameMaker's
+ * half-to-even round, for each tree in `tree`'s pot: selling sells the pot
+ * and every tree in it, so a forest's price is its trees' prices summed.
+ */
 export function sellPrice(tree: BonsaiTree, state: GameState): number {
-  return roundHalfToEven(scoreTree(tree, state).total * 2);
+  return treesInPot(state, tree).reduce(
+    (sum, t) => sum + roundHalfToEven(scoreTree(t, state).total * 2),
+    0,
+  );
 }
 
 /**
- * Sells `tree` at `sellPrice`: its location becomes 'sold' (kept in
- * `state.trees`, as the prototype's soft delete) and the money is added.
+ * Sells `tree`'s pot, and every tree in it, at `sellPrice`: its location
+ * becomes 'sold' (kept in `state.trees`, as the prototype's soft delete) and
+ * the money is added.
  * Returns the price, or undefined with nothing changed if it is already sold.
  */
 export function sellTree(state: GameState, tree: BonsaiTree): number | undefined {
