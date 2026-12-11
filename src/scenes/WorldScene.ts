@@ -380,7 +380,7 @@ export class WorldScene extends Phaser.Scene {
       version: __APP_VERSION__,
       fontLoaded: fontLoaded(),
       trees: data.state.trees.length,
-      starterScore: first ? scoreTree(first).total : -1,
+      starterScore: first ? scoreTree(first, data.state).total : -1,
       starterHeightCm: first ? first.trunk.heightCm : -1,
     };
     this.slots = occupiedSlots(readSlotRows(data.storage));
@@ -952,7 +952,7 @@ export class WorldScene extends Phaser.Scene {
       },
       putdown: () => {
         const tree = carriedTree(this.ctx.state);
-        if (tree) putDownTree(tree, this.room.key);
+        if (tree) putDownTree(this.ctx.state, tree, this.room.key);
         this.closePanel();
         this.relocated();
       },
@@ -1107,7 +1107,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** obj_ui_tree_sell_confirm: the tree leaves the room for good. */
   private openSell(tree: BonsaiTree): void {
-    this.openPanel(sellPanel(tree), () => {
+    this.openPanel(sellPanel(tree, this.ctx.state), () => {
       const price = sellTree(this.ctx.state, tree);
       this.closePanel();
       this.relocated();
@@ -2199,7 +2199,7 @@ export class WorldScene extends Phaser.Scene {
         baseLeanDeg: inspected.trunk.baseLeanDeg,
         baseAngleDeg: inspected.trunk.baseAngleDeg,
         soilTier: inspected.soilTier,
-        score: scoreTree(inspected).total,
+        score: scoreTree(inspected, state).total,
       },
       money: state.money,
       activeSlot: slot,
@@ -2221,7 +2221,7 @@ export class WorldScene extends Phaser.Scene {
         name: treeLabel(t),
         location: t.location,
       })),
-      treeScores: state.trees.map((t) => scoreTree(t).total),
+      treeScores: state.trees.map((t) => scoreTree(t, state).total),
       controls: this.controls(),
       ready: true,
       scene: this.scene.key,

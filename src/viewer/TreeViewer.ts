@@ -1137,7 +1137,7 @@ export class TreeViewer {
     } else if (kind === 'trunk') {
       const angle = trunkBendWorldAngle(ui.bendDir, this.cam.yaw);
       const heightCm = t * trunkShapeOf(tree, trunkId).heightCm;
-      this.wireRefusal = trunkBendRefusal(tree, heightCm, angle, trunkId) ?? undefined;
+      this.wireRefusal = trunkBendRefusal(tree, state, heightCm, angle, trunkId) ?? undefined;
       if (wireTrunk(tree, state, heightCm, angle, trunkId)) this.onSound?.('wire');
     } else if (ui.mode === 'clip') {
       if (clipBranch(tree, state, id, 1)) this.onSound?.('snip');

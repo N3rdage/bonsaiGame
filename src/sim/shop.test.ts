@@ -8,6 +8,8 @@ import { createNewGameState } from './state';
 import { carriedTree, pickUpTree } from './tree';
 import type { GameState } from './types';
 
+const testState = createNewGameState();
+
 function makeState(money: number): GameState {
   return {
     day: 0,
@@ -55,10 +57,12 @@ describe('sellPrice and sellTree', () => {
   it('prices a tree at twice its score, rounded half to even', () => {
     const starter = createNewGameState().trees[0];
     if (!starter) throw new Error('no starter');
-    expect(scoreTree(starter).total).toBe(74);
-    expect(sellPrice(starter)).toBe(148);
+    expect(scoreTree(starter, testState).total).toBe(74);
+    expect(sellPrice(starter, testState)).toBe(148);
     // scoreTree floors its total, so the GML's round never meets a half here.
-    expect(day14().trees.map((t) => [t.name, scoreTree(t).total, sellPrice(t)])).toEqual([
+    expect(
+      day14().trees.map((t) => [t.name, scoreTree(t, testState).total, sellPrice(t, testState)]),
+    ).toEqual([
       ['Starter', 50, 100],
       ['Fancy #1', 63, 126],
     ]);
@@ -68,7 +72,7 @@ describe('sellPrice and sellTree', () => {
     const state = day14();
     const tree = state.trees[0];
     if (!tree) throw new Error('no fixture tree');
-    const price = sellPrice(tree);
+    const price = sellPrice(tree, testState);
     expect(sellTree(state, tree)).toBe(price);
     expect(tree.location).toBe('sold');
     expect(state.money).toBe(132 + price);
@@ -83,7 +87,7 @@ describe('sellPrice and sellTree', () => {
     if (!tree) throw new Error('no starter');
     expect(pickUpTree(state, tree)).toBe(true);
     expect(carriedTree(state)).toBe(tree);
-    expect(sellTree(state, tree)).toBe(sellPrice(tree));
+    expect(sellTree(state, tree)).toBe(sellPrice(tree, testState));
     expect(carriedTree(state)).toBeUndefined();
   });
 });

@@ -13,7 +13,7 @@
  * Ported from archive/gamemaker/scripts/scr_styles_data/scr_styles_data.gml.
  */
 
-import type { BonsaiTree, Style, StyleKey } from './types';
+import type { BonsaiTree, GameState, Style, StyleKey } from './types';
 import { DISPLAY_SCALE, trunkFrames, trunkFramesOf } from './geometry';
 import { potFouling } from './pots';
 import { branchBearsPad, trunkAttachFraction, trunkBranches, twigsOf } from './tree';
@@ -206,7 +206,7 @@ export const STYLES: Record<StyleKey, Style> = {
     key: 'cascade',
     displayName: 'Cascade (Kengai)',
     description: "Main growth descends below the pot's rim.",
-    score(tree: BonsaiTree): number {
+    score(tree: BonsaiTree, state: GameState): number {
       // Reward the trunk tip dropping below the base. Full marks at a drop
       // equal to ~half the trunk's arc length below the base (a textbook
       // Kengai descent). Linear scale below that. The drop is then multiplied
@@ -221,7 +221,7 @@ export const STYLES: Record<StyleKey, Style> = {
       if (drop <= 0) return 0;
       const arc = (tree.trunk.heightCm / 100) * DISPLAY_SCALE;
       if (arc <= 0) return 0;
-      const { fouled, below } = potFouling(tree);
+      const { fouled, below } = potFouling(tree, state);
       const clearance = below === 0 ? 1 : 1 - fouled / below;
       return clamp(drop / (arc * 0.5), 0, 1) * clearance;
     },

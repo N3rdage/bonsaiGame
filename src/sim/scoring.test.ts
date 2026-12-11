@@ -3,6 +3,9 @@ import { scoreBand, scoreGauss, scoreTree } from './scoring';
 import { STYLE_KEYS } from './styles';
 import { addBranch, createTree } from './tree';
 import type { StyleKey, TreeScore } from './types';
+import { createNewGameState } from './state';
+
+const testState = createNewGameState();
 
 function must<T>(v: T | undefined): T {
   if (v === undefined) throw new Error('expected a value');
@@ -36,7 +39,7 @@ describe('scoreTree', () => {
     // -> exp(-0.175^2/0.045) = 0.5063; foliage 0.25 -> 1 - 0.05/0.3 = 0.8333.
     // Sum 3.9722 / 6 = 0.6620 -> 66.2 at vitality 100 -> floor 66.
     const t = createTree('juniper', 'cutting', 0);
-    const s = scoreTree(t);
+    const s = scoreTree(t, testState);
     expect(s.total).toBe(66);
     const values = s.breakdown.map((c) => c.value);
     expect(values[0]).toBeCloseTo(Math.exp(-0.125), 12);
@@ -52,8 +55,8 @@ describe('scoreTree', () => {
     const jinned = createTree('juniper', 'cutting', 0);
     addBranch(jinned, -1, 6, 120, 5);
     must(jinned.branches[2]).dead = true;
-    expect(scoreTree(jinned)).toEqual(scoreTree(live));
-    expect(scoreTree(jinned).breakdown[2]?.value).toBeCloseTo(0.75, 12); // still 2 branches
+    expect(scoreTree(jinned, testState)).toEqual(scoreTree(live, testState));
+    expect(scoreTree(jinned, testState).breakdown[2]?.value).toBeCloseTo(0.75, 12); // still 2 branches
   });
 
   it('counts branches on every trunk, each at its height up its own trunk', () => {
@@ -73,14 +76,14 @@ describe('scoreTree', () => {
     addBranch(tree, -1, 24, 90, 5);
     addBranch(tree, -1, 8, 270, 5, 0);
     // Count 4 -> 1; angles all round -> 1; heights 0.5, 0.5, 0.8, 0.8 -> sd 0.15.
-    const values = scoreTree(tree).breakdown.map((c) => c.value);
+    const values = scoreTree(tree, testState).breakdown.map((c) => c.value);
     expect(values[2]).toBe(1);
     expect(values[3]).toBeCloseTo(1, 12);
     expect(values[4]).toBeCloseTo(Math.exp(-0.5), 12);
   });
 
   it('lists the six base criteria at weight 1 then the vitality multiplier', () => {
-    const s = scoreTree(createTree('juniper', 'cutting', 0));
+    const s = scoreTree(createTree('juniper', 'cutting', 0), testState);
     expect(s.breakdown.map((c) => c.label)).toEqual([
       'Trunk taper',
       'Trunk proportion',
@@ -108,18 +111,18 @@ describe('scoreTree', () => {
   it('gives bunched branches 0 angular spread and spread branches near 1', () => {
     const bunched = createTree('juniper', 'cutting', 0);
     for (const b of bunched.branches) b.angle = 0;
-    expect(scoreTree(bunched).breakdown[3]?.value).toBeCloseTo(0, 12);
+    expect(scoreTree(bunched, testState).breakdown[3]?.value).toBeCloseTo(0, 12);
 
     const spread = createTree('juniper', 'cutting', 0);
     spread.branches.push({ ...must(spread.branches[0]), id: 2, angle: 135 });
     spread.branches.push({ ...must(spread.branches[0]), id: 3, angle: 315 });
-    expect(scoreTree(spread).breakdown[3]?.value).toBeCloseTo(1, 12);
+    expect(scoreTree(spread, testState).breakdown[3]?.value).toBeCloseTo(1, 12);
   });
 
   it('scales the total by vitality', () => {
     const t = createTree('juniper', 'cutting', 0);
     t.vitality = 50;
-    const s = scoreTree(t);
+    const s = scoreTree(t, testState);
     expect(s.total).toBe(33); // floor(66.2 / 2)
     expect(s.breakdown.at(-1)?.value).toBe(0.5);
   });
@@ -127,7 +130,7 @@ describe('scoreTree', () => {
   it('adds a weighted style criterion without the parenthetical name', () => {
     const t = createTree('juniper', 'cutting', 0);
     t.targetStyle = 'windswept';
-    const s = scoreTree(t);
+    const s = scoreTree(t, testState);
     expect(s.breakdown).toHaveLength(8);
     const style = s.breakdown[6];
     expect(style?.label).toBe('Style: Windswept');
@@ -145,11 +148,11 @@ describe('scoreTree with twigs', () => {
     addBranch(tree, -1, 6, 120, 5);
     tree.trunk.movement.push({ y: 3, angleDeg: 30 });
     tree.targetStyle = style;
-    const before = scoreTree(tree);
+    const before = scoreTree(tree, testState);
     addBranch(tree, 0, 2, 80, 1.5);
     addBranch(tree, 0, 2.5, 10, 1.2);
     addBranch(tree, 2, 1, 300, 2);
-    return { before, after: scoreTree(tree) };
+    return { before, after: scoreTree(tree, testState) };
   }
 
   it.each(['', ...STYLE_KEYS.filter((k) => !READS_TWIGS.includes(k))] as const)(

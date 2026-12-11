@@ -12,7 +12,7 @@
 
 import { inventoryAdd } from './inventory';
 import { scoreTree } from './scoring';
-import { isSold } from './tree';
+import { isSold, setLocation } from './tree';
 import type { BonsaiTree, GameState, InventoryKey } from './types';
 import { roundHalfToEven } from './world';
 
@@ -64,8 +64,8 @@ export function shopBuy(
 }
 
 /** obj_ui_tree_sell_confirm: `round(score.total * 2)` coins, GameMaker's half-to-even round. */
-export function sellPrice(tree: BonsaiTree): number {
-  return roundHalfToEven(scoreTree(tree).total * 2);
+export function sellPrice(tree: BonsaiTree, state: GameState): number {
+  return roundHalfToEven(scoreTree(tree, state).total * 2);
 }
 
 /**
@@ -75,8 +75,8 @@ export function sellPrice(tree: BonsaiTree): number {
  */
 export function sellTree(state: GameState, tree: BonsaiTree): number | undefined {
   if (isSold(tree)) return undefined;
-  const price = sellPrice(tree);
-  tree.location = 'sold';
+  const price = sellPrice(tree, state);
+  setLocation(state, tree, 'sold');
   state.money += price;
   return price;
 }

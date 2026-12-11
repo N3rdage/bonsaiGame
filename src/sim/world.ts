@@ -8,6 +8,7 @@
 
 import { treeDailyTick } from './growth';
 import { scoreTree } from './scoring';
+import { potOf } from './pots';
 import { isDisplayed } from './tree';
 import type { GameState, Rng } from './types';
 
@@ -35,8 +36,9 @@ export function advanceDayAllTrees(state: GameState, days: number, rng: Rng = Ma
   let revenue = 0;
   for (const tree of state.trees) {
     if (!isDisplayed(tree)) continue;
-    const potMult = tree.potTier === 1 ? FANCY_POT_REVENUE_MULT : 1.0;
-    revenue += roundHalfToEven(scoreTree(tree).total * DISPLAY_REVENUE_RATE * potMult) * days;
+    const potMult = potOf(state, tree).tier === 1 ? FANCY_POT_REVENUE_MULT : 1.0;
+    revenue +=
+      roundHalfToEven(scoreTree(tree, state).total * DISPLAY_REVENUE_RATE * potMult) * days;
   }
   if (revenue > 0) state.money += revenue;
   return revenue;

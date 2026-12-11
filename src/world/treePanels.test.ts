@@ -191,8 +191,8 @@ describe('repot panel', () => {
 
 describe('sell panel', () => {
   it('shows the score and the price sellTree banks, in gold', () => {
-    const { tree } = starter();
-    const m = sellPanel(tree);
+    const { tree, state } = starter();
+    const m = sellPanel(tree, state);
     expect([m.key, m.title]).toEqual(['sell:0', 'Sell Tree']);
     expect(lines(m)).toEqual([
       ['Sell "Granny\'s"?', ''],

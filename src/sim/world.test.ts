@@ -5,6 +5,8 @@ import { createTree } from './tree';
 import type { GameState } from './types';
 import { DISPLAY_REVENUE_RATE, FANCY_POT_REVENUE_MULT, advanceDayAllTrees } from './world';
 
+const testState = createNewGameState();
+
 function must<T>(v: T | undefined): T {
   if (v === undefined) throw new Error('expected a value');
   return v;
@@ -40,7 +42,7 @@ describe('advanceDayAllTrees', () => {
     const money = state.money;
     const revenue = advanceDayAllTrees(state, 3, rng);
     const tree = must(state.trees[0]);
-    const expected = Math.round(scoreTree(tree).total * DISPLAY_REVENUE_RATE) * 3;
+    const expected = Math.round(scoreTree(tree, testState).total * DISPLAY_REVENUE_RATE) * 3;
     expect(revenue).toBe(expected);
     expect(revenue).toBeGreaterThan(0);
     expect(state.money - money).toBe(revenue);
@@ -51,7 +53,7 @@ describe('advanceDayAllTrees', () => {
     must(state.trees[0]).potTier = 1;
     const money = state.money;
     const revenue = advanceDayAllTrees(state, 2, rng);
-    const total = scoreTree(must(state.trees[0])).total;
+    const total = scoreTree(must(state.trees[0]), testState).total;
     expect(revenue).toBe(Math.round(total * DISPLAY_REVENUE_RATE * FANCY_POT_REVENUE_MULT) * 2);
     expect(state.money - money).toBe(revenue);
   });

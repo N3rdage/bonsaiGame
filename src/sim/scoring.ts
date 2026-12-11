@@ -10,7 +10,7 @@
 
 import { findStyle } from './styles';
 import { trunkBranches, trunkShapeOf } from './tree';
-import type { BonsaiTree, ScoreCriterion, TreeScore } from './types';
+import type { BonsaiTree, GameState, ScoreCriterion, TreeScore } from './types';
 import { degToRad } from './vec3';
 
 /** Gaussian falloff: 1.0 at target, decays with distance. */
@@ -59,7 +59,7 @@ interface RawCriterion {
   weight: number;
 }
 
-export function scoreTree(tree: BonsaiTree): TreeScore {
+export function scoreTree(tree: BonsaiTree, state: GameState): TreeScore {
   const crits: RawCriterion[] = [];
   const branches = trunkBranches(tree);
   const n = branches.length;
@@ -142,7 +142,7 @@ export function scoreTree(tree: BonsaiTree): TreeScore {
     const short = paren >= 0 ? style.displayName.slice(0, paren) : style.displayName;
     crits.push({
       label: STYLE_LABEL_PREFIX + short,
-      value: style.score(tree),
+      value: style.score(tree, state),
       weight: STYLE_WEIGHT,
     });
   }

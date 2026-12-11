@@ -18,6 +18,7 @@ import {
   placeTree,
   putDownTree,
   renameTree,
+  setLocation,
   setTargetStyle,
   spawnTree,
   treeOnPedestal,
@@ -25,6 +26,9 @@ import {
   trunkAttachFraction,
 } from './tree';
 import type { BonsaiTree, Branch, GameState } from './types';
+import { createNewGameState } from './state';
+
+const testState = createNewGameState();
 
 describe('createTree', () => {
   it('applies the prototype defaults', () => {
@@ -194,6 +198,15 @@ describe('location helpers', () => {
   });
 });
 
+describe('setLocation', () => {
+  it('moves only the location', () => {
+    const t = createTree('juniper', 'seed', 0);
+    const before = structuredClone(t);
+    setLocation(testState, t, 'garden');
+    expect(t).toEqual({ ...before, location: 'garden' });
+  });
+});
+
 describe('carrying, placing and putting down', () => {
   const world = (...locations: string[]) => {
     const trees: BonsaiTree[] = locations.map((location, id) => ({
@@ -233,7 +246,7 @@ describe('carrying, placing and putting down', () => {
     expect(pickUpTree(state, pick(0))).toBe(true);
     expect(pick(0).location).toBe('inventory');
     expect(pick(0).revision).toBe(0);
-    expect(putDownTree(pick(0), 'shed')).toBe(true);
+    expect(putDownTree(testState, pick(0), 'shed')).toBe(true);
     expect(pickUpTree(state, pick(1))).toBe(true);
     expect(pick(1).location).toBe('inventory');
   });
@@ -261,10 +274,10 @@ describe('carrying, placing and putting down', () => {
   it('puts down only a carried tree', () => {
     const { state, pick } = world('displayed:lounge_mantel');
     const shown = pick(0);
-    expect(putDownTree(shown, 'shed')).toBe(false);
+    expect(putDownTree(testState, shown, 'shed')).toBe(false);
     expect(shown.location).toBe('displayed:lounge_mantel');
     pickUpTree(state, shown);
-    expect(putDownTree(shown, 'shed')).toBe(true);
+    expect(putDownTree(testState, shown, 'shed')).toBe(true);
     expect(shown.location).toBe('shed');
   });
 });

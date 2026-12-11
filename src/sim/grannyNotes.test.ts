@@ -21,15 +21,20 @@ import {
 import { STYLE_KEYS, WINDSWEPT_LEAN_BAND, broomCrown } from './styles';
 import { createTree, isTwig, trunkBranches, twigsOf } from './tree';
 import type { BonsaiTree } from './types';
+import { createNewGameState } from './state';
+
+const testState = createNewGameState();
 
 function criterion(tree: BonsaiTree, label: string): number {
-  const found = scoreTree(tree).breakdown.find((c) => c.label === label);
+  const found = scoreTree(tree, testState).breakdown.find((c) => c.label === label);
   if (found === undefined) throw new Error(`no criterion ${label}`);
   return found.value;
 }
 
 function styleCriterion(tree: BonsaiTree): number {
-  const found = scoreTree(tree).breakdown.find((c) => c.label.startsWith(STYLE_LABEL_PREFIX));
+  const found = scoreTree(tree, testState).breakdown.find((c) =>
+    c.label.startsWith(STYLE_LABEL_PREFIX),
+  );
   if (found === undefined) throw new Error('no style criterion');
   return found.value;
 }
@@ -38,7 +43,7 @@ describe('scoringNotes', () => {
   it('has a note for every criterion scoreTree emits', () => {
     const tree = createTree('juniper', 'cutting', 0);
     tree.targetStyle = 'slanting';
-    const labels = scoreTree(tree).breakdown.map((c) =>
+    const labels = scoreTree(tree, testState).breakdown.map((c) =>
       c.label.startsWith(STYLE_LABEL_PREFIX) ? STYLE_NOTE_LABEL : c.label,
     );
     const noted = scoringNotes().map((n) => n.label);
@@ -90,7 +95,7 @@ describe('style examples', () => {
     for (const key of STYLE_KEYS) {
       for (const e of styleNote(key).examples) {
         e.tree.targetStyle = key;
-        totals[e.kind].push(scoreTree(e.tree).total);
+        totals[e.kind].push(scoreTree(e.tree, testState).total);
       }
     }
     expect(Math.min(...totals.good)).toBeGreaterThan(Math.max(...totals.bad));

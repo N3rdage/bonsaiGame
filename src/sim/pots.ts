@@ -6,7 +6,7 @@
  */
 
 import { DISPLAY_SCALE, trunkFramesOf } from './geometry';
-import type { BonsaiTree, PotShape } from './types';
+import type { BonsaiTree, GameState, PotShape, PotTier, SoilTier } from './types';
 
 export interface PotDimensions {
   /** Inner radius at the rim, along x. */
@@ -85,6 +85,42 @@ export const POT_DIMENSIONS: Readonly<Record<PotShape, Readonly<PotDimensions>>>
   },
 };
 
+/** What a tree stands in: its pot, its soil, when it was last repotted and where it is. */
+export interface PotView {
+  readonly tier: PotTier;
+  readonly shape: PotShape;
+  readonly soil: SoilTier;
+  readonly lastRepotDay: number;
+  readonly location: string;
+}
+
+/** The pot `tree` stands in. The only reader of a tree's pot fields. */
+export function potOf(_state: GameState, tree: BonsaiTree): PotView {
+  return {
+    tier: tree.potTier,
+    shape: tree.potShape,
+    soil: tree.soilTier,
+    lastRepotDay: tree.lastRepotDay,
+    location: tree.location,
+  };
+}
+
+/** Puts `tree` in a pot of `tier` and `shape` with `soil`. The repot day is untouched. */
+export function setPot(
+  _state: GameState,
+  tree: BonsaiTree,
+  pot: { tier: PotTier; shape: PotShape; soil: SoilTier },
+): void {
+  tree.potTier = pot.tier;
+  tree.potShape = pot.shape;
+  tree.soilTier = pot.soil;
+}
+
+/** Records that `tree` was repotted on `day`, today unless given. */
+export function markRepotted(state: GameState, tree: BonsaiTree, day = state.day): void {
+  tree.lastRepotDay = day;
+}
+
 /** A shape as read from untrusted input: anything that is not a shape is `round`. */
 export function potShape(v: unknown): PotShape {
   return POT_SHAPES.find((s) => s === v) ?? 'round';
@@ -148,8 +184,8 @@ export function nextBaseHeading(deg: number): number {
  * counts every sample under the soil, so `fouled / below` is the share of the
  * descent that is inside the pot.
  */
-export function potFouling(tree: BonsaiTree): { fouled: number; below: number } {
-  const dims = POT_DIMENSIONS[tree.potShape];
+export function potFouling(tree: BonsaiTree, state: GameState): { fouled: number; below: number } {
+  const dims = POT_DIMENSIONS[potOf(state, tree).shape];
   const rx = ((dims.rTopCm + dims.lipCm) / 100) * DISPLAY_SCALE;
   const ry = rx * dims.aspect;
   let fouled = 0;
@@ -179,6 +215,7 @@ export type WireRefusal = 'into-pot' | 'dead-wood';
  */
 export function trunkBendRefusal(
   tree: BonsaiTree,
+  state: GameState,
   heightCm: number,
   angleDeg: number,
   trunkId = -1,
@@ -194,5 +231,5 @@ export function trunkBendRefusal(
             s === secondary ? { ...s, movement: [...s.movement, event] } : s,
           ),
         };
-  return potFouling(bent).fouled > potFouling(tree).fouled ? 'into-pot' : null;
+  return potFouling(bent, state).fouled > potFouling(tree, state).fouled ? 'into-pot' : null;
 }

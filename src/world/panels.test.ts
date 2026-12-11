@@ -161,7 +161,7 @@ function everyPanel(ui: UiMetrics): PanelModel[] {
     skipConfirmPanel(),
     repotPanel(tree, stocked, true, ui),
     repotPanel(tree, state, false, ui),
-    sellPanel(tree),
+    sellPanel(tree, state),
     stylePanel(tree, ui),
     renamePanel(tree, 'x'.repeat(20), false),
   ];

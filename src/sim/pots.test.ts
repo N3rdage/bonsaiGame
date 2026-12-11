@@ -7,16 +7,22 @@ import {
   POT_SHAPES,
   baseHeading,
   baseLean,
+  markRepotted,
   nextBaseHeading,
   nextBaseLean,
   nextPotShape,
   potFouling,
+  potOf,
   potShape,
   potShapeLabel,
+  setPot,
   trunkBendRefusal,
 } from './pots';
 import { createTree } from './tree';
 import type { BonsaiTree, PotShape, TrunkMovement } from './types';
+import { createNewGameState } from './state';
+
+const testState = createNewGameState();
 
 describe('pot shapes', () => {
   it('pins each shape, round being the prototype pot', () => {
@@ -137,42 +143,44 @@ describe('pot fouling', () => {
     Array.from({ length: n }, () => ({ y, angleDeg }));
 
   it('counts nothing for a trunk that stays above the soil', () => {
-    expect(potFouling(treeWith([]))).toEqual({ fouled: 0, below: 0 });
-    expect(potFouling(treeWith(events(4, 0)))).toEqual({ fouled: 0, below: 0 });
+    expect(potFouling(treeWith([]), testState)).toEqual({ fouled: 0, below: 0 });
+    expect(potFouling(treeWith(events(4, 0)), testState)).toEqual({ fouled: 0, below: 0 });
   });
 
   it('fouls every below-soil sample of a trunk that runs straight down through the pot', () => {
-    const { fouled, below } = potFouling(treeWith(events(9, 0)));
+    const { fouled, below } = potFouling(treeWith(events(9, 0)), testState);
     expect(below).toBeGreaterThan(0);
     expect(fouled).toBe(below);
   });
 
   it('does not foul a trunk that goes out past the rim before it drops', () => {
-    const { fouled, below } = potFouling(treeWith([...events(4, 0), ...events(5, 12)]));
+    const { fouled, below } = potFouling(treeWith([...events(4, 0), ...events(5, 12)]), testState);
     expect(below).toBeGreaterThan(0);
     expect(fouled).toBe(0);
   });
 
   it('measures the rim at rTopCm + lipCm: a drop at 11 cm is in, one at 12 cm is out', () => {
-    expect(potFouling(treeWith([...events(4, 0), ...events(5, 11)])).fouled).toBeGreaterThan(0);
-    expect(potFouling(treeWith([...events(4, 0), ...events(5, 12)])).fouled).toBe(0);
+    expect(
+      potFouling(treeWith([...events(4, 0), ...events(5, 11)]), testState).fouled,
+    ).toBeGreaterThan(0);
+    expect(potFouling(treeWith([...events(4, 0), ...events(5, 12)]), testState).fouled).toBe(0);
   });
 
   it('reads an oval pot as an ellipse with its short side along y', () => {
     // Dropping 10 cm out clears the short rim (8.6 cm) but not the long one (13.2 cm).
     const shortSide = [...events(4, 0, 90), ...events(5, 10, 90)];
     const longSide = [...events(4, 0, 0), ...events(5, 10, 0)];
-    expect(potFouling(treeWith(shortSide, 'oval')).fouled).toBe(0);
-    expect(potFouling(treeWith(longSide, 'oval')).fouled).toBeGreaterThan(0);
+    expect(potFouling(treeWith(shortSide, 'oval'), testState).fouled).toBe(0);
+    expect(potFouling(treeWith(longSide, 'oval'), testState).fouled).toBeGreaterThan(0);
   });
 
   it('refuses a bend only when it adds fouling, and leaves the tree alone', () => {
     const clear = treeWith(events(4, 0));
     const before = structuredClone(clear);
-    expect(trunkBendRefusal(clear, 0, 0)).toBe('into-pot');
+    expect(trunkBendRefusal(clear, testState, 0, 0)).toBe('into-pot');
     expect(clear).toEqual(before);
-    expect(trunkBendRefusal(clear, 12, 0)).toBeNull();
-    expect(trunkBendRefusal(treeWith(events(9, 0)), 10, 180)).toBeNull();
+    expect(trunkBendRefusal(clear, testState, 12, 0)).toBeNull();
+    expect(trunkBendRefusal(treeWith(events(9, 0)), testState, 10, 180)).toBeNull();
   });
 
   /** A secondary from the base, leaving 20 degrees out, with `movement` along its own arc. */
@@ -189,7 +197,7 @@ describe('pot fouling', () => {
   }
 
   it('reads every trunk: a secondary dropping through the pot fouls it', () => {
-    const { fouled, below } = potFouling(withSecondary(treeWith([]), events(8, 0)));
+    const { fouled, below } = potFouling(withSecondary(treeWith([]), events(8, 0)), testState);
     expect(below).toBeGreaterThan(0);
     expect(fouled).toBe(below);
   });
@@ -197,11 +205,53 @@ describe('pot fouling', () => {
   it('tries a bend on the trunk it names, leaving the tree alone', () => {
     const tree = withSecondary(treeWith([]), events(3, 0));
     const before = structuredClone(tree);
-    expect(trunkBendRefusal(tree, 0, 0, 0)).toBe('into-pot');
-    expect(trunkBendRefusal(tree, 12, 0, 0)).toBeNull();
+    expect(trunkBendRefusal(tree, testState, 0, 0, 0)).toBe('into-pot');
+    expect(trunkBendRefusal(tree, testState, 12, 0, 0)).toBeNull();
     // A bend at the main trunk's base tilts the secondary leaving it down into the pot too.
-    expect(trunkBendRefusal(tree, 0, 0)).toBe('into-pot');
-    expect(trunkBendRefusal(tree, 10, 180)).toBeNull();
+    expect(trunkBendRefusal(tree, testState, 0, 0)).toBe('into-pot');
+    expect(trunkBendRefusal(tree, testState, 10, 180)).toBeNull();
     expect(tree).toEqual(before);
+  });
+});
+
+describe('the pot helpers', () => {
+  const tree = () => createTree('juniper', 'seed', 0);
+
+  it('potOf reflects the tree fields', () => {
+    const t = tree();
+    t.potTier = 1;
+    t.potShape = 'slab';
+    t.soilTier = 1;
+    t.lastRepotDay = 42;
+    t.location = 'shed';
+    expect(potOf(testState, t)).toEqual({
+      tier: 1,
+      shape: 'slab',
+      soil: 1,
+      lastRepotDay: 42,
+      location: 'shed',
+    });
+  });
+
+  it('setPot changes the pot, shape and soil and nothing else', () => {
+    const t = tree();
+    setPot(testState, t, { tier: 1, shape: 'oval', soil: 1 });
+    expect(potOf(testState, t)).toEqual({
+      tier: 1,
+      shape: 'oval',
+      soil: 1,
+      lastRepotDay: 0,
+      location: 'inventory',
+    });
+  });
+
+  it('markRepotted sets the repot day to today, or to the day given', () => {
+    const state = createNewGameState();
+    state.day = 77;
+    const t = tree();
+    markRepotted(state, t);
+    expect(potOf(state, t)).toMatchObject({ lastRepotDay: 77, tier: 0, shape: 'round', soil: 0 });
+    markRepotted(state, t, 3);
+    expect(potOf(state, t).lastRepotDay).toBe(3);
   });
 });

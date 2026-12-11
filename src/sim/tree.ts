@@ -273,6 +273,11 @@ export function treeOnPedestal(state: GameState, pedestalKey: string): BonsaiTre
   return state.trees.find((t) => t.location === DISPLAYED_PREFIX + pedestalKey);
 }
 
+/** Moves `tree` to `location`: a room key, a pedestal location, the carried place or `sold`. */
+export function setLocation(_state: GameState, tree: BonsaiTree, location: string): void {
+  tree.location = location;
+}
+
 /**
  * Picks `tree` up from the floor or a pedestal. Refuses (false, nothing
  * changed) while another tree is carried. Location is not morphology, so
@@ -281,20 +286,20 @@ export function treeOnPedestal(state: GameState, pedestalKey: string): BonsaiTre
 export function pickUpTree(state: GameState, tree: BonsaiTree): boolean {
   const carried = carriedTree(state);
   if (carried && carried !== tree) return false;
-  tree.location = CARRIED;
+  setLocation(state, tree, CARRIED);
   return true;
 }
 
 /** Displays the carried `tree` on an empty pedestal; false (nothing changed) otherwise. */
 export function placeTree(state: GameState, tree: BonsaiTree, pedestalKey: string): boolean {
   if (tree.location !== CARRIED || treeOnPedestal(state, pedestalKey)) return false;
-  tree.location = DISPLAYED_PREFIX + pedestalKey;
+  setLocation(state, tree, DISPLAYED_PREFIX + pedestalKey);
   return true;
 }
 
 /** Puts the carried `tree` down on the floor of room `roomKey`; false (nothing changed) if it is not carried. */
-export function putDownTree(tree: BonsaiTree, roomKey: string): boolean {
+export function putDownTree(state: GameState, tree: BonsaiTree, roomKey: string): boolean {
   if (tree.location !== CARRIED) return false;
-  tree.location = roomKey;
+  setLocation(state, tree, roomKey);
   return true;
 }
