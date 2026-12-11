@@ -11,7 +11,7 @@ export const DAYS_PER_SEASON = 28;
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
 export type Season = (typeof SEASONS)[number];
 
-const YEAR_LENGTH = DAYS_PER_SEASON * SEASONS.length;
+export const YEAR_LENGTH = DAYS_PER_SEASON * SEASONS.length;
 
 /** Season for a 1-based game day. Days below 1 are treated as day 1. */
 export function seasonForDay(day: number): Season {

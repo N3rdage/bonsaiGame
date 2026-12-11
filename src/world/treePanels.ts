@@ -13,6 +13,7 @@ import { sellPrice } from '../sim/shop';
 import { getSpecies } from '../sim/species';
 import { STYLE_KEYS, getStyle } from '../sim/styles';
 import { MAX_TREE_NAME_LENGTH } from '../sim/tree';
+import { cuttingTrunkCheck, type CuttingTrunkStatus } from '../sim/training';
 import { potShapeLabel } from '../sim/pots';
 import type { BonsaiTree, GameState, PotShape } from '../sim/types';
 import {
@@ -42,6 +43,15 @@ const species = (tree: BonsaiTree): string => `Species: ${getSpecies(tree.specie
 const SECOND_COLUMN_X = TALL_PANEL.x + 200;
 /** Left edge of the repot panel's heading control, right of the lean on the planting line. */
 const THIRD_X = TALL_PANEL.x + 300;
+/** Left edge of the repot panel's cutting-as-trunk control or help line, right of the line above the planting line. */
+const CUTTING_X = TALL_PANEL.x + 260;
+
+/** The repot panel's help line where a juniper cutting cannot be planted as a trunk, by the check's refusal. */
+const CUTTING_HELP: Record<Exclude<CuttingTrunkStatus, 'ok'>, string> = {
+  not_juniper: 'Juniper cuttings only',
+  full: 'Trunks full',
+  no_cutting: 'No juniper cutting',
+};
 
 /**
  * Repot: the tree's pot, vigor and days since the last repot, the premium
@@ -49,7 +59,9 @@ const THIRD_X = TALL_PANEL.x + 300;
  * planted: the shape the new pot will be (a tap cycles it through
  * POT_SHAPES), the lean of the trunk at the roots (a tap steps it by
  * BASE_LEAN_STEP_DEG up to MAX_BASE_LEAN_DEG) and the heading it leans
- * toward (by BASE_HEADING_STEP_DEG), each the tree's own until changed; and
+ * toward (by BASE_HEADING_STEP_DEG), each the tree's own until changed; the
+ * cutting-as-trunk toggle at the right of the last of those lines, or in its
+ * place the help line saying why a cutting cannot be planted as a trunk; and
  * one row per pot tier, greyed at 0. Where the rows need a taller pitch
  * (`needsFit`), the species and the current pot share a line, as do the vigor
  * and the days, and the two pot rows share a line, so the box still fits the
@@ -63,6 +75,7 @@ export function repotPanel(
   shape: PotShape = tree.potShape,
   lean: number = tree.trunk.baseLeanDeg,
   heading: number = tree.trunk.baseAngleDeg,
+  cuttingAsTrunk = false,
 ): PanelModel {
   const fit = needsFit(TALL_PANEL, ui);
   const soil = inventoryCount(state.inventory, 'soil_premium');
@@ -95,6 +108,17 @@ export function repotPanel(
       id: 'panel-soil',
     });
   }
+  const cuttingY = rowY(TALL_PANEL, items.length - 1);
+  const cuttingStatus = cuttingTrunkCheck(tree, state);
+  const cutting: PanelRow =
+    cuttingStatus === 'ok'
+      ? {
+          text: `Cutting as trunk: ${cuttingAsTrunk ? 'Yes' : 'No'}`,
+          id: 'panel-repot-cutting',
+          x: CUTTING_X,
+          y: cuttingY,
+        }
+      : { text: CUTTING_HELP[cuttingStatus], id: '', x: CUTTING_X, y: cuttingY };
   const plantingY = rowY(TALL_PANEL, items.length);
   const planting: PanelRow[] = [
     {
@@ -123,6 +147,7 @@ export function repotPanel(
     box: TALL_PANEL,
     rows: [
       ...rows(items, TALL_PANEL),
+      cutting,
       ...planting,
       ...(fit
         ? [

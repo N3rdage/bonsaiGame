@@ -26,6 +26,8 @@ interface BonsaiTestHook {
   readonly scene: string;
   /** World: the season of the game day at the last publish. Title: ''. */
   readonly season: string;
+  /** Both scenes: the seeded start's key (`?scenario=`), '' for a normal game. */
+  readonly scenario: string;
   /** World: the game day at the last publish (the day clock moves it). Title: -1. */
   readonly day: number;
   readonly trees: number;
@@ -329,6 +331,8 @@ interface BonsaiTestHook {
         readonly entries: readonly { readonly label: string; readonly count: number }[];
       }[]
     | undefined;
+  /** World only: what the open inspector's left column shows in its compact layout ('stats' or 'score'; 'stats' in the other layouts), or undefined while no inspector is open. */
+  readonly inspectorView?: 'stats' | 'score' | undefined;
   /** World only: the tree whose inspector (panel 'tree:<id>') is open, or undefined. */
   readonly inspected:
     | {

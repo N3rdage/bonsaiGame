@@ -1,5 +1,6 @@
 import type { Settings, SettingsStorage } from '../platform/settings';
 import type { SaveStorage } from '../sim/save';
+import type { ScenarioKey } from '../sim/scenarios';
 import type { Season } from '../sim/seasons';
 import type { BonsaiTree, GameState } from '../sim/types';
 
@@ -20,6 +21,8 @@ export interface SharedSceneData {
   /** Loaded once at boot; the one object every scene reads and the Settings panel mutates. */
   readonly settings: Settings;
   readonly settingsStorage: SettingsStorage;
+  /** The seeded start the game was opened with (`?scenario=`), played from in-memory storage; undefined for a normal game. */
+  readonly scenario: ScenarioKey | undefined;
 }
 
 export type TitleSceneData = SharedSceneData;
@@ -64,4 +67,5 @@ export const IDLE_HOOK = {
   inspected: undefined,
   money: 0,
   weather: undefined,
+  scenario: '',
 } as const;

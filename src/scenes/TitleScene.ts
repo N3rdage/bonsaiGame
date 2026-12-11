@@ -412,6 +412,7 @@ export class TitleScene extends Phaser.Scene {
     const link = this.versionLink.getCenter();
     window.__bonsai = {
       ...IDLE_HOOK,
+      scenario: this.ctx.scenario ?? '',
       version: __APP_VERSION__,
       commit: COMMIT,
       versionLink: { text: this.versionLink.text, x: link.x, y: link.y },

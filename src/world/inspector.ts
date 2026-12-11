@@ -4,12 +4,16 @@
  * out in logical px on the 480x270 canvas, and the dispatch of its care
  * actions. Pure; WorldScene draws the model and owns Pick up and View in 3D.
  *
- * The prototype's inspector filled its screen in one column; at 270 px the
- * stats run full width on top, then two columns (bars left, score right),
- * then the buttons and the footer. Where that does not fit the box at the
- * screen's UI metrics (the phone's 10 px labels and 31 px tap targets), the
- * stats and notes join the bars in the left column and the score column
- * starts at the top (backlog #88).
+ * Three layouts, chosen by `inspectorLayout` from the screen's UI metrics:
+ * - 'one', the prototype's: the stats and notes full width on top, then two
+ *   columns (bars left, score right), then the buttons and the footer.
+ * - 'two', where that does not fit (the phone's 12 px line pitch and 34 px
+ *   tap targets): the stats and notes join the bars in the left column and
+ *   the score column starts at the top (backlog #88).
+ * - 'compact', where even that does not fit (labels over 12 px, as on a
+ *   phone with the browser's bars showing): the stats and notes fill a wider
+ *   left column, the right column holds the score, a toggle and the bars, and
+ *   the toggle swaps the left column to the score breakdown.
  */
 
 import { PANEL_STYLE } from '../scenes/textStyle';
@@ -57,7 +61,7 @@ const LEFT = INSPECTOR_PANEL.x + INSPECTOR_INSET;
 const RIGHT = INSPECTOR_PANEL.x + INSPECTOR_PANEL.w - INSPECTOR_INSET;
 /** Centre of the first line, under the title bar. */
 export const INSPECTOR_TOP = INSPECTOR_PANEL.y + INSPECTOR_TITLE_H + 8;
-/** Stat lines in one row each; the two-column layout splits `Pot | Soil` into two. */
+/** Stat lines in one row each; the narrower layouts split `Pot | Soil` into two. */
 const STAT_ROWS = 5;
 /** At most two notes: dormancy only outside spring, and one repot or low-vigor note. */
 const NOTE_ROWS = 2;
@@ -72,9 +76,20 @@ const BAR_TEXT_X = BAR_TRACK_X + BAR_TRACK_W + 6;
 /** The score column, and the breakdown's value column within it. */
 const SCORE_X = INSPECTOR_PANEL.x + 220;
 const SCORE_VALUE_X = SCORE_X + 125;
+/** The compact layout's columns: the stats or breakdown left, the score, toggle and bars right. */
+const COMPACT_RIGHT_X = RIGHT - 170;
+const COMPACT_BAR_TRACK_X = COMPACT_RIGHT_X + 46;
+const COMPACT_BAR_TRACK_W = 70;
+const COMPACT_BAR_TEXT_X = COMPACT_BAR_TRACK_X + COMPACT_BAR_TRACK_W + 6;
+const COMPACT_VALUE_X = LEFT + 125;
 /** The two columns, left edge and width: the bars (and, in two columns, the stats and notes) left, the score right. */
 export const INSPECTOR_LEFT_COLUMN = { x: LEFT, w: SCORE_X - 10 - LEFT } as const;
 export const INSPECTOR_SCORE_COLUMN = { x: SCORE_X, w: RIGHT - SCORE_X } as const;
+export const INSPECTOR_COMPACT_LEFT_COLUMN = { x: LEFT, w: COMPACT_RIGHT_X - 10 - LEFT } as const;
+export const INSPECTOR_COMPACT_RIGHT_COLUMN = {
+  x: COMPACT_RIGHT_X,
+  w: RIGHT - COMPACT_RIGHT_X,
+} as const;
 /** Centre of the grey footer line. */
 export const INSPECTOR_FOOTER_Y = INSPECTOR_PANEL.y + INSPECTOR_PANEL.h - 12;
 
@@ -105,15 +120,29 @@ export function inspectorButtonRows(ui: UiMetrics): readonly [number, number] {
   return [second - Math.max(14, controlPitch(ui)), second];
 }
 
+export type InspectorLayout = 'one' | 'two' | 'compact';
+/** What the compact layout's left column shows: the stats and notes, or the score breakdown. */
+export type InspectorView = 'stats' | 'score';
+
+/** The widest label size the two-column layout's 200 px left column holds a stat line at. */
+const TWO_COLUMN_MAX_LABEL = 12;
+
 /**
- * Whether the one-column layout fits at `ui`: the stats and notes full width,
- * then the score column's nine lines, all above the first button row's tap
- * targets. True at the desktop metrics, false at the phone's.
+ * The layout that fits at `ui`: 'one' when the stats and notes full width and
+ * the score column's nine lines under them stay above the first button row's
+ * tap targets (the desktop); else 'two' when its columns do, a gap clear of
+ * those targets, and its left column holds the stat lines; else 'compact'.
  */
-export function inspectorFitsOneColumn(ui: UiMetrics): boolean {
+export function inspectorLayout(ui: UiMetrics): InspectorLayout {
   const line = inspectorLine(ui);
-  const last = INSPECTOR_TOP + (STAT_ROWS + NOTE_ROWS) * line + LOWER_GAP + (SCORE_ROWS - 1) * line;
-  return last + line / 2 <= inspectorButtonRows(ui)[0] - hitHalf(ui);
+  const buttonTop = inspectorButtonRows(ui)[0] - hitHalf(ui);
+  const oneLast =
+    INSPECTOR_TOP + (STAT_ROWS + NOTE_ROWS) * line + LOWER_GAP + (SCORE_ROWS - 1) * line;
+  if (oneLast + line / 2 <= buttonTop) return 'one';
+  const barsLast = INSPECTOR_TOP + (STAT_ROWS + 1 + NOTE_ROWS) * line + LOWER_GAP + 2 * line;
+  const scoreLast = INSPECTOR_TOP + (SCORE_ROWS - 1) * line;
+  const fits = Math.max(barsLast, scoreLast) + line / 2 <= buttonTop - ui.gap;
+  return fits && ui.label <= TWO_COLUMN_MAX_LABEL ? 'two' : 'compact';
 }
 
 /** The status notes in the note ink, the footer softer, a greyed button faded (PANEL_STYLE). */
@@ -146,7 +175,7 @@ export interface InspectorBar {
 
 /** The inspector's own care actions; Pick up and View in 3D are the scene's. */
 export type InspectorCare = 'water' | 'fertilise' | 'skip';
-export type InspectorButtonId = InspectorCare | 'pickup' | 'view' | InspectorSubPanel;
+export type InspectorButtonId = InspectorCare | 'pickup' | 'view' | 'breakdown' | InspectorSubPanel;
 /** The buttons that open a sub-panel (treePanels.ts). */
 export type InspectorSubPanel = 'rename' | 'style' | 'sell' | 'repot';
 
@@ -168,16 +197,26 @@ export interface InspectorModel {
   /** The prototype's status notes (dormancy, repot season or cooldown, low vigor), drawn in NOTE_COLOR; at most NOTE_ROWS. */
   readonly notes: readonly InspectorText[];
   readonly score: InspectorText;
+  /** In the compact layout, only on the score view (the stats and notes are empty then). */
   readonly breakdown: readonly { readonly label: InspectorText; readonly value: InspectorText }[];
+  /** The compact layout's switch between its two views, labelled with the one it shows. */
+  readonly toggle?: InspectorButton;
   readonly bars: readonly InspectorBar[];
   readonly buttons: readonly InspectorButton[];
   readonly footer: InspectorText;
 }
 
-/** The inspector of `tree` laid out at the screen's metrics `ui`. */
-export function inspectorPanel(tree: BonsaiTree, state: GameState, ui: UiMetrics): InspectorModel {
+/** The inspector of `tree` laid out at the screen's metrics `ui`; `view` matters only in the compact layout. */
+export function inspectorPanel(
+  tree: BonsaiTree,
+  state: GameState,
+  ui: UiMetrics,
+  view: InspectorView = 'stats',
+): InspectorModel {
   const line = inspectorLine(ui);
-  const columns = !inspectorFitsOneColumn(ui);
+  const layout = inspectorLayout(ui);
+  const columns = layout !== 'one';
+  const compact = layout === 'compact';
   const row = (i: number): number => INSPECTOR_TOP + i * line;
   const species = getSpecies(tree.speciesKey);
   const season = seasonForDay(state.day);
@@ -192,11 +231,15 @@ export function inspectorPanel(tree: BonsaiTree, state: GameState, ui: UiMetrics
     `Age: ${String(tree.ageDays)} days  |  Origin: ${tree.origin}`,
     `Trunk: ${tree.trunk.heightCm.toFixed(1)} cm tall, ${tree.trunk.girthMm.toFixed(1)} mm thick`,
     `Branches: ${String(trunkBranches(tree).length)}  |  Style: ${style?.displayName ?? '(none)'}`,
-    // In two columns the full line (63 glyphs, 21.3 em in Caveat: 213 px at 10 px) is wider than the left one's 200.
+    // Beside a column the full line (63 glyphs, 21.3 em in Caveat: 213 px at 10 px) is wider than the left one's 200.
     ...(columns ? [`Pot: ${pot}`, `Soil: ${soil}`] : [`Pot: ${pot}  |  Soil: ${soil}`]),
   ];
   const barsTop = row(stats.length + NOTE_ROWS) + LOWER_GAP;
   const scoreTop = columns ? INSPECTOR_TOP : barsTop;
+  const scoreX = compact ? COMPACT_RIGHT_X : SCORE_X;
+  const showStats = !compact || view === 'stats';
+  const toggleY = INSPECTOR_TOP + line / 2 + ui.gap + hitHalf(ui);
+  const compactBarsTop = toggleY + hitHalf(ui) + ui.gap + line / 2;
   const [buttonY, button2Y] = inspectorButtonRows(ui);
 
   const notes: string[] = [];
@@ -222,11 +265,11 @@ export function inspectorPanel(tree: BonsaiTree, state: GameState, ui: UiMetrics
     text: `${String(Math.floor(value))}/100`,
     color,
     marks,
-    x: LEFT,
-    y: barsTop + i * line,
-    trackX: BAR_TRACK_X,
-    trackW: BAR_TRACK_W,
-    textX: BAR_TEXT_X,
+    x: compact ? COMPACT_RIGHT_X : LEFT,
+    y: (compact ? compactBarsTop : barsTop) + i * line,
+    trackX: compact ? COMPACT_BAR_TRACK_X : BAR_TRACK_X,
+    trackW: compact ? COMPACT_BAR_TRACK_W : BAR_TRACK_W,
+    textX: compact ? COMPACT_BAR_TEXT_X : BAR_TEXT_X,
   }));
 
   const skipCost = skipTimeCost(SKIP_DAYS);
@@ -239,16 +282,26 @@ export function inspectorPanel(tree: BonsaiTree, state: GameState, ui: UiMetrics
   return {
     key: `tree:${String(tree.id)}`,
     title: treeLabel(tree),
-    stats: stats.map((text, i) => ({ text, x: LEFT, y: row(i) })),
-    notes: notes.map((text, i) => ({ text, x: LEFT, y: row(stats.length + i) })),
-    score: { text: `Score: ${String(score.total)} / 100`, x: SCORE_X, y: scoreTop },
-    breakdown: score.breakdown.map((c, i) => {
-      const y = scoreTop + (i + 1) * line;
+    stats: showStats ? stats.map((text, i) => ({ text, x: LEFT, y: row(i) })) : [],
+    notes: showStats ? notes.map((text, i) => ({ text, x: LEFT, y: row(stats.length + i) })) : [],
+    score: { text: `Score: ${String(score.total)} / 100`, x: scoreX, y: scoreTop },
+    breakdown: (compact && showStats ? [] : score.breakdown).map((c, i) => {
+      // The compact layout's breakdown replaces the stats in the left column, from the top.
+      const y = compact ? row(i) : scoreTop + (i + 1) * line;
       const value = c.isMultiplier ? `x ${c.value.toFixed(2)}` : `${c.points.toFixed(1)} pts`;
       return {
-        label: { text: c.label, x: SCORE_X, y },
-        value: { text: value, x: SCORE_VALUE_X, y },
+        label: { text: c.label, x: compact ? LEFT : SCORE_X, y },
+        value: { text: value, x: compact ? COMPACT_VALUE_X : SCORE_VALUE_X, y },
       };
+    }),
+    ...(compact && {
+      toggle: {
+        id: 'breakdown' as const,
+        label: view === 'stats' ? 'Score breakdown' : 'Tree stats',
+        enabled: true,
+        x: COMPACT_RIGHT_X,
+        y: toggleY,
+      },
     }),
     bars,
     buttons: [

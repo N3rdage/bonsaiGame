@@ -79,6 +79,7 @@ import {
   inspectorAction,
   inspectorPanel,
   type InspectorButtonId,
+  type InspectorView,
   type InspectorText,
 } from '../world/inspector';
 import { STEP_MS, fixedSteps, frameMs, joystickInput, keyboardInput } from '../world/input';
@@ -216,8 +217,9 @@ interface OpenPanel {
   readonly modal: boolean;
   readonly parts: Phaser.GameObjects.GameObject[];
   readonly buttons: { id: string; text: Phaser.GameObjects.Text }[];
-  /** The tree an open inspector shows. */
+  /** The tree an open inspector shows, and its view (the compact layout's toggle). */
   readonly tree?: BonsaiTree;
+  readonly view?: InspectorView;
   /** Removes what the panel put outside Phaser (the rename input). */
   readonly dispose?: () => void;
 }
@@ -446,6 +448,17 @@ export class WorldScene extends Phaser.Scene {
     this.menuButton = this.createMenuButton(hud);
     this.createUseButton();
     this.toast = this.text(TOAST_X, 2, '', hud).setDepth(HUD_DEPTH);
+    if (data.scenario !== undefined) {
+      // Bottom centre, clear of the HUD's buttons.
+      this.text(
+        GAME_WIDTH / 2,
+        GAME_HEIGHT - 2,
+        `Scenario: ${data.scenario} · not saved`,
+        worldLabelStyle(this.ui),
+      )
+        .setOrigin(0.5, 1)
+        .setDepth(HUD_DEPTH);
+    }
 
     const keyboard = this.input.keyboard;
     if (!keyboard) throw new Error('WorldScene needs the keyboard plugin');
@@ -1048,36 +1061,45 @@ export class WorldScene extends Phaser.Scene {
     shape = tree.potShape,
     lean = tree.trunk.baseLeanDeg,
     heading = tree.trunk.baseAngleDeg,
+    cutting = false,
   ): void {
     const { state } = this.ctx;
-    const model = repotPanel(tree, state, premiumSoil, this.ui, shape, lean, heading);
+    const model = repotPanel(tree, state, premiumSoil, this.ui, shape, lean, heading, cutting);
     this.openPanel(model, (i) => {
       const id = model.rows[i]?.id;
       if (id === 'panel-soil') {
-        this.openRepot(tree, !premiumSoil, shape, lean, heading);
+        this.openRepot(tree, !premiumSoil, shape, lean, heading, cutting);
         return;
       }
       if (id === 'panel-pot-shape') {
-        this.openRepot(tree, premiumSoil, nextPotShape(shape), lean, heading);
+        this.openRepot(tree, premiumSoil, nextPotShape(shape), lean, heading, cutting);
         return;
       }
       if (id === 'panel-base-lean') {
-        this.openRepot(tree, premiumSoil, shape, nextBaseLean(lean), heading);
+        this.openRepot(tree, premiumSoil, shape, nextBaseLean(lean), heading, cutting);
         return;
       }
       if (id === 'panel-base-heading') {
-        this.openRepot(tree, premiumSoil, shape, lean, nextBaseHeading(heading));
+        this.openRepot(tree, premiumSoil, shape, lean, nextBaseHeading(heading), cutting);
+        return;
+      }
+      if (id === 'panel-repot-cutting') {
+        this.openRepot(tree, premiumSoil, shape, lean, heading, !cutting);
         return;
       }
       const tier = id === 'panel-repot-fancy' ? 1 : 0;
       const soil = premiumSoil && inventoryHas(state.inventory, 'soil_premium', 1) ? 1 : 0;
-      const done = repotTree(tree, state, tier, soil, shape, lean, heading);
+      const trunks = tree.secondaryTrunks.length;
+      const done = repotTree(tree, state, tier, soil, shape, lean, heading, cutting);
       this.closePanel();
       this.relocated();
       this.showToast(
         done
           ? `Repotted into a ${tier === 1 ? 'fancy' : 'standard'} ${shape} pot` +
-              (tree.trunk.baseLeanDeg > 0 ? `, leaning ${String(tree.trunk.baseLeanDeg)}°` : '')
+              (tree.trunk.baseLeanDeg > 0 ? `, leaning ${String(tree.trunk.baseLeanDeg)}°` : '') +
+              (tree.secondaryTrunks.length > trunks
+                ? ', with a cutting planted as a new trunk'
+                : '')
           : 'Could not repot',
       );
     });
@@ -1359,9 +1381,9 @@ export class WorldScene extends Phaser.Scene {
    * the hook's `panel` stays `tree:<id>` throughout. Greyed buttons are plain
    * text, not controls.
    */
-  private openInspector(tree: BonsaiTree): void {
+  private openInspector(tree: BonsaiTree, view: InspectorView = 'stats'): void {
     const { state } = this.ctx;
-    const m = inspectorPanel(tree, state, this.ui);
+    const m = inspectorPanel(tree, state, this.ui, view);
     const box = INSPECTOR_PANEL;
     const line = (l: InspectorText, color: string = PANEL_STYLE.text) =>
       this.text(l.x, l.y, l.text, { ...labelStyle(this.ui), color }).setOrigin(0, 0.5);
@@ -1420,6 +1442,9 @@ export class WorldScene extends Phaser.Scene {
         this.closePanel();
         this.openViewer(tree);
       },
+      breakdown: () => {
+        this.openInspector(tree, view === 'stats' ? 'score' : 'stats');
+      },
       rename: () => {
         this.openRename(tree);
       },
@@ -1434,7 +1459,7 @@ export class WorldScene extends Phaser.Scene {
       },
     };
     const buttons: OpenPanel['buttons'] = [];
-    for (const b of m.buttons) {
+    for (const b of m.toggle ? [m.toggle, ...m.buttons] : m.buttons) {
       if (b.enabled) {
         const text = this.hudButton(b.x, b.y, b.label, actions[b.id], 0, 0.5);
         buttons.push({ id: `panel-${b.id}`, text });
@@ -1461,7 +1486,7 @@ export class WorldScene extends Phaser.Scene {
     for (const b of buttons) b.text.setDepth(MODAL_DEPTH);
     this.destroyPanel();
     this.joystick = undefined;
-    this.panel = { key: m.key, modal: true, parts, buttons, tree };
+    this.panel = { key: m.key, modal: true, parts, buttons, tree, view };
     this.publishHook();
   }
 
@@ -1473,7 +1498,7 @@ export class WorldScene extends Phaser.Scene {
     if (inspectorAction(this.ctx.state, tree, id) && id === 'water') this.sfx.play('water');
     this.refreshTargets();
     this.refreshNear();
-    this.openInspector(tree);
+    this.openInspector(tree, this.panel?.view);
   }
 
   private closePanel(): void {
@@ -1808,8 +1833,8 @@ export class WorldScene extends Phaser.Scene {
 
   private toTitle(): void {
     this.stopPlacing();
-    const { storage, overrides, settings, settingsStorage } = this.ctx;
-    const data: TitleSceneData = { storage, overrides, settings, settingsStorage };
+    const { storage, overrides, settings, settingsStorage, scenario } = this.ctx;
+    const data: TitleSceneData = { storage, overrides, settings, settingsStorage, scenario };
     this.scene.start('title', data);
   }
 
@@ -2052,7 +2077,7 @@ export class WorldScene extends Phaser.Scene {
     this.refreshNear();
     // obj_weather's season recheck: the season only changes with the day.
     if (this.weather && this.weather.season !== seasonForDay(state.day)) this.buildWeather();
-    if (this.panel?.tree) this.openInspector(this.panel.tree);
+    if (this.panel?.tree) this.openInspector(this.panel.tree, this.panel.view);
     this.hud.setText(hudText(state));
     const paid = revenue > 0 ? `Display revenue: +$${String(revenue)}` : '';
     if (revenue > 0) this.sfx.play('coin');
@@ -2143,6 +2168,7 @@ export class WorldScene extends Phaser.Scene {
     window.__bonsai = {
       ...this.base,
       season: seasonForDay(state.day),
+      scenario: this.ctx.scenario ?? '',
       day: state.day,
       inventory: { ...state.inventory },
       tutorialStep: state.tutorialStep,
@@ -2156,6 +2182,7 @@ export class WorldScene extends Phaser.Scene {
       notebook: this.notebookHook(state),
       inventorySections:
         this.panel?.key === INVENTORY_KEY ? inventorySections(state.inventory) : undefined,
+      inspectorView: inspected && this.panel?.view,
       inspected: inspected && {
         id: inspected.id,
         waterLevel: inspected.waterLevel,

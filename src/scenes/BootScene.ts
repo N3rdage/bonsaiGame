@@ -4,10 +4,13 @@ import { MUSIC_KEYS, SOUND_KEYS, audioUrl } from '../platform/audio';
 import { LocalStorageSaveStorage } from '../platform/localStorageSaveStorage';
 import { LocalStorageSettingsStorage } from '../platform/localStorageSettingsStorage';
 import { loadSettings } from '../platform/settings';
+import { scenarioFromLocation } from '../platform/scenarioParam';
+import { MemorySaveStorage } from '../sim/save';
+import { SCENARIOS } from '../sim/scenarios';
 import { SEASONS } from '../sim/seasons';
 import { VIEWER_FIXTURES, isViewerFixtureKey } from '../viewer/viewerFixtures';
 import { parseTimeScale } from '../world/clock';
-import type { TitleSceneData } from './sceneData';
+import type { TitleSceneData, WorldSceneData } from './sceneData';
 import { FONT_KEY } from './textStyle';
 
 /**
@@ -46,8 +49,12 @@ export class BootScene extends Phaser.Scene {
 
     // Loaded only: a stored fullscreen is not re-applied, browsers refuse it outside a tap.
     const settingsStorage = new LocalStorageSettingsStorage();
+    // `?scenario=<key>` boots a seeded start (src/sim/scenarios.ts) from in-memory storage, so
+    // no save path of it touches the player's real save; ignored on the production host.
+    const scenario = scenarioFromLocation(window.location.search, window.location.hostname);
     const data: TitleSceneData = {
-      storage: new LocalStorageSaveStorage(),
+      scenario,
+      storage: scenario === undefined ? new LocalStorageSaveStorage() : new MemorySaveStorage(),
       settings: loadSettings(settingsStorage),
       settingsStorage,
       overrides: {
@@ -56,6 +63,11 @@ export class BootScene extends Phaser.Scene {
         timeScale,
       },
     };
-    this.scene.start('title', data);
+    if (scenario === undefined) {
+      this.scene.start('title', data);
+    } else {
+      const world: WorldSceneData = { ...data, state: SCENARIOS[scenario].build(), slot: 1 };
+      this.scene.start('world', world);
+    }
   }
 }

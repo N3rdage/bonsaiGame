@@ -2,14 +2,17 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import {
+  bootWorld,
   collectErrors,
   continueGame,
   expect,
   hook,
   inspectorAction,
   openInspector,
+  tapControl,
   test,
   toTitle,
+  walkTo,
 } from './drive';
 import { shedToLounge, toLoungePedestal } from './rooms';
 
@@ -68,5 +71,29 @@ test.describe('tree inspector', () => {
     expect(h.inspected?.fertilizedUntilDay).toBe(h.day + 7);
     expect(ids(h)).toEqual(['panel-water', 'panel-pickup', 'panel-view', ...SUB, 'panel-close']);
     expect(errors).toEqual([]);
+  });
+
+  test.describe('with the browser bars showing', () => {
+    // A phone in landscape under its browser's bars: 711x273 CSS px.
+    test.use({ viewport: { width: 711, height: 273 }, hasTouch: true, isMobile: true });
+
+    test('swaps the stats for the score breakdown with a toggle of its own', async ({ page }) => {
+      const errors = collectErrors(page);
+      await bootWorld(page);
+      await walkTo(page, 160, 'left', 'tree:0');
+      await openInspector(page);
+      const before = await hook(page);
+      expect(before.panel).toMatch(/^tree:/);
+      expect(before.inspectorView).toBe('stats');
+      expect(ids(before)).toContain('panel-breakdown');
+      for (const view of ['score', 'stats'] as const) {
+        await tapControl(page, 'panel-breakdown');
+        await page.waitForFunction((v) => window.__bonsai?.inspectorView === v, view);
+        const h = await hook(page);
+        expect(h.panel).toBe(before.panel);
+        expect(ids(h)).toContain('panel-breakdown');
+      }
+      expect(errors).toEqual([]);
+    });
   });
 });
