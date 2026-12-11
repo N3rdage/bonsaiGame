@@ -122,19 +122,27 @@ export interface Bounds {
 /**
  * Where the orbit centre may be panned to: the box around the trunks' frames
  * and the pot (rim radius wide, down to the feet), so the tree cannot be panned
- * out of view.
+ * out of view. In a forest the pot stands at `potAt` and every other tree in it
+ * at its `at`, in display units from the shown tree; they are boxed too.
  */
-export function panBoundsForTree(tree: BonsaiTree, pot: Pick<PotView, 'shape'>): Bounds {
+export function panBoundsForTree(
+  tree: BonsaiTree,
+  pot: Pick<PotView, 'shape'>,
+  potAt: { x: number; y: number } = { x: 0, y: 0 },
+  others: readonly { tree: BonsaiTree; at: { x: number; y: number } }[] = [],
+): Bounds {
   const { rTop, depth, footH } = potDisplayDims(pot.shape);
-  const min = { x: -rTop, y: -rTop, z: -depth - footH };
-  const max = { x: rTop, y: rTop, z: 0 };
-  for (const { pos } of allTrunkFrames(tree)) {
-    min.x = Math.min(min.x, pos.x);
-    min.y = Math.min(min.y, pos.y);
-    min.z = Math.min(min.z, pos.z);
-    max.x = Math.max(max.x, pos.x);
-    max.y = Math.max(max.y, pos.y);
-    max.z = Math.max(max.z, pos.z);
+  const min = { x: potAt.x - rTop, y: potAt.y - rTop, z: -depth - footH };
+  const max = { x: potAt.x + rTop, y: potAt.y + rTop, z: 0 };
+  for (const { tree: t, at } of [{ tree, at: { x: 0, y: 0 } }, ...others]) {
+    for (const { pos } of allTrunkFrames(t)) {
+      min.x = Math.min(min.x, pos.x + at.x);
+      min.y = Math.min(min.y, pos.y + at.y);
+      min.z = Math.min(min.z, pos.z);
+      max.x = Math.max(max.x, pos.x + at.x);
+      max.y = Math.max(max.y, pos.y + at.y);
+      max.z = Math.max(max.z, pos.z);
+    }
   }
   return { min, max };
 }

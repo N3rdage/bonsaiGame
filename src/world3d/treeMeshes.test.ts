@@ -21,6 +21,52 @@ import { BONSAI_SCALE, treeMeshData, worldMeshData } from './treeMeshes';
 const tree = createTree('juniper', 'cutting', 0);
 const potIn = (t: BonsaiTree): PotView => potOf(createNewGameState(), t);
 
+describe('treeMeshData with mates in the pot', () => {
+  const lead = createTree('juniper', 'cutting', 1);
+  const mates = [2, 3, 4, 5].map((id) => {
+    const t = createTree('juniper', 'cutting', id);
+    t.potPosCm = { x: id * 2 - 5, y: id - 3 };
+    return t;
+  });
+
+  it('draws one pot however many trees stand in it', () => {
+    const alone = treeMeshData(lead, potIn(lead), 'summer');
+    const forest = treeMeshData(lead, potIn(lead), 'summer', mates);
+    const count = (parts: typeof alone, part: string): number =>
+      parts.filter((p) => p.part === part).length;
+    expect(count(forest, 'pot')).toBe(1);
+    expect(forest.find((p) => p.part === 'pot')?.data.positions).toEqual(
+      alone.find((p) => p.part === 'pot')?.data.positions,
+    );
+  });
+
+  it('has five trunks, each its own cutting shifted by its potPosCm, in metres', () => {
+    const alone = treeMeshData(lead, potIn(lead), 'summer').find((p) => p.part === 'trunk');
+    const forest = treeMeshData(lead, potIn(lead), 'summer', mates).find((p) => p.part === 'trunk');
+    const one = alone?.data.positions.length ?? 0;
+    expect(forest?.data.positions.length).toBe(one * 5);
+    // The first mate's first vertex: its own first vertex plus its offset (cm to
+    // metres, scaled for the world; y of the plan is Babylon's z).
+    const [first] = mates;
+    const bare = { ...(first ?? lead), potPosCm: { x: 0, y: 0 } };
+    const own = treeMeshData(bare, potIn(lead), 'summer').find((p) => p.part === 'trunk');
+    const dx = ((first?.potPosCm.x ?? 0) / 100) * BONSAI_SCALE;
+    const dz = ((first?.potPosCm.y ?? 0) / 100) * BONSAI_SCALE;
+    expect(forest?.data.positions[one]).toBeCloseTo((own?.data.positions[0] ?? 0) + dx);
+    expect(forest?.data.positions[one + 2]).toBeCloseTo((own?.data.positions[2] ?? 0) + dz);
+  });
+
+  it('is exactly the old drawing for a tree alone', () => {
+    const trunk = treeMeshData(lead, potIn(lead), 'summer', []).find((p) => p.part === 'trunk');
+    const pot = buildPotGeometry(potIn(lead).tier, potIn(lead).shape);
+    let low = Infinity;
+    for (let i = 2; i < pot.positions.length; i += 3) low = Math.min(low, pot.positions[i] ?? 0);
+    const old = worldMeshData(buildTreeMesh(lead), -low, BONSAI_SCALE);
+    expect(trunk?.data.positions).toEqual(old.positions);
+    expect(trunk?.data.indices).toEqual(old.indices);
+  });
+});
+
 describe('worldMeshData', () => {
   it('turns display units into metres and swaps y and z for y up', () => {
     const data = worldMeshData({

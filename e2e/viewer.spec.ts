@@ -61,6 +61,13 @@ test.describe('3D viewer', () => {
     await openViewer(page, '/?season=monsoon');
     expect(await page.evaluate(() => window.__bonsai?.viewer?.season)).toBe('spring');
   });
+
+  test('draws the five trees of the forest fixture in one pot', async ({ page }) => {
+    await openViewer(page, '/?tree=forest');
+    const viewer = await page.evaluate(() => window.__bonsai?.viewer);
+    expect(viewer?.treesDrawn).toBe(5);
+    expect(viewer?.potShape).toBe('oval');
+  });
 });
 
 test.describe('viewer hotspots', () => {

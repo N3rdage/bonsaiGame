@@ -13,7 +13,16 @@ import { addBranch, createTree, markDirty } from '../sim/tree';
 import type { BonsaiTree, GameState } from '../sim/types';
 
 export type ViewerFixtureKey =
-  'cutting' | 'bent' | 'cascade' | 'maple' | 'twigs' | 'pine' | 'wired' | 'fancy' | 'twin';
+  | 'cutting'
+  | 'bent'
+  | 'cascade'
+  | 'maple'
+  | 'twigs'
+  | 'pine'
+  | 'wired'
+  | 'fancy'
+  | 'twin'
+  | 'forest';
 
 /** Screen-right at the default yaw of 45 (world (-1,-1,0)), as the prototype's trunk wiring UI used. */
 export const SCREEN_RIGHT_ANGLE = -135;
@@ -94,6 +103,22 @@ export const TWIN_BRANCHES: readonly (readonly [number, number, number, number])
   [0, 11, 200, 5],
 ];
 
+/** The forest fixture's pot id: its five trees share it. */
+export const FOREST_POT_ID = 1;
+/**
+ * [heightCm, potPosCm x, potPosCm y] per tree, tallest first. The oval pot is
+ * about 26 cm across and 17 cm front to back inside its rim: the tallest
+ * stands a third of the way across (x -4.5), the rest spread inside the rim,
+ * every pair of trunks at least 3 cm apart.
+ */
+export const FOREST_TREES: readonly (readonly [number, number, number])[] = [
+  [22, -4.5, 0],
+  [16, 6, -3.5],
+  [13, 9, 3.5],
+  [11, -9, 4],
+  [9, 1, 5],
+];
+
 function starter(): { state: GameState; tree: BonsaiTree } {
   const state = createNewGameState();
   const tree = state.trees[0];
@@ -105,6 +130,8 @@ function starter(): { state: GameState; tree: BonsaiTree } {
 export interface ViewerFixture {
   readonly tree: BonsaiTree;
   readonly pot: PotView;
+  /** The other trees standing in the same pot, each at its `potPosCm`; none for a tree alone. */
+  readonly mates?: readonly BonsaiTree[];
 }
 
 /** A tree no game owns stands in a plain round pot. */
@@ -194,6 +221,29 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => ViewerFixture> = {
     }
     markDirty(tree);
     return unpotted(tree);
+  },
+
+  /**
+   * Five junipers in one oval pot, built straight onto the state's shape (no
+   * sim action plants a group yet): the tallest is the fixture's tree, the
+   * others its mates, all sharing `FOREST_POT_ID`.
+   */
+  forest: () => {
+    const trees = FOREST_TREES.map(([heightCm, x, y], i) => {
+      const tree = createTree('juniper', 'seed', i + 1);
+      tree.trunk.heightCm = heightCm;
+      tree.trunk.girthMm = heightCm * 0.6;
+      tree.foliageDensity = 0.5;
+      tree.potId = FOREST_POT_ID;
+      tree.potPosCm = { x, y };
+      markDirty(tree);
+      addBranch(tree, -1, heightCm * 0.5, 40 + i * 70, heightCm * 0.4);
+      addBranch(tree, -1, heightCm * 0.75, 220 + i * 70, heightCm * 0.3);
+      return tree;
+    });
+    const [tree, ...mates] = trees;
+    if (!tree) throw new Error('forest fixture: no trees');
+    return { tree, mates, pot: { ...potOf(createNewGameState(), tree), shape: 'oval' } };
   },
 
   fancy: () => {

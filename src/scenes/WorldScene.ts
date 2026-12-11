@@ -286,6 +286,8 @@ export class WorldScene extends Phaser.Scene {
   private viewTree: BonsaiTree | undefined;
   /** The `?tree=` fixture's own pot; undefined for the first tree, which stands in the game's pot. */
   private viewPot: PotView | undefined;
+  /** The `?tree=` fixture's other trees in its pot, if it has any. */
+  private viewMates: readonly BonsaiTree[] | undefined;
   /** Hook fields read once from the state the world was started with (new or loaded). */
   private base!: Pick<
     BonsaiTestHook,
@@ -379,6 +381,7 @@ export class WorldScene extends Phaser.Scene {
     const fixture = data.overrides.tree?.();
     this.viewTree = fixture?.tree ?? data.state.trees[0];
     this.viewPot = fixture?.pot;
+    this.viewMates = fixture?.mates;
     const first = data.state.trees[0];
     this.base = {
       version: __APP_VERSION__,
@@ -2138,7 +2141,8 @@ export class WorldScene extends Phaser.Scene {
     this.closePanel();
     this.stopPlacing();
     const pot = viewTree === this.viewTree ? this.viewPot : undefined;
-    this.viewer.open(viewTree, overrides.season ?? seasonForDay(state.day), state, pot);
+    const mates = viewTree === this.viewTree ? this.viewMates : undefined;
+    this.viewer.open(viewTree, overrides.season ?? seasonForDay(state.day), state, pot, mates);
     this.music.play(trackFor('viewer'));
     this.hud.setVisible(false);
     this.carryText.setVisible(false);

@@ -65,6 +65,7 @@ import backdropUrl from './backdrop.png';
 import barkUrl from './bark.png';
 import foliageUrl from './foliage.png';
 import { buildFoliageMesh } from './foliageMesh';
+import { forestMesh, matesOf, offsetFrom } from './forest';
 import {
   BACKDROP_CSS_PX_PER_TEXEL,
   BACKDROP_TEXTURE_PX,
@@ -323,6 +324,10 @@ export class TreeViewer {
   private readonly textures: Texture[] = [];
   private pot: Mesh | undefined;
   private tree: BonsaiTree | undefined;
+  /** The other trees in the shown tree's pot, drawn with it at their `potPosCm`; not editable. */
+  private mates: readonly BonsaiTree[] = [];
+  /** Where the shown tree's pot, with its ground, stands: off the origin when the tree is off the pot's centre. */
+  private potAt = { x: 0, y: 0 };
   private treeMesh: Mesh | undefined;
   private deadWoodMesh: Mesh | undefined;
   private foliageMesh: Mesh | undefined;
@@ -468,9 +473,12 @@ export class TreeViewer {
     tree: BonsaiTree,
     season: Season,
     state: GameState,
-    pot: Pick<PotView, 'tier' | 'shape'> = potOf(state, tree),
+    pot?: Pick<PotView, 'tier' | 'shape'>,
+    mates: readonly BonsaiTree[] = pot ? [] : matesOf(state, tree),
   ): boolean {
     if (!this.ensureRenderer()) return false;
+    this.mates = mates;
+    pot ??= potOf(state, tree);
     this.closePreview();
     this.opened = true;
     if (this.state) this.state.paused = false;
@@ -504,6 +512,7 @@ export class TreeViewer {
   ): boolean {
     if (this.opened || !this.ensureRenderer()) return false;
     this.endGesture();
+    this.mates = [];
     this.previewing = true;
     this.previewRect = rect;
     this.show(tree, pot, season, options);
@@ -566,9 +575,17 @@ export class TreeViewer {
   ): void {
     this.meshOptions = options;
     this.potShown = pot;
-    this.ground?.position.setZ(groundZ(pot.tier, pot.shape));
+    // The shown tree stays at the origin (its hotspots and camera assume it);
+    // the pot, its ground and shadow, and the other trees in it move instead.
+    this.potAt = offsetFrom(tree);
+    this.ground?.position.set(this.potAt.x, this.potAt.y, groundZ(pot.tier, pot.shape));
     this.home = { x: 0, y: 0, z: targetZForTree(tree) };
-    this.panBounds = panBoundsForTree(tree, pot);
+    this.panBounds = panBoundsForTree(
+      tree,
+      pot,
+      this.potAt,
+      this.mates.map((m) => ({ tree: m, at: offsetFrom(tree, m) })),
+    );
     this.cam = { ...createOrbitCamera(), target: { ...this.home } };
     this.ui = createViewerUiState();
     this.lastPinch = undefined;
@@ -577,6 +594,7 @@ export class TreeViewer {
     this.pendingWireRemoval = -1;
     this.disposeMeshes();
     this.pot = this.inked(toGeometry(buildPotGeometry(pot.tier, pot.shape)), this.potMaterial);
+    this.pot.position.set(this.potAt.x, this.potAt.y, 0);
     this.world.add(this.pot);
     this.tree = tree;
     this.season = season;
@@ -694,6 +712,7 @@ export class TreeViewer {
       potShape: this.potShown.shape,
       renders: this.renders,
       revision: this.builtRevision,
+      treesDrawn: this.tree ? 1 + this.mates.length : 0,
       meshVertices: this.treeMesh ? this.treeMesh.geometry.getAttribute('position').count : 0,
       season: this.season ?? '',
       foliageVertices: this.foliageMesh
@@ -772,13 +791,16 @@ export class TreeViewer {
   private rebuildTreeMesh(tree: BonsaiTree): void {
     this.disposeMesh(this.treeMesh);
     this.treeMesh = this.inked(
-      toGeometry(buildTreeMesh(tree, this.meshOptions)),
+      toGeometry(forestMesh(tree, this.mates, (t) => buildTreeMesh(t, this.meshOptions), tree)),
       this.barkMaterial,
     );
     this.world.add(this.treeMesh);
     // Dead wood is bare: toon-lit vertex colour with no bark texture.
     this.disposeMesh(this.deadWoodMesh);
-    this.deadWoodMesh = this.inked(toGeometry(buildDeadWoodMesh(tree)), this.deadWoodMaterial);
+    this.deadWoodMesh = this.inked(
+      toGeometry(forestMesh(tree, this.mates, buildDeadWoodMesh, tree)),
+      this.deadWoodMaterial,
+    );
     this.world.add(this.deadWoodMesh);
     this.builtRevision = tree.revision;
   }
@@ -786,7 +808,10 @@ export class TreeViewer {
   /** Replaces the foliage mesh with one built from the tree as it is now, in `season`. */
   private rebuildFoliageMesh(tree: BonsaiTree, season: Season): void {
     this.disposeMesh(this.foliageMesh);
-    this.foliageMesh = new Mesh(toGeometry(buildFoliageMesh(tree, season)), this.foliageMaterial);
+    this.foliageMesh = new Mesh(
+      toGeometry(forestMesh(tree, this.mates, (t) => buildFoliageMesh(t, season), tree)),
+      this.foliageMaterial,
+    );
     this.world.add(this.foliageMesh);
     this.foliageBuilt = { revision: tree.revision, season };
   }
@@ -832,7 +857,11 @@ export class TreeViewer {
       this.groundMaterial,
     );
     this.ground.renderOrder = -1;
-    this.ground.position.setZ(groundZ(this.potShown.tier, this.potShown.shape));
+    this.ground.position.set(
+      this.potAt.x,
+      this.potAt.y,
+      groundZ(this.potShown.tier, this.potShown.shape),
+    );
     this.world.add(this.ground);
     // Without the texture the renderer's clear colour, the surround itself, stands in.
     this.backdropMap.value = backdrop;
