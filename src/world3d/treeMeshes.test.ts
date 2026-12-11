@@ -124,11 +124,7 @@ describe('treeMeshData', () => {
         Array.from(data ?? []).filter((_, i) => i % 3 === 1);
       for (const potTier of [0, 1] as const) {
         const { depth, footH } = potDisplayDims(shape);
-        const parts = treeMeshData(
-          tree,
-          { ...potIn(tree), tier: potTier, shape },
-          'summer',
-        );
+        const parts = treeMeshData(tree, { ...potIn(tree), tier: potTier, shape }, 'summer');
         const pot = ys(parts.find((p) => p.part === 'pot')?.data.positions);
         const trunk = ys(parts.find((p) => p.part === 'trunk')?.data.positions);
         const soil = ((depth + (potTier === 1 ? footH : 0)) / DISPLAY_SCALE) * BONSAI_SCALE;

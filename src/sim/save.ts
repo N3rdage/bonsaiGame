@@ -618,7 +618,10 @@ function coercePot(r: Record<string, unknown>, id: number, where: string): Pot {
  * `lastRepotDay`, `location`), so each gets a pot of its own made from them,
  * with the tree's index as its id, and stands at the pot's centre.
  */
-function legacyTrees(data: unknown, where: string): Pick<GameState, 'trees' | 'pots' | 'nextPotId'> {
+function legacyTrees(
+  data: unknown,
+  where: string,
+): Pick<GameState, 'trees' | 'pots' | 'nextPotId'> {
   const records = treeRecords(data, where);
   const trees = records.map((d, i) => coerceTree(d, `${where} tree ${String(i)}`));
   const pots = records.map((d, i) => {

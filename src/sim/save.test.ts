@@ -5,6 +5,7 @@ import {
   MAX_SAVE_HISTORY,
   MAX_SAVE_KEY_LENGTH,
   MAX_SAVE_PLACED,
+  MAX_SAVE_POTS,
   MAX_SAVE_STYLE_TAGS,
   MAX_SAVE_TREES,
   MAX_SAVE_TRUNK_MOVEMENTS,
@@ -24,7 +25,8 @@ import {
 import { MAX_NATURAL_BRANCHES, MAX_TWIGS_PER_BRANCH } from './growth';
 import { scoreTree } from './scoring';
 import { START_ROOM, createNewGameState } from './state';
-import { MAX_TREE_NAME_LENGTH, addBranch, createTree } from './tree';
+import { addTree, markRepotted, ownPot, potOf, setPot } from './pots';
+import { MAX_TREE_NAME_LENGTH, addBranch, createTree, setLocation } from './tree';
 import { MAX_DEAD_BRANCHES, MAX_SECONDARY_TRUNKS } from './training';
 import type { BonsaiTree, GameState, SecondaryTrunk } from './types';
 
@@ -40,6 +42,22 @@ function fixture(name: string): string {
 const DAY14 = fixture('prototype-save-v1-day14.json');
 const DAY730 = fixture('prototype-save-v1-day730.json');
 const NOW = new Date(2026, 0, 2, 3, 4);
+
+/** `state` as a version-12 file: no pots, each tree carrying its own pot's fields. */
+function v12File(state: GameState): Record<string, unknown> {
+  const file = JSON.parse(serializeState(state, NOW)) as Record<string, unknown>;
+  delete file.pots;
+  delete file.nextPotId;
+  const trees = state.trees.map((t) => {
+    const pot = potOf(state, t);
+    const saved: Record<string, unknown> = { ...structuredClone(t), location: pot.location };
+    delete saved.potId;
+    delete saved.potPosCm;
+    const { tier, shape, soil, lastRepotDay } = pot;
+    return { ...saved, potTier: tier, potShape: shape, soilTier: soil, lastRepotDay };
+  });
+  return { ...file, version: 12, trees };
+}
 
 function expectIntegerIds(state: GameState): void {
   expect(Number.isInteger(state.day)).toBe(true);
@@ -60,7 +78,7 @@ function expectIntegerIds(state: GameState): void {
 
 describe('constants', () => {
   it('match the spec', () => {
-    expect(SAVE_VERSION).toBe(12);
+    expect(SAVE_VERSION).toBe(13);
     expect(SAVE_SLOT_COUNT).toBe(3);
   });
 });
@@ -72,13 +90,13 @@ describe('formatSaveTimestamp', () => {
   });
 });
 
-describe('v12 round trip', () => {
+describe('v13 round trip', () => {
   it('is deep-equal and does not alias the original', () => {
     const state = createNewGameState();
     must(state.trees[0]).trunk.movement.push({ y: 5, angleDeg: 90 });
     const text = serializeState(state, NOW);
     expect(JSON.parse(text)).toMatchObject({
-      version: 12,
+      version: 13,
       savedAt: '2026-01-02 03:04',
       timeOfDayS: 0,
       room: 'shed',
@@ -152,7 +170,7 @@ describe('v12 round trip', () => {
   });
 
   it('loads a tree saved without pinch records with none, so every branch can be pinched', () => {
-    const file = JSON.parse(serializeState(createNewGameState(), NOW)) as {
+    const file = v12File(createNewGameState()) as {
       trees: Record<string, unknown>[];
     };
     for (const t of file.trees) delete t.pinchesHistory;
@@ -173,14 +191,14 @@ describe('v12 round trip', () => {
       { id: 2, kind: 'floor_shelf', room: 'greenhouse', x: 192, y: 160 },
     ];
     state.nextPlacedId = 3;
-    must(state.trees[0]).location = 'displayed:placed_2_2';
+    setLocation(state, must(state.trees[0]), 'displayed:placed_2_2');
     const loaded = deserializeSave(serializeState(state, NOW));
     expect(loaded).toEqual(state);
     expect(loaded.placed[0]).not.toBe(state.placed[0]);
   });
 
   it('coerces placed items and refuses an unknown kind', () => {
-    const file = JSON.parse(serializeState(createNewGameState(), NOW)) as Record<string, unknown>;
+    const file = v12File(createNewGameState());
     const item = { id: 1.0, kind: 'pedestal', room: 'greenhouse', x: '176', y: 96.0 };
     const loaded = deserializeSave(JSON.stringify({ ...file, placed: [item], nextPlacedId: 2.0 }));
     expect(loaded.placed).toEqual([{ id: 1, kind: 'pedestal', room: 'greenhouse', x: 176, y: 96 }]);
@@ -190,7 +208,7 @@ describe('v12 round trip', () => {
   });
 
   it('refuses a duplicate placed id and keeps nextPlacedId above every id', () => {
-    const file = JSON.parse(serializeState(createNewGameState(), NOW)) as Record<string, unknown>;
+    const file = v12File(createNewGameState());
     const at = (id: number) => ({
       id,
       kind: 'pedestal',
@@ -232,7 +250,7 @@ describe('v5 -> v6 migration', () => {
 
   it('puts the trees from the removed items down on the greenhouse floor, the rest as they were', () => {
     const loaded = deserializeSave(V5);
-    expect(loaded.trees.map((t) => [t.id, t.location])).toEqual([
+    expect(loaded.trees.map((t) => [t.id, potOf(loaded, t).location])).toEqual([
       [0, 'shed'],
       [1, 'greenhouse'],
       [2, 'greenhouse'],
@@ -240,10 +258,10 @@ describe('v5 -> v6 migration', () => {
     ]);
   });
 
-  it('writes version 12 and then round-trips unchanged', () => {
+  it('writes version 13 and then round-trips unchanged', () => {
     const loaded = deserializeSave(V5);
     const text = serializeState(loaded, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 12 });
+    expect(JSON.parse(text)).toMatchObject({ version: 13 });
     expect(deserializeSave(text)).toEqual(loaded);
   });
 
@@ -252,7 +270,7 @@ describe('v5 -> v6 migration', () => {
     const loaded = deserializeSave(v6);
     expect(loaded.placed.map((p) => p.id)).toEqual([0, 1, 2, 3]);
     expect(loaded.inventory.pedestal).toBe(0);
-    expect(loaded.trees.map((t) => t.location)).toEqual([
+    expect(loaded.trees.map((t) => potOf(loaded, t).location)).toEqual([
       'shed',
       'displayed:placed_2',
       'displayed:placed_1_2',
@@ -267,9 +285,9 @@ describe('v5 -> v6 migration', () => {
       { id: 1, kind: 'floor_shelf', room: 'greenhouse', x: 288, y: 176 },
     ];
     state.nextPlacedId = 2;
-    must(state.trees[0]).location = 'displayed:placed_0';
+    setLocation(state, must(state.trees[0]), 'displayed:placed_0');
     const v5 = JSON.stringify({
-      ...(JSON.parse(serializeState(state, NOW)) as object),
+      ...(v12File(state) as object),
       version: 5,
     });
     expect(deserializeSave(v5)).toEqual(state);
@@ -283,9 +301,13 @@ describe('v5 -> v6 migration', () => {
 function savedWith(version: number, ...locations: string[]): string {
   const state = createNewGameState();
   const starter = must(state.trees[0]);
-  state.trees = locations.map((location, id) => ({ ...structuredClone(starter), id, location }));
+  state.trees = [];
+  state.pots = [];
+  locations.forEach((location, id) => {
+    addTree(state, { ...structuredClone(starter), id }, location);
+  });
   state.nextTreeId = locations.length;
-  const file = JSON.parse(serializeState(state, NOW)) as Record<string, unknown>;
+  const file = v12File(state);
   if (version < 8) delete file.room;
   if (version < 7) delete file.timeOfDayS;
   if (version < 5) {
@@ -320,7 +342,8 @@ describe('v4 -> v5 (and v6) migration', () => {
   });
 });
 
-const locationsOf = (state: GameState): string[] => state.trees.map((t) => t.location);
+const locationsOf = (state: GameState): string[] =>
+  state.trees.map((t) => potOf(state, t).location);
 
 describe('v3 -> v4 migration', () => {
   it('moves the shed pedestals to the lounge and renames the house display keys', () => {
@@ -373,7 +396,7 @@ describe('v3 -> v4 migration', () => {
     const loaded = deserializeSave(text);
     expect(locationsOf(loaded)).toEqual(['shed', ...final.map((k) => `displayed:${k}`)]);
     const file = JSON.parse(text) as Record<string, unknown>;
-    expect(JSON.parse(serializeState(loaded, NOW))).toEqual({
+    expect(v12File(loaded)).toEqual({
       ...file,
       inventory: { ...(file.inventory as object), pedestal: 0, floor_shelf: 0 },
       version: 12,
@@ -407,7 +430,7 @@ describe('v6 -> v7 migration', () => {
   });
 
   it('reads the edges of the day and a numeric string as written', () => {
-    const file = JSON.parse(serializeState(createNewGameState(), NOW)) as Record<string, unknown>;
+    const file = v12File(createNewGameState());
     const load = (timeOfDayS: unknown) =>
       deserializeSave(JSON.stringify({ ...file, timeOfDayS })).timeOfDayS;
     expect(load(0)).toBe(0);
@@ -418,7 +441,7 @@ describe('v6 -> v7 migration', () => {
   it.each([-1, -0.001, 900, 1e9, 'dusk', null, {}])(
     'loads a time of day of %j as morning',
     (timeOfDayS) => {
-      const file = JSON.parse(serializeState(createNewGameState(), NOW)) as Record<string, unknown>;
+      const file = v12File(createNewGameState());
       const loaded = deserializeSave(JSON.stringify({ ...file, timeOfDayS }));
       expect(loaded.timeOfDayS).toBe(0);
     },
@@ -455,12 +478,12 @@ describe('v7 -> v8 migration', () => {
     const state = createNewGameState();
     state.room = 'bedroom';
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 12, room: 'bedroom' });
+    expect(JSON.parse(text)).toMatchObject({ version: 13, room: 'bedroom' });
     expect(deserializeSave(text)).toEqual(state);
   });
 
   it('keeps a room key at the key cap', () => {
-    const file = JSON.parse(serializeState(createNewGameState(), NOW)) as Record<string, unknown>;
+    const file = v12File(createNewGameState());
     const room = 'r'.repeat(MAX_SAVE_KEY_LENGTH);
     expect(deserializeSave(JSON.stringify({ ...file, room })).room).toBe(room);
   });
@@ -468,13 +491,13 @@ describe('v7 -> v8 migration', () => {
   it.each(['', 'r'.repeat(MAX_SAVE_KEY_LENGTH + 1), 7, null, true, {}, ['bedroom']])(
     'loads a room of %j in the shed',
     (room) => {
-      const file = JSON.parse(serializeState(createNewGameState(), NOW)) as Record<string, unknown>;
+      const file = v12File(createNewGameState());
       expect(deserializeSave(JSON.stringify({ ...file, room })).room).toBe(START_ROOM);
     },
   );
 
   it('loads a version-8 save without the field in the shed', () => {
-    const rest = JSON.parse(serializeState(createNewGameState(), NOW)) as Record<string, unknown>;
+    const rest = v12File(createNewGameState());
     delete rest.room;
     expect(deserializeSave(JSON.stringify(rest)).room).toBe(START_ROOM);
   });
@@ -485,16 +508,16 @@ describe('v8 -> v9 migration', () => {
   function slabSave(version: number, potShape: unknown = 'slab'): string {
     const state = createNewGameState();
     const tree = must(state.trees[0]);
-    tree.potShape = 'slab';
+    ownPot(state, tree).shape = 'slab';
     tree.repotsHistory.push({ day: 5, toTier: 1, toShape: 'slab', soilTier: 0 });
-    const file = JSON.parse(serializeState(state, NOW)) as { trees: Record<string, unknown>[] };
+    const file = v12File(state) as { trees: Record<string, unknown>[] };
     const saved = must(file.trees[0]);
     saved.potShape = potShape;
     saved.repotsHistory = [{ day: 5, toTier: 1, toShape: potShape, soilTier: 0 }];
     return JSON.stringify({ ...file, version });
   }
   const shapes = (state: GameState) =>
-    state.trees.flatMap((t) => [t.potShape, ...t.repotsHistory.map((r) => r.toShape)]);
+    state.trees.flatMap((t) => [potOf(state, t).shape, ...t.repotsHistory.map((r) => r.toShape)]);
 
   it('keeps every shape through a round trip', () => {
     for (const shape of ['round', 'oval', 'cascade', 'slab'] as const) {
@@ -530,7 +553,7 @@ describe('v8 -> v9 migration', () => {
 describe('v9 -> v10 migration', () => {
   /** A save of a tree planted at `lean` toward `heading`, at `version`. */
   function leanSave(version: number, lean: unknown = 30, heading: unknown = 135): string {
-    const file = JSON.parse(serializeState(createNewGameState(), NOW)) as {
+    const file = v12File(createNewGameState()) as {
       trees: { trunk: Record<string, unknown> }[];
     };
     const trunk = must(file.trees[0]).trunk;
@@ -586,7 +609,7 @@ describe('v9 -> v10 migration', () => {
 describe('v10 -> v11 migration', () => {
   /** A save whose first branch carries `dead`, at `version`. */
   function jinSave(version: number, dead: unknown = true): string {
-    const file = JSON.parse(serializeState(createNewGameState(), NOW)) as {
+    const file = v12File(createNewGameState()) as {
       trees: { branches: Record<string, unknown>[] }[];
     };
     must(must(file.trees[0]).branches[0]).dead = dead;
@@ -598,7 +621,7 @@ describe('v10 -> v11 migration', () => {
     const state = createNewGameState();
     must(must(state.trees[0]).branches[1]).dead = true;
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 12 });
+    expect(JSON.parse(text)).toMatchObject({ version: 13 });
     const loaded = deserializeSave(text);
     expect(deadOf(loaded)).toEqual([false, true, false, false]);
     expect(loaded).toEqual(state);
@@ -643,7 +666,7 @@ describe('v11 -> v12 migration', () => {
   }
   /** A save of Granny's juniper with `secondaryTrunks` and the branches' `trunkId`s, at `version`. */
   function trunksSave(version: number, secondaryTrunks: unknown, trunkIds: unknown[]): string {
-    const file = JSON.parse(serializeState(createNewGameState(), NOW)) as { trees: SavedTree[] };
+    const file = v12File(createNewGameState()) as { trees: SavedTree[] };
     const tree = must(file.trees[0]);
     tree.secondaryTrunks = secondaryTrunks;
     tree.branches.forEach((b, i) => (b.trunkId = trunkIds[i]));
@@ -659,7 +682,7 @@ describe('v11 -> v12 migration', () => {
     must(tree.branches[2]).trunkId = 1;
     addBranch(tree, 2, 3, 90, 1.5);
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 12 });
+    expect(JSON.parse(text)).toMatchObject({ version: 13 });
     const loaded = deserializeSave(text);
     expect(loaded).toEqual(state);
     expect(trunkIdsOf(loaded)).toEqual([-1, -1, 1, -1, 1]);
@@ -731,7 +754,7 @@ describe('v11 -> v12 migration', () => {
     tree.secondaryTrunks.push(SECOND);
     addBranch(tree, 0, 3, 90, 1.5);
     addBranch(tree, 4, 1, 90, 1);
-    const file = JSON.parse(serializeState(state, NOW)) as { trees: SavedTree[] };
+    const file = v12File(state) as { trees: SavedTree[] };
     const ids = [0, -1, -1, -1, -1, -1];
     must(file.trees[0]).branches.forEach((b, i) => (b.trunkId = ids[i]));
     expect(trunkIdsOf(deserializeSave(JSON.stringify(file)))).toEqual([0, -1, -1, -1, 0, 0]);
@@ -756,7 +779,7 @@ describe('v2 -> v3 migration', () => {
     const state = createNewGameState();
     state.day = 40;
     state.tutorialStep = -1;
-    const v5 = JSON.parse(serializeState(state, NOW)) as Record<string, unknown>;
+    const v5 = v12File(state);
     const { seasonTipShown, placed, nextPlacedId, ...rest } = v5;
     expect([placed, nextPlacedId]).toEqual([[], 0]);
     expect(seasonTipShown).toBe(false);
@@ -805,8 +828,7 @@ describe('prototype import: day 14', () => {
 
   it('migrates fields the early save lacks', () => {
     for (const t of state.trees) {
-      expect(t.soilTier).toBe(0);
-      expect(t.lastRepotDay).toBe(0);
+      expect(potOf(state, t)).toMatchObject({ soil: 0, lastRepotDay: 0 });
       expect(t.revision).toBe(0);
       for (const b of t.branches) expect(b.bendV).toBe(0);
     }
@@ -821,7 +843,15 @@ describe('prototype import: day 14', () => {
     expect(t0?.vitality).toBe(85);
     expect(t0?.branches).toHaveLength(5);
     expect(t0?.branches[0]).toMatchObject({ id: 0, parentId: -1, angle: 30, originY: 8 });
-    expect(t1?.potTier).toBe(1);
+    expect(potOf(state, must(t1)).tier).toBe(1);
+    // One pot per tree, at its centre.
+    expect([state.pots.map((p) => p.id), state.trees.map((t) => t.potId), state.nextPotId]).toEqual(
+      [[0, 1], [0, 1], 2],
+    );
+    expect(state.trees.map((t) => t.potPosCm)).toEqual([
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+    ]);
     expect(t1?.targetStyle).toBe('');
   });
 
@@ -841,7 +871,7 @@ describe('prototype import: day 730', () => {
     expect(state.trees).toHaveLength(2);
     expect(state.trees.map((t) => t.branches.length)).toEqual([15, 15]);
     expect(state.trees.map((t) => t.wiresApplied.length)).toEqual([18, 17]);
-    expect(state.trees.map((t) => t.soilTier)).toEqual([1, 1]);
+    expect(state.pots.map((p) => p.soil)).toEqual([1, 1]);
     expect(state.inventory.soil_premium).toBe(3);
     expect(state.inventory.seed_pine).toBe(0);
     expect(state.paused).toBe(false);
@@ -866,10 +896,109 @@ describe('prototype import: day 730', () => {
   });
 });
 
+describe('v12 -> v13 migration', () => {
+  it('gives each tree of a version-12 save a pot of its own, at its centre, and plays as before', () => {
+    const state = createNewGameState();
+    addTree(state, createTree('pine', 'seed', 1), 'displayed:lounge_mantel');
+    setPot(state, must(state.trees[1]), { tier: 1, shape: 'oval', soil: 1 });
+    markRepotted(state, must(state.trees[1]), 40);
+    const v12 = v12File(state);
+    expect(must((v12.trees as Record<string, unknown>[])[1])).toMatchObject({
+      potTier: 1,
+      potShape: 'oval',
+      soilTier: 1,
+      lastRepotDay: 40,
+      location: 'displayed:lounge_mantel',
+    });
+    const loaded = deserializeSave(JSON.stringify(v12));
+    expect(loaded.pots).toEqual([
+      { id: 0, tier: 0, shape: 'round', soil: 0, lastRepotDay: 0, location: 'shed' },
+      {
+        id: 1,
+        tier: 1,
+        shape: 'oval',
+        soil: 1,
+        lastRepotDay: 40,
+        location: 'displayed:lounge_mantel',
+      },
+    ]);
+    expect(loaded.nextPotId).toBe(2);
+    expect(loaded.trees.map((t) => [t.potId, t.potPosCm])).toEqual([
+      [0, { x: 0, y: 0 }],
+      [1, { x: 0, y: 0 }],
+    ]);
+    expect(loaded).toEqual(state);
+  });
+});
+
+describe('v13 pots', () => {
+  /** A new game's version-13 file with a second tree sharing the starter's pot. */
+  function sharedPotFile(): Record<string, unknown> & {
+    pots: Record<string, unknown>[];
+    trees: Record<string, unknown>[];
+  } {
+    const state = createNewGameState();
+    const second = createTree('pine', 'seed', 1);
+    second.potId = 0;
+    second.potPosCm = { x: 3.5, y: -2 };
+    state.trees.push(second);
+    return JSON.parse(serializeState(state, NOW)) as ReturnType<typeof sharedPotFile>;
+  }
+
+  it('round-trips the pots, the next pot id and where each tree stands in its pot', () => {
+    const state = deserializeSave(JSON.stringify(sharedPotFile()));
+    expect(state.trees.map((t) => [t.potId, t.potPosCm])).toEqual([
+      [0, { x: 0, y: 0 }],
+      [0, { x: 3.5, y: -2 }],
+    ]);
+    setLocation(state, must(state.trees[1]), 'garden');
+    expect(potOf(state, must(state.trees[0])).location).toBe('garden');
+    expect(deserializeSave(serializeState(state, NOW))).toEqual(state);
+  });
+
+  it('raises nextPotId above every pot id', () => {
+    const file = { ...sharedPotFile(), nextPotId: 0 };
+    file.pots.push({ id: 9, tier: 0, shape: 'round', soil: 0, lastRepotDay: 0, location: 'shed' });
+    expect(deserializeSave(JSON.stringify(file)).nextPotId).toBe(10);
+  });
+
+  it('refuses pots that are not a list, a duplicate or negative pot id and a tree in no pot', () => {
+    const load = (patch: (file: ReturnType<typeof sharedPotFile>) => void) => () => {
+      const file = sharedPotFile();
+      patch(file);
+      return deserializeSave(JSON.stringify(file));
+    };
+    expect(load((f) => Reflect.deleteProperty(f, 'pots'))).toThrow(
+      'Save v13: pots is not an array',
+    );
+    expect(load((f) => f.pots.push({ ...f.pots[0] }))).toThrow('duplicate pot id 0');
+    expect(load((f) => (must(f.pots[0]).id = -1))).toThrow('bad or duplicate pot id -1');
+    expect(load((f) => (must(f.trees[1]).potId = 4))).toThrow(
+      'Save v13 tree 1: potId 4 names no pot',
+    );
+    expect(load((f) => (f.pots = Array.from({ length: MAX_SAVE_POTS + 1 }, () => ({}))))).toThrow(
+      `Save v13 pots: ${String(MAX_SAVE_POTS + 1)} entries exceed the cap`,
+    );
+  });
+
+  it('coerces a pot read from untrusted text as a tree pot field is', () => {
+    const file = sharedPotFile();
+    file.pots[0] = { id: 0, tier: 7, shape: 'square', soil: 'x', lastRepotDay: 2.6 };
+    expect(deserializeSave(JSON.stringify(file)).pots[0]).toEqual({
+      id: 0,
+      tier: 0,
+      shape: 'round',
+      soil: 0,
+      lastRepotDay: 3,
+      location: 'inventory',
+    });
+  });
+});
+
 describe('untrusted save text', () => {
   /** A new game's v6 save, its file and first tree patched by `patch`. */
   function v6With(patch: (file: Record<string, unknown>, tree: Record<string, unknown>) => void) {
-    const file = JSON.parse(serializeState(createNewGameState(), NOW)) as Record<string, unknown>;
+    const file = v12File(createNewGameState());
     patch(file, must((file.trees as Record<string, unknown>[])[0]));
     return JSON.stringify(file);
   }
@@ -893,7 +1022,7 @@ describe('untrusted save text', () => {
     const text = JSON.stringify(raw);
     expect(text).toContain('"__proto__":{"soil_tier":1}');
     const loaded = deserializeSave(text);
-    expect(loaded.trees.map((t) => t.soilTier)).toEqual([0, 0]);
+    expect(loaded.pots.map((p) => p.soil)).toEqual([0, 0]);
     expect(loaded).toEqual(deserializeSave(DAY14));
   });
 
@@ -1074,7 +1203,7 @@ describe('untrusted save text', () => {
   it('loads a key at its cap and refuses a longer one rather than truncate it', () => {
     const at = (n: number) => 'g'.repeat(n);
     const loaded = deserializeSave(v6With((_, t) => (t.location = at(MAX_SAVE_KEY_LENGTH))));
-    expect(must(loaded.trees[0]).location).toBe(at(MAX_SAVE_KEY_LENGTH));
+    expect(potOf(loaded, must(loaded.trees[0])).location).toBe(at(MAX_SAVE_KEY_LENGTH));
     expect(() => deserializeSave(v6With((_, t) => (t.location = at(65))))).toThrow(
       'Save v12 tree 0 location: 65 characters exceed the cap of 64',
     );
@@ -1105,7 +1234,7 @@ describe('slot metadata', () => {
       day: 0,
       money: 100,
       savedAt: '2026-01-02 03:04',
-      version: 12,
+      version: 13,
     });
     expect(saveSlotMetadata(storage, 3)).toBeUndefined();
   });

@@ -95,7 +95,13 @@ export interface PotView {
 }
 
 /** A new tree's pot, before it is given its own: a plain round pot of basic soil, carried. */
-const NEW_POT: PotView = { tier: 0, shape: 'round', soil: 0, lastRepotDay: 0, location: 'inventory' };
+const NEW_POT: PotView = {
+  tier: 0,
+  shape: 'round',
+  soil: 0,
+  lastRepotDay: 0,
+  location: 'inventory',
+};
 
 /**
  * The pot `tree` stands in. A tree not yet added to the state (`createTree`'s,

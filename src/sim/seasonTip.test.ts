@@ -60,7 +60,8 @@ describe('seasonTipFor', () => {
 
   it('ignores sold trees', () => {
     const state = owning(WINTER, 'maple', 'pine');
-    for (const tree of state.trees) if (tree.speciesKey === 'maple') setLocation(state, tree, 'sold');
+    for (const tree of state.trees)
+      if (tree.speciesKey === 'maple') setLocation(state, tree, 'sold');
     expect(seasonTipFor(state, LAST_AUTUMN)).toBeUndefined();
   });
 
