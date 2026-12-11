@@ -97,8 +97,20 @@ export function scorePot(state: GameState, tree: BonsaiTree): ForestScore {
   const criteria = compositionCriteria(trees);
   const composition = criteria.reduce((s, c) => s + c.value, 0) / criteria.length;
   const average = trees.reduce((s, t) => s + scoreTree(t, state).total, 0) / trees.length;
-  const total = Math.floor(
-    FOREST_TREE_WEIGHT * average + FOREST_COMPOSITION_WEIGHT * composition * 100,
+  return { total: forestTotal(average, composition), composition, criteria };
+}
+
+/** Slack added before flooring, so a score that is exactly whole is not lost to float error. */
+const FLOOR_EPSILON = 1e-9;
+
+/**
+ * The forest score from the trees' average own score and the composition
+ * (0..1), floored. The weighted sum can land a hair under a whole number in
+ * floating point (three trees summing to 110: 0.6 * 110 / 3 is 21.999...), so
+ * it takes FLOOR_EPSILON before the floor.
+ */
+export function forestTotal(average: number, composition: number): number {
+  return Math.floor(
+    FOREST_TREE_WEIGHT * average + FOREST_COMPOSITION_WEIGHT * composition * 100 + FLOOR_EPSILON,
   );
-  return { total, composition, criteria };
 }

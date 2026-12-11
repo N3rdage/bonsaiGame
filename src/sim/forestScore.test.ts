@@ -7,6 +7,7 @@ import {
   FOREST_TREE_WEIGHT,
   compositionCriteria,
   forestMult,
+  forestTotal,
   scorePot,
 } from './forestScore';
 import { addTree, ownPot } from './pots';
@@ -112,5 +113,20 @@ describe('scorePot', () => {
     expect(score.composition).toBeCloseTo(0.25);
     const average = trees.reduce((s, t) => s + scoreTree(t, state).total, 0) / trees.length;
     expect(score.total).toBe(Math.floor(0.6 * average + 10));
+  });
+});
+
+describe('forestTotal', () => {
+  it('keeps a score that is exactly whole, despite float error', () => {
+    expect(FOREST_TREE_WEIGHT * (110 / 3)).toBeLessThan(22);
+    expect(forestTotal((36 + 37 + 37) / 3, 0)).toBe(22);
+    expect(forestTotal((11 + 12 + 12) / 3, 0)).toBe(7);
+    expect(forestTotal(110 / 3, 1)).toBe(62);
+  });
+
+  it('still floors a fractional score down', () => {
+    expect(forestTotal(51, 0)).toBe(30);
+    expect(forestTotal(52, 0)).toBe(31);
+    expect(forestTotal(50, 0.5)).toBe(50);
   });
 });
