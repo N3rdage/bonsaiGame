@@ -106,6 +106,8 @@ import {
   CAPTION_GAP,
   PREVIEW_BUTTONS_STRIP,
   buildToolbarModel,
+  chooserLabel,
+  cycleIndex,
   type PreviewCameraAction,
   type ToolbarModel,
   type ToolbarToggle,
@@ -333,10 +335,14 @@ export class TreeViewer {
   private foliageMesh: Mesh | undefined;
   /** `tree.revision` the current tree mesh was built from, -1 when none. */
   private builtRevision = -1;
+  /** The id and revision of every tree drawn, the shown tree and its mates, the meshes were built from; '' when none. */
+  private builtKey = '';
+  /** Every tree in the shown tree's pot in a stable order, for the chooser; empty for a tree alone. */
+  private forestTrees: readonly BonsaiTree[] = [];
   /** Season shown: an input from the caller, never derived from the tree or a day counter. */
   private season: Season | undefined;
   /** `tree.revision` and season the current foliage mesh was built from. */
-  private foliageBuilt: { revision: number; season: Season } | undefined;
+  private foliageBuilt: { key: string; season: Season } | undefined;
   private cam: OrbitCamera = createOrbitCamera();
   private ui: ViewerUiState = createViewerUiState();
   /** How the last pinch went, for the help line; cleared on a mode change and on open. */
@@ -408,6 +414,9 @@ export class TreeViewer {
       if (action === 'reset') this.setCamera(resetCamera(this.cam, this.home));
       else this.setCamera(zoomCamera(this.cam, action === 'in' ? -1 : 1));
     };
+    this.toolbar.onChoose = (delta) => {
+      this.chooseTree(delta);
+    };
     this.modal = new ViewerModal(parent);
     this.modal.onCancel = () => {
       this.setPendingWireRemoval(-1);
@@ -478,6 +487,7 @@ export class TreeViewer {
   ): boolean {
     if (!this.ensureRenderer()) return false;
     this.mates = mates;
+    this.forestTrees = mates.length > 0 ? [tree, ...mates] : [];
     pot ??= potOf(state, tree);
     this.closePreview();
     this.opened = true;
@@ -513,6 +523,7 @@ export class TreeViewer {
     if (this.opened || !this.ensureRenderer()) return false;
     this.endGesture();
     this.mates = [];
+    this.forestTrees = [];
     this.previewing = true;
     this.previewRect = rect;
     this.show(tree, pot, season, options);
@@ -564,6 +575,26 @@ export class TreeViewer {
       targetZ: target.z,
       renders: this.renders,
     };
+  }
+
+  /**
+   * Shows the tree `delta` places on in the forest, wrapping round: its
+   * hotspots and the wire, prune, pinch and raise actions are the chosen
+   * tree's, the rest of the pot is drawn round it. The view resets as it does
+   * on open. Nothing for a tree alone.
+   */
+  private chooseTree(delta: -1 | 1): void {
+    const { tree, season } = this;
+    if (!tree || !season || this.pendingWireRemoval >= 0) return;
+    const at = this.forestTrees.indexOf(tree);
+    if (at < 0) return;
+    const next = this.forestTrees[cycleIndex(at, delta, this.forestTrees.length)];
+    if (!next || next === tree) return;
+    this.mates = this.forestTrees.filter((t) => t !== next);
+    this.clearHotspots();
+    this.endGesture();
+    this.show(next, this.potShown, season, this.meshOptions);
+    this.requestRender();
   }
 
   /** The pot, tree and foliage of `tree` in `season` at the default camera, in place of any shown. */
@@ -713,6 +744,7 @@ export class TreeViewer {
       renders: this.renders,
       revision: this.builtRevision,
       treesDrawn: this.tree ? 1 + this.mates.length : 0,
+      treeId: this.tree?.id ?? -1,
       meshVertices: this.treeMesh ? this.treeMesh.geometry.getAttribute('position').count : 0,
       season: this.season ?? '',
       foliageVertices: this.foliageMesh
@@ -784,6 +816,7 @@ export class TreeViewer {
     this.tree = undefined;
     this.season = undefined;
     this.builtRevision = -1;
+    this.builtKey = '';
     this.foliageBuilt = undefined;
   }
 
@@ -803,6 +836,12 @@ export class TreeViewer {
     );
     this.world.add(this.deadWoodMesh);
     this.builtRevision = tree.revision;
+    this.builtKey = this.drawnKey(tree);
+  }
+
+  /** Each drawn tree's id and revision: an edit to any tree in the pot changes it. */
+  private drawnKey(tree: BonsaiTree): string {
+    return [tree, ...this.mates].map((t) => `${String(t.id)}:${String(t.revision)}`).join(',');
   }
 
   /** Replaces the foliage mesh with one built from the tree as it is now, in `season`. */
@@ -813,7 +852,7 @@ export class TreeViewer {
       this.foliageMaterial,
     );
     this.world.add(this.foliageMesh);
-    this.foliageBuilt = { revision: tree.revision, season };
+    this.foliageBuilt = { key: this.drawnKey(tree), season };
   }
 
   private readonly onTexturesLoaded = ([foliage, bark, ground, backdrop]: [
@@ -943,12 +982,12 @@ export class TreeViewer {
       this.frame = undefined;
       this.wheelHandled = false;
       if (!this.drawn || !this.renderer) return;
-      if (this.tree && this.tree.revision !== this.builtRevision) this.rebuildTreeMesh(this.tree);
+      if (this.tree && this.drawnKey(this.tree) !== this.builtKey) this.rebuildTreeMesh(this.tree);
       const built = this.foliageBuilt;
       if (
         this.tree &&
         this.season &&
-        (this.tree.revision !== built?.revision || this.season !== built.season)
+        (this.drawnKey(this.tree) !== built?.key || this.season !== built.season)
       ) {
         this.rebuildFoliageMesh(this.tree, this.season);
       }
@@ -968,6 +1007,11 @@ export class TreeViewer {
         );
         this.layoutHotspots(this.tree, model);
         this.toolbar.render(model, window.innerWidth);
+        const at = this.forestTrees.indexOf(this.tree);
+        this.toolbar.renderChooser(
+          at < 0 ? undefined : chooserLabel(this.tree, at, this.forestTrees.length),
+          model.height,
+        );
         const modalOpen = this.pendingWireRemoval >= 0;
         this.hotspotLayer.inert = modalOpen;
         this.toolbar.setInert(modalOpen);

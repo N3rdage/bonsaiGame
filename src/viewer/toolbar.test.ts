@@ -32,6 +32,8 @@ import {
   DIR_TOGGLE_WIDTH,
   EXIT_BUTTON_WIDTH,
   EXIT_GAP,
+  chooserLabel,
+  cycleIndex,
   exitLabel,
   EXIT_RIGHT,
   HELP_FROM_BOTTOM,
@@ -442,5 +444,22 @@ describe('buildToolbarModel', () => {
     expect(
       buildToolbarModel(tree, ui({ mode: 'wire' }), 10, 90).branchCaptions[WIRED_BRANCH_ID],
     ).toBe('0d (early)');
+  });
+});
+
+describe('tree chooser', () => {
+  it('labels the shown tree by name, or species, with its place among the trees', () => {
+    const tree = VIEWER_FIXTURES.maple().tree;
+    tree.name = '';
+    expect(chooserLabel(tree, 0, 5)).toBe('Japanese Maple 1/5');
+    tree.name = 'Oak';
+    expect(chooserLabel(tree, 4, 5)).toBe('Oak 5/5');
+  });
+
+  it('cycles both ways and wraps round', () => {
+    expect(cycleIndex(0, 1, 5)).toBe(1);
+    expect(cycleIndex(4, 1, 5)).toBe(0);
+    expect(cycleIndex(0, -1, 5)).toBe(4);
+    expect(cycleIndex(2, -1, 5)).toBe(1);
   });
 });

@@ -34,6 +34,13 @@ function plant(state: GameState): BonsaiTree {
   return tree;
 }
 
+/** The `i`th of `trees`. */
+function nth(trees: readonly BonsaiTree[], i: number): BonsaiTree {
+  const tree = trees[i];
+  if (!tree) throw new Error(`no tree ${String(i)}`);
+  return tree;
+}
+
 /** A forest of `count` trees in one oval pot, joined in spring. */
 function forest(state: GameState, count: number): BonsaiTree[] {
   const host = plant(state);
@@ -54,7 +61,7 @@ describe('care on a forest', () => {
       t.waterLevel = 10 + i * 40;
       t.lastWateredDay = 0;
     });
-    waterTree(trees[0] as BonsaiTree, state);
+    waterTree(nth(trees, 0), state);
     expect(trees.map((t) => t.waterLevel)).toEqual([
       10 + WATER_POUR,
       Math.min(100, 50 + WATER_POUR),
@@ -66,7 +73,7 @@ describe('care on a forest', () => {
   it('one fertiliser feeds the whole pot', () => {
     const state = emptyState();
     const trees = forest(state, 4);
-    expect(fertilizeTree(trees[2] as BonsaiTree, state)).toBe(true);
+    expect(fertilizeTree(nth(trees, 2), state)).toBe(true);
     expect(state.inventory.fertilizer).toBe(19);
     for (const t of trees) {
       expect(t.fertilizedUntilDay).toBe(SPRING + FERTILIZER_DAYS);
@@ -78,10 +85,10 @@ describe('care on a forest', () => {
     const state = emptyState();
     const trees = forest(state, 2);
     state.inventory.fertilizer = 0;
-    expect(fertilizeTree(trees[0] as BonsaiTree, state)).toBe(false);
+    expect(fertilizeTree(nth(trees, 0), state)).toBe(false);
     state.inventory.fertilizer = 3;
     state.day = WINTER;
-    expect(fertilizeTree(trees[0] as BonsaiTree, state)).toBe(false);
+    expect(fertilizeTree(nth(trees, 0), state)).toBe(false);
     expect(state.inventory.fertilizer).toBe(3);
     expect(trees.every((t) => t.lastFedDay !== WINTER)).toBe(true);
   });
@@ -90,10 +97,10 @@ describe('care on a forest', () => {
     const state = emptyState();
     const trees = forest(state, 3);
     const ages = trees.map((t) => t.ageDays);
-    expect(skipTreeTime(trees[1] as BonsaiTree, state, 7, () => 0.5)).toBe(true);
+    expect(skipTreeTime(nth(trees, 1), state, 7, () => 0.5)).toBe(true);
     expect(state.inventory.fertilizer).toBe(20 - skipTimeCost(7) * 3);
     trees.forEach((t, i) => {
-      expect(t.ageDays).toBe((ages[i] as number) + 7);
+      expect(t.ageDays).toBe((ages[i] ?? -1) + 7);
     });
   });
 
@@ -103,7 +110,7 @@ describe('care on a forest', () => {
     state.inventory.fertilizer = skipTimeCost(7) * 3 - 1;
     const before = state.inventory.fertilizer;
     const ages = trees.map((t) => t.ageDays);
-    expect(skipTreeTime(trees[0] as BonsaiTree, state, 7)).toBe(false);
+    expect(skipTreeTime(nth(trees, 0), state, 7)).toBe(false);
     expect(state.inventory.fertilizer).toBe(before);
     expect(trees.map((t) => t.ageDays)).toEqual(ages);
   });

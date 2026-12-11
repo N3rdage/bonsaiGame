@@ -410,6 +410,8 @@ interface BonsaiViewerHook {
   readonly meshVertices: number;
   /** Trees drawn in the one pot: the shown tree and the others sharing its pot; 0 while nothing is shown. */
   readonly treesDrawn: number;
+  /** Id of the tree shown (the forest chooser changes it), or -1 while nothing is shown. */
+  readonly treeId: number;
   /** Season the foliage is drawn for (passed in by the caller), or '' when closed. */
   readonly season: string;
   /** Vertex count of the foliage mesh, or 0 when closed or the species is bare this season. */
