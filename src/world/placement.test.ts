@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNewGameState } from '../sim/state';
-import { DISPLAYED_PREFIX, pickUpTree, placeTree } from '../sim/tree';
+import { potOf } from '../sim/pots';
+import { DISPLAYED_PREFIX, pickUpTree, placeTree, setLocation } from '../sim/tree';
 import type { GameState, PlacedItem } from '../sim/types';
 import { advanceDayAllTrees } from '../sim/world';
 import { SHEETS, sheetPxPerLogical, type Sheet } from './assets';
@@ -245,11 +246,11 @@ describe('placement', () => {
     const shelf = placed(placeItem(state, GREENHOUSE_ROOM, 'floor_shelf', 160, 80, PLAYER));
     const tree = state.trees[0];
     if (tree === undefined) throw new Error('a new game has its starter tree');
-    tree.location = DISPLAYED_PREFIX + `placed_${String(shelf.id)}_2`;
+    setLocation(state, tree, DISPLAYED_PREFIX + `placed_${String(shelf.id)}_2`);
     expect(pickUpItem(state, shelf.id)).toBe('a tree is on it');
     expect(state.placed).toEqual([shelf]);
     expect(state.inventory.floor_shelf).toBe(0);
-    tree.location = 'greenhouse';
+    setLocation(state, tree, 'greenhouse');
     expect(pickUpItem(state, shelf.id)).toBe('ok');
   });
 
@@ -261,7 +262,7 @@ describe('placement', () => {
     const key = placedSpots(pedestal)[0]?.key ?? '';
     expect(pickUpTree(state, tree)).toBe(true);
     expect(placeTree(state, tree, key)).toBe(true);
-    expect(tree.location).toBe('displayed:placed_0');
+    expect(potOf(state, tree).location).toBe('displayed:placed_0');
     const money = state.money;
     const revenue = advanceDayAllTrees(state, 1, () => 0.999);
     expect(revenue).toBeGreaterThan(0);
@@ -309,7 +310,7 @@ describe('placed furniture in the room', () => {
     ]);
     const [tree] = state.trees;
     if (!tree) throw new Error('no starter tree');
-    tree.location = `${DISPLAYED_PREFIX}placed_1_2`;
+    setLocation(state, tree, `${DISPLAYED_PREFIX}placed_1_2`);
     expect(placedProps(state, GREENHOUSE_ROOM, false).map((p) => p.prompt)).toEqual([
       PICK_UP_PROMPT,
       PICK_UP_PROMPT,

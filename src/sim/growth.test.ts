@@ -31,6 +31,7 @@ import {
   treeDailyTick,
   waterTree,
 } from './growth';
+import { ownPot, potOf } from './pots';
 import { createNewGameState } from './state';
 import { SEASONS } from './seasons';
 import { SPECIES_KEYS } from './species';
@@ -145,7 +146,7 @@ describe('treeDailyTick', () => {
   ] as const)('water %d on soil tier %d takes vitality 100 to %d', (water, soil, expected) => {
     const { state, tree } = fixture(SUMMER);
     tree.waterLevel = water;
-    tree.soilTier = soil;
+    ownPot(state, tree).soil = soil;
     treeDailyTick(tree, state, true, NEVER);
     expect(tree.vitality).toBeCloseTo(expected, 10);
   });
@@ -177,7 +178,7 @@ describe('treeDailyTick', () => {
     expect(tree.vigor).toBe(10);
 
     const premium = fixture(SUMMER).tree;
-    premium.soilTier = 1;
+    ownPot(state, premium).soil = 1;
     treeDailyTick(premium, state, true, NEVER);
     expect(premium.vigor).toBeCloseTo(49.9, 10);
   });
@@ -484,13 +485,13 @@ describe('repotCheck', () => {
 
   it('is cooldown within 60 days of the last repot', () => {
     const { state, tree } = fixture(SPRING_YEAR_2);
-    tree.lastRepotDay = SPRING_YEAR_2 - REPOT_COOLDOWN_DAYS + 1;
+    ownPot(state, tree).lastRepotDay = SPRING_YEAR_2 - REPOT_COOLDOWN_DAYS + 1;
     expect(repotCheck(tree, state)).toBe('cooldown');
   });
 
   it('is ok in spring once the cooldown has passed', () => {
     const { state, tree } = fixture(SPRING_YEAR_2);
-    tree.lastRepotDay = SPRING_YEAR_2 - REPOT_COOLDOWN_DAYS;
+    ownPot(state, tree).lastRepotDay = SPRING_YEAR_2 - REPOT_COOLDOWN_DAYS;
     expect(repotCheck(tree, state)).toBe('ok');
   });
 });
@@ -503,7 +504,7 @@ describe('repotTree', () => {
     expect(repotTree(tree, state, 0)).toBe(true);
     expect(state.inventory.pot).toBe(1);
     expect(tree.vigor).toBe(50);
-    expect(tree.lastRepotDay).toBe(SPRING_YEAR_2);
+    expect(potOf(state, tree).lastRepotDay).toBe(SPRING_YEAR_2);
     expect(tree.repotsHistory).toEqual([
       { day: SPRING_YEAR_2, toTier: 0, toShape: 'round', soilTier: 0 },
     ]);
@@ -513,23 +514,23 @@ describe('repotTree', () => {
   it('repots into the shape asked for, keeping the tier and recording the shape', () => {
     const { state, tree } = fixture(SPRING_YEAR_2);
     expect(repotTree(tree, state, 0, 0, 'cascade')).toBe(true);
-    expect(tree.potShape).toBe('cascade');
-    expect(tree.potTier).toBe(0);
+    expect(potOf(state, tree).shape).toBe('cascade');
+    expect(potOf(state, tree).tier).toBe(0);
     expect(state.inventory.pot).toBe(1);
     expect(tree.repotsHistory[0]?.toShape).toBe('cascade');
-    tree.lastRepotDay -= 365;
+    ownPot(state, tree).lastRepotDay -= 365;
     expect(repotTree(tree, state, 0)).toBe(true);
-    expect(tree.potShape).toBe('cascade');
+    expect(potOf(state, tree).shape).toBe('cascade');
   });
 
   it('plants the trunk at the lean and heading asked for, keeping them when not asked', () => {
     const { state, tree } = fixture(SPRING_YEAR_2);
     expect(repotTree(tree, state, 0, 0, 'round', 30, 225)).toBe(true);
     expect([tree.trunk.baseLeanDeg, tree.trunk.baseAngleDeg]).toEqual([30, 225]);
-    tree.lastRepotDay -= 365;
+    ownPot(state, tree).lastRepotDay -= 365;
     expect(repotTree(tree, state, 0)).toBe(true);
     expect([tree.trunk.baseLeanDeg, tree.trunk.baseAngleDeg]).toEqual([30, 225]);
-    tree.lastRepotDay -= 365;
+    ownPot(state, tree).lastRepotDay -= 365;
     state.inventory.pot = 1;
     expect(repotTree(tree, state, 0, 0, 'round', 60, -45)).toBe(true);
     expect([tree.trunk.baseLeanDeg, tree.trunk.baseAngleDeg]).toEqual([45, 315]);
@@ -550,14 +551,14 @@ describe('repotTree', () => {
     expect(state.inventory.fancy_pot).toBe(0);
     expect(state.inventory.pot).toBe(2);
     expect(state.inventory.soil_premium).toBe(1);
-    expect(tree.potTier).toBe(1);
-    expect(tree.soilTier).toBe(1);
+    expect(potOf(state, tree).tier).toBe(1);
+    expect(potOf(state, tree).soil).toBe(1);
   });
 
   it('downgrades premium soil to basic when none is in stock', () => {
     const { state, tree } = fixture(SPRING_YEAR_2);
     expect(repotTree(tree, state, 0, 1)).toBe(true);
-    expect(tree.soilTier).toBe(0);
+    expect(potOf(state, tree).soil).toBe(0);
     expect(tree.repotsHistory[0]?.soilTier).toBe(0);
   });
 

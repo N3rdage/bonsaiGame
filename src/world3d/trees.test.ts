@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { potOf, type PotView } from '../sim/pots';
+import { addTree, potOf, type PotView } from '../sim/pots';
 import { createNewGameState } from '../sim/state';
 import { createTree } from '../sim/tree';
 import type { BonsaiTree, GameState } from '../sim/types';
@@ -15,10 +15,10 @@ const pot = (t: BonsaiTree): PotView => potOf(createNewGameState(), t);
 
 function stateWith(...locations: string[]): GameState {
   const state = createNewGameState();
-  state.trees = locations.map((location, id) => ({
-    ...createTree('juniper', 'cutting', id),
-    location,
-  }));
+  state.trees = [];
+  locations.forEach((location, id) => {
+    addTree(state, createTree('juniper', 'cutting', id), location);
+  });
   return state;
 }
 
@@ -134,17 +134,24 @@ describe('treeKey', () => {
     ['a morphology change (revision)', { revision: tree.revision + 1 }],
     ['growth in height', { trunk: { ...tree.trunk, heightCm: tree.trunk.heightCm + 1 } }],
     ['a new foliage density', { foliageDensity: tree.foliageDensity + 0.1 }],
-    ['a new pot', { potTier: 1 as const }],
-    ['a new pot shape', { potShape: 'cascade' as const }],
   ])('changes with %s', (_name, change) => {
     expect(treeKey({ ...tree, ...change }, pot({ ...tree, ...change }), 'spring')).not.toBe(
       treeKey(tree, pot(tree), 'spring'),
     );
   });
 
+  it.each([
+    ['a new pot', { tier: 1 as const }],
+    ['a new pot shape', { shape: 'cascade' as const }],
+  ])('changes with %s', (_name, change) => {
+    expect(treeKey(tree, { ...pot(tree), ...change }, 'spring')).not.toBe(
+      treeKey(tree, pot(tree), 'spring'),
+    );
+  });
+
   it('changes with the season and not with what the meshes do not read', () => {
     expect(treeKey(tree, pot(tree), 'autumn')).not.toBe(treeKey(tree, pot(tree), 'spring'));
-    expect(treeKey({ ...tree, name: 'Renamed', location: 'lounge' }, pot(tree), 'spring')).toBe(
+    expect(treeKey({ ...tree, name: 'Renamed' }, pot(tree), 'spring')).toBe(
       treeKey(tree, pot(tree), 'spring'),
     );
   });

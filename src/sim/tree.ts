@@ -18,6 +18,7 @@ import type {
   StyleKey,
   TrunkMovement,
 } from './types';
+import { ownPot, potOf } from './pots';
 import { clamp } from './vec3';
 
 export const DISPLAYED_PREFIX = 'displayed:';
@@ -47,11 +48,8 @@ export function createTree(speciesKey: SpeciesKey, origin: Origin, id: number): 
     lastWateredDay: 0,
     lastFedDay: 0,
     fertilizedUntilDay: 0,
-    potTier: 0,
-    potShape: 'round',
-    soilTier: 0,
-    lastRepotDay: 0,
-    location: 'inventory',
+    potId: -1,
+    potPosCm: { x: 0, y: 0 },
     timeAccel: 1.0,
 
     trunk: {
@@ -88,8 +86,8 @@ export function createTree(speciesKey: SpeciesKey, origin: Origin, id: number): 
 
 /**
  * Create a tree with the next id from `state` (post-increment, like
- * `global.next_tree_id++`). Does NOT push it into `state.trees`: callers do
- * that, as in the prototype.
+ * `global.next_tree_id++`). Does NOT add it to the state: callers do that,
+ * with pots.ts `addTree`.
  */
 export function spawnTree(state: GameState, speciesKey: SpeciesKey, origin: Origin): BonsaiTree {
   const id = state.nextTreeId++;
@@ -242,40 +240,51 @@ export function needsWater(tree: BonsaiTree): boolean {
   return tree.waterLevel < WATER_NEEDS_BELOW;
 }
 
-export function isDisplayed(tree: BonsaiTree): boolean {
-  return tree.location.startsWith(DISPLAYED_PREFIX);
+export function isDisplayed(state: GameState, tree: BonsaiTree): boolean {
+  return displayedPedestalKey(state, tree) !== undefined;
 }
 
 /** The pedestal key for a displayed tree, or `undefined` if not displayed. */
-export function displayedPedestalKey(tree: BonsaiTree): string | undefined {
-  return isDisplayed(tree) ? tree.location.slice(DISPLAYED_PREFIX.length) : undefined;
+export function displayedPedestalKey(state: GameState, tree: BonsaiTree): string | undefined {
+  const { location } = potOf(state, tree);
+  return location.startsWith(DISPLAYED_PREFIX)
+    ? location.slice(DISPLAYED_PREFIX.length)
+    : undefined;
 }
 
-export function isSold(tree: BonsaiTree): boolean {
-  return tree.location === 'sold';
+export function isSold(state: GameState, tree: BonsaiTree): boolean {
+  return isAt(state, tree, 'sold');
 }
 
 /** Where a carried tree is: the player holds one tree at a time. */
 export const CARRIED = 'inventory';
 
+/** Whether `tree`'s pot is at `location`. */
+function isAt(state: GameState, tree: BonsaiTree, location: string): boolean {
+  return potOf(state, tree).location === location;
+}
+
 /** The tree the player is carrying, if any. */
 export function carriedTree(state: GameState): BonsaiTree | undefined {
-  return state.trees.find((t) => t.location === CARRIED);
+  return state.trees.find((t) => isAt(state, t, CARRIED));
 }
 
 /** Trees standing on the floor of room `roomKey` (exact match, as the prototype's Room Start), in `state.trees` order. */
 export function treesInRoom(state: GameState, roomKey: string): BonsaiTree[] {
-  return state.trees.filter((t) => t.location === roomKey);
+  return state.trees.filter((t) => isAt(state, t, roomKey));
 }
 
 /** The tree displayed on pedestal `pedestalKey`, if any. */
 export function treeOnPedestal(state: GameState, pedestalKey: string): BonsaiTree | undefined {
-  return state.trees.find((t) => t.location === DISPLAYED_PREFIX + pedestalKey);
+  return state.trees.find((t) => isAt(state, t, DISPLAYED_PREFIX + pedestalKey));
 }
 
-/** Moves `tree` to `location`: a room key, a pedestal location, the carried place or `sold`. */
-export function setLocation(_state: GameState, tree: BonsaiTree, location: string): void {
-  tree.location = location;
+/**
+ * Moves `tree`'s pot, and so every tree in it, to `location`: a room key, a
+ * pedestal location, the carried place or `sold`.
+ */
+export function setLocation(state: GameState, tree: BonsaiTree, location: string): void {
+  ownPot(state, tree).location = location;
 }
 
 /**
@@ -292,14 +301,14 @@ export function pickUpTree(state: GameState, tree: BonsaiTree): boolean {
 
 /** Displays the carried `tree` on an empty pedestal; false (nothing changed) otherwise. */
 export function placeTree(state: GameState, tree: BonsaiTree, pedestalKey: string): boolean {
-  if (tree.location !== CARRIED || treeOnPedestal(state, pedestalKey)) return false;
+  if (!isAt(state, tree, CARRIED) || treeOnPedestal(state, pedestalKey)) return false;
   setLocation(state, tree, DISPLAYED_PREFIX + pedestalKey);
   return true;
 }
 
 /** Puts the carried `tree` down on the floor of room `roomKey`; false (nothing changed) if it is not carried. */
 export function putDownTree(state: GameState, tree: BonsaiTree, roomKey: string): boolean {
-  if (tree.location !== CARRIED) return false;
+  if (!isAt(state, tree, CARRIED)) return false;
   setLocation(state, tree, roomKey);
   return true;
 }

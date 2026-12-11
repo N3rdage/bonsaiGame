@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { repotTree } from './growth';
+import { addTree } from './pots';
 import { MAX_SAVE_HISTORY, deserializeSave, serializeState } from './save';
 import { createNewGameState } from './state';
 import { TRAINING_LOG_KEEP, addBranch, createTree } from './tree';
@@ -22,7 +23,8 @@ function fixture(): { state: GameState; tree: BonsaiTree } {
   addBranch(tree, -1, 1, 0, 5);
   addBranch(tree, -1, 1.5, 180, 4);
   addBranch(tree, -1, 1.8, 90, 6);
-  state.trees = [tree];
+  state.trees = [];
+  addTree(state, tree, 'shed');
   return { state, tree };
 }
 

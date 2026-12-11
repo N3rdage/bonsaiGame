@@ -74,7 +74,7 @@ export function sellPrice(tree: BonsaiTree, state: GameState): number {
  * Returns the price, or undefined with nothing changed if it is already sold.
  */
 export function sellTree(state: GameState, tree: BonsaiTree): number | undefined {
-  if (isSold(tree)) return undefined;
+  if (isSold(state, tree)) return undefined;
   const price = sellPrice(tree, state);
   setLocation(state, tree, 'sold');
   state.money += price;

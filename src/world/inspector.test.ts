@@ -8,6 +8,7 @@ import { createNewGameState } from '../sim/state';
 import { TUTORIAL_DONE, TUTORIAL_SKIP_WEEK, TUTORIAL_TRAIN, TUTORIAL_WATER } from '../sim/tutorial';
 import type { BonsaiTree, GameState } from '../sim/types';
 import { STYLE_KEYS } from '../sim/styles';
+import { ownPot, potOf } from '../sim/pots';
 import { MAX_TREE_NAME_LENGTH } from '../sim/tree';
 import {
   GLYPH_W,
@@ -142,8 +143,8 @@ describe('inspector panel model', () => {
     expect(m.stats[3]?.text).toMatch(/^Branches: \d+ {2}\| {2}Style: /);
     expect(m.stats[3]?.text).not.toContain('(none)');
     expect(m.stats[4]?.text).toBe(
-      `Pot: ${tree.potTier === 1 ? 'Fancy (+25% display)' : 'Standard'}  |  Soil: ${
-        tree.soilTier === 1 ? 'Akadama (slower vigor loss)' : 'Basic'
+      `Pot: ${potOf(state, tree).tier === 1 ? 'Fancy (+25% display)' : 'Standard'}  |  Soil: ${
+        potOf(state, tree).soil === 1 ? 'Akadama (slower vigor loss)' : 'Basic'
       }`,
     );
     // Day 730 is autumn: the juniper still grows, a repot needs spring.
@@ -163,11 +164,11 @@ describe('inspector panel model', () => {
       'Repot: requires spring',
     ]);
     state.day = 120; // spring, year 2
-    tree.lastRepotDay = 100;
+    ownPot(state, tree).lastRepotDay = 100;
     expect(texts(inspectorPanel(tree, state, DESKTOP_UI).notes)).toEqual([
       'Repot: cooldown - wait 40d',
     ]);
-    tree.lastRepotDay = 0;
+    ownPot(state, tree).lastRepotDay = 0;
     tree.vigor = 30;
     expect(texts(inspectorPanel(tree, state, DESKTOP_UI).notes)).toEqual([
       'Low vigor - repotting would refresh it',
@@ -183,7 +184,7 @@ describe('inspector panel model', () => {
       'Repot: requires spring',
     ]);
     state.day = 120; // spring, year 2, 20 days after a repot
-    tree.lastRepotDay = 100;
+    ownPot(state, tree).lastRepotDay = 100;
     expect(texts(inspectorPanel(tree, state, DESKTOP_UI).notes)).toEqual([
       'Repot: cooldown - wait 40d',
     ]);
@@ -233,7 +234,7 @@ describe('inspector panel model', () => {
     expect(repot()).toBe(false);
     state.inventory.fancy_pot = 1;
     expect(repot()).toBe(true);
-    tree.lastRepotDay = 100; // 20 days ago
+    ownPot(state, tree).lastRepotDay = 100; // 20 days ago
     expect(repot()).toBe(false);
   });
 
@@ -248,8 +249,8 @@ describe('inspector panel model', () => {
 
   it('splits Pot and Soil into two lines in the two-column layout, the notes under them', () => {
     const { state, tree } = starter();
-    tree.potTier = 1;
-    tree.soilTier = 1;
+    ownPot(state, tree).tier = 1;
+    ownPot(state, tree).soil = 1;
     const m = inspectorPanel(tree, state, PHONE_UI);
     expect(texts(m.stats).slice(4)).toEqual([
       'Pot: Fancy (+25% display)',
@@ -281,8 +282,8 @@ function layoutCases(): { state: GameState; tree: BonsaiTree }[] {
   for (const key of STYLE_KEYS) {
     const wide = starter();
     wide.tree.targetStyle = key;
-    wide.tree.potTier = 1;
-    wide.tree.soilTier = 1;
+    ownPot(wide.state, wide.tree).tier = 1;
+    ownPot(wide.state, wide.tree).soil = 1;
     wide.tree.fertilizedUntilDay = 7;
     wide.state.money = 123456;
     cases.push(wide);

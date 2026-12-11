@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deserializeSave, serializeState } from '../sim/save';
 import { createNewGameState } from '../sim/state';
+import { addTree } from '../sim/pots';
 import { createTree } from '../sim/tree';
 import type { BonsaiTree, GameState } from '../sim/types';
 import { sheetPxPerLogical } from './assets';
@@ -25,11 +26,11 @@ import {
 
 function stateWith(...locations: string[]): GameState {
   const state = createNewGameState();
-  state.trees = locations.map((location, id) => ({
-    ...createTree('juniper', 'cutting', id),
-    name: `T${String(id)}`,
-    location,
-  }));
+  state.trees = [];
+  state.pots = [];
+  locations.forEach((location, id) => {
+    addTree(state, { ...createTree('juniper', 'cutting', id), name: `T${String(id)}` }, location);
+  });
   return state;
 }
 
@@ -207,8 +208,8 @@ describe('tree sprites', () => {
       stateWith('displayed:lounge_mantel', 'displayed:lounge_side_table'),
       new Date(0),
     );
-    const saved = (JSON.parse(text) as { trees: { location: string }[] }).trees.map(
-      (t) => t.location,
+    const saved = (JSON.parse(text) as { pots: { location: string }[] }).pots.map(
+      (p) => p.location,
     );
     expect(saved).toEqual(['displayed:lounge_mantel', 'displayed:lounge_side_table']);
     const sprites = treeSprites(deserializeSave(text), LOUNGE_ROOM);

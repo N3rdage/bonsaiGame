@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNewGameState } from '../sim/state';
+import { addTree } from '../sim/pots';
 import { createTree } from '../sim/tree';
 import type { GameState } from '../sim/types';
 import { DRESSING, GARDEN_ROOM, ROOMS } from '../world/gardenRoom';
@@ -223,7 +224,8 @@ describe('furniturePieces', () => {
     state.inventory.pedestal = 1;
     const placed = placeItem(state, GREENHOUSE_ROOM, 'pedestal', 224, 128, player);
     if (typeof placed === 'string') throw new Error(placed);
-    state.trees = [{ ...createTree('juniper', 'cutting', 0), location: 'displayed:placed_0' }];
+    state.trees = [];
+    addTree(state, createTree('juniper', 'cutting', 0), 'displayed:placed_0');
     const [stand] = treeStands(state, live(state), 'spring');
     const [piece] = furniturePieces(live(state));
     expect(piece?.h).toBeGreaterThan(0);
@@ -308,7 +310,8 @@ describe('the fireplace model', () => {
 
   it('stands the mantel tree on the shelf top, at its drawn height', () => {
     const state = createNewGameState();
-    state.trees = [{ ...createTree('juniper', 'cutting', 0), location: 'displayed:lounge_mantel' }];
+    state.trees = [];
+    addTree(state, createTree('juniper', 'cutting', 0), 'displayed:lounge_mantel');
     expect(treeStands(state, LOUNGE_ROOM, 'spring')[0]?.z).toBe(shelf.z1);
   });
 });

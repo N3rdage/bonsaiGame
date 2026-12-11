@@ -3,7 +3,7 @@ import { isDormant, nextActiveSeason, seasonTipFor } from './seasonTip';
 import { DAYS_PER_SEASON, SEASONS } from './seasons';
 import { SPECIES } from './species';
 import { createNewGameState } from './state';
-import { spawnTree } from './tree';
+import { setLocation, spawnTree } from './tree';
 import type { GameState, SpeciesKey } from './types';
 
 /** The first day of winter in year one, and the autumn day before it. */
@@ -16,7 +16,7 @@ function owning(day: number, ...species: SpeciesKey[]): GameState {
   state.trees = [];
   for (const key of species) {
     const tree = spawnTree(state, key, 'seed');
-    tree.location = 'shed';
+    setLocation(state, tree, 'shed');
     state.trees.push(tree);
   }
   state.day = day;
@@ -60,7 +60,7 @@ describe('seasonTipFor', () => {
 
   it('ignores sold trees', () => {
     const state = owning(WINTER, 'maple', 'pine');
-    for (const tree of state.trees) if (tree.speciesKey === 'maple') tree.location = 'sold';
+    for (const tree of state.trees) if (tree.speciesKey === 'maple') setLocation(state, tree, 'sold');
     expect(seasonTipFor(state, LAST_AUTUMN)).toBeUndefined();
   });
 

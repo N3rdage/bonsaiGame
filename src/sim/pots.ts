@@ -6,7 +6,7 @@
  */
 
 import { DISPLAY_SCALE, trunkFramesOf } from './geometry';
-import type { BonsaiTree, GameState, PotShape, PotTier, SoilTier } from './types';
+import type { BonsaiTree, GameState, Pot, PotShape, PotTier, SoilTier } from './types';
 
 export interface PotDimensions {
   /** Inner radius at the rim, along x. */
@@ -94,31 +94,58 @@ export interface PotView {
   readonly location: string;
 }
 
-/** The pot `tree` stands in. The only reader of a tree's pot fields. */
-export function potOf(_state: GameState, tree: BonsaiTree): PotView {
-  return {
-    tier: tree.potTier,
-    shape: tree.potShape,
-    soil: tree.soilTier,
-    lastRepotDay: tree.lastRepotDay,
-    location: tree.location,
-  };
+/** A new tree's pot, before it is given its own: a plain round pot of basic soil, carried. */
+const NEW_POT: PotView = { tier: 0, shape: 'round', soil: 0, lastRepotDay: 0, location: 'inventory' };
+
+/**
+ * The pot `tree` stands in. A tree not yet added to the state (`createTree`'s,
+ * standing alone) reads as in a new tree's pot, carried.
+ */
+export function potOf(state: GameState, tree: BonsaiTree): PotView {
+  return state.pots.find((p) => p.id === tree.potId) ?? NEW_POT;
 }
 
-/** Puts `tree` in a pot of `tier` and `shape` with `soil`. The repot day is untouched. */
+/** A new pot of NEW_POT's kind at `location`, with the next pot id, added to the state. */
+function newPot(state: GameState, location: string): Pot {
+  const pot: Pot = { ...NEW_POT, id: state.nextPotId++, location };
+  state.pots.push(pot);
+  return pot;
+}
+
+/**
+ * Adds `tree` to the state, standing alone in a new pot (NEW_POT's kind) at
+ * `location`. Every tree enters the game this way.
+ */
+export function addTree(state: GameState, tree: BonsaiTree, location: string): void {
+  tree.potId = newPot(state, location).id;
+  tree.potPosCm = { x: 0, y: 0 };
+  state.trees.push(tree);
+}
+
+/** The pot `tree` stands in, to write to; a tree not yet in one gets a new one, carried. */
+export function ownPot(state: GameState, tree: BonsaiTree): Pot {
+  const pot = state.pots.find((p) => p.id === tree.potId);
+  if (pot) return pot;
+  const fresh = newPot(state, NEW_POT.location);
+  tree.potId = fresh.id;
+  return fresh;
+}
+
+/** Puts `tree`'s pot to `tier` and `shape` with `soil`. The repot day is untouched. */
 export function setPot(
-  _state: GameState,
+  state: GameState,
   tree: BonsaiTree,
   pot: { tier: PotTier; shape: PotShape; soil: SoilTier },
 ): void {
-  tree.potTier = pot.tier;
-  tree.potShape = pot.shape;
-  tree.soilTier = pot.soil;
+  const own = ownPot(state, tree);
+  own.tier = pot.tier;
+  own.shape = pot.shape;
+  own.soil = pot.soil;
 }
 
-/** Records that `tree` was repotted on `day`, today unless given. */
+/** Records that `tree`'s pot was repotted on `day`, today unless given. */
 export function markRepotted(state: GameState, tree: BonsaiTree, day = state.day): void {
-  tree.lastRepotDay = day;
+  ownPot(state, tree).lastRepotDay = day;
 }
 
 /** A shape as read from untrusted input: anything that is not a shape is `round`. */

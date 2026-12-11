@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_TWIGS_PER_BRANCH } from './growth';
+import { addTree } from './pots';
 import { MAX_SAVE_HISTORY, deserializeSave, serializeState } from './save';
 import { seasonForDay } from './seasons';
 import { createNewGameState } from './state';
@@ -557,7 +558,8 @@ describe('raiseAsTrunk', () => {
     const { state, tree } = lowBranches();
     state.day = SUMMER_DAY;
     expect(raiseAsTrunk(tree, state, 1)).toBe('ok');
-    state.trees = [tree];
+    state.trees = [];
+    addTree(state, tree, 'shed');
     const loaded = deserializeSave(serializeState(state, new Date(0)));
     expect(loaded.trees[0]?.secondaryTrunks).toEqual(tree.secondaryTrunks);
     expect(loaded.trees[0]?.branches).toEqual(tree.branches);
@@ -789,7 +791,8 @@ describe('pinchBranch', () => {
       pinchBranch(tree, state, i % 3, seq(0.99));
       state.day += PINCH_COOLDOWN_DAYS;
     }
-    state.trees = [tree];
+    state.trees = [];
+    addTree(state, tree, 'shed');
     const loaded = deserializeSave(serializeState(state, new Date(0)));
     expect(loaded.trees[0]?.pinchesHistory).toHaveLength(1);
   });

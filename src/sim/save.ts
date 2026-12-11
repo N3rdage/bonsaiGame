@@ -33,7 +33,12 @@
  * MAX_SECONDARY_TRUNKS is refused, a secondary's numbers are coerced as the main
  * trunk's, its origin clamped to the main trunk's height and its heading
  * normalised to [0, 360), and a `trunkId` that names no trunk reads as -1, a
- * twig's as its parent's.
+ * twig's as its parent's. Version 13 (`SaveFileV13`) moves each tree's pot,
+ * soil, last repot day and location into the pots (`pots`, `nextPotId`), which
+ * the trees name by `potId`, standing at `potPosCm` in them; older saves and
+ * prototype saves give each tree a pot of its own, at the pot's centre
+ * (`legacyTrees`). In a version-13 save a duplicate pot id, and a tree whose
+ * `potId` names no pot, are refused, and `nextPotId` is raised above every pot id.
  * Storage is injected (MemorySaveStorage here, localStorage in src/platform)
  * so this module stays free of DOM APIs.
  */
@@ -60,6 +65,7 @@ import type {
   PlaceableKind,
   PinchRecord,
   PlacedItem,
+  Pot,
   PruneRecord,
   RepotRecord,
   SecondaryTrunk,
@@ -69,7 +75,7 @@ import type {
   WireRecord,
 } from './types';
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 export const SAVE_SLOT_COUNT = 3;
 
 // Size caps on untrusted save text. A save over a count cap or the key cap is
@@ -78,6 +84,8 @@ export const SAVE_SLOT_COUNT = 3;
 
 /** Trees in a save. The game has no limit (seed packets are unlimited), so 500 is past any collection tended by hand. */
 export const MAX_SAVE_TREES = 500;
+/** Pots in a save. Every pot came with a tree planted in it, so there are never more than trees. */
+export const MAX_SAVE_POTS = MAX_SAVE_TREES;
 /** Branches per tree. Growth stops adding them at MAX_NATURAL_BRANCHES (15), on top of a starter's 2 to 4. */
 export const MAX_SAVE_BRANCHES = 400;
 /** Trunk bend events per tree. The game has no limit (one wire each), so a generous 256. */
@@ -92,7 +100,10 @@ export const MAX_SAVE_STYLE_TAGS = 32;
 export const MAX_SAVE_KEY_LENGTH = 64;
 
 /**
- * The shape `serializeState` writes. Version 11 was this shape without the
+ * The shape `serializeState` writes. Version 12 was this shape without `pots`
+ * and `nextPotId`, each tree carrying its pot's fields itself (`potTier`,
+ * `potShape`, `soilTier`, `lastRepotDay`, `location`) in place of `potId` and
+ * `potPosCm`; version 11 was version 12 without the
  * trees' `secondaryTrunks` and the branches' `trunkId`; version 10 was version
  * 11 without the branches' `dead`; version 9 was version 10 without the
  * trunks' `baseLeanDeg` and `baseAngleDeg`; version 8 was version 9 without the
@@ -102,8 +113,8 @@ export const MAX_SAVE_KEY_LENGTH = 64;
  * `nextPlacedId`; version 3 was version 4 with the old display keys; version 2
  * was version 3 without `seasonTipShown`.
  */
-export interface SaveFileV12 {
-  version: 12;
+export interface SaveFileV13 {
+  version: 13;
   savedAt: string;
   day: number;
   /** Game seconds into the day, in [0, SECONDS_PER_DAY). */
@@ -114,6 +125,8 @@ export interface SaveFileV12 {
   inventory: Inventory;
   trees: BonsaiTree[];
   nextTreeId: number;
+  pots: Pot[];
+  nextPotId: number;
   tutorialStep: number;
   seasonTipShown: boolean;
   placed: PlacedItem[];
@@ -168,9 +181,9 @@ export function formatSaveTimestamp(date: Date): string {
   );
 }
 
-/** Writes a version-12 save. `state.paused` is transient and never written; loads start unpaused. */
+/** Writes a version-13 save. `state.paused` is transient and never written; loads start unpaused. */
 export function serializeState(state: GameState, now: Date): string {
-  const file: SaveFileV12 = {
+  const file: SaveFileV13 = {
     version: SAVE_VERSION,
     savedAt: formatSaveTimestamp(now),
     day: state.day,
@@ -180,6 +193,8 @@ export function serializeState(state: GameState, now: Date): string {
     inventory: state.inventory,
     trees: state.trees,
     nextTreeId: state.nextTreeId,
+    pots: state.pots,
+    nextPotId: state.nextPotId,
     tutorialStep: state.tutorialStep,
     seasonTipShown: state.seasonTipShown,
     placed: state.placed,
@@ -206,6 +221,11 @@ export function deserializeSave(text: string): GameState {
   const raw = parseSaveText(text);
   // GameMaker writes the prototype's version as 1.0; Number() compares it as 1.
   const version = Number(raw.version);
+  if (version === 13) return readV13Save(raw);
+  return readBeforeV13(raw, version);
+}
+
+function readBeforeV13(raw: Record<string, unknown>, version: number): GameState {
   if (version === 12) return readV8Save(raw, 'Save v12');
   return migrateSecondaryTrunks(readBeforeV12(raw, version));
 }
@@ -235,8 +255,8 @@ function readBeforeV9(raw: Record<string, unknown>, version: number): GameState 
  * save carries.
  */
 function migratePotShapes(state: GameState): GameState {
+  for (const pot of state.pots) pot.shape = 'round';
   for (const tree of state.trees) {
-    tree.potShape = 'round';
     for (const record of tree.repotsHistory) record.toShape = 'round';
   }
   return state;
@@ -435,11 +455,9 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
   t.lastWateredDay = int(data.lastWateredDay, t.lastWateredDay);
   t.lastFedDay = int(data.lastFedDay, t.lastFedDay);
   t.fertilizedUntilDay = int(data.fertilizedUntilDay, t.fertilizedUntilDay);
-  t.potTier = tier(data.potTier, t.potTier);
-  t.potShape = potShape(data.potShape);
-  t.soilTier = tier(data.soilTier, t.soilTier);
-  t.lastRepotDay = int(data.lastRepotDay, t.lastRepotDay);
-  t.location = key(data.location, t.location, `${where} location`);
+  t.potId = int(data.potId, t.potId);
+  const pos = asRecord(data.potPosCm);
+  t.potPosCm = { x: num(pos.x, 0), y: num(pos.y, 0) };
   t.timeAccel = num(data.timeAccel, t.timeAccel);
   t.foliageDensity = num(data.foliageDensity, t.foliageDensity);
   if ('targetStyle' in data) t.targetStyle = styleKey(data.targetStyle);
@@ -573,11 +591,52 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
   return t;
 }
 
-function coerceTrees(trees: unknown, where: string): BonsaiTree[] {
+function treeRecords(trees: unknown, where: string): unknown[] {
   if (!Array.isArray(trees)) throw new Error(`${where}: trees is not an array`);
-  return capped(trees, MAX_SAVE_TREES, `${where} trees`).map((d, i) =>
-    coerceTree(d, `${where} tree ${String(i)}`),
-  );
+  return capped(trees, MAX_SAVE_TREES, `${where} trees`);
+}
+
+function coerceTrees(trees: unknown, where: string): BonsaiTree[] {
+  return treeRecords(trees, where).map((d, i) => coerceTree(d, `${where} tree ${String(i)}`));
+}
+
+/** A pot from a camelCase record with Pot's field names; `where` names it in errors. */
+function coercePot(r: Record<string, unknown>, id: number, where: string): Pot {
+  return {
+    id,
+    tier: tier(r.tier),
+    shape: potShape(r.shape),
+    soil: tier(r.soil),
+    lastRepotDay: int(r.lastRepotDay, 0),
+    location: key(r.location, 'inventory', `${where} location`),
+  };
+}
+
+/**
+ * The trees of a save from before version 13, or of a prototype save: each
+ * carries its pot's fields itself (`potTier`, `potShape`, `soilTier`,
+ * `lastRepotDay`, `location`), so each gets a pot of its own made from them,
+ * with the tree's index as its id, and stands at the pot's centre.
+ */
+function legacyTrees(data: unknown, where: string): Pick<GameState, 'trees' | 'pots' | 'nextPotId'> {
+  const records = treeRecords(data, where);
+  const trees = records.map((d, i) => coerceTree(d, `${where} tree ${String(i)}`));
+  const pots = records.map((d, i) => {
+    const r = asRecord(d);
+    const fields = {
+      tier: r.potTier,
+      shape: r.potShape,
+      soil: r.soilTier,
+      lastRepotDay: r.lastRepotDay,
+      location: r.location,
+    };
+    return coercePot(fields, i, `${where} tree ${String(i)}`);
+  });
+  trees.forEach((t, i) => {
+    t.potId = i;
+    t.potPosCm = { x: 0, y: 0 };
+  });
+  return { trees, pots, nextPotId: pots.length };
 }
 
 // ---------------------------------------------------------------------------
@@ -586,7 +645,7 @@ function coerceTrees(trees: unknown, where: string): BonsaiTree[] {
 /** Convert a parsed prototype (version 1) save into the TS model. */
 export function importPrototypeSave(raw: unknown): GameState {
   if (!isRecord(raw)) throw new Error('Prototype save is not an object');
-  const trees = coerceTrees(camelizeKeys(raw.trees), 'Prototype save');
+  const trees = legacyTrees(camelizeKeys(raw.trees), 'Prototype save');
   const state = migrateDisplayKeys({
     day: int(raw.game_day, 0),
     // The prototype's clock accumulator was never saved; the game wakes at morning.
@@ -595,7 +654,7 @@ export function importPrototypeSave(raw: unknown): GameState {
     room: START_ROOM,
     money: num(raw.money, 0),
     inventory: mergeInventory(raw.inventory),
-    trees,
+    ...trees,
     nextTreeId: int(raw.next_tree_id, 0),
     tutorialStep: tutorialStepFromSave(
       raw.tutorial_step === undefined ? undefined : int(raw.tutorial_step, -1),
@@ -626,7 +685,7 @@ function readV2Save(raw: Record<string, unknown>, where = 'Save v2'): GameState 
     room: START_ROOM,
     money: num(raw.money, 0),
     inventory: mergeInventory(raw.inventory),
-    trees: coerceTrees(raw.trees, where),
+    ...legacyTrees(raw.trees, where),
     nextTreeId: int(raw.nextTreeId, 0),
     tutorialStep: tutorialStepFromSave(
       typeof raw.tutorialStep === 'number' ? raw.tutorialStep : undefined,
@@ -715,6 +774,36 @@ function readV8Save(raw: Record<string, unknown>, where: string): GameState {
 }
 
 /**
+ * A version-13 save: version 12's other fields, read as version 8's, plus the
+ * pots the trees name. A negative or duplicate pot id, and a tree whose
+ * `potId` names no pot, are refused; `nextPotId` is raised above every pot id.
+ */
+function readV13Save(raw: Record<string, unknown>, where = 'Save v13'): GameState {
+  if (!Array.isArray(raw.pots)) throw new Error(`${where}: pots is not an array`);
+  const pots = capped(raw.pots, MAX_SAVE_POTS, `${where} pots`).map((item, i) => {
+    const r = asRecord(item);
+    return coercePot(r, int(r.id, 0), `${where} pot ${String(i)}`);
+  });
+  const ids = new Set<number>();
+  for (const { id } of pots) {
+    if (id < 0 || ids.has(id)) throw new Error(`${where}: bad or duplicate pot id ${String(id)}`);
+    ids.add(id);
+  }
+  const trees = coerceTrees(raw.trees, where);
+  trees.forEach((t, i) => {
+    if (!ids.has(t.potId)) {
+      throw new Error(`${where} tree ${String(i)}: potId ${String(t.potId)} names no pot`);
+    }
+  });
+  return {
+    ...readV8Save({ ...raw, trees: [] }, where),
+    trees,
+    pots,
+    nextPotId: Math.max(int(raw.nextPotId, 0), Math.max(-1, ...ids) + 1),
+  };
+}
+
+/**
  * Every version-5 save passes through here: its greenhouse was 22x10 tiles,
  * version 6's is 10x7 (`GREENHOUSE_FLOOR`). A greenhouse item that still lies
  * wholly on the floor keeps its x, y; any other goes back into the inventory,
@@ -728,9 +817,9 @@ function migrateGreenhouseGrid(state: GameState): GameState {
   const ids = new Set(removed.map((p) => p.id));
   const placedSpot = new RegExp(`^${DISPLAYED_PREFIX}placed_(\\d+)(?:_\\d+)?$`);
   for (const item of removed) inventoryAdd(state.inventory, item.kind);
-  for (const t of state.trees) {
-    const id = placedSpot.exec(t.location)?.[1];
-    if (id !== undefined && ids.has(Number(id))) t.location = 'greenhouse';
+  for (const pot of state.pots) {
+    const id = placedSpot.exec(pot.location)?.[1];
+    if (id !== undefined && ids.has(Number(id))) pot.location = 'greenhouse';
   }
   state.placed = state.placed.filter((p) => !ids.has(p.id));
   return state;
@@ -758,12 +847,12 @@ const PRE_V4_DISPLAY_KEYS: readonly (readonly [string, string])[] = [
  */
 function migrateDisplayKeys(state: GameState): GameState {
   const renamed = new Set(PRE_V4_DISPLAY_KEYS.map(([from]) => DISPLAYED_PREFIX + from));
-  const taken = new Set(state.trees.map((t) => t.location).filter((l) => !renamed.has(l)));
+  const taken = new Set(state.pots.map((p) => p.location).filter((l) => !renamed.has(l)));
   for (const [from, to] of PRE_V4_DISPLAY_KEYS) {
-    for (const t of state.trees) {
-      if (t.location !== DISPLAYED_PREFIX + from) continue;
-      t.location = taken.has(DISPLAYED_PREFIX + to) ? 'shed' : DISPLAYED_PREFIX + to;
-      taken.add(t.location);
+    for (const pot of state.pots) {
+      if (pot.location !== DISPLAYED_PREFIX + from) continue;
+      pot.location = taken.has(DISPLAYED_PREFIX + to) ? 'shed' : DISPLAYED_PREFIX + to;
+      taken.add(pot.location);
     }
   }
   return state;

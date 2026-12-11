@@ -3,7 +3,7 @@ import { WATER_POUR, fertilizeTree, treeDailyTick, waterTree } from '../sim/grow
 import { seasonWaterMultiplier } from '../sim/seasons';
 import { getSpecies } from '../sim/species';
 import { createNewGameState } from '../sim/state';
-import { createTree } from '../sim/tree';
+import { createTree, setLocation } from '../sim/tree';
 import type { BonsaiTree, GameState } from '../sim/types';
 import { advanceDayAllTrees } from '../sim/world';
 import { SLEEP_WEEK_DAYS, sleep } from './sleep';
@@ -21,7 +21,7 @@ function stateWith(...locations: string[]): GameState {
   const state = createNewGameState();
   state.trees = locations.map((loc, i) => {
     const t = createTree('juniper', 'cutting', i);
-    t.location = loc;
+    setLocation(state, t, loc);
     return t;
   });
   state.day = 10;
