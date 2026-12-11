@@ -9,7 +9,21 @@
 
 import { clamp } from './vec3';
 import { inventoryHas, inventoryRemove } from './inventory';
-import { baseHeading, baseLean, markRepotted, potOf, setPot } from './pots';
+import {
+  MAX_FOREST_TREES,
+  baseHeading,
+  baseLean,
+  inForest,
+  isForestShape,
+  markRepotted,
+  moveToNewPot,
+  ownPot,
+  placeTreesInPot,
+  potOf,
+  removePot,
+  setPot,
+  treesInPot,
+} from './pots';
 import {
   seasonForDay,
   seasonGrowthMultiplier,
@@ -19,6 +33,8 @@ import {
 import { getSpecies } from './species';
 import { cuttingTrunkCheck, plantCuttingAsTrunk } from './training';
 import {
+  CARRIED,
+  DISPLAYED_PREFIX,
   addBranch,
   allTrunks,
   appendToLog,
@@ -299,6 +315,132 @@ export function repotTree(
   });
   markDirty(tree);
   return true;
+}
+
+/**
+ * Why a tree may not join another's pot as a forest. `out_of_season` and
+ * `cooldown` are the repot's; `same_pot` it is in that pot already;
+ * `in_forest` it shares its own pot (lift it out first); `not_here` it is
+ * neither where that pot is nor carried; `pot_shape` the pot is not one of
+ * FOREST_POT_SHAPES; `species` the pot holds another species; `full` the pot
+ * holds MAX_FOREST_TREES; `no_pot` no pot of the forest pot's tier is in stock.
+ */
+export type JoinStatus =
+  | 'ok'
+  | 'out_of_season'
+  | 'same_pot'
+  | 'in_forest'
+  | 'not_here'
+  | 'pot_shape'
+  | 'species'
+  | 'full'
+  | 'cooldown'
+  | 'no_pot';
+
+/** The inventory item a pot of `tier` takes. */
+function potItem(tier: PotTier): InventoryKey {
+  return tier === 1 ? 'fancy_pot' : 'pot';
+}
+
+/**
+ * Whether `tree` can join the pot `host` stands in, making or growing a
+ * forest: spring only, both pots past the repot cooldown, `tree` alone in its
+ * pot and where the host's pot is or carried, the host's pot oval or slab,
+ * one species to a forest, at most MAX_FOREST_TREES trees, and a pot of the
+ * forest pot's tier in stock.
+ */
+export function joinForestCheck(tree: BonsaiTree, host: BonsaiTree, state: GameState): JoinStatus {
+  if (!REPOT_SEASONS.includes(seasonForDay(state.day))) return 'out_of_season';
+  if (tree === host || tree.potId === host.potId) return 'same_pot';
+  if (inForest(state, tree)) return 'in_forest';
+  const pot = potOf(state, host);
+  const from = potOf(state, tree).location;
+  if (pot.location === 'sold' || (from !== pot.location && from !== CARRIED)) return 'not_here';
+  if (!isForestShape(pot.shape)) return 'pot_shape';
+  const forest = treesInPot(state, host);
+  if (forest.some((t) => t.speciesKey !== tree.speciesKey)) return 'species';
+  if (forest.length >= MAX_FOREST_TREES) return 'full';
+  if (repotCheck(tree, state) !== 'ok' || repotCheck(host, state) !== 'ok') return 'cooldown';
+  if (!inventoryHas(state.inventory, potItem(pot.tier), 1)) return 'no_pot';
+  return 'ok';
+}
+
+/**
+ * Plants `tree` in `host`'s pot, a repot of the whole forest: refuses,
+ * changing nothing, unless `joinForestCheck` is `ok`. Costs one pot of the
+ * forest pot's tier and, when the forest pot holds premium soil, one premium
+ * soil (none in stock: the soil becomes basic, as `repotTree`). `tree`'s old
+ * pot record is removed; every tree in the forest is re-placed
+ * (`placeTreesInPot`), repotted today, reset to REPOT_VIGOR and logged.
+ */
+export function joinForest(tree: BonsaiTree, host: BonsaiTree, state: GameState): JoinStatus {
+  const status = joinForestCheck(tree, host, state);
+  if (status !== 'ok') return status;
+  const pot = ownPot(state, host);
+  inventoryRemove(state.inventory, potItem(pot.tier), 1);
+  if (pot.soil === 1 && !inventoryRemove(state.inventory, 'soil_premium', 1)) pot.soil = 0;
+  const oldPotId = tree.potId;
+  tree.potId = pot.id;
+  removePot(state, oldPotId);
+  placeTreesInPot(state, host);
+  markRepotted(state, host);
+  for (const t of treesInPot(state, host)) {
+    t.vigor = REPOT_VIGOR;
+    appendToLog(t.repotsHistory, {
+      day: state.day,
+      toTier: pot.tier,
+      toShape: pot.shape,
+      soilTier: pot.soil,
+    });
+    markDirty(t);
+  }
+  return 'ok';
+}
+
+/**
+ * Why a tree may not be lifted out of its forest: `out_of_season` the
+ * repot's; `not_forest` it is alone in its pot; `not_on_floor` the forest is
+ * carried, on a pedestal or sold (the new pot stands where the forest does,
+ * and only a room's floor holds two pots); `no_pot` no pot in stock.
+ */
+export type LiftOutStatus = 'ok' | 'out_of_season' | 'not_forest' | 'not_on_floor' | 'no_pot';
+
+/** Whether `tree` can be lifted out of its forest into a pot of its own: spring only, the forest on a room's floor, and a pot in stock. */
+export function liftOutCheck(tree: BonsaiTree, state: GameState): LiftOutStatus {
+  if (!REPOT_SEASONS.includes(seasonForDay(state.day))) return 'out_of_season';
+  if (!inForest(state, tree)) return 'not_forest';
+  const { location } = potOf(state, tree);
+  if (location === CARRIED || location === 'sold' || location.startsWith(DISPLAYED_PREFIX)) {
+    return 'not_on_floor';
+  }
+  if (!inventoryHas(state.inventory, 'pot', 1)) return 'no_pot';
+  return 'ok';
+}
+
+/**
+ * Lifts `tree` out of its forest into a new plain round pot of basic soil
+ * at the forest's location (`moveToNewPot`), costing one pot: refuses,
+ * changing nothing, unless `liftOutCheck` is `ok`. The new pot is repotted
+ * today and the tree reset to REPOT_VIGOR and logged; the trees left behind
+ * are re-placed (a tree left alone stands at the centre).
+ */
+export function liftOut(tree: BonsaiTree, state: GameState): LiftOutStatus {
+  const status = liftOutCheck(tree, state);
+  if (status !== 'ok') return status;
+  inventoryRemove(state.inventory, 'pot', 1);
+  const left = treesInPot(state, tree).find((t) => t !== tree);
+  const pot = moveToNewPot(state, tree);
+  pot.lastRepotDay = state.day;
+  if (left) placeTreesInPot(state, left);
+  tree.vigor = REPOT_VIGOR;
+  appendToLog(tree.repotsHistory, {
+    day: state.day,
+    toTier: pot.tier,
+    toShape: pot.shape,
+    soilTier: pot.soil,
+  });
+  markDirty(tree);
+  return 'ok';
 }
 
 /** Fertiliser a `days`-day time skip costs: max(1, ceil(days * 0.5)). */

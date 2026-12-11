@@ -288,13 +288,13 @@ export function setLocation(state: GameState, tree: BonsaiTree, location: string
 }
 
 /**
- * Picks `tree` up from the floor or a pedestal. Refuses (false, nothing
- * changed) while another tree is carried. Location is not morphology, so
- * `revision` stays.
+ * Picks `tree`'s pot, and every tree in it, up from the floor or a pedestal.
+ * Refuses (false, nothing changed) while another pot is carried. Location is
+ * not morphology, so `revision` stays.
  */
 export function pickUpTree(state: GameState, tree: BonsaiTree): boolean {
   const carried = carriedTree(state);
-  if (carried && carried !== tree) return false;
+  if (carried && carried !== tree && carried.potId !== tree.potId) return false;
   setLocation(state, tree, CARRIED);
   return true;
 }

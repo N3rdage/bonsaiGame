@@ -266,3 +266,139 @@ export function trunkBendRefusal(
         };
   return potFouling(bent, state).fouled > potFouling(tree, state).fouled ? 'into-pot' : null;
 }
+
+/** The most trees one pot holds as a forest (group planting). */
+export const MAX_FOREST_TREES = 7;
+/** The shapes a forest can be planted in. */
+export const FOREST_POT_SHAPES: readonly PotShape[] = ['oval', 'slab'];
+/** The least gap, cm, between two trunks in one pot. */
+export const FOREST_MIN_GAP_CM = 3;
+
+/** Whether a forest can be planted in a pot of `shape`. */
+export function isForestShape(shape: PotShape): boolean {
+  return FOREST_POT_SHAPES.includes(shape);
+}
+
+/**
+ * The trees standing in `tree`'s pot, `tree` among them, in `state.trees`
+ * order. A tree not yet in the state stands alone.
+ */
+export function treesInPot(state: GameState, tree: BonsaiTree): BonsaiTree[] {
+  if (!state.trees.includes(tree)) return [tree];
+  return state.trees.filter((t) => t.potId === tree.potId);
+}
+
+/** Whether `tree` shares its pot with another tree. */
+export function inForest(state: GameState, tree: BonsaiTree): boolean {
+  return treesInPot(state, tree).length > 1;
+}
+
+/** Removes pot `potId`'s record. Only for a pot no tree stands in. */
+export function removePot(state: GameState, potId: number): void {
+  state.pots = state.pots.filter((p) => p.id !== potId);
+}
+
+/**
+ * Takes `tree` out of its pot into a new pot of its own (NEW_POT's kind) at
+ * the old pot's location, its trunk at the centre. Returns the new pot.
+ */
+export function moveToNewPot(state: GameState, tree: BonsaiTree): Pot {
+  const pot = newPot(state, potOf(state, tree).location);
+  tree.potId = pot.id;
+  tree.potPosCm = { x: 0, y: 0 };
+  return pot;
+}
+
+/** The planting grid's step, cm. */
+const PLACEMENT_STEP_CM = 0.5;
+
+interface Spot {
+  x: number;
+  y: number;
+}
+
+/**
+ * Where each trunk stands in a pot of `dims`, in cm from its centre (+x right,
+ * +y toward the back), for trunks `heightsCm` tall, in the same order. A lone
+ * tree stands at the centre. In a forest the tallest stands a third of the way
+ * across, on the centre line; the rest, tallest first, go to alternate sides
+ * of it, the smaller further out to the sides and further back, each at the
+ * planting-grid point nearest that aim that is inside the soil's edge and at
+ * least FOREST_MIN_GAP_CM from every trunk already placed (in a pot too small
+ * for that, the point furthest from them). Ties in height keep input order.
+ * Pure and deterministic.
+ */
+export function forestPlacement(
+  heightsCm: readonly number[],
+  dims: Readonly<PotDimensions>,
+): Spot[] {
+  const n = heightsCm.length;
+  const out = heightsCm.map((): Spot => ({ x: 0, y: 0 }));
+  if (n <= 1) return out;
+  const ax = dims.rTopCm - dims.soilInsetCm;
+  const ay = dims.rTopCm * dims.aspect - dims.soilInsetCm;
+  const grid: Spot[] = [];
+  const ny = Math.floor(ay / PLACEMENT_STEP_CM);
+  const nx = Math.floor(ax / PLACEMENT_STEP_CM);
+  for (let j = -ny; j <= ny; j++) {
+    for (let i = -nx; i <= nx; i++) {
+      const p = { x: i * PLACEMENT_STEP_CM, y: j * PLACEMENT_STEP_CM };
+      if ((p.x / ax) ** 2 + (p.y / ay) ** 2 <= 1) grid.push(p);
+    }
+  }
+  const order = heightsCm
+    .map((h, i) => ({ h, i }))
+    .sort((a, b) => b.h - a.h || a.i - b.i)
+    .map((e) => e.i);
+  const lead: Spot = { x: -ax / 3, y: 0 };
+  const placed: Spot[] = [];
+  const gap = (p: Spot): number => Math.min(...placed.map((q) => Math.hypot(p.x - q.x, p.y - q.y)));
+  order.forEach((treeIndex, rank) => {
+    let at = lead;
+    if (rank > 0) {
+      const t = rank / (n - 1);
+      const side = rank % 2 === 1 ? 1 : -1;
+      const span = side > 0 ? ax - lead.x : lead.x + ax;
+      const aim: Spot = {
+        x: lead.x + side * (FOREST_MIN_GAP_CM + t * (span - FOREST_MIN_GAP_CM)) * 0.8,
+        y: t * ay * 0.6,
+      };
+      let best: Spot | undefined;
+      let bestD = Infinity;
+      for (const p of grid) {
+        if (gap(p) < FOREST_MIN_GAP_CM) continue;
+        const d = Math.hypot(p.x - aim.x, p.y - aim.y);
+        if (d < bestD) {
+          bestD = d;
+          best = p;
+        }
+      }
+      if (best === undefined) {
+        let widest = -1;
+        for (const p of grid) {
+          const g = gap(p);
+          if (g > widest) {
+            widest = g;
+            best = p;
+          }
+        }
+      }
+      at = best ?? lead;
+    }
+    placed.push(at);
+    out[treeIndex] = { x: at.x, y: at.y };
+  });
+  return out;
+}
+
+/** Re-places every tree in `tree`'s pot by `forestPlacement`, on their main trunks' heights. */
+export function placeTreesInPot(state: GameState, tree: BonsaiTree): void {
+  const trees = treesInPot(state, tree);
+  const spots = forestPlacement(
+    trees.map((t) => t.trunk.heightCm),
+    POT_DIMENSIONS[potOf(state, tree).shape],
+  );
+  trees.forEach((t, i) => {
+    t.potPosCm = spots[i] ?? { x: 0, y: 0 };
+  });
+}
