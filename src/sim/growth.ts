@@ -17,6 +17,7 @@ import {
   type Season,
 } from './seasons';
 import { getSpecies } from './species';
+import { cuttingTrunkCheck, plantCuttingAsTrunk } from './training';
 import {
   addBranch,
   allTrunks,
@@ -260,7 +261,9 @@ export function repotCheck(tree: BonsaiTree, state: GameState): RepotStatus {
  * from vertical toward `heading` (the tree's current lean unless given;
  * clamped by `baseLean`, normalised by `baseHeading`). The single mutation
  * site for the pot and the base lean.
- * Premium soil silently downgrades to basic if none is in stock; the pot is
+ * With `cuttingAsTrunk`, a juniper cutting is planted as a second trunk
+ * (`plantCuttingAsTrunk`); its check is made first and a refusal refuses the
+ * whole repot. Premium soil silently downgrades to basic if none is in stock; the pot is
  * checked before anything is consumed.
  */
 export function repotTree(
@@ -271,8 +274,10 @@ export function repotTree(
   shape: PotShape = tree.potShape,
   lean: number = tree.trunk.baseLeanDeg,
   heading: number = tree.trunk.baseAngleDeg,
+  cuttingAsTrunk = false,
 ): boolean {
   if (repotCheck(tree, state) !== 'ok') return false;
+  if (cuttingAsTrunk && cuttingTrunkCheck(tree, state) !== 'ok') return false;
   const potKey: InventoryKey = newTier === 1 ? 'fancy_pot' : 'pot';
   let soil: SoilTier = soilTier;
   if (soil === 1 && !inventoryHas(state.inventory, 'soil_premium', 1)) soil = 0;
@@ -285,6 +290,7 @@ export function repotTree(
   tree.trunk.baseLeanDeg = baseLean(lean);
   tree.trunk.baseAngleDeg = baseHeading(heading);
   tree.soilTier = soil;
+  if (cuttingAsTrunk) plantCuttingAsTrunk(tree, state);
   tree.vigor = REPOT_VIGOR;
   tree.lastRepotDay = state.day;
   appendToLog(tree.repotsHistory, {

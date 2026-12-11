@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNewGameState } from '../sim/state';
 import { STYLE_KEYS } from '../sim/styles';
+import { MAX_SECONDARY_TRUNKS } from '../sim/training';
 import type { BonsaiTree, GameState } from '../sim/types';
 import { PANEL, PANEL_INSET, fitRows, panelClose, panelTitleY, type PanelModel } from './panels';
 import { DESKTOP_UI, PHONE_UI } from './uiScale';
@@ -65,6 +66,7 @@ describe('repot panel', () => {
       ['Vigor: 31 / 100 (resets to 50)', ''],
       ['Days since last repot: 120', ''],
       ['Akadama mix: 0', ''],
+      ['No juniper cutting', ''],
       ['Shape: Round (tap to change)', 'panel-pot-shape'],
       ['Lean: 0°', 'panel-base-lean'],
       ['Toward: 0°', 'panel-base-heading'],
@@ -86,9 +88,10 @@ describe('repot panel', () => {
     const off = repotPanel(tree, state, false);
     expect(off.rows[0]?.text).toBe('Repot (unnamed)?');
     expect(off.rows[2]?.text).toBe('Current pot: Fancy, round');
-    expect(lines(off).slice(-7)).toEqual([
+    expect(lines(off).slice(-8)).toEqual([
       ['Akadama mix: 3', ''],
       ['[ ] Use premium soil (slower vigor loss)', 'panel-soil'],
+      ['No juniper cutting', ''],
       ['Shape: Round (tap to change)', 'panel-pot-shape'],
       ['Lean: 0°', 'panel-base-lean'],
       ['Toward: 0°', 'panel-base-heading'],
@@ -97,8 +100,46 @@ describe('repot panel', () => {
     ]);
     expect(off.rows.slice(-2).map((r) => r.enabled)).toEqual([false, true]);
     const on = repotPanel(tree, state, true);
-    expect(on.rows.at(-6)?.text).toBe('[x] Use premium soil (slower vigor loss)');
+    expect(on.rows.at(-7)?.text).toBe('[x] Use premium soil (slower vigor loss)');
     expect(fits(on)).toBe(true);
+  });
+
+  it('offers the cutting as a trunk toggle for a juniper with room and a cutting', () => {
+    const { state, tree } = starter();
+    state.inventory.cutting_juniper = 1;
+    state.inventory.soil_premium = 1;
+    const row = (m: PanelModel) => m.rows.find((r) => r.id === 'panel-repot-cutting')?.text;
+    expect(row(repotPanel(tree, state, false))).toBe('Cutting as trunk: No');
+    const yes = repotPanel(tree, state, false, DESKTOP_UI, 'round', 0, 0, true);
+    expect(row(yes)).toBe('Cutting as trunk: Yes');
+    expect(fits(yes)).toBe(true);
+    expect(fits(repotPanel(tree, state, false))).toBe(true);
+  });
+
+  it('shows why a cutting cannot be a trunk instead of offering it', () => {
+    const { state, tree } = starter();
+    const none = repotPanel(tree, state, false, DESKTOP_UI, 'round', 0, 0, true);
+    expect(none.rows.map((r) => r.text)).toContain('No juniper cutting');
+    expect(none.rows.some((r) => r.id === 'panel-repot-cutting')).toBe(false);
+    state.inventory.cutting_juniper = 1;
+    for (let i = 0; i < MAX_SECONDARY_TRUNKS; i++) {
+      tree.secondaryTrunks.push({
+        heightCm: 5,
+        girthMm: 2,
+        taper: 0.7,
+        movement: [],
+        originCm: 0,
+        angleDeg: 0,
+      });
+    }
+    const full = repotPanel(tree, state, false);
+    expect(full.rows.map((r) => r.text)).toContain('Trunks full');
+    expect(full.rows.some((r) => r.id === 'panel-repot-cutting')).toBe(false);
+    tree.secondaryTrunks = [];
+    tree.speciesKey = 'maple';
+    const maple = repotPanel(tree, state, false);
+    expect(maple.rows.map((r) => r.text)).toContain('Juniper cuttings only');
+    expect(fits(maple)).toBe(true);
   });
 
   it('offers the tree current shape by default and shows the one chosen', () => {

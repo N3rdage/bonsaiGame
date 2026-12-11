@@ -1059,36 +1059,45 @@ export class WorldScene extends Phaser.Scene {
     shape = tree.potShape,
     lean = tree.trunk.baseLeanDeg,
     heading = tree.trunk.baseAngleDeg,
+    cutting = false,
   ): void {
     const { state } = this.ctx;
-    const model = repotPanel(tree, state, premiumSoil, this.ui, shape, lean, heading);
+    const model = repotPanel(tree, state, premiumSoil, this.ui, shape, lean, heading, cutting);
     this.openPanel(model, (i) => {
       const id = model.rows[i]?.id;
       if (id === 'panel-soil') {
-        this.openRepot(tree, !premiumSoil, shape, lean, heading);
+        this.openRepot(tree, !premiumSoil, shape, lean, heading, cutting);
         return;
       }
       if (id === 'panel-pot-shape') {
-        this.openRepot(tree, premiumSoil, nextPotShape(shape), lean, heading);
+        this.openRepot(tree, premiumSoil, nextPotShape(shape), lean, heading, cutting);
         return;
       }
       if (id === 'panel-base-lean') {
-        this.openRepot(tree, premiumSoil, shape, nextBaseLean(lean), heading);
+        this.openRepot(tree, premiumSoil, shape, nextBaseLean(lean), heading, cutting);
         return;
       }
       if (id === 'panel-base-heading') {
-        this.openRepot(tree, premiumSoil, shape, lean, nextBaseHeading(heading));
+        this.openRepot(tree, premiumSoil, shape, lean, nextBaseHeading(heading), cutting);
+        return;
+      }
+      if (id === 'panel-repot-cutting') {
+        this.openRepot(tree, premiumSoil, shape, lean, heading, !cutting);
         return;
       }
       const tier = id === 'panel-repot-fancy' ? 1 : 0;
       const soil = premiumSoil && inventoryHas(state.inventory, 'soil_premium', 1) ? 1 : 0;
-      const done = repotTree(tree, state, tier, soil, shape, lean, heading);
+      const trunks = tree.secondaryTrunks.length;
+      const done = repotTree(tree, state, tier, soil, shape, lean, heading, cutting);
       this.closePanel();
       this.relocated();
       this.showToast(
         done
           ? `Repotted into a ${tier === 1 ? 'fancy' : 'standard'} ${shape} pot` +
-              (tree.trunk.baseLeanDeg > 0 ? `, leaning ${String(tree.trunk.baseLeanDeg)}°` : '')
+              (tree.trunk.baseLeanDeg > 0 ? `, leaning ${String(tree.trunk.baseLeanDeg)}°` : '') +
+              (tree.secondaryTrunks.length > trunks
+                ? ', with a cutting planted as a new trunk'
+                : '')
           : 'Could not repot',
       );
     });

@@ -25,6 +25,11 @@ export const DISPLAYED_PREFIX = 'displayed:';
 /** obj_ui_tree_rename's `name_max_length`. */
 export const MAX_TREE_NAME_LENGTH = 20;
 
+/** A cutting's trunk starts this tall (cm); a cutting planted as a second trunk starts the same. */
+export const CUTTING_TRUNK_HEIGHT_CM = 8;
+/** A cutting's trunk starts this thick (mm); a cutting planted as a second trunk starts the same. */
+export const CUTTING_TRUNK_GIRTH_MM = 4;
+
 /** Build a tree with the prototype's defaults and origin-specific morphology. */
 export function createTree(speciesKey: SpeciesKey, origin: Origin, id: number): BonsaiTree {
   // Cuttings come with a small existing structure; seeds start bare.
@@ -50,8 +55,8 @@ export function createTree(speciesKey: SpeciesKey, origin: Origin, id: number): 
     timeAccel: 1.0,
 
     trunk: {
-      heightCm: cutting ? 8 : 2,
-      girthMm: cutting ? 4 : 1.5,
+      heightCm: cutting ? CUTTING_TRUNK_HEIGHT_CM : 2,
+      girthMm: cutting ? CUTTING_TRUNK_GIRTH_MM : 1.5,
       taper: 0.7,
       movement: [],
       baseLeanDeg: 0,
