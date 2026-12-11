@@ -65,7 +65,7 @@ import backdropUrl from './backdrop.png';
 import barkUrl from './bark.png';
 import foliageUrl from './foliage.png';
 import { buildFoliageMesh } from './foliageMesh';
-import { forestMesh, matesOf } from './forest';
+import { forestMesh, matesOf, potOffset } from './forest';
 import {
   BACKDROP_CSS_PX_PER_TEXEL,
   BACKDROP_TEXTURE_PX,
@@ -584,6 +584,9 @@ export class TreeViewer {
     this.pendingWireRemoval = -1;
     this.disposeMeshes();
     this.pot = this.inked(toGeometry(buildPotGeometry(pot.tier, pot.shape)), this.potMaterial);
+    // The shown tree stays at the origin (its hotspots and camera assume it); its pot moves instead.
+    const off = potOffset(tree);
+    this.pot.position.set(-off.x, -off.y, 0);
     this.world.add(this.pot);
     this.tree = tree;
     this.season = season;
@@ -780,14 +783,14 @@ export class TreeViewer {
   private rebuildTreeMesh(tree: BonsaiTree): void {
     this.disposeMesh(this.treeMesh);
     this.treeMesh = this.inked(
-      toGeometry(forestMesh(tree, this.mates, (t) => buildTreeMesh(t, this.meshOptions))),
+      toGeometry(forestMesh(tree, this.mates, (t) => buildTreeMesh(t, this.meshOptions), tree)),
       this.barkMaterial,
     );
     this.world.add(this.treeMesh);
     // Dead wood is bare: toon-lit vertex colour with no bark texture.
     this.disposeMesh(this.deadWoodMesh);
     this.deadWoodMesh = this.inked(
-      toGeometry(forestMesh(tree, this.mates, buildDeadWoodMesh)),
+      toGeometry(forestMesh(tree, this.mates, buildDeadWoodMesh, tree)),
       this.deadWoodMaterial,
     );
     this.world.add(this.deadWoodMesh);
@@ -798,7 +801,7 @@ export class TreeViewer {
   private rebuildFoliageMesh(tree: BonsaiTree, season: Season): void {
     this.disposeMesh(this.foliageMesh);
     this.foliageMesh = new Mesh(
-      toGeometry(forestMesh(tree, this.mates, (t) => buildFoliageMesh(t, season))),
+      toGeometry(forestMesh(tree, this.mates, (t) => buildFoliageMesh(t, season), tree)),
       this.foliageMaterial,
     );
     this.world.add(this.foliageMesh);

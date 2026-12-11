@@ -55,16 +55,23 @@ export function mergeMeshes(parts: readonly MeshArrays[]): MeshArrays {
   };
 }
 
-/** `build` run on `tree` and each of `mates`, every result at its tree's place in the pot, as one mesh. */
+/**
+ * `build` run on `tree` and each of `mates`, every result at its tree's place
+ * in the pot, as one mesh. With `centre`, places are measured from that tree
+ * rather than from the pot's centre: the viewer keeps the tree it shows at
+ * its origin, where its hotspots and camera are, and moves the pot instead.
+ */
 export function forestMesh(
   tree: BonsaiTree,
   mates: readonly BonsaiTree[],
   build: (t: BonsaiTree) => MeshArrays,
+  centre?: Pick<BonsaiTree, 'potPosCm'>,
 ): MeshArrays {
+  const from = centre ? potOffset(centre) : { x: 0, y: 0 };
   return mergeMeshes(
     [tree, ...mates].map((t) => {
       const { x, y } = potOffset(t);
-      return translateMesh(build(t), x, y);
+      return translateMesh(build(t), x - from.x, y - from.y);
     }),
   );
 }

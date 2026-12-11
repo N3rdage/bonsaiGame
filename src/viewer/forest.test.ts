@@ -94,6 +94,25 @@ describe('forestMesh', () => {
   });
 });
 
+describe('forestMesh measured from the shown tree', () => {
+  it('leaves an off-centre shown tree where its hotspots are, and moves its mates by the difference', () => {
+    const shown = trunkAt(1, -4.5, 0);
+    const mate = trunkAt(2, 6, -3.5);
+    const forest = forestMesh(shown, [mate], buildTreeMesh, shown);
+    const own = buildTreeMesh(shown).positions;
+    // The shown tree's block is its own mesh, unshifted: the frame
+    // `hotspotWorldPoints` and `branchBendSign` place points in.
+    expect(Array.from(forest.positions.slice(0, own.length))).toEqual(Array.from(own));
+    const mateOwn = buildTreeMesh(mate).positions;
+    const d = {
+      x: potOffset(mate).x - potOffset(shown).x,
+      y: potOffset(mate).y - potOffset(shown).y,
+    };
+    expect(forest.positions[own.length]).toBeCloseTo((mateOwn[0] ?? 0) + d.x);
+    expect(forest.positions[own.length + 1]).toBeCloseTo((mateOwn[1] ?? 0) + d.y);
+  });
+});
+
 describe('the forest fixture', () => {
   const { tree, mates, pot } = VIEWER_FIXTURES.forest();
   const all = [tree, ...(mates ?? [])];
