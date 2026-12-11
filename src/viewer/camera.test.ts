@@ -193,7 +193,7 @@ describe('orbit camera', () => {
 
 describe('pan limits', () => {
   it('bounds a straight trunk and the pot', () => {
-    const { min, max } = panBoundsForTree(trunk(20));
+    const { min, max } = panBoundsForTree(trunk(20), { shape: 'round' });
     expect(min.x).toBeCloseTo(-POT_R_TOP);
     expect(max.y).toBeCloseTo(POT_R_TOP);
     expect(min.z).toBeLessThan(-POT_DEPTH);
@@ -205,7 +205,7 @@ describe('pan limits', () => {
       30,
       Array.from({ length: 9 }, (_, i) => i + 1),
     );
-    const { min, max } = panBoundsForTree(tree);
+    const { min, max } = panBoundsForTree(tree, { shape: 'round' });
     for (const { pos } of trunkFrames(tree)) {
       expect(pos.z).toBeGreaterThanOrEqual(min.z);
       expect(pos.z).toBeLessThanOrEqual(max.z);
@@ -216,7 +216,7 @@ describe('pan limits', () => {
   });
 
   it('clamps the target into the box and leaves the rest of the camera alone', () => {
-    const bounds = panBoundsForTree(trunk(20));
+    const bounds = panBoundsForTree(trunk(20), { shape: 'round' });
     const cam = { ...createOrbitCamera(), target: { x: 9, y: -9, z: 9 } };
     const clamped = clampTarget(cam, bounds);
     expect(clamped.target).toEqual({ x: bounds.max.x, y: bounds.min.y, z: bounds.max.z });

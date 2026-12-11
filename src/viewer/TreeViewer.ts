@@ -29,7 +29,7 @@ import {
 } from 'three';
 import type { SoundKey } from '../platform/audio';
 import { trunkShapeOf } from '../sim/tree';
-import { trunkBendRefusal, type WireRefusal } from '../sim/pots';
+import { potOf, trunkBendRefusal, type PotView, type WireRefusal } from '../sim/pots';
 import type { Season } from '../sim/seasons';
 import {
   applyWire,
@@ -43,7 +43,7 @@ import {
   type PinchStatus,
   type RaiseStatus,
 } from '../sim/training';
-import type { BonsaiTree, GameState, PotShape, PotTier, Vec3 } from '../sim/types';
+import type { BonsaiTree, GameState, Vec3 } from '../sim/types';
 import {
   FAR,
   FOV_DEGREES,
@@ -342,8 +342,7 @@ export class TreeViewer {
   private lastRaise: RaiseStatus | undefined;
   /** Hotspots on screen now, in CSS px, matching the overlay's buttons. */
   private hotspots: BonsaiViewerHotspot[] = [];
-  private potTier: PotTier = 0;
-  private potShape: PotShape = 'round';
+  private potShown: Pick<PotView, 'tier' | 'shape'> = { tier: 0, shape: 'round' };
   private renders = 0;
   private frame: number | undefined;
   private wheelHandled = false;
@@ -471,7 +470,7 @@ export class TreeViewer {
     if (this.state) this.state.paused = false;
     this.state = state;
     state.paused = true;
-    this.show(tree, season);
+    this.show(tree, potOf(state, tree), season);
     this.canvas.classList.add('open');
     this.hotspotLayer.classList.add('open');
     this.resize();
@@ -492,6 +491,7 @@ export class TreeViewer {
    */
   openPreview(
     tree: BonsaiTree,
+    pot: Pick<PotView, 'tier' | 'shape'>,
     season: Season,
     rect: CssRect,
     options: TreeMeshOptions = {},
@@ -500,7 +500,7 @@ export class TreeViewer {
     this.endGesture();
     this.previewing = true;
     this.previewRect = rect;
-    this.show(tree, season, options);
+    this.show(tree, pot, season, options);
     this.canvas.classList.add('preview');
     this.applyPreviewRect();
     this.requestRender();
@@ -552,13 +552,17 @@ export class TreeViewer {
   }
 
   /** The pot, tree and foliage of `tree` in `season` at the default camera, in place of any shown. */
-  private show(tree: BonsaiTree, season: Season, options: TreeMeshOptions = {}): void {
+  private show(
+    tree: BonsaiTree,
+    pot: Pick<PotView, 'tier' | 'shape'>,
+    season: Season,
+    options: TreeMeshOptions = {},
+  ): void {
     this.meshOptions = options;
-    this.potTier = tree.potTier;
-    this.potShape = tree.potShape;
-    this.ground?.position.setZ(groundZ(tree.potTier, tree.potShape));
+    this.potShown = pot;
+    this.ground?.position.setZ(groundZ(pot.tier, pot.shape));
     this.home = { x: 0, y: 0, z: targetZForTree(tree) };
-    this.panBounds = panBoundsForTree(tree);
+    this.panBounds = panBoundsForTree(tree, pot);
     this.cam = { ...createOrbitCamera(), target: { ...this.home } };
     this.ui = createViewerUiState();
     this.lastPinch = undefined;
@@ -566,10 +570,7 @@ export class TreeViewer {
     this.lastRaise = undefined;
     this.pendingWireRemoval = -1;
     this.disposeMeshes();
-    this.pot = this.inked(
-      toGeometry(buildPotGeometry(tree.potTier, tree.potShape)),
-      this.potMaterial,
-    );
+    this.pot = this.inked(toGeometry(buildPotGeometry(pot.tier, pot.shape)), this.potMaterial);
     this.world.add(this.pot);
     this.tree = tree;
     this.season = season;
@@ -683,8 +684,8 @@ export class TreeViewer {
       targetX: this.cam.target.x,
       targetY: this.cam.target.y,
       targetZ: this.cam.target.z,
-      potTier: this.potTier,
-      potShape: this.potShape,
+      potTier: this.potShown.tier,
+      potShape: this.potShown.shape,
       renders: this.renders,
       revision: this.builtRevision,
       meshVertices: this.treeMesh ? this.treeMesh.geometry.getAttribute('position').count : 0,
@@ -825,7 +826,7 @@ export class TreeViewer {
       this.groundMaterial,
     );
     this.ground.renderOrder = -1;
-    this.ground.position.setZ(groundZ(this.potTier, this.potShape));
+    this.ground.position.setZ(groundZ(this.potShown.tier, this.potShown.shape));
     this.world.add(this.ground);
     // Without the texture the renderer's clear colour, the surround itself, stands in.
     this.backdropMap.value = backdrop;

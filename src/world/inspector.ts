@@ -32,6 +32,7 @@ import { scoreTree } from '../sim/scoring';
 import { seasonForDay, seasonGrowthMultiplier, seasonLabel } from '../sim/seasons';
 import { getSpecies } from '../sim/species';
 import { findStyle } from '../sim/styles';
+import { potOf } from '../sim/pots';
 import { trunkBranches } from '../sim/tree';
 import { TUTORIAL_SKIP_WEEK, TUTORIAL_WATER, tutorialAdvanceIf } from '../sim/tutorial';
 import type { BonsaiTree, GameState, Rng } from '../sim/types';
@@ -223,8 +224,9 @@ export function inspectorPanel(
   const dormant = seasonGrowthMultiplier(species.seasonsActive, season) <= 0;
   const repot = repotCheck(tree, state);
   const style = tree.targetStyle === '' ? undefined : findStyle(tree.targetStyle);
-  const pot = tree.potTier === 1 ? 'Fancy (+25% display)' : 'Standard';
-  const soil = tree.soilTier === 1 ? 'Akadama (slower vigor loss)' : 'Basic';
+  const held = potOf(state, tree);
+  const pot = held.tier === 1 ? 'Fancy (+25% display)' : 'Standard';
+  const soil = held.soil === 1 ? 'Akadama (slower vigor loss)' : 'Basic';
 
   const stats = [
     `Species: ${species.displayName}`,
@@ -246,7 +248,7 @@ export function inspectorPanel(
   if (dormant) notes.push(`Dormant - ${seasonLabel(season)} operations limited`);
   if (repot === 'out_of_season') notes.push('Repot: requires spring');
   else if (repot === 'cooldown') {
-    const wait = REPOT_COOLDOWN_DAYS - (state.day - tree.lastRepotDay);
+    const wait = REPOT_COOLDOWN_DAYS - (state.day - held.lastRepotDay);
     notes.push(`Repot: cooldown - wait ${String(wait)}d`);
   }
   if (tree.vigor <= 30 && repot === 'ok') notes.push('Low vigor - repotting would refresh it');

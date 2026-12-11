@@ -1595,7 +1595,7 @@ export class Renderer {
       planted.delete(id);
     }
     const changed: Planted[] = [];
-    for (const { tree, key, x, y, z } of stands) {
+    for (const { tree, pot, key, x, y, z } of stands) {
       let standing = planted.get(tree.id);
       if (!standing) {
         const root = new TransformNode(`tree.${String(tree.id)}`, this.scene);
@@ -1611,7 +1611,7 @@ export class Renderer {
       if (standing.key === key) continue;
       for (const part of standing.parts) this.discard(part);
       const root = standing.root;
-      standing.parts = treeMeshData(tree, season).map(({ part, data }) => {
+      standing.parts = treeMeshData(tree, pot, season).map(({ part, data }) => {
         const mesh = meshOf(`tree.${String(tree.id)}.${part}`, data, root, this.colourMaterial);
         if (casting) this.shadows.addShadowCaster(mesh);
         this.ink(mesh);

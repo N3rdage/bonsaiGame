@@ -7,6 +7,7 @@
  */
 
 import type { Season } from '../sim/seasons';
+import { potOf, type PotView } from '../sim/pots';
 import { treeOnPedestal } from '../sim/tree';
 import type { BonsaiTree, GameState } from '../sim/types';
 import { treeSprites } from '../world/treeSprites';
@@ -16,6 +17,8 @@ import { metres, standHeight } from './plan';
 /** A tree standing in the room: its feet (the middle of the bottom of the pot, on the surface it stands on) in plan metres. */
 export interface TreeStand {
   readonly tree: BonsaiTree;
+  /** The pot the tree stands in. */
+  readonly pot: PotView;
   readonly x: number;
   readonly y: number;
   readonly z: number;
@@ -29,9 +32,13 @@ export interface TreeStand {
  * and pot, which the builders read and growth moves between revisions) and the
  * season the foliage is coloured for. Equal keys mean equal meshes.
  */
-export function treeKey(tree: BonsaiTree, season: Season): string {
-  const { id, revision, trunk, foliageDensity, potTier, potShape } = tree;
-  return [id, revision, trunk.heightCm, foliageDensity, potTier, potShape, season].join('|');
+export function treeKey(
+  tree: BonsaiTree,
+  pot: Pick<PotView, 'tier' | 'shape'>,
+  season: Season,
+): string {
+  const { id, revision, trunk, foliageDensity } = tree;
+  return [id, revision, trunk.heightCm, foliageDensity, pot.tier, pot.shape, season].join('|');
 }
 
 const contains = (f: Furniture, x: number, y: number): boolean =>
@@ -58,12 +65,14 @@ export function treeStands(state: GameState, room: Room, season: Season): TreeSt
         ? undefined
         : room.props.find((p) => p.pedestalKey === sprite.pedestalKey);
     const at = spot ?? sprite;
+    const pot = potOf(state, sprite.tree);
     return {
       tree: sprite.tree,
+      pot,
       x: metres(at.x),
       y: metres(at.y),
       z: spot ? surfaceAt(room, spot.x, spot.y) : 0,
-      key: treeKey(sprite.tree, season),
+      key: treeKey(sprite.tree, pot, season),
     };
   });
 }

@@ -8,7 +8,7 @@
 
 import { PLACEABLE_SIZES } from '../sim/greenhouseFloor';
 import { inventoryAdd, inventoryRemove } from '../sim/inventory';
-import { DISPLAYED_PREFIX, treeOnPedestal } from '../sim/tree';
+import { treeOnPedestal } from '../sim/tree';
 import type { GameState, PlaceableKind, PlacedItem } from '../sim/types';
 import { SHEETS, sheetPxPerLogical, type Sheet } from './assets';
 import { landing } from './doors';
@@ -240,8 +240,9 @@ export function placeItem(
 export function pickUpItem(state: GameState, id: number): 'ok' | 'a tree is on it' | 'not found' {
   const item = state.placed.find((p) => p.id === id);
   if (item === undefined) return 'not found';
-  const spots = new Set(placedSpots(item).map((s) => DISPLAYED_PREFIX + s.key));
-  if (state.trees.some((t) => spots.has(t.location))) return 'a tree is on it';
+  if (placedSpots(item).some((s) => treeOnPedestal(state, s.key) !== undefined)) {
+    return 'a tree is on it';
+  }
   state.placed = state.placed.filter((p) => p !== item);
   inventoryAdd(state.inventory, item.kind);
   return 'ok';

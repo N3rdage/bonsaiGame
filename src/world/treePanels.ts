@@ -14,7 +14,7 @@ import { getSpecies } from '../sim/species';
 import { STYLE_KEYS, getStyle } from '../sim/styles';
 import { MAX_TREE_NAME_LENGTH } from '../sim/tree';
 import { cuttingTrunkCheck, type CuttingTrunkStatus } from '../sim/training';
-import { potShapeLabel } from '../sim/pots';
+import { potOf, potShapeLabel } from '../sim/pots';
 import type { BonsaiTree, GameState, PotShape } from '../sim/types';
 import {
   PANEL,
@@ -72,31 +72,32 @@ export function repotPanel(
   state: GameState,
   premiumSoil: boolean,
   ui: UiMetrics = DESKTOP_UI,
-  shape: PotShape = tree.potShape,
+  shape: PotShape = potOf(state, tree).shape,
   lean: number = tree.trunk.baseLeanDeg,
   heading: number = tree.trunk.baseAngleDeg,
   cuttingAsTrunk = false,
 ): PanelModel {
+  const pot = potOf(state, tree);
   const fit = needsFit(TALL_PANEL, ui);
   const soil = inventoryCount(state.inventory, 'soil_premium');
   const pots = inventoryCount(state.inventory, 'pot');
   const fancy = inventoryCount(state.inventory, 'fancy_pot');
-  const tier = tree.potTier === 1 ? 'Fancy' : 'Standard';
+  const tier = pot.tier === 1 ? 'Fancy' : 'Standard';
   const vigor = `Vigor: ${String(Math.floor(tree.vigor))} / 100`;
-  const days = String(state.day - tree.lastRepotDay);
+  const days = String(state.day - pot.lastRepotDay);
   const items: Omit<PanelRow, 'y'>[] = [
     { text: `Repot ${quoted(tree)}?`, id: '', color: QUESTION_COLOR },
     ...(fit
       ? [
           {
-            text: `${getSpecies(tree.speciesKey).displayName} in a ${tier.toLowerCase()} ${tree.potShape} pot`,
+            text: `${getSpecies(tree.speciesKey).displayName} in a ${tier.toLowerCase()} ${pot.shape} pot`,
             id: '',
           },
           { text: `${vigor}, repotted ${days} days ago`, id: '' },
         ]
       : [
           { text: species(tree), id: '' },
-          { text: `Current pot: ${tier}, ${tree.potShape}`, id: '' },
+          { text: `Current pot: ${tier}, ${pot.shape}`, id: '' },
           { text: `${vigor} (resets to 50)`, id: '' },
           { text: `Days since last repot: ${days}`, id: '' },
         ]),

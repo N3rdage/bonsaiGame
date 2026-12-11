@@ -9,6 +9,7 @@
 
 import type { BonsaiTree, Frame, Vec3 } from '../sim/types';
 import { trunkFramesOf } from '../sim/geometry';
+import type { PotView } from '../sim/pots';
 import { clamp, dcos, dsin } from '../sim/vec3';
 import { potDisplayDims } from './potGeometry';
 
@@ -123,8 +124,8 @@ export interface Bounds {
  * and the pot (rim radius wide, down to the feet), so the tree cannot be panned
  * out of view.
  */
-export function panBoundsForTree(tree: BonsaiTree): Bounds {
-  const { rTop, depth, footH } = potDisplayDims(tree.potShape);
+export function panBoundsForTree(tree: BonsaiTree, pot: Pick<PotView, 'shape'>): Bounds {
+  const { rTop, depth, footH } = potDisplayDims(pot.shape);
   const min = { x: -rTop, y: -rTop, z: -depth - footH };
   const max = { x: rTop, y: rTop, z: 0 };
   for (const { pos } of allTrunkFrames(tree)) {
