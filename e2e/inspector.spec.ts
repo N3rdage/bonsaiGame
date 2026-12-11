@@ -2,14 +2,17 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import {
+  bootWorld,
   collectErrors,
   continueGame,
   expect,
   hook,
   inspectorAction,
   openInspector,
+  tapControl,
   test,
   toTitle,
+  walkTo,
 } from './drive';
 import { shedToLounge, toLoungePedestal } from './rooms';
 
@@ -68,5 +71,28 @@ test.describe('tree inspector', () => {
     expect(h.inspected?.fertilizedUntilDay).toBe(h.day + 7);
     expect(ids(h)).toEqual(['panel-water', 'panel-pickup', 'panel-view', ...SUB, 'panel-close']);
     expect(errors).toEqual([]);
+  });
+
+  test.describe('with the browser bars showing', () => {
+    // A phone in landscape under its browser's bars: 711x273 CSS px.
+    test.use({ viewport: { width: 711, height: 273 }, hasTouch: true, isMobile: true });
+
+    test('swaps the stats for the score breakdown with a toggle of its own', async ({ page }) => {
+      const errors = collectErrors(page);
+      await bootWorld(page);
+      await walkTo(page, 160, 'left', 'tree:0');
+      await openInspector(page);
+      const key = (await hook(page)).panel;
+      expect(key).toMatch(/^tree:/);
+      expect(ids(await hook(page))).toContain('panel-breakdown');
+      await tapControl(page, 'panel-breakdown');
+      await page.waitForFunction(
+        () => window.__bonsai?.controls.some((c) => c.id === 'panel-breakdown') === true,
+      );
+      const h = await hook(page);
+      expect(h.panel).toBe(key);
+      expect(ids(h)).toContain('panel-breakdown');
+      expect(errors).toEqual([]);
+    });
   });
 });
