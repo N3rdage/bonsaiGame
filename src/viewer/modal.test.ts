@@ -56,7 +56,7 @@ describe('wire-removal modal constants', () => {
 
 describe('wireRemovalModel', () => {
   // The fixture's wire went on at day 0.
-  const tree = VIEWER_FIXTURES.wired();
+  const tree = VIEWER_FIXTURES.wired().tree;
 
   it('warns of spring-back before the wire has set', () => {
     expect(wireRemovalModel(tree, WIRED_BRANCH_ID, 0)).toEqual({

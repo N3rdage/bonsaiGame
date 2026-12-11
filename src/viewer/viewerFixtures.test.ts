@@ -23,7 +23,7 @@ import {
 } from './viewerFixtures';
 
 const vertices = (key: keyof typeof VIEWER_FIXTURES): number =>
-  buildTreeMesh(VIEWER_FIXTURES[key]()).positions.length / 3;
+  buildTreeMesh(VIEWER_FIXTURES[key]().tree).positions.length / 3;
 
 describe('viewer fixtures', () => {
   it('recognises only the fixture keys', () => {
@@ -42,7 +42,7 @@ describe('viewer fixtures', () => {
   });
 
   it('cutting is a fresh, unwired juniper cutting', () => {
-    const tree = VIEWER_FIXTURES.cutting();
+    const tree = VIEWER_FIXTURES.cutting().tree;
     expect(tree.speciesKey).toBe('juniper');
     expect(tree.trunk.heightCm).toBe(8);
     expect(tree.trunk.movement).toEqual([]);
@@ -52,7 +52,7 @@ describe('viewer fixtures', () => {
   });
 
   it('bent is the starter with two -135 degree trunk bends, leaning into the (-x, -y) quadrant', () => {
-    const tree = VIEWER_FIXTURES.bent();
+    const tree = VIEWER_FIXTURES.bent().tree;
     expect(tree.trunk.heightCm).toBe(25);
     expect(tree.trunk.girthMm).toBe(18);
     expect(tree.branches).toHaveLength(4);
@@ -69,7 +69,7 @@ describe('viewer fixtures', () => {
   });
 
   it('cascade carries the trunk past horizontal so the tip descends below the soil line', () => {
-    const tree = VIEWER_FIXTURES.cascade();
+    const tree = VIEWER_FIXTURES.cascade().tree;
     expect(tree.trunk.heightCm).toBe(30);
     expect(tree.trunk.movement.map((m) => m.y)).toEqual([0, 2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20]);
     expect(tree.trunk.movement.every((m) => m.angleDeg === -135)).toBe(true);
@@ -92,7 +92,7 @@ describe('viewer fixtures', () => {
   });
 
   it('maple is a young seed-grown maple with three branches above the foliage gate', () => {
-    const tree = VIEWER_FIXTURES.maple();
+    const tree = VIEWER_FIXTURES.maple().tree;
     expect(tree.speciesKey).toBe('maple');
     expect(tree.origin).toBe('seed');
     expect(tree.trunk.heightCm).toBe(MAPLE_HEIGHT_CM);
@@ -104,7 +104,7 @@ describe('viewer fixtures', () => {
   });
 
   it('twigs is the maple with three twigs sprouted on each branch, all carrying foliage', () => {
-    const tree = VIEWER_FIXTURES.twigs();
+    const tree = VIEWER_FIXTURES.twigs().tree;
     expect(tree.branches.filter((b) => b.parentId === -1)).toHaveLength(MAPLE_BRANCHES.length);
     MAPLE_BRANCHES.forEach((_, id) => {
       expect(tree.branches.filter((b) => b.parentId === id)).toHaveLength(TWIGS_PER_BRANCH);
@@ -116,7 +116,7 @@ describe('viewer fixtures', () => {
   });
 
   it('pine is a young seed-grown pine with three branches above the foliage gate', () => {
-    const tree = VIEWER_FIXTURES.pine();
+    const tree = VIEWER_FIXTURES.pine().tree;
     expect(tree.speciesKey).toBe('pine');
     expect(tree.origin).toBe('seed');
     expect(tree.trunk.heightCm).toBe(PINE_HEIGHT_CM);
@@ -132,7 +132,7 @@ describe('viewer fixtures', () => {
 
   it('wired is the starter with its 210-degree branch wired to a 40-degree bend', () => {
     // The fixture throws if applyWire refuses, so getting a tree means it returned true.
-    const tree = VIEWER_FIXTURES.wired();
+    const tree = VIEWER_FIXTURES.wired().tree;
     const branch = tree.branches[WIRED_BRANCH_ID];
     expect(branch?.angle).toBe(210);
     expect(branch?.wired).toBe(true);
@@ -151,7 +151,9 @@ describe('viewer fixtures', () => {
     expect(seasonForDay(FANCY_REPOT_DAY)).toBe('spring');
     expect(FANCY_REPOT_DAY).toBeGreaterThanOrEqual(REPOT_COOLDOWN_DAYS);
     // The fixture throws if the purchase or the repot is refused.
-    const tree = VIEWER_FIXTURES.fancy();
+    const { tree, pot } = VIEWER_FIXTURES.fancy();
+    expect(pot.tier).toBe(1);
+    expect(pot.shape).toBe('round');
     expect(tree.repotsHistory).toEqual([{ day: 113, toTier: 1, toShape: 'round', soilTier: 0 }]);
     // Same tree as the starter: 688 triangles.
     expect(vertices('fancy')).toBe(2064);
@@ -172,32 +174,32 @@ describe('viewer fixture foliage', () => {
   });
 
   it('maple is bare in winter and carries 3 pads of 4 broad leaves per cm in autumn', () => {
-    expect(foliage(VIEWER_FIXTURES.maple(), 'winter')).toBe(0);
+    expect(foliage(VIEWER_FIXTURES.maple().tree, 'winter')).toBe(0);
     // Branches of 9, 8 and 6 cm: floor(5 x 0.8) = 4 leaves per cm.
-    expect(foliage(VIEWER_FIXTURES.maple(), 'autumn')).toBe((36 + 32 + 24) * 12);
-    expect(foliage(VIEWER_FIXTURES.maple(), 'autumn')).toBe(1104);
+    expect(foliage(VIEWER_FIXTURES.maple().tree, 'autumn')).toBe((36 + 32 + 24) * 12);
+    expect(foliage(VIEWER_FIXTURES.maple().tree, 'autumn')).toBe(1104);
   });
 
   it('pine keeps 3 pads of 8 needle tufts per cm in every season', () => {
     // Branches of 8, 7 and 5 cm at 5 x 1.6 leaves per cm.
-    for (const season of SEASONS) expect(foliage(VIEWER_FIXTURES.pine(), season)).toBe(1920);
+    for (const season of SEASONS) expect(foliage(VIEWER_FIXTURES.pine().tree, season)).toBe(1920);
   });
 
   it('cutting, bent and cascade foliage counts', () => {
     // Cutting: 2 short branches (3 and 5 of 8 cm up the trunk), density 0.25, 20 leaves in all.
-    expect(foliage(VIEWER_FIXTURES.cutting(), 'spring')).toBe(240);
-    expect(foliage(VIEWER_FIXTURES.bent(), 'spring')).toBe(2520);
+    expect(foliage(VIEWER_FIXTURES.cutting().tree, 'spring')).toBe(240);
+    expect(foliage(VIEWER_FIXTURES.bent().tree, 'spring')).toBe(2520);
     // Cascade: at 30 cm the 8 cm branch sits at 0.27, below the gate.
-    expect(foliage(VIEWER_FIXTURES.cascade(), 'spring')).toBe((55 + 50 + 45) * 12);
+    expect(foliage(VIEWER_FIXTURES.cascade().tree, 'spring')).toBe((55 + 50 + 45) * 12);
   });
 
   it('wired and fancy keep the starter foliage (wire and pot add no leaves)', () => {
-    expect(foliage(VIEWER_FIXTURES.wired(), 'spring')).toBe(2520);
-    expect(foliage(VIEWER_FIXTURES.fancy(), 'spring')).toBe(2520);
+    expect(foliage(VIEWER_FIXTURES.wired().tree, 'spring')).toBe(2520);
+    expect(foliage(VIEWER_FIXTURES.fancy().tree, 'spring')).toBe(2520);
   });
 
   it('twin is a juniper with a second, thinner trunk and branches on both', () => {
-    const tree = VIEWER_FIXTURES.twin();
+    const tree = VIEWER_FIXTURES.twin().tree;
     expect(tree.speciesKey).toBe('juniper');
     expect(tree.secondaryTrunks).toHaveLength(1);
     const second = tree.secondaryTrunks[0];
@@ -207,8 +209,8 @@ describe('viewer fixture foliage', () => {
   });
 
   it('twin draws more than the same tree without its second trunk', () => {
-    const tree = VIEWER_FIXTURES.twin();
-    const single = VIEWER_FIXTURES.twin();
+    const tree = VIEWER_FIXTURES.twin().tree;
+    const single = VIEWER_FIXTURES.twin().tree;
     single.secondaryTrunks.length = 0;
     for (const b of single.branches) b.trunkId = -1;
     markDirty(single);
@@ -217,7 +219,7 @@ describe('viewer fixture foliage', () => {
   });
 
   it('draws a tree with no secondaries exactly as its main trunk alone', () => {
-    const tree = VIEWER_FIXTURES.maple();
+    const tree = VIEWER_FIXTURES.maple().tree;
     const frames = trunkFrames(tree);
     // Trunk rings (10 segments x 2 triangles x 3) per band, then 72 triangles per branch.
     const trunkVertices = (frames.length - 1) * 10 * 6;

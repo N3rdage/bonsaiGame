@@ -190,7 +190,7 @@ describe('hotspotWorldPoints', () => {
   });
 
   it('filters wire hotspots as the prototype did', () => {
-    const tree = VIEWER_FIXTURES.wired();
+    const tree = VIEWER_FIXTURES.wired().tree;
     const branchIds = (overrides: Partial<ViewerUiState>): number[] =>
       hotspotWorldPoints(tree, ui({ mode: 'wire', ...overrides }))
         .filter((h) => h.kind === 'branch')
@@ -258,13 +258,13 @@ describe('hotspotWorldPoints', () => {
   });
 
   it('ignores the wire filters outside wire mode', () => {
-    const tree = VIEWER_FIXTURES.wired();
+    const tree = VIEWER_FIXTURES.wired().tree;
     const hs = hotspotWorldPoints(tree, ui({ mode: 'clip', showWired: false, showUnwired: false }));
     expect(hs).toHaveLength(4);
   });
 
   it('colours hotspots by mode, action and wired state', () => {
-    const tree = VIEWER_FIXTURES.wired();
+    const tree = VIEWER_FIXTURES.wired().tree;
     const colors = (overrides: Partial<ViewerUiState>): unknown[] =>
       hotspotWorldPoints(tree, ui(overrides)).map((h) => h.color);
     expect(colors({ mode: 'clip' })).toEqual(Array(4).fill(CLIP_HOTSPOT_COLOR));
