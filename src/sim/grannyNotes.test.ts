@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PROPORTION_EXAMPLE_HEIGHT_CM,
   STYLE_NOTE_LABEL,
+  forestNote,
   scoringNotes,
   styleNote,
   styleNotes,
@@ -18,6 +19,8 @@ import {
   VERTICAL_SPREAD_TARGET,
   scoreTree,
 } from './scoring';
+import { FOREST_DOMINANT_RATIO } from './forestScore';
+import { FOREST_MIN_GAP_CM } from './pots';
 import { STYLE_KEYS, WINDSWEPT_LEAN_BAND, broomCrown } from './styles';
 import { createTree, isTwig, trunkBranches, twigsOf } from './tree';
 import type { BonsaiTree } from './types';
@@ -64,6 +67,18 @@ describe('scoringNotes', () => {
     expect(text('Foliage')).toContain(String(FOLIAGE_BAND.lo));
     expect(text('Foliage')).toContain(String(FOLIAGE_BAND.hi));
     expect(text(STYLE_NOTE_LABEL)).toContain(String(STYLE_WEIGHT / BASE_WEIGHT));
+  });
+});
+
+describe('forestNote', () => {
+  it('describes the forest figures', () => {
+    const { label, text } = forestNote();
+    expect(label).toBe('Forests');
+    expect(text).toContain('60%');
+    expect(text).toContain('40%');
+    expect(text).toContain(String(FOREST_DOMINANT_RATIO));
+    expect(text).toContain(`${String(FOREST_MIN_GAP_CM)} cm`);
+    expect(text).toContain('10% more');
   });
 });
 

@@ -36,7 +36,7 @@ import {
 } from '../sim/seasons';
 import { CUTTING_SEASONS } from '../sim/sourcePlant';
 import { SPECIES_KEYS, getSpecies } from '../sim/species';
-import { scoringNotes, styleNotes, wiringNotes } from '../sim/grannyNotes';
+import { forestNote, scoringNotes, styleNotes, wiringNotes } from '../sim/grannyNotes';
 import { getStyle } from '../sim/styles';
 import { PRUNE_SEASONS, WIRE_SET_DAYS } from '../sim/training';
 import type { GameState, StyleKey } from '../sim/types';
@@ -219,14 +219,14 @@ function pageLines(): number {
 }
 
 /**
- * The Scoring pages: each criterion's label (a heading) and its wrapped note,
+ * The Scoring pages: each criterion's label (a heading), then the forest note's, and its wrapped note,
  * a blank line between criteria, packed onto pages by measured line count.
  */
 function scoringPages(): NotesPage[] {
   const capacity = pageLines();
   const groups: { paragraphs: string[]; headings: number[] }[] = [];
   let rows = 0;
-  for (const { label, text } of scoringNotes()) {
+  for (const { label, text } of [...scoringNotes(), forestNote()]) {
     const need = 1 + wrapLines(text, NOTEBOOK_WRAP).length;
     const group = groups[groups.length - 1];
     if (group === undefined || rows + 1 + need > capacity) {

@@ -11,8 +11,8 @@
  */
 
 import { inventoryAdd } from './inventory';
+import { forestMult, scorePot } from './forestScore';
 import { treesInPot } from './pots';
-import { scoreTree } from './scoring';
 import { isSold, setLocation } from './tree';
 import type { BonsaiTree, GameState, InventoryKey } from './types';
 import { roundHalfToEven } from './world';
@@ -65,14 +65,13 @@ export function shopBuy(
 }
 
 /**
- * obj_ui_tree_sell_confirm: `round(score.total * 2)` coins, GameMaker's
- * half-to-even round, for each tree in `tree`'s pot: selling sells the pot
- * and every tree in it, so a forest's price is its trees' prices summed.
+ * obj_ui_tree_sell_confirm: `round(score * 2)` coins, GameMaker's half-to-even
+ * round. Selling sells the pot and every tree in it, so the score is the
+ * pot's (`scorePot`) and a forest's price takes `forestMult` for its trees.
  */
 export function sellPrice(tree: BonsaiTree, state: GameState): number {
-  return treesInPot(state, tree).reduce(
-    (sum, t) => sum + roundHalfToEven(scoreTree(t, state).total * 2),
-    0,
+  return roundHalfToEven(
+    scorePot(state, tree).total * 2 * forestMult(treesInPot(state, tree).length),
   );
 }
 
