@@ -446,6 +446,17 @@ export class WorldScene extends Phaser.Scene {
     this.menuButton = this.createMenuButton(hud);
     this.createUseButton();
     this.toast = this.text(TOAST_X, 2, '', hud).setDepth(HUD_DEPTH);
+    if (data.scenario !== undefined) {
+      // Bottom centre, clear of the HUD's buttons.
+      this.text(
+        GAME_WIDTH / 2,
+        GAME_HEIGHT - 2,
+        `Scenario: ${data.scenario} · not saved`,
+        worldLabelStyle(this.ui),
+      )
+        .setOrigin(0.5, 1)
+        .setDepth(HUD_DEPTH);
+    }
 
     const keyboard = this.input.keyboard;
     if (!keyboard) throw new Error('WorldScene needs the keyboard plugin');
@@ -1808,8 +1819,8 @@ export class WorldScene extends Phaser.Scene {
 
   private toTitle(): void {
     this.stopPlacing();
-    const { storage, overrides, settings, settingsStorage } = this.ctx;
-    const data: TitleSceneData = { storage, overrides, settings, settingsStorage };
+    const { storage, overrides, settings, settingsStorage, scenario } = this.ctx;
+    const data: TitleSceneData = { storage, overrides, settings, settingsStorage, scenario };
     this.scene.start('title', data);
   }
 
@@ -2143,6 +2154,7 @@ export class WorldScene extends Phaser.Scene {
     window.__bonsai = {
       ...this.base,
       season: seasonForDay(state.day),
+      scenario: this.ctx.scenario ?? '',
       day: state.day,
       inventory: { ...state.inventory },
       tutorialStep: state.tutorialStep,
