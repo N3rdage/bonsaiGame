@@ -142,7 +142,7 @@ The logical resolution is 480x270, fitted to the window with crisp text over pix
 
 These are the prototype's hard-won rules, each with where it lives in the web project.
 
-- **The tree model is the single source of truth.** The 3D world's trees and the viewer's mesh both derive from it. No display state stored separately from morphology. A tree's pot, soil, last repot day and location are its pot's, held once in `state.pots` and named by the tree's `potId`, never copied onto the tree. (`src/sim/tree.ts`, `src/sim/pots.ts`)
+- **The tree model is the single source of truth.** The 3D world's trees and the viewer's mesh both derive from it. No display state stored separately from morphology. A tree's pot, soil, last repot day and location are its pot's, held once in `state.pots` and named by the tree's `potId`, never copied onto the tree. A forest is several trees of one species sharing a pot: the pot is the unit that is carried, displayed and sold, `joinForest` and `liftOut` are its repots, and `forestPlacement` alone decides each tree's `potPosCm`. (`src/sim/tree.ts`, `src/sim/pots.ts`, `src/sim/growth.ts`)
 - **Real units.** Trunk height in cm, girth in mm. Scaling for display happens in the viewer only. (`src/sim/`, `src/viewer/`)
 - **Scoring is derived, never persisted.** Recompute on demand from morphology, style and vitality. (`src/sim/scoring.ts`)
 - **Species and styles are data.** Keyed records, looked up by key; trees store the key. A species' look (bark, trunk, leaf shape) is data on it too, never code per species. (`src/sim/species.ts`, `src/sim/styles.ts`)
