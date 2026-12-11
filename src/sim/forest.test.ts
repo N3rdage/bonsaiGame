@@ -268,12 +268,21 @@ describe('liftOut', () => {
     expect(treesInPot(state, small)).toHaveLength(2);
   });
 
-  it('refuses while the forest is carried, so the player never holds two pots', () => {
+  it('refuses unless the forest stands on a floor: carried, on a pedestal or sold', () => {
     const { state, trees } = forest(2);
     const [big, small] = trees as [BonsaiTree, BonsaiTree];
+    const pots = state.pots.length;
     pickUpTree(state, big);
-    expect(liftOut(small, state)).toBe('carried');
+    expect(liftOut(small, state)).toBe('not_on_floor');
+    placeTree(state, big, 'p1');
+    expect(liftOut(small, state)).toBe('not_on_floor');
+    pickUpTree(state, big);
+    putDownTree(state, big, 'shed');
+    sellTree(state, big);
+    expect(liftOut(small, state)).toBe('not_on_floor');
     expect(treesInPot(state, small)).toHaveLength(2);
+    expect(state.pots).toHaveLength(pots);
+    expect(state.inventory.pot).toBe(1);
   });
 });
 

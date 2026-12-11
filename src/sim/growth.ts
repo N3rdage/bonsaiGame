@@ -34,6 +34,7 @@ import { getSpecies } from './species';
 import { cuttingTrunkCheck, plantCuttingAsTrunk } from './training';
 import {
   CARRIED,
+  DISPLAYED_PREFIX,
   addBranch,
   allTrunks,
   appendToLog,
@@ -398,17 +399,20 @@ export function joinForest(tree: BonsaiTree, host: BonsaiTree, state: GameState)
 
 /**
  * Why a tree may not be lifted out of its forest: `out_of_season` the
- * repot's; `not_forest` it is alone in its pot; `carried` the forest is
- * carried (put it down first: the player carries one pot); `no_pot` no pot in
- * stock.
+ * repot's; `not_forest` it is alone in its pot; `not_on_floor` the forest is
+ * carried, on a pedestal or sold (the new pot stands where the forest does,
+ * and only a room's floor holds two pots); `no_pot` no pot in stock.
  */
-export type LiftOutStatus = 'ok' | 'out_of_season' | 'not_forest' | 'carried' | 'no_pot';
+export type LiftOutStatus = 'ok' | 'out_of_season' | 'not_forest' | 'not_on_floor' | 'no_pot';
 
-/** Whether `tree` can be lifted out of its forest into a pot of its own: spring only, not carried, and a pot in stock. */
+/** Whether `tree` can be lifted out of its forest into a pot of its own: spring only, the forest on a room's floor, and a pot in stock. */
 export function liftOutCheck(tree: BonsaiTree, state: GameState): LiftOutStatus {
   if (!REPOT_SEASONS.includes(seasonForDay(state.day))) return 'out_of_season';
   if (!inForest(state, tree)) return 'not_forest';
-  if (potOf(state, tree).location === CARRIED) return 'carried';
+  const { location } = potOf(state, tree);
+  if (location === CARRIED || location === 'sold' || location.startsWith(DISPLAYED_PREFIX)) {
+    return 'not_on_floor';
+  }
   if (!inventoryHas(state.inventory, 'pot', 1)) return 'no_pot';
   return 'ok';
 }
