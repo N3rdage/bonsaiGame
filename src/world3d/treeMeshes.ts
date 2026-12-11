@@ -7,6 +7,7 @@
  */
 
 import { DISPLAY_SCALE } from '../sim/geometry';
+import type { PotView } from '../sim/pots';
 import type { Season } from '../sim/seasons';
 import type { BonsaiTree } from '../sim/types';
 import { buildFoliageMesh } from '../viewer/foliageMesh';
@@ -84,9 +85,10 @@ function lowestZ({ positions }: MeshArrays): number {
  */
 export function treeMeshData(
   tree: BonsaiTree,
+  potView: Pick<PotView, 'tier' | 'shape'>,
   season: Season,
 ): { readonly part: TreePart; readonly data: WorldMeshData }[] {
-  const pot = buildPotGeometry(tree.potTier, tree.potShape);
+  const pot = buildPotGeometry(potView.tier, potView.shape);
   const lift = -lowestZ(pot);
   const parts: [TreePart, MeshArrays][] = [
     ['pot', pot],

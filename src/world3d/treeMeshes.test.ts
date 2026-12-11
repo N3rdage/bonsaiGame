@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DISPLAY_SCALE, trunkFrames } from '../sim/geometry';
 import { createTree } from '../sim/tree';
-import { POT_SHAPES } from '../sim/pots';
+import { POT_SHAPES, potOf, type PotView } from '../sim/pots';
+import { createNewGameState } from '../sim/state';
+import type { BonsaiTree } from '../sim/types';
 import {
   buildPotGeometry,
   FOOT_H,
@@ -17,6 +19,7 @@ import { buildFoliageMesh } from '../viewer/foliageMesh';
 import { BONSAI_SCALE, treeMeshData, worldMeshData } from './treeMeshes';
 
 const tree = createTree('juniper', 'cutting', 0);
+const potIn = (t: BonsaiTree): PotView => potOf(createNewGameState(), t);
 
 describe('worldMeshData', () => {
   it('turns display units into metres and swaps y and z for y up', () => {
@@ -50,14 +53,16 @@ describe('worldMeshData', () => {
 
 describe('treeMeshData', () => {
   it('draws dead wood (jin) as its own part, in the bleached colour, only when there is some', () => {
-    const parts = (t: typeof tree) => treeMeshData(t, 'summer').map((p) => p.part);
+    const parts = (t: typeof tree) => treeMeshData(t, potIn(t), 'summer').map((p) => p.part);
     expect(parts(tree)).not.toContain('deadwood');
     const jinned = structuredClone(tree);
     const branch = jinned.branches[0];
     if (!branch) throw new Error('tree has no branch');
     branch.dead = true;
     expect(parts(jinned)).toEqual(['pot', 'trunk', 'deadwood', 'foliage']);
-    const dead = treeMeshData(jinned, 'summer').find((p) => p.part === 'deadwood')?.data;
+    const dead = treeMeshData(jinned, potIn(jinned), 'summer').find(
+      (p) => p.part === 'deadwood',
+    )?.data;
     expect(dead?.positions.length).toBe(buildDeadWoodMesh(jinned).positions.length);
     expect(Array.from(dead?.colors.subarray(0, 4) ?? [])).toEqual(
       [DEAD_WOOD_RGB.r / 255, DEAD_WOOD_RGB.g / 255, DEAD_WOOD_RGB.b / 255, 1].map(Math.fround),
@@ -65,7 +70,7 @@ describe('treeMeshData', () => {
   });
 
   it('is the viewer mesh at BONSAI_SCALE times real scale: the pot rim is 0.1 m of radius and its lip, the trunk is its cm tall', () => {
-    const parts = treeMeshData(tree, 'summer');
+    const parts = treeMeshData(tree, potIn(tree), 'summer');
     const pot = parts.find((p) => p.part === 'pot')?.data;
     const trunk = parts.find((p) => p.part === 'trunk')?.data;
     expect(pot?.positions.length).toBe(buildPotGeometry(tree.potTier).positions.length);
@@ -89,7 +94,7 @@ describe('treeMeshData', () => {
     // The soil is the viewer's z 0; a pot on feet is raised by them.
     const soilAbove = { 0: POT_DEPTH, 1: POT_DEPTH + FOOT_H } as const;
     for (const potTier of [0, 1] as const) {
-      const parts = treeMeshData({ ...tree, potTier }, 'summer');
+      const parts = treeMeshData({ ...tree, potTier }, potIn({ ...tree, potTier }), 'summer');
       const pot = ys(parts.find((p) => p.part === 'pot')?.data.positions);
       const trunk = ys(parts.find((p) => p.part === 'trunk')?.data.positions);
       const soil = (soilAbove[potTier] / DISPLAY_SCALE) * BONSAI_SCALE;
@@ -100,7 +105,7 @@ describe('treeMeshData', () => {
 
   it('leans the trunk from the soil toward its heading, as trunkFrames does', () => {
     const reachX = (t: typeof tree): number => {
-      const parts = treeMeshData(t, 'summer');
+      const parts = treeMeshData(t, potIn(t), 'summer');
       const xs = Array.from(parts.find((p) => p.part === 'trunk')?.data.positions ?? []);
       return Math.max(...xs.filter((_, i) => i % 3 === 0));
     };
@@ -119,7 +124,11 @@ describe('treeMeshData', () => {
         Array.from(data ?? []).filter((_, i) => i % 3 === 1);
       for (const potTier of [0, 1] as const) {
         const { depth, footH } = potDisplayDims(shape);
-        const parts = treeMeshData({ ...tree, potTier, potShape: shape }, 'summer');
+        const parts = treeMeshData(
+          { ...tree, potTier, potShape: shape },
+          potIn({ ...tree, potTier, potShape: shape }),
+          'summer',
+        );
         const pot = ys(parts.find((p) => p.part === 'pot')?.data.positions);
         const trunk = ys(parts.find((p) => p.part === 'trunk')?.data.positions);
         const soil = ((depth + (potTier === 1 ? footH : 0)) / DISPLAY_SCALE) * BONSAI_SCALE;
@@ -131,7 +140,9 @@ describe('treeMeshData', () => {
 
   it('colours the pot by tier, fancy pots included', () => {
     const colours = (potTier: 0 | 1): Set<string> => {
-      const pot = treeMeshData({ ...tree, potTier }, 'summer').find((p) => p.part === 'pot');
+      const pot = treeMeshData({ ...tree, potTier }, potIn({ ...tree, potTier }), 'summer').find(
+        (p) => p.part === 'pot',
+      );
       return new Set(Array.from(pot?.data.colors ?? []).map((c) => c.toFixed(4)));
     };
     for (const tier of [0, 1] as const) {
@@ -143,9 +154,9 @@ describe('treeMeshData', () => {
 
   it('leaves out foliage when the species is bare', () => {
     const bare = { ...tree, speciesKey: 'maple' as const };
-    const winter = treeMeshData(bare, 'winter').map((p) => p.part);
+    const winter = treeMeshData(bare, potIn(bare), 'winter').map((p) => p.part);
     expect(winter).not.toContain('foliage');
-    expect(treeMeshData(bare, 'summer').map((p) => p.part)).toContain('foliage');
+    expect(treeMeshData(bare, potIn(bare), 'summer').map((p) => p.part)).toContain('foliage');
   });
 
   it('draws every tree BONSAI_SCALE (1.3) times its real size, a feel number', () => {
@@ -168,7 +179,7 @@ describe('treeMeshData', () => {
         worldMeshData(buildTreeMesh(t), -low),
         worldMeshData(buildFoliageMesh(t, 'summer'), -low),
       ]);
-      const drawn = all(treeMeshData(t, 'summer').map((p) => p.data));
+      const drawn = all(treeMeshData(t, potIn(t), 'summer').map((p) => p.data));
       expect(reach(drawn, 1)[0]).toBeCloseTo(0, 5);
       for (const axis of [0, 1, 2]) {
         expect(reach(drawn, axis)[0]).toBeCloseTo(reach(real, axis)[0] * BONSAI_SCALE, 4);
@@ -179,7 +190,7 @@ describe('treeMeshData', () => {
 
   it("leaves the tree itself, the simulation's numbers, untouched", () => {
     const before = structuredClone(tree);
-    treeMeshData(tree, 'summer');
+    treeMeshData(tree, potIn(tree), 'summer');
     expect(tree).toEqual(before);
   });
 });

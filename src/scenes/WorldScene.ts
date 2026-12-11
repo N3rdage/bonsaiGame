@@ -7,7 +7,7 @@ import { loadGame, saveGame } from '../sim/save';
 import { seasonForDay, type Season } from '../sim/seasons';
 import { scoreTree } from '../sim/scoring';
 import { repotTree } from '../sim/growth';
-import { nextBaseHeading, nextBaseLean, nextPotShape } from '../sim/pots';
+import { nextBaseHeading, nextBaseLean, nextPotShape, potOf } from '../sim/pots';
 import { inventoryHas } from '../sim/inventory';
 import { sellTree, shopBuy } from '../sim/shop';
 import { STYLE_KEYS, getStyle } from '../sim/styles';
@@ -1058,7 +1058,7 @@ export class WorldScene extends Phaser.Scene {
   private openRepot(
     tree: BonsaiTree,
     premiumSoil = false,
-    shape = tree.potShape,
+    shape = potOf(this.ctx.state, tree).shape,
     lean = tree.trunk.baseLeanDeg,
     heading = tree.trunk.baseAngleDeg,
     cutting = false,
@@ -1177,7 +1177,12 @@ export class WorldScene extends Phaser.Scene {
     if (!tree || !this.panel) return;
     const box = notebookPreviewBox(fitRows(model, this.ui).box ?? NOTEBOOK_PANEL, this.ui.hit);
     const rect = (): CssRect => logicalToCss(box, this.game.canvas.getBoundingClientRect());
-    if (!this.viewer.openPreview(tree, seasonForDay(this.ctx.state.day), rect(), options)) return;
+    const { state } = this.ctx;
+    if (
+      !this.viewer.openPreview(tree, potOf(state, tree), seasonForDay(state.day), rect(), options)
+    ) {
+      return;
+    }
     const place = (): void => {
       this.viewer.setPreviewRect(rect());
     };
@@ -2164,6 +2169,7 @@ export class WorldScene extends Phaser.Scene {
     const { state, slot } = this.ctx;
     const carried = carriedTree(state);
     const inspected = this.panel?.tree;
+    const pot = inspected && potOf(state, inspected);
     this.drawTutorial();
     window.__bonsai = {
       ...this.base,
@@ -2183,24 +2189,25 @@ export class WorldScene extends Phaser.Scene {
       inventorySections:
         this.panel?.key === INVENTORY_KEY ? inventorySections(state.inventory) : undefined,
       inspectorView: inspected && this.panel?.view,
-      inspected: inspected && {
-        id: inspected.id,
-        waterLevel: inspected.waterLevel,
-        fertilizedUntilDay: inspected.fertilizedUntilDay,
-        ageDays: inspected.ageDays,
-        vitality: inspected.vitality,
-        vigor: inspected.vigor,
-        heightCm: inspected.trunk.heightCm,
-        revision: inspected.revision,
-        name: inspected.name,
-        targetStyle: inspected.targetStyle,
-        potTier: inspected.potTier,
-        potShape: inspected.potShape,
-        baseLeanDeg: inspected.trunk.baseLeanDeg,
-        baseAngleDeg: inspected.trunk.baseAngleDeg,
-        soilTier: inspected.soilTier,
-        score: scoreTree(inspected, state).total,
-      },
+      inspected: inspected &&
+        pot && {
+          id: inspected.id,
+          waterLevel: inspected.waterLevel,
+          fertilizedUntilDay: inspected.fertilizedUntilDay,
+          ageDays: inspected.ageDays,
+          vitality: inspected.vitality,
+          vigor: inspected.vigor,
+          heightCm: inspected.trunk.heightCm,
+          revision: inspected.revision,
+          name: inspected.name,
+          targetStyle: inspected.targetStyle,
+          potTier: pot.tier,
+          potShape: pot.shape,
+          baseLeanDeg: inspected.trunk.baseLeanDeg,
+          baseAngleDeg: inspected.trunk.baseAngleDeg,
+          soilTier: pot.soil,
+          score: scoreTree(inspected, state).total,
+        },
       money: state.money,
       activeSlot: slot,
       slots: this.slots,
@@ -2219,7 +2226,7 @@ export class WorldScene extends Phaser.Scene {
       treeLocations: state.trees.map((t) => ({
         id: t.id,
         name: treeLabel(t),
-        location: t.location,
+        location: potOf(state, t).location,
       })),
       treeScores: state.trees.map((t) => scoreTree(t, state).total),
       controls: this.controls(),

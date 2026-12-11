@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { potOf, type PotView } from '../sim/pots';
 import { createNewGameState } from '../sim/state';
 import { createTree } from '../sim/tree';
-import type { GameState } from '../sim/types';
+import type { BonsaiTree, GameState } from '../sim/types';
 import { ROOMS } from '../world/gardenRoom';
 import { LOUNGE_ROOM } from '../world/loungeRoom';
 import { SHED_ROOM, type Room } from '../world/shedRoom';
@@ -9,6 +10,8 @@ import { STUDY_ROOM } from '../world/studyRoom';
 import { floorSpot, treeSprites } from '../world/treeSprites';
 import { DESK_HEIGHT, MANTEL_HEIGHT, heightMetres, metres, roomPlan3d } from './plan';
 import { spotMats, treeKey, treeStands, viewStands } from './trees';
+
+const pot = (t: BonsaiTree): PotView => potOf(createNewGameState(), t);
 
 function stateWith(...locations: string[]): GameState {
   const state = createNewGameState();
@@ -124,7 +127,7 @@ describe('treeKey', () => {
   const tree = createTree('juniper', 'cutting', 4);
 
   it('is stable for a tree that has not changed', () => {
-    expect(treeKey(tree, 'spring')).toBe(treeKey({ ...tree }, 'spring'));
+    expect(treeKey(tree, pot(tree), 'spring')).toBe(treeKey({ ...tree }, pot(tree), 'spring'));
   });
 
   it.each([
@@ -134,13 +137,15 @@ describe('treeKey', () => {
     ['a new pot', { potTier: 1 as const }],
     ['a new pot shape', { potShape: 'cascade' as const }],
   ])('changes with %s', (_name, change) => {
-    expect(treeKey({ ...tree, ...change }, 'spring')).not.toBe(treeKey(tree, 'spring'));
+    expect(treeKey({ ...tree, ...change }, pot({ ...tree, ...change }), 'spring')).not.toBe(
+      treeKey(tree, pot(tree), 'spring'),
+    );
   });
 
   it('changes with the season and not with what the meshes do not read', () => {
-    expect(treeKey(tree, 'autumn')).not.toBe(treeKey(tree, 'spring'));
-    expect(treeKey({ ...tree, name: 'Renamed', location: 'lounge' }, 'spring')).toBe(
-      treeKey(tree, 'spring'),
+    expect(treeKey(tree, pot(tree), 'autumn')).not.toBe(treeKey(tree, pot(tree), 'spring'));
+    expect(treeKey({ ...tree, name: 'Renamed', location: 'lounge' }, pot(tree), 'spring')).toBe(
+      treeKey(tree, pot(tree), 'spring'),
     );
   });
 });
@@ -154,7 +159,7 @@ describe('viewStands', () => {
     expect(stands.map((s) => s.tree.id)).toEqual([0, 2]);
     expect(stands).toEqual(treeStands(state, LOUNGE_ROOM, 'autumn'));
     const [first] = state.trees;
-    expect(stands[0]?.key).toBe(first ? treeKey(first, 'autumn') : undefined);
+    expect(stands[0]?.key).toBe(first ? treeKey(first, pot(first), 'autumn') : undefined);
   });
 
   it('stands none for the room shown, which draws its own, and none for an empty neighbour', () => {
