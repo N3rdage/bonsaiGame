@@ -2182,6 +2182,7 @@ export class WorldScene extends Phaser.Scene {
       notebook: this.notebookHook(state),
       inventorySections:
         this.panel?.key === INVENTORY_KEY ? inventorySections(state.inventory) : undefined,
+      inspectorView: inspected && this.panel?.view,
       inspected: inspected && {
         id: inspected.id,
         waterLevel: inspected.waterLevel,

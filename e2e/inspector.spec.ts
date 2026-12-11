@@ -82,16 +82,17 @@ test.describe('tree inspector', () => {
       await bootWorld(page);
       await walkTo(page, 160, 'left', 'tree:0');
       await openInspector(page);
-      const key = (await hook(page)).panel;
-      expect(key).toMatch(/^tree:/);
-      expect(ids(await hook(page))).toContain('panel-breakdown');
-      await tapControl(page, 'panel-breakdown');
-      await page.waitForFunction(
-        () => window.__bonsai?.controls.some((c) => c.id === 'panel-breakdown') === true,
-      );
-      const h = await hook(page);
-      expect(h.panel).toBe(key);
-      expect(ids(h)).toContain('panel-breakdown');
+      const before = await hook(page);
+      expect(before.panel).toMatch(/^tree:/);
+      expect(before.inspectorView).toBe('stats');
+      expect(ids(before)).toContain('panel-breakdown');
+      for (const view of ['score', 'stats'] as const) {
+        await tapControl(page, 'panel-breakdown');
+        await page.waitForFunction((v) => window.__bonsai?.inspectorView === v, view);
+        const h = await hook(page);
+        expect(h.panel).toBe(before.panel);
+        expect(ids(h)).toContain('panel-breakdown');
+      }
       expect(errors).toEqual([]);
     });
   });
