@@ -44,32 +44,37 @@ describe('plantCutting', () => {
       speciesKey: 'juniper',
       origin: 'cutting',
       name: 'New Juniper',
-      potTier: 0,
-      soilTier: 0,
-      location: 'shed',
+      potId: 1,
+      potPosCm: { x: 0, y: 0 },
       trunk: { heightCm: 8 },
     });
     expect(state.nextTreeId).toBe(2);
+    // A pot of its own, beside Granny's.
+    expect(state.pots).toEqual([
+      { id: 0, tier: 0, shape: 'round', soil: 0, lastRepotDay: 0, location: 'shed' },
+      { id: 1, tier: 0, shape: 'round', soil: 0, lastRepotDay: 0, location: 'shed' },
+    ]);
+    expect(state.nextPotId).toBe(2);
   });
 
   it('uses a fancy pot and premium soil when asked', () => {
     const state = withCutting();
     const before = { ...state.inventory };
-    const tree = plantCutting(state, 'juniper', true, true);
+    plantCutting(state, 'juniper', true, true);
     expect(state.inventory).toEqual({
       ...before,
       fancy_pot: 0,
       soil_premium: 0,
       cutting_juniper: before.cutting_juniper - 1,
     });
-    expect([tree?.potTier, tree?.soilTier]).toEqual([1, 1]);
+    expect(state.pots[1]).toMatchObject({ tier: 1, soil: 1 });
   });
 
   it('plants without soil when premium soil is asked for but out of stock', () => {
     const state = withCutting();
     state.inventory.soil_premium = 0;
-    const tree = plantCutting(state, 'juniper', false, true);
-    expect(tree?.soilTier).toBe(0);
+    plantCutting(state, 'juniper', false, true);
+    expect(state.pots[1]?.soil).toBe(0);
     expect(state.inventory.soil_premium).toBe(0);
   });
 
@@ -126,9 +131,7 @@ describe('plantSeed', () => {
       speciesKey: 'maple',
       origin: 'seed',
       name: 'New Japanese Maple',
-      potTier: 0,
-      soilTier: 0,
-      location: 'shed',
+      potId: 1,
       vitality: 100,
       foliageDensity: 0.1,
       trunk: { heightCm: 2, girthMm: 1.5 },
@@ -147,7 +150,7 @@ describe('plantSeed', () => {
       speciesKey: 'pine',
       origin: 'seed',
       name: 'New Pine',
-      location: 'shed',
+      potId: 1,
       trunk: { heightCm: 2, girthMm: 1.5 },
       branches: [],
     });
@@ -163,13 +166,15 @@ describe('plantSeed', () => {
       soil_premium: 0,
       seed_juniper: 0,
     });
-    expect([tree?.name, tree?.potTier, tree?.soilTier]).toEqual(['New Juniper', 1, 1]);
+    expect(tree?.name).toBe('New Juniper');
+    expect(state.pots[1]).toMatchObject({ tier: 1, soil: 1 });
   });
 
   it('plants without soil when premium soil is asked for but out of stock', () => {
     const state = withSeeds();
     state.inventory.soil_premium = 0;
-    expect(plantSeed(state, 'maple', false, true)?.soilTier).toBe(0);
+    plantSeed(state, 'maple', false, true);
+    expect(state.pots[1]?.soil).toBe(0);
     expect(state.inventory.soil_premium).toBe(0);
   });
 

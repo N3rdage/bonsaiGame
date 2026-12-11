@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNewGameState } from '../sim/state';
 import { SECONDS_PER_DAY } from '../sim/timeOfDay';
-import { createTree } from '../sim/tree';
+import { createTree, setLocation } from '../sim/tree';
 import type { GameState } from '../sim/types';
 import { advanceDayAllTrees } from '../sim/world';
 import {
@@ -18,7 +18,7 @@ const rng = () => 0.999;
 function displayedState(): GameState {
   const state = createNewGameState();
   const tree = createTree('juniper', 'cutting', 0);
-  tree.location = 'displayed:lounge_mantel';
+  setLocation(state, tree, 'displayed:lounge_mantel');
   state.trees = [tree];
   return state;
 }

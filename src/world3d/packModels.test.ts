@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createNewGameState } from '../sim/state';
+import { addTree } from '../sim/pots';
 import { createTree } from '../sim/tree';
 import { HALLWAY_ROOM, RUNNER } from '../world/hallwayRoom';
 import { BEDROOM_ROOM } from '../world/bedroomRoom';
@@ -410,7 +411,8 @@ describe.each(DISPLAY_KINDS)('the %s, a display spot', (kind) => {
     const { room, spot = 'none' } = HOMES[kind];
     const piece = pieceOf(kind);
     const state = createNewGameState();
-    state.trees = [{ ...createTree('juniper', 'cutting', 0), location: `displayed:${spot}` }];
+    state.trees = [];
+    addTree(state, createTree('juniper', 'cutting', 0), `displayed:${spot}`);
     const [stand] = treeStands(state, room, 'spring');
     expect(stand?.z).toBeCloseTo(model.size.h, 9);
     expect(Math.abs((stand?.x ?? 0) - piece.x)).toBeLessThan(piece.w / 2);

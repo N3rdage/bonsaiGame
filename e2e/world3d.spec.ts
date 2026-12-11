@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
+import { addTree } from '../src/sim/pots';
 import { serializeState } from '../src/sim/save';
 import { createNewGameState } from '../src/sim/state';
 import { createTree } from '../src/sim/tree';
@@ -284,7 +285,8 @@ test.describe('the 3D world', () => {
     const state = createNewGameState();
     state.placed = [{ id: 0, kind: 'pedestal', room: 'shed', x: 336, y: 128 }];
     state.nextPlacedId = 1;
-    state.trees = [{ ...createTree('juniper', 'cutting', 0), location: 'displayed:placed_0' }];
+    state.trees = [];
+    addTree(state, createTree('juniper', 'cutting', 0), 'displayed:placed_0');
     await page.goto('/');
     await page.evaluate(
       (text) => {
@@ -452,9 +454,8 @@ test.describe('the 3D world', () => {
 
   test("shows a tree standing in the lounge through the shed's window", async ({ page }) => {
     const state = createNewGameState();
-    state.trees = [
-      { ...createTree('juniper', 'cutting', 0), location: 'displayed:lounge_side_table' },
-    ];
+    state.trees = [];
+    addTree(state, createTree('juniper', 'cutting', 0), 'displayed:lounge_side_table');
     await page.goto('/');
     await page.evaluate(
       (text) => {
@@ -480,7 +481,8 @@ test.describe('the 3D world', () => {
       const state = createNewGameState();
       state.placed = [{ id: 0, kind: 'pedestal', room: 'greenhouse', x: 224, y: 128 }];
       state.nextPlacedId = 1;
-      state.trees = [{ ...createTree('juniper', 'cutting', 0), location: 'displayed:placed_0' }];
+      state.trees = [];
+      addTree(state, createTree('juniper', 'cutting', 0), 'displayed:placed_0');
       await page.goto('/');
       await page.evaluate(
         (text) => {

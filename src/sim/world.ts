@@ -35,7 +35,7 @@ export function advanceDayAllTrees(state: GameState, days: number, rng: Rng = Ma
 
   let revenue = 0;
   for (const tree of state.trees) {
-    if (!isDisplayed(tree)) continue;
+    if (!isDisplayed(state, tree)) continue;
     const potMult = potOf(state, tree).tier === 1 ? FANCY_POT_REVENUE_MULT : 1.0;
     revenue +=
       roundHalfToEven(scoreTree(tree, state).total * DISPLAY_REVENUE_RATE * potMult) * days;

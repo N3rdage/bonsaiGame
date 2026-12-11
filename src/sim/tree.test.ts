@@ -26,9 +26,15 @@ import {
   trunkAttachFraction,
 } from './tree';
 import type { BonsaiTree, Branch, GameState } from './types';
+import { addTree, potOf } from './pots';
 import { createNewGameState } from './state';
 
 const testState = createNewGameState();
+
+function must<T>(v: T | undefined): T {
+  if (v === undefined) throw new Error('expected a value');
+  return v;
+}
 
 describe('createTree', () => {
   it('applies the prototype defaults', () => {
@@ -40,12 +46,19 @@ describe('createTree', () => {
     expect(t.vigor).toBe(50);
     expect(t.waterLevel).toBe(50);
     expect(t.fertilizedUntilDay).toBe(0);
-    expect(t.location).toBe('inventory');
     expect(t.timeAccel).toBe(1.0);
     expect(t.trunk.taper).toBe(0.7);
     expect(t.trunk.movement).toEqual([]);
-    expect(t.potTier).toBe(0);
-    expect(t.soilTier).toBe(0);
+    // No pot until it is added to a state; it reads as a new pot, carried.
+    expect(t.potId).toBe(-1);
+    expect(t.potPosCm).toEqual({ x: 0, y: 0 });
+    expect(potOf(testState, t)).toEqual({
+      tier: 0,
+      shape: 'round',
+      soil: 0,
+      lastRepotDay: 0,
+      location: 'inventory',
+    });
     expect(t.targetStyle).toBe('');
     expect(t.revision).toBe(0);
   });
@@ -175,50 +188,65 @@ describe('spawnTree', () => {
 });
 
 describe('location helpers', () => {
-  const at = (location: string) => ({ ...createTree('juniper', 'seed', 0), location });
+  const state = createNewGameState();
+  const at = (location: string) => {
+    const t = createTree('juniper', 'seed', 0);
+    addTree(state, t, location);
+    return t;
+  };
 
   it('shed is neither displayed nor sold', () => {
     const t = at('shed');
-    expect(isDisplayed(t)).toBe(false);
-    expect(displayedPedestalKey(t)).toBeUndefined();
-    expect(isSold(t)).toBe(false);
+    expect(isDisplayed(state, t)).toBe(false);
+    expect(displayedPedestalKey(state, t)).toBeUndefined();
+    expect(isSold(state, t)).toBe(false);
   });
 
   it('displayed:lounge_mantel exposes the pedestal key', () => {
     const t = at(DISPLAYED_PREFIX + 'lounge_mantel');
-    expect(isDisplayed(t)).toBe(true);
-    expect(displayedPedestalKey(t)).toBe('lounge_mantel');
-    expect(isSold(t)).toBe(false);
+    expect(isDisplayed(state, t)).toBe(true);
+    expect(displayedPedestalKey(state, t)).toBe('lounge_mantel');
+    expect(isSold(state, t)).toBe(false);
   });
 
   it('sold is sold', () => {
     const t = at('sold');
-    expect(isSold(t)).toBe(true);
-    expect(isDisplayed(t)).toBe(false);
+    expect(isSold(state, t)).toBe(true);
+    expect(isDisplayed(state, t)).toBe(false);
   });
 });
 
 describe('setLocation', () => {
-  it('moves only the location', () => {
-    const t = createTree('juniper', 'seed', 0);
+  it("moves the tree's pot and leaves the tree alone", () => {
+    const state = createNewGameState();
+    const t = must(state.trees[0]);
     const before = structuredClone(t);
-    setLocation(testState, t, 'garden');
-    expect(t).toEqual({ ...before, location: 'garden' });
+    setLocation(state, t, 'garden');
+    expect(t).toEqual(before);
+    expect(state.pots).toEqual([{ ...must(state.pots[0]), location: 'garden' }]);
+  });
+
+  it('gives a tree not yet in a pot a new one', () => {
+    const state = createNewGameState();
+    const t = createTree('juniper', 'seed', 5);
+    setLocation(state, t, 'garden');
+    expect(t.potId).toBe(1);
+    expect(state.nextPotId).toBe(2);
+    expect(potOf(state, t).location).toBe('garden');
   });
 });
 
 describe('carrying, placing and putting down', () => {
   const world = (...locations: string[]) => {
-    const trees: BonsaiTree[] = locations.map((location, id) => ({
-      ...createTree('juniper', 'seed', id),
-      location,
-    }));
-    const pick = (i: number): BonsaiTree => {
-      const t = trees[i];
-      if (!t) throw new Error(String(i));
-      return t;
-    };
-    return { state: { trees } as unknown as GameState, trees, pick };
+    const state = createNewGameState();
+    state.trees = [];
+    for (const [id, location] of locations.entries()) {
+      addTree(state, createTree('juniper', 'seed', id), location);
+    }
+    const trees = state.trees;
+    const pick = (i: number): BonsaiTree => must(trees[i]);
+    const loc = (t: BonsaiTree) => potOf(state, t).location;
+    return { state, trees, pick, loc };
   };
 
   it('carries in the inventory location', () => {
@@ -242,43 +270,43 @@ describe('carrying, placing and putting down', () => {
   });
 
   it('picks up from the floor or a pedestal without touching the revision', () => {
-    const { state, pick } = world('shed', 'displayed:lounge_mantel');
+    const { state, pick, loc } = world('shed', 'displayed:lounge_mantel');
     expect(pickUpTree(state, pick(0))).toBe(true);
-    expect(pick(0).location).toBe('inventory');
+    expect(loc(pick(0))).toBe('inventory');
     expect(pick(0).revision).toBe(0);
     expect(putDownTree(state, pick(0), 'shed')).toBe(true);
     expect(pickUpTree(state, pick(1))).toBe(true);
-    expect(pick(1).location).toBe('inventory');
+    expect(loc(pick(1))).toBe('inventory');
   });
 
   it('refuses a second pickup and changes nothing', () => {
-    const { state, trees, pick } = world('shed', 'displayed:lounge_mantel');
+    const { state, trees, pick, loc } = world('shed', 'displayed:lounge_mantel');
     expect(pickUpTree(state, pick(0))).toBe(true);
     expect(pickUpTree(state, pick(1))).toBe(false);
-    expect(trees.map((t) => t.location)).toEqual(['inventory', 'displayed:lounge_mantel']);
+    expect(trees.map(loc)).toEqual(['inventory', 'displayed:lounge_mantel']);
   });
 
   it('places only a carried tree, only on an empty pedestal', () => {
-    const { state, pick } = world('shed', 'displayed:lounge_mantel');
+    const { state, pick, loc } = world('shed', 'displayed:lounge_mantel');
     const floor = pick(0);
     expect(placeTree(state, floor, 'lounge_side_table')).toBe(false);
-    expect(floor.location).toBe('shed');
+    expect(loc(floor)).toBe('shed');
     pickUpTree(state, floor);
     expect(placeTree(state, floor, 'lounge_mantel')).toBe(false);
-    expect(floor.location).toBe('inventory');
+    expect(loc(floor)).toBe('inventory');
     expect(placeTree(state, floor, 'lounge_side_table')).toBe(true);
-    expect(floor.location).toBe('displayed:lounge_side_table');
+    expect(loc(floor)).toBe('displayed:lounge_side_table');
     expect(carriedTree(state)).toBeUndefined();
   });
 
   it('puts down only a carried tree', () => {
-    const { state, pick } = world('displayed:lounge_mantel');
+    const { state, pick, loc } = world('displayed:lounge_mantel');
     const shown = pick(0);
     expect(putDownTree(state, shown, 'shed')).toBe(false);
-    expect(shown.location).toBe('displayed:lounge_mantel');
+    expect(loc(shown)).toBe('displayed:lounge_mantel');
     pickUpTree(state, shown);
     expect(putDownTree(state, shown, 'shed')).toBe(true);
-    expect(shown.location).toBe('shed');
+    expect(loc(shown)).toBe('shed');
   });
 });
 

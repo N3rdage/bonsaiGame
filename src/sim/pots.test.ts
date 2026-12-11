@@ -5,12 +5,14 @@ import {
   MAX_BASE_LEAN_DEG,
   POT_DIMENSIONS,
   POT_SHAPES,
+  addTree,
   baseHeading,
   baseLean,
   markRepotted,
   nextBaseHeading,
   nextBaseLean,
   nextPotShape,
+  ownPot,
   potFouling,
   potOf,
   potShape,
@@ -19,7 +21,7 @@ import {
   trunkBendRefusal,
 } from './pots';
 import { createTree } from './tree';
-import type { BonsaiTree, PotShape, TrunkMovement } from './types';
+import type { BonsaiTree, Pot, PotShape, TrunkMovement } from './types';
 import { createNewGameState } from './state';
 
 const testState = createNewGameState();
@@ -134,7 +136,7 @@ describe('the lean at the roots', () => {
 describe('pot fouling', () => {
   function treeWith(movement: TrunkMovement[], shape: PotShape = 'round'): BonsaiTree {
     const tree = createTree('juniper', 'seed', 1);
-    tree.potShape = shape;
+    ownPot(testState, tree).shape = shape;
     tree.trunk.heightCm = 30;
     tree.trunk.movement = movement;
     return tree;
@@ -217,31 +219,42 @@ describe('pot fouling', () => {
 describe('the pot helpers', () => {
   const tree = () => createTree('juniper', 'seed', 0);
 
-  it('potOf reflects the tree fields', () => {
+  it('potOf reads the pot the tree names', () => {
+    const state = createNewGameState();
     const t = tree();
-    t.potTier = 1;
-    t.potShape = 'slab';
-    t.soilTier = 1;
-    t.lastRepotDay = 42;
-    t.location = 'shed';
-    expect(potOf(testState, t)).toEqual({
-      tier: 1,
-      shape: 'slab',
-      soil: 1,
-      lastRepotDay: 42,
-      location: 'shed',
-    });
+    t.potId = 7;
+    const pot: Pot = { id: 7, tier: 1, shape: 'slab', soil: 1, lastRepotDay: 42, location: 'shed' };
+    state.pots.push(pot);
+    expect(potOf(state, t)).toBe(pot);
+  });
+
+  it('addTree gives each new tree a pot of its own and advances nextPotId', () => {
+    const state = createNewGameState();
+    const [a, b] = [tree(), tree()];
+    addTree(state, a, 'shed');
+    addTree(state, b, 'garden');
+    expect([a.potId, b.potId, state.nextPotId]).toEqual([1, 2, 3]);
+    expect(state.trees.slice(1)).toEqual([a, b]);
+    expect(state.pots.slice(1)).toEqual([
+      { id: 1, tier: 0, shape: 'round', soil: 0, lastRepotDay: 0, location: 'shed' },
+      { id: 2, tier: 0, shape: 'round', soil: 0, lastRepotDay: 0, location: 'garden' },
+    ]);
   });
 
   it('setPot changes the pot, shape and soil and nothing else', () => {
+    const state = createNewGameState();
     const t = tree();
-    setPot(testState, t, { tier: 1, shape: 'oval', soil: 1 });
-    expect(potOf(testState, t)).toEqual({
+    addTree(state, t, 'shed');
+    const before = structuredClone(t);
+    setPot(state, t, { tier: 1, shape: 'oval', soil: 1 });
+    expect(t).toEqual(before);
+    expect(state.pots[1]).toEqual({
+      id: 1,
       tier: 1,
       shape: 'oval',
       soil: 1,
       lastRepotDay: 0,
-      location: 'inventory',
+      location: 'shed',
     });
   });
 
@@ -249,9 +262,25 @@ describe('the pot helpers', () => {
     const state = createNewGameState();
     state.day = 77;
     const t = tree();
+    addTree(state, t, 'shed');
     markRepotted(state, t);
     expect(potOf(state, t)).toMatchObject({ lastRepotDay: 77, tier: 0, shape: 'round', soil: 0 });
     markRepotted(state, t, 3);
-    expect(potOf(state, t).lastRepotDay).toBe(3);
+    expect(state.pots[1]?.lastRepotDay).toBe(3);
+  });
+
+  it('ownPot gives a tree not yet in a pot a new one, carried', () => {
+    const state = createNewGameState();
+    const t = tree();
+    expect(ownPot(state, t)).toEqual({
+      id: 1,
+      tier: 0,
+      shape: 'round',
+      soil: 0,
+      lastRepotDay: 0,
+      location: 'inventory',
+    });
+    expect([t.potId, state.nextPotId]).toEqual([1, 2]);
+    expect(ownPot(state, t)).toBe(state.pots[1]);
   });
 });

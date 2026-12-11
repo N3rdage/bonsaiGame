@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ownPot } from '../sim/pots';
 import { createNewGameState } from '../sim/state';
 import { STYLE_KEYS } from '../sim/styles';
 import { MAX_SECONDARY_TRUNKS } from '../sim/training';
@@ -81,7 +82,7 @@ describe('repot panel', () => {
   it('greys the standard pot without stock and offers the soil toggle with akadama', () => {
     const { state, tree } = starter();
     tree.name = '';
-    tree.potTier = 1;
+    ownPot(state, tree).tier = 1;
     state.inventory.pot = 0;
     state.inventory.fancy_pot = 1;
     state.inventory.soil_premium = 3;
@@ -144,8 +145,8 @@ describe('repot panel', () => {
 
   it('offers the tree current shape by default and shows the one chosen', () => {
     const { state, tree } = starter();
-    tree.potTier = 1;
-    tree.potShape = 'slab';
+    ownPot(state, tree).tier = 1;
+    ownPot(state, tree).shape = 'slab';
     state.inventory.soil_premium = 1;
     expect(repotPanel(tree, state, false).rows[2]?.text).toBe('Current pot: Fancy, slab');
     const shapeRow = (m: PanelModel) => m.rows.find((r) => r.id === 'panel-pot-shape')?.text;

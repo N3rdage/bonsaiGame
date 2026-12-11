@@ -56,11 +56,8 @@ function makeTree(
     lastWateredDay: 1,
     lastFedDay: 1,
     fertilizedUntilDay: 0,
-    potTier: 0,
-    potShape: 'round',
-    soilTier: 0,
-    lastRepotDay: 0,
-    location: 'shed',
+    potId: -1,
+    potPosCm: { x: 0, y: 0 },
     timeAccel: 1,
     trunk: {
       heightCm: opts.heightCm ?? 30,

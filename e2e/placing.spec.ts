@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { serializeState } from '../src/sim/save';
 import { createNewGameState } from '../src/sim/state';
-import { CARRIED } from '../src/sim/tree';
+import { CARRIED, setLocation } from '../src/sim/tree';
 import { collectErrors, continueGame, expect, hook, startPlacing, test, toTitle } from './drive';
 import { gardenToGreenhouse, shedToGarden } from './rooms';
 
@@ -17,7 +17,7 @@ async function seedAndContinue(page: Page): Promise<void> {
   state.nextPlacedId = 0;
   const [starter] = state.trees;
   if (!starter) throw new Error('no starter');
-  starter.location = CARRIED;
+  setLocation(state, starter, CARRIED);
   await page.goto('/');
   await page.evaluate(
     (text) => {

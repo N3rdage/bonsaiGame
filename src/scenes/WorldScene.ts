@@ -7,7 +7,7 @@ import { loadGame, saveGame } from '../sim/save';
 import { seasonForDay, type Season } from '../sim/seasons';
 import { scoreTree } from '../sim/scoring';
 import { repotTree } from '../sim/growth';
-import { nextBaseHeading, nextBaseLean, nextPotShape, potOf } from '../sim/pots';
+import { nextBaseHeading, nextBaseLean, nextPotShape, potOf, type PotView } from '../sim/pots';
 import { inventoryHas } from '../sim/inventory';
 import { sellTree, shopBuy } from '../sim/shop';
 import { STYLE_KEYS, getStyle } from '../sim/styles';
@@ -284,6 +284,8 @@ const BAR_H = 6;
 export class WorldScene extends Phaser.Scene {
   private ctx!: WorldSceneData;
   private viewTree: BonsaiTree | undefined;
+  /** The `?tree=` fixture's own pot; undefined for the first tree, which stands in the game's pot. */
+  private viewPot: PotView | undefined;
   /** Hook fields read once from the state the world was started with (new or loaded). */
   private base!: Pick<
     BonsaiTestHook,
@@ -374,7 +376,9 @@ export class WorldScene extends Phaser.Scene {
     // Reads the settings live, so the Settings panel's Sound switch acts at once.
     this.sfx = new SoundPlayer(this.sound, () => this.ctx.settings);
     this.music = new MusicPlayer(this.sound, () => this.ctx.settings);
-    this.viewTree = data.overrides.tree?.() ?? data.state.trees[0];
+    const fixture = data.overrides.tree?.();
+    this.viewTree = fixture?.tree ?? data.state.trees[0];
+    this.viewPot = fixture?.pot;
     const first = data.state.trees[0];
     this.base = {
       version: __APP_VERSION__,
@@ -2133,7 +2137,8 @@ export class WorldScene extends Phaser.Scene {
     this.joystick = undefined;
     this.closePanel();
     this.stopPlacing();
-    this.viewer.open(viewTree, overrides.season ?? seasonForDay(state.day), state);
+    const pot = viewTree === this.viewTree ? this.viewPot : undefined;
+    this.viewer.open(viewTree, overrides.season ?? seasonForDay(state.day), state, pot);
     this.music.play(trackFor('viewer'));
     this.hud.setVisible(false);
     this.carryText.setVisible(false);

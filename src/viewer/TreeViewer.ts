@@ -461,16 +461,22 @@ export class TreeViewer {
    * Shows the tree with its foliage as it looks in `season`, reading the wire
    * stock and day from `state` and pausing it (`state.paused = true`, the
    * viewer's only write to it) until `close`. Returns false, stays hidden and
-   * leaves the state unpaused if WebGL is unavailable.
+   * leaves the state unpaused if WebGL is unavailable. The tree stands in
+   * `pot` when given (a fixture's own), else in the pot `state` has for it.
    */
-  open(tree: BonsaiTree, season: Season, state: GameState): boolean {
+  open(
+    tree: BonsaiTree,
+    season: Season,
+    state: GameState,
+    pot: Pick<PotView, 'tier' | 'shape'> = potOf(state, tree),
+  ): boolean {
     if (!this.ensureRenderer()) return false;
     this.closePreview();
     this.opened = true;
     if (this.state) this.state.paused = false;
     this.state = state;
     state.paused = true;
-    this.show(tree, potOf(state, tree), season);
+    this.show(tree, pot, season);
     this.canvas.classList.add('open');
     this.hotspotLayer.classList.add('open');
     this.resize();

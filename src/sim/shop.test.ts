@@ -5,6 +5,7 @@ import { deserializeSave } from './save';
 import { scoreTree } from './scoring';
 import { SHOP_CATALOGUE, sellPrice, sellTree, shopBuy } from './shop';
 import { createNewGameState } from './state';
+import { potOf } from './pots';
 import { carriedTree, pickUpTree } from './tree';
 import type { GameState } from './types';
 
@@ -17,6 +18,8 @@ function makeState(money: number): GameState {
     inventory: createInventory(),
     trees: [],
     nextTreeId: 0,
+    pots: [],
+    nextPotId: 0,
     tutorialStep: -1,
     seasonTipShown: false,
     placed: [],
@@ -74,7 +77,7 @@ describe('sellPrice and sellTree', () => {
     if (!tree) throw new Error('no fixture tree');
     const price = sellPrice(tree, state);
     expect(sellTree(state, tree)).toBe(price);
-    expect(tree.location).toBe('sold');
+    expect(potOf(state, tree).location).toBe('sold');
     expect(state.money).toBe(132 + price);
     expect(state.trees).toContain(tree);
     expect(sellTree(state, tree)).toBeUndefined();

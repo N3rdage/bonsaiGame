@@ -8,9 +8,10 @@ function v3SaveOnShedMain(): string {
   const state = createNewGameState();
   const [starter] = state.trees;
   if (!starter) throw new Error('no starter');
-  starter.location = 'displayed:shed_main';
-  const v4 = JSON.parse(serializeState(state, new Date(2026, 10, 11, 0, 0))) as object;
-  return JSON.stringify({ ...v4, version: 3 });
+  const v13 = JSON.parse(serializeState(state, new Date(2026, 10, 11, 0, 0))) as object;
+  // Before version 13 each tree carried its own location.
+  const trees = [{ ...starter, location: 'displayed:shed_main' }];
+  return JSON.stringify({ ...v13, version: 3, trees });
 }
 
 test.describe('the lounge', () => {

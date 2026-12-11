@@ -497,7 +497,7 @@ describe('buildTreeMesh', () => {
   });
 
   it("keeps the trunk's normals radial to its own tangent (its rings are already square to it)", () => {
-    const tree = VIEWER_FIXTURES.bent();
+    const tree = VIEWER_FIXTURES.bent().tree;
     const mesh = buildTreeMesh(tree);
     const frames = trunkFrames(tree);
     const trunkVertices = (frames.length - 1) * TRUNK_RING_SEGMENTS * 6;
@@ -513,7 +513,7 @@ describe('buildTreeMesh', () => {
 
   it("builds a maple's and a pine's trunk and branches in their own bark", () => {
     for (const key of ['maple', 'pine'] as const) {
-      const tree = VIEWER_FIXTURES[key]();
+      const tree = VIEWER_FIXTURES[key]().tree;
       const mesh = buildTreeMesh(tree);
       const bark = speciesBark(key);
       const total = mesh.positions.length / 3;
@@ -534,7 +534,7 @@ describe('buildTreeMesh', () => {
   });
 
   it('displaces a bent trunk the way trunkFrames does (what you see is what you score)', () => {
-    const tree = VIEWER_FIXTURES.bent();
+    const tree = VIEWER_FIXTURES.bent().tree;
     const mesh = buildTreeMesh(tree);
     const last = trunkFrames(tree).at(-1);
     if (!last) throw new Error('no frames');
@@ -562,7 +562,7 @@ describe('buildTreeMesh', () => {
 
 describe('wire (scr_bonsai_mesh add_wire_coil / add_wire_anchor)', () => {
   function wired(): { tree: BonsaiTree; branch: Branch } {
-    const tree = VIEWER_FIXTURES.wired();
+    const tree = VIEWER_FIXTURES.wired().tree;
     const branch = tree.branches[WIRED_BRANCH_ID];
     if (!branch) throw new Error('no wired branch');
     return { tree, branch };

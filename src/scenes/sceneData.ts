@@ -2,12 +2,13 @@ import type { Settings, SettingsStorage } from '../platform/settings';
 import type { SaveStorage } from '../sim/save';
 import type { ScenarioKey } from '../sim/scenarios';
 import type { Season } from '../sim/seasons';
-import type { BonsaiTree, GameState } from '../sim/types';
+import type { GameState } from '../sim/types';
+import type { ViewerFixture } from '../viewer/viewerFixtures';
 
 /** The test parameters (`?tree=`, `?season=`, `?timeScale=`), read once by the boot scene. */
 export interface ViewerOverrides {
-  /** Builds the fixture tree the viewer shows instead of the first tree. */
-  readonly tree: (() => BonsaiTree) | undefined;
+  /** Builds the fixture tree, and the pot it stands in, the viewer shows instead of the first tree. */
+  readonly tree: (() => ViewerFixture) | undefined;
   /** Season the viewer draws instead of the game's. */
   readonly season: Season | undefined;
   /** The day clock's `base_time_scale` instead of 1, so a test sees a day pass in seconds. */

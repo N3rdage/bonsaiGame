@@ -110,7 +110,7 @@ describe('framing below the toolbar strip', () => {
   for (const key of ['cutting', 'maple', 'twigs', 'pine', 'twin'] as ViewerFixtureKey[]) {
     for (const mode of ['prune', 'wire'] as const) {
       it(`${key} after reset at 824x384 in ${mode} mode: every hotspot clears the strip`, () => {
-        const points = hotspotScreenPoints(VIEWER_FIXTURES[key](), mode, 824, 384, true);
+        const points = hotspotScreenPoints(VIEWER_FIXTURES[key]().tree, mode, 824, 384, true);
         for (const p of points) expect(p?.y).toBeGreaterThan(clearOfStrip(mode));
       });
     }
@@ -120,7 +120,7 @@ describe('framing below the toolbar strip', () => {
     for (const { width, height } of SIZES) {
       for (const mode of TOOL_MODES) {
         it(`${key} at ${String(width)}x${String(height)} in ${mode} mode: no hotspot starts under the strip`, () => {
-          const points = hotspotScreenPoints(VIEWER_FIXTURES[key](), mode, width, height);
+          const points = hotspotScreenPoints(VIEWER_FIXTURES[key]().tree, mode, width, height);
           expect(points.length).toBeGreaterThan(0);
           for (const p of points) {
             expect(p?.y).toBeGreaterThan(clearOfStrip(mode));

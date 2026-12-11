@@ -11,6 +11,7 @@ import { DAYS_PER_SEASON } from '../sim/seasons';
 import { seasonTipFor } from '../sim/seasonTip';
 import { SPECIES, SPECIES_KEYS } from '../sim/species';
 import { createNewGameState } from '../sim/state';
+import { addTree } from '../sim/pots';
 import { createTree } from '../sim/tree';
 import { GARDEN_ROOM } from './gardenRoom';
 import { CARRY_TEXT, MENU_BUTTON, menuItems, menuPanel, useCircle, type MenuOptions } from './menu';
@@ -368,7 +369,8 @@ describe('season tip in the corner panel', () => {
     const tips = SPECIES_KEYS.filter((k) => !SPECIES[k].seasonsActive.includes('winter')).map(
       (key) => {
         const state = createNewGameState();
-        state.trees = [{ ...createTree(key, 'seed', 0), location: 'shed' }];
+        state.trees = [];
+        addTree(state, createTree(key, 'seed', 0), 'shed');
         return tip(state);
       },
     );

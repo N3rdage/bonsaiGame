@@ -73,7 +73,7 @@ describe('treeMeshData', () => {
     const parts = treeMeshData(tree, potIn(tree), 'summer');
     const pot = parts.find((p) => p.part === 'pot')?.data;
     const trunk = parts.find((p) => p.part === 'trunk')?.data;
-    expect(pot?.positions.length).toBe(buildPotGeometry(tree.potTier).positions.length);
+    expect(pot?.positions.length).toBe(buildPotGeometry(potIn(tree).tier).positions.length);
     expect(trunk?.positions.length).toBe(buildTreeMesh(tree).positions.length);
     const reach = (axis: number, data: Float32Array | undefined): number =>
       Math.max(...Array.from(data ?? []).filter((_, i) => i % 3 === axis));
@@ -94,7 +94,7 @@ describe('treeMeshData', () => {
     // The soil is the viewer's z 0; a pot on feet is raised by them.
     const soilAbove = { 0: POT_DEPTH, 1: POT_DEPTH + FOOT_H } as const;
     for (const potTier of [0, 1] as const) {
-      const parts = treeMeshData({ ...tree, potTier }, potIn({ ...tree, potTier }), 'summer');
+      const parts = treeMeshData(tree, { ...potIn(tree), tier: potTier }, 'summer');
       const pot = ys(parts.find((p) => p.part === 'pot')?.data.positions);
       const trunk = ys(parts.find((p) => p.part === 'trunk')?.data.positions);
       const soil = (soilAbove[potTier] / DISPLAY_SCALE) * BONSAI_SCALE;
@@ -124,11 +124,7 @@ describe('treeMeshData', () => {
         Array.from(data ?? []).filter((_, i) => i % 3 === 1);
       for (const potTier of [0, 1] as const) {
         const { depth, footH } = potDisplayDims(shape);
-        const parts = treeMeshData(
-          { ...tree, potTier, potShape: shape },
-          potIn({ ...tree, potTier, potShape: shape }),
-          'summer',
-        );
+        const parts = treeMeshData(tree, { ...potIn(tree), tier: potTier, shape }, 'summer');
         const pot = ys(parts.find((p) => p.part === 'pot')?.data.positions);
         const trunk = ys(parts.find((p) => p.part === 'trunk')?.data.positions);
         const soil = ((depth + (potTier === 1 ? footH : 0)) / DISPLAY_SCALE) * BONSAI_SCALE;
@@ -140,7 +136,7 @@ describe('treeMeshData', () => {
 
   it('colours the pot by tier, fancy pots included', () => {
     const colours = (potTier: 0 | 1): Set<string> => {
-      const pot = treeMeshData({ ...tree, potTier }, potIn({ ...tree, potTier }), 'summer').find(
+      const pot = treeMeshData(tree, { ...potIn(tree), tier: potTier }, 'summer').find(
         (p) => p.part === 'pot',
       );
       return new Set(Array.from(pot?.data.colors ?? []).map((c) => c.toFixed(4)));
@@ -171,15 +167,15 @@ describe('treeMeshData', () => {
     const all = (list: { positions: Float32Array }[]): Float32Array =>
       Float32Array.from(list.flatMap((d) => Array.from(d.positions)));
     for (const potTier of [0, 1] as const) {
-      const t = { ...tree, potTier };
       const pot = buildPotGeometry(potTier);
       const low = Math.min(...Array.from(pot.positions).filter((_, i) => i % 3 === 2));
       const real = all([
         worldMeshData(pot, -low),
-        worldMeshData(buildTreeMesh(t), -low),
-        worldMeshData(buildFoliageMesh(t, 'summer'), -low),
+        worldMeshData(buildTreeMesh(tree), -low),
+        worldMeshData(buildFoliageMesh(tree, 'summer'), -low),
       ]);
-      const drawn = all(treeMeshData(t, potIn(t), 'summer').map((p) => p.data));
+      const potView = { ...potIn(tree), tier: potTier };
+      const drawn = all(treeMeshData(tree, potView, 'summer').map((p) => p.data));
       expect(reach(drawn, 1)[0]).toBeCloseTo(0, 5);
       for (const axis of [0, 1, 2]) {
         expect(reach(drawn, axis)[0]).toBeCloseTo(reach(real, axis)[0] * BONSAI_SCALE, 4);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInventory } from './inventory';
+import { potOf } from './pots';
 import { createNewGameState } from './state';
 import { TUTORIAL_WATER } from './tutorial';
 
@@ -24,7 +25,7 @@ describe('createNewGameState', () => {
     expect(t.speciesKey).toBe('juniper');
     expect(t.origin).toBe('seed');
     expect(t.name).toBe("Granny's");
-    expect(t.location).toBe('shed');
+    expect(potOf(s, t).location).toBe('shed');
     expect(t.trunk.heightCm).toBe(25);
     expect(t.trunk.girthMm).toBe(18);
     expect(t.trunk.taper).toBe(0.7);

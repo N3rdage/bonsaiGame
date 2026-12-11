@@ -28,6 +28,8 @@ function makeState(step: number): GameState {
     inventory: {} as GameState['inventory'],
     trees: [],
     nextTreeId: 0,
+    pots: [],
+    nextPotId: 0,
     tutorialStep: step,
     seasonTipShown: false,
     placed: [],

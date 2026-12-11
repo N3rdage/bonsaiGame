@@ -171,7 +171,7 @@ describe('tree info', () => {
   });
 
   it('leaves the name out when it is empty', () => {
-    const tree = VIEWER_FIXTURES.maple();
+    const tree = VIEWER_FIXTURES.maple().tree;
     tree.ageDays = 12;
     expect(treeInfo(tree)).toEqual(['Japanese Maple', 'Age: 12d  |  Height: 20.0cm']);
   });
@@ -420,7 +420,7 @@ describe('buildToolbarModel', () => {
   });
 
   it('captions wired branches with the wire age in wire mode only', () => {
-    const tree = VIEWER_FIXTURES.wired();
+    const tree = VIEWER_FIXTURES.wired().tree;
     const expected = ['', '', '', ''];
     expected[WIRED_BRANCH_ID] = '0d (early)';
     expect(buildToolbarModel(tree, ui({ mode: 'wire' }), 10, 0).branchCaptions).toEqual(expected);
@@ -437,7 +437,7 @@ describe('buildToolbarModel', () => {
   });
 
   it('captions a wired branch with no active record as 0 days, like the prototype', () => {
-    const tree = VIEWER_FIXTURES.wired();
+    const tree = VIEWER_FIXTURES.wired().tree;
     tree.wiresApplied = [];
     expect(
       buildToolbarModel(tree, ui({ mode: 'wire' }), 10, 90).branchCaptions[WIRED_BRANCH_ID],

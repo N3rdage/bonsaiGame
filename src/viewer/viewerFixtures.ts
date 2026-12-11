@@ -4,6 +4,7 @@
  */
 
 import { repotTree, spawnTwig } from '../sim/growth';
+import { potOf, type PotView } from '../sim/pots';
 import { DAYS_PER_SEASON, SEASONS } from '../sim/seasons';
 import { SHOP_CATALOGUE, shopBuy } from '../sim/shop';
 import { createNewGameState } from '../sim/state';
@@ -100,13 +101,24 @@ function starter(): { state: GameState; tree: BonsaiTree } {
   return { state, tree };
 }
 
-export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => BonsaiTree> = {
-  cutting: () => createTree('juniper', 'cutting', 1),
+/** A fixture: its tree and the pot it stands in, which the viewer draws instead of reading the game's. */
+export interface ViewerFixture {
+  readonly tree: BonsaiTree;
+  readonly pot: PotView;
+}
+
+/** A tree no game owns stands in a plain round pot. */
+function unpotted(tree: BonsaiTree): ViewerFixture {
+  return { tree, pot: potOf(createNewGameState(), tree) };
+}
+
+export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => ViewerFixture> = {
+  cutting: () => unpotted(createTree('juniper', 'cutting', 1)),
 
   bent: () => {
     const { state, tree } = starter();
     for (const y of BENT_EVENT_HEIGHTS_CM) wireTrunk(tree, state, y, SCREEN_RIGHT_ANGLE);
-    return tree;
+    return { tree, pot: potOf(state, tree) };
   },
 
   cascade: () => {
@@ -116,7 +128,7 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => BonsaiTree> = {
     for (let i = 0; i < CASCADE_EVENTS; i++) {
       wireTrunk(tree, state, i * CASCADE_EVENT_SPACING_CM, SCREEN_RIGHT_ANGLE);
     }
-    return tree;
+    return { tree, pot: potOf(state, tree) };
   },
 
   maple: () => {
@@ -126,17 +138,17 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => BonsaiTree> = {
     tree.foliageDensity = MAPLE_FOLIAGE_DENSITY;
     markDirty(tree);
     for (const [y, angle, length] of MAPLE_BRANCHES) addBranch(tree, -1, y, angle, length);
-    return tree;
+    return unpotted(tree);
   },
 
   twigs: () => {
-    const tree = VIEWER_FIXTURES.maple();
+    const { tree } = VIEWER_FIXTURES.maple();
     for (const branch of [...tree.branches]) {
       for (let i = 0; i < TWIGS_PER_BRANCH; i++) spawnTwig(tree, branch.id, () => 0.5);
     }
     for (const twig of tree.branches) if (twig.parentId >= 0) twig.length = TWIG_GROWN_CM;
     markDirty(tree);
-    return tree;
+    return unpotted(tree);
   },
 
   pine: () => {
@@ -146,7 +158,7 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => BonsaiTree> = {
     tree.foliageDensity = PINE_FOLIAGE_DENSITY;
     markDirty(tree);
     for (const [y, angle, length] of PINE_BRANCHES) addBranch(tree, -1, y, angle, length);
-    return tree;
+    return unpotted(tree);
   },
 
   wired: () => {
@@ -154,7 +166,7 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => BonsaiTree> = {
     if (!applyWire(tree, state, WIRED_BRANCH_ID, WIRED_BEND_DEG)) {
       throw new Error('wired fixture: applyWire refused');
     }
-    return tree;
+    return { tree, pot: potOf(state, tree) };
   },
 
   /**
@@ -181,7 +193,7 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => BonsaiTree> = {
       if (branch) branch.trunkId = trunkId;
     }
     markDirty(tree);
-    return tree;
+    return unpotted(tree);
   },
 
   fancy: () => {
@@ -191,7 +203,7 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => BonsaiTree> = {
     if (!shopBuy(state, 'fancy_pot', 1, price) || !repotTree(tree, state, 1)) {
       throw new Error('fancy fixture: could not buy a fancy pot and repot');
     }
-    return tree;
+    return { tree, pot: potOf(state, tree) };
   },
 };
 

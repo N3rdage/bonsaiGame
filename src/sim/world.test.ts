@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { scoreTree } from './scoring';
 import { createNewGameState } from './state';
-import { createTree } from './tree';
+import { createTree, setLocation } from './tree';
+import { ownPot } from './pots';
 import type { GameState } from './types';
 import { DISPLAY_REVENUE_RATE, FANCY_POT_REVENUE_MULT, advanceDayAllTrees } from './world';
 
@@ -17,7 +18,7 @@ function stateWith(...locations: string[]): GameState {
   const state = createNewGameState();
   state.trees = locations.map((loc, i) => {
     const t = createTree('juniper', 'cutting', i);
-    t.location = loc;
+    setLocation(state, t, loc);
     return t;
   });
   state.day = 10;
@@ -48,7 +49,7 @@ describe('advanceDayAllTrees', () => {
 
   it('pays the 1.25x rate for a fancy pot', () => {
     const state = stateWith('displayed:lounge_mantel');
-    must(state.trees[0]).potTier = 1;
+    ownPot(state, must(state.trees[0])).tier = 1;
     const money = state.money;
     const revenue = advanceDayAllTrees(state, 2, rng);
     const total = scoreTree(must(state.trees[0]), state).total;

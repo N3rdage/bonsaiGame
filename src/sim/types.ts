@@ -143,9 +143,25 @@ export interface RepotRecord {
 }
 
 /**
- * The tree. `location` is a tagged string, not an enum: a room name
- * ("shed", "garden"), "inventory", "sold" (soft-deleted, kept for history), or
- * "displayed:<pedestalKey>". See tree.ts for the helpers that read it.
+ * A pot, with its soil, standing somewhere. Its trees name it by `potId`; the
+ * pot, not the tree, holds where they are. `location` is a tagged string, not
+ * an enum: a room name ("shed", "garden"), "inventory" (carried), "sold"
+ * (soft-deleted with its trees, kept for history), or
+ * "displayed:<pedestalKey>". pots.ts and tree.ts hold the helpers that read
+ * and write it.
+ */
+export interface Pot {
+  id: number;
+  tier: PotTier;
+  shape: PotShape;
+  soil: SoilTier;
+  lastRepotDay: number;
+  location: string;
+}
+
+/**
+ * The tree. It stands in the pot `potId` names, at `potPosCm` from the pot's
+ * centre (0, 0 for a tree alone in its pot).
  *
  * `revision` replaces the prototype's mesh_dirty flag: every morphology
  * mutation increments it, and renderers rebuild when it changes.
@@ -167,11 +183,10 @@ export interface BonsaiTree {
   lastFedDay: number;
   /** gameDay < this => 1.5x growth. */
   fertilizedUntilDay: number;
-  potTier: PotTier;
-  potShape: PotShape;
-  soilTier: SoilTier;
-  lastRepotDay: number;
-  location: string;
+  /** The id of the pot it stands in; -1 until it is added to the state (pots.ts `addTree`). */
+  potId: number;
+  /** Where its trunk base stands, in cm from the pot's centre. */
+  potPosCm: { x: number; y: number };
   timeAccel: number;
 
   /** The main trunk. */
@@ -293,6 +308,10 @@ export interface GameState {
   inventory: Inventory;
   trees: BonsaiTree[];
   nextTreeId: number;
+  /** Every pot a tree stands or stood in. Saved from version 13. */
+  pots: Pot[];
+  /** The id the next pot gets. */
+  nextPotId: number;
   /** See tutorial.ts; TUTORIAL_DONE (-1) when finished or skipped. */
   tutorialStep: number;
   /** Whether the first-dormancy tip (seasonTip.ts) has fired; it fires once a game. Saved from version 3. */
