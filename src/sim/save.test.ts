@@ -28,8 +28,6 @@ import { MAX_TREE_NAME_LENGTH, addBranch, createTree } from './tree';
 import { MAX_DEAD_BRANCHES, MAX_SECONDARY_TRUNKS } from './training';
 import type { BonsaiTree, GameState, SecondaryTrunk } from './types';
 
-const testState = createNewGameState();
-
 function must<T>(v: T | undefined): T {
   if (v === undefined) throw new Error('expected a value');
   return v;
@@ -852,7 +850,7 @@ describe('prototype import: day 730', () => {
 
   it('scores every imported tree as an integer in 0..100', () => {
     for (const t of state.trees) {
-      const { total } = scoreTree(t, testState);
+      const { total } = scoreTree(t, state);
       expect(Number.isInteger(total)).toBe(true);
       expect(total).toBeGreaterThanOrEqual(0);
       expect(total).toBeLessThanOrEqual(100);

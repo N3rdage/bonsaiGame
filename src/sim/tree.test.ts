@@ -246,7 +246,7 @@ describe('carrying, placing and putting down', () => {
     expect(pickUpTree(state, pick(0))).toBe(true);
     expect(pick(0).location).toBe('inventory');
     expect(pick(0).revision).toBe(0);
-    expect(putDownTree(testState, pick(0), 'shed')).toBe(true);
+    expect(putDownTree(state, pick(0), 'shed')).toBe(true);
     expect(pickUpTree(state, pick(1))).toBe(true);
     expect(pick(1).location).toBe('inventory');
   });
@@ -274,10 +274,10 @@ describe('carrying, placing and putting down', () => {
   it('puts down only a carried tree', () => {
     const { state, pick } = world('displayed:lounge_mantel');
     const shown = pick(0);
-    expect(putDownTree(testState, shown, 'shed')).toBe(false);
+    expect(putDownTree(state, shown, 'shed')).toBe(false);
     expect(shown.location).toBe('displayed:lounge_mantel');
     pickUpTree(state, shown);
-    expect(putDownTree(testState, shown, 'shed')).toBe(true);
+    expect(putDownTree(state, shown, 'shed')).toBe(true);
     expect(shown.location).toBe('shed');
   });
 });
