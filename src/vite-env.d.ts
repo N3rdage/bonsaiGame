@@ -331,6 +331,8 @@ interface BonsaiTestHook {
         readonly entries: readonly { readonly label: string; readonly count: number }[];
       }[]
     | undefined;
+  /** World only: what the open inspector's left column shows in its compact layout ('stats' or 'score'; 'stats' in the other layouts), or undefined while no inspector is open. */
+  readonly inspectorView?: 'stats' | 'score' | undefined;
   /** World only: the tree whose inspector (panel 'tree:<id>') is open, or undefined. */
   readonly inspected:
     | {

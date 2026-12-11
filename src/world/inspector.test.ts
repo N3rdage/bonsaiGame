@@ -12,6 +12,8 @@ import { MAX_TREE_NAME_LENGTH } from '../sim/tree';
 import {
   GLYPH_W,
   INSPECTOR_CLOSE,
+  INSPECTOR_COMPACT_LEFT_COLUMN,
+  INSPECTOR_COMPACT_RIGHT_COLUMN,
   inspectorCloseLabel,
   INSPECTOR_FOOTER_Y,
   INSPECTOR_INSET,
@@ -24,15 +26,19 @@ import {
   SMALL_GLYPH_W,
   inspectorAction,
   inspectorButtonRows,
-  inspectorFitsOneColumn,
+  inspectorLayout,
   inspectorLine,
   inspectorPanel,
+  type InspectorButton,
   type InspectorModel,
   type InspectorText,
+  type InspectorView,
 } from './inspector';
 import {
   DESKTOP_UI,
   PHONE_UI,
+  cssPerLogical,
+  uiMetrics,
   textHeight,
   estimatedBox,
   hitRect,
@@ -256,22 +262,21 @@ describe('inspector panel model', () => {
   });
 });
 
-/** Every state the layout must hold for, at one screen's metrics. */
-function layoutModels(ui: UiMetrics): InspectorModel[] {
-  const models = [
-    inspectorPanel(starter().tree, starter().state, ui),
-    inspectorPanel(day730().tree, day730().state, ui),
-  ];
+const VIEWS: readonly InspectorView[] = ['stats', 'score'];
+
+/** The states the layout must hold for. */
+function layoutCases(): { state: GameState; tree: BonsaiTree }[] {
+  const cases = [starter(), day730()];
   // Winter with low vigor: the two notes that can show together, never a third.
   const winter = starter();
   winter.state.day = 85;
   winter.tree.vigor = 30;
-  models.push(inspectorPanel(winter.tree, winter.state, ui));
+  cases.push(winter);
   // The longest note: spring, off cooldown, low vigor.
   const spring = starter();
   spring.state.day = 120;
   spring.tree.vigor = 30;
-  models.push(inspectorPanel(spring.tree, spring.state, ui));
+  cases.push(spring);
   // The widest stat lines and breakdown labels: every style, a fancy pot and akadama, fed.
   for (const key of STYLE_KEYS) {
     const wide = starter();
@@ -280,25 +285,45 @@ function layoutModels(ui: UiMetrics): InspectorModel[] {
     wide.tree.soilTier = 1;
     wide.tree.fertilizedUntilDay = 7;
     wide.state.money = 123456;
-    models.push(inspectorPanel(wide.tree, wide.state, ui));
+    cases.push(wide);
   }
-  return models;
+  return cases;
 }
+const CASES = layoutCases();
+
+/** Every state the layout must hold for, at one screen's metrics, in both views. */
+function layoutModels(ui: UiMetrics): InspectorModel[] {
+  return CASES.flatMap((c) => VIEWS.map((view) => inspectorPanel(c.tree, c.state, ui, view)));
+}
+
+/** Touch metrics of a landscape phone viewport, as sceneUi derives them. */
+const touch = (w: number, h: number): UiMetrics => uiMetrics(cssPerLogical(w, h), true);
+/** `touch(w, h)` with the text sizes of another viewport: the scene's create-time label and body, its resize-time hit and gap. */
+const mixed = (text: UiMetrics, size: UiMetrics): UiMetrics => ({
+  ...size,
+  label: text.label,
+  body: text.body,
+});
+const caveat =
+  (ui: UiMetrics) =>
+  (t: string): number =>
+    textWidthEm(t) * ui.label + inkPadding(ui.label);
+const MIXED_UI = mixed(PHONE_UI, touch(711, 273));
 
 /**
  * The width of a label-sized line each layout is checked at. At the desktop
- * metrics, SMALL_GLYPH_W a character, the layouts' upper bound; at the
- * phone's 10 px, the line measured in Caveat (src/scenes/caveatMetrics.ts)
- * with its ink overhang, which BootScene loads before any text draws: the
- * bound's 6 px a character would not fit the two columns.
+ * metrics, SMALL_GLYPH_W a character, the layouts' upper bound; on the touch
+ * screens, the line measured in Caveat (src/scenes/caveatMetrics.ts) with its
+ * ink overhang, which BootScene loads before any text draws: the bound's 6 px
+ * a character would not fit the narrower columns.
  */
 const METRICS = [
   { name: 'desktop', ui: DESKTOP_UI, small: (t: string) => t.length * SMALL_GLYPH_W },
-  {
-    name: 'phone',
-    ui: PHONE_UI,
-    small: (t: string) => textWidthEm(t) * PHONE_UI.label + inkPadding(PHONE_UI.label),
-  },
+  { name: 'phone', ui: PHONE_UI, small: caveat(PHONE_UI) },
+  { name: '800x360', ui: touch(800, 360), small: caveat(touch(800, 360)) },
+  { name: '780x330', ui: touch(780, 330), small: caveat(touch(780, 330)) },
+  { name: '711x273', ui: touch(711, 273), small: caveat(touch(711, 273)) },
+  { name: 'mixed 824x384 text, 711x273 sizes', ui: MIXED_UI, small: caveat(MIXED_UI) },
 ] as const;
 
 const rightOf = (l: InspectorText, width: (t: string) => number): number => l.x + width(l.text);
@@ -315,7 +340,7 @@ describe('inspector layout', () => {
 
   it('keeps the desktop layout: stats full width, then bars and score, at 11 px', () => {
     expect(inspectorLine(DESKTOP_UI)).toBe(11);
-    expect(inspectorFitsOneColumn(DESKTOP_UI)).toBe(true);
+    expect(inspectorLayout(DESKTOP_UI)).toBe('one');
     const m = inspectorPanel(starter().tree, starter().state, DESKTOP_UI);
     expect(m.stats.map((l) => [l.x, l.y])).toEqual([
       [30, 34],
@@ -342,7 +367,7 @@ describe('inspector layout', () => {
 
   it('lays the phone out in two columns at 12 px: stats, notes and bars left, score right', () => {
     expect(inspectorLine(PHONE_UI)).toBe(12);
-    expect(inspectorFitsOneColumn(PHONE_UI)).toBe(false);
+    expect(inspectorLayout(PHONE_UI)).toBe('two');
     const m = inspectorPanel(starter().tree, starter().state, PHONE_UI);
     expect(m.stats.map((l) => [l.x, l.y])).toEqual([
       [30, 34],
@@ -374,7 +399,9 @@ describe('inspector layout', () => {
   describe.each(METRICS)('at the $name metrics', ({ ui, small }) => {
     const models = layoutModels(ui);
     const line = inspectorLine(ui);
-    const oneColumn = inspectorFitsOneColumn(ui);
+    const layout = inspectorLayout(ui);
+    const buttonsOf = (m: InspectorModel): InspectorButton[] =>
+      m.toggle ? [m.toggle, ...m.buttons] : [...m.buttons];
     const barTexts = (m: InspectorModel): InspectorText[] =>
       m.bars.flatMap((b) => [
         { text: b.label, x: b.x, y: b.y },
@@ -415,7 +442,7 @@ describe('inspector layout', () => {
 
     it("keeps every button's tap target inside the box, Close's inside the canvas", () => {
       for (const m of models) {
-        for (const b of m.buttons) {
+        for (const b of buttonsOf(m)) {
           const r = buttonHit(b);
           expect(r.h).toBe(Math.max(ui.hit, textHeight(ui.body)));
           expect(r.x).toBeGreaterThanOrEqual(x);
@@ -431,7 +458,7 @@ describe('inspector layout', () => {
 
     it('keeps the tap targets apart from each other, from every line and from the footer', () => {
       for (const m of models) {
-        const hits = [...m.buttons.map(buttonHit), closeHit];
+        const hits = [...buttonsOf(m).map(buttonHit), closeHit];
         hits.forEach((a, i) => {
           for (const b of hits.slice(i + 1)) expect(rectsGap(a, b)).toBeGreaterThanOrEqual(ui.gap);
           for (const l of lines(m)) expect(rectsOverlap(a, lineBox(l))).toBe(false);
@@ -443,13 +470,32 @@ describe('inspector layout', () => {
       const [button, second] = inspectorButtonRows(ui);
       expect(second - button).toBe(Math.max(14, ui.hit + ui.gap));
       for (const m of models) {
-        const top = [...m.stats, ...m.notes].map((l) => l.y);
+        // The left column's lines; the compact one's breakdown stands in for the stats.
+        const breakdown = layout === 'compact' ? m.breakdown.map((c) => c.label) : [];
+        const top = [...m.stats, ...m.notes, ...breakdown].map((l) => l.y);
         for (let i = 1; i < top.length; i++) {
           expect((top[i] ?? 0) - (top[i - 1] ?? 0)).toBeGreaterThanOrEqual(line);
         }
-        const lowest = Math.max(...top);
-        expect((m.bars[0]?.y ?? 0) - lowest).toBeGreaterThanOrEqual(line);
-        if (oneColumn) expect(m.score.y - lowest).toBeGreaterThanOrEqual(line);
+        if (layout === 'compact') {
+          // Score, then the toggle, then the bars, a gap between each, in the right column.
+          const toggle = m.toggle;
+          if (!toggle) throw new Error('no toggle');
+          expect(m.score.x).toBe(toggle.x);
+          expect(toggle.y - ui.hit / 2 - (m.score.y + line / 2)).toBeGreaterThanOrEqual(ui.gap);
+          expect((m.bars[0]?.y ?? 0) - line / 2 - (toggle.y + ui.hit / 2)).toBeGreaterThanOrEqual(
+            ui.gap,
+          );
+          expect(m.bars.map((b) => b.y)).toEqual(
+            m.bars.map((_, i) => (m.bars[0]?.y ?? 0) + i * line),
+          );
+          expect(toggle.label).toBe(m.breakdown.length > 0 ? 'Tree stats' : 'Score breakdown');
+          expect(m.stats.length > 0).toBe(m.breakdown.length === 0);
+        } else {
+          expect(m.toggle).toBeUndefined();
+          const lowest = Math.max(...top);
+          expect((m.bars[0]?.y ?? 0) - lowest).toBeGreaterThanOrEqual(line);
+          if (layout === 'one') expect(m.score.y - lowest).toBeGreaterThanOrEqual(line);
+        }
         expect(m.buttons.map((b) => b.y)).toEqual([
           ...Array<number>(5).fill(button),
           ...Array<number>(4).fill(second),
@@ -460,19 +506,30 @@ describe('inspector layout', () => {
     });
 
     it('keeps the two columns disjoint, the bars clear of their labels and values', () => {
-      const leftEnd = INSPECTOR_LEFT_COLUMN.x + INSPECTOR_LEFT_COLUMN.w;
-      const rightEnd = INSPECTOR_SCORE_COLUMN.x + INSPECTOR_SCORE_COLUMN.w;
-      expect(leftEnd).toBeLessThan(INSPECTOR_SCORE_COLUMN.x);
+      const compact = layout === 'compact';
+      const leftColumn = compact ? INSPECTOR_COMPACT_LEFT_COLUMN : INSPECTOR_LEFT_COLUMN;
+      const rightColumn = compact ? INSPECTOR_COMPACT_RIGHT_COLUMN : INSPECTOR_SCORE_COLUMN;
+      const leftEnd = leftColumn.x + leftColumn.w;
+      const rightEnd = rightColumn.x + rightColumn.w;
+      expect(leftEnd).toBeLessThan(rightColumn.x);
       for (const m of models) {
-        const left = [...(oneColumn ? [] : [...m.stats, ...m.notes]), ...barTexts(m)];
-        const right = [m.score, ...m.breakdown.flatMap((c) => [c.label, c.value])];
+        const breakdown = m.breakdown.flatMap((c) => [c.label, c.value]);
+        const left = compact
+          ? [...m.stats, ...m.notes, ...breakdown]
+          : [...(layout === 'one' ? [] : [...m.stats, ...m.notes]), ...barTexts(m)];
+        const right = compact ? [m.score, ...barTexts(m)] : [m.score, ...breakdown];
         for (const l of left) {
-          expect(l.x).toBeGreaterThanOrEqual(INSPECTOR_LEFT_COLUMN.x);
+          expect(l.x).toBeGreaterThanOrEqual(leftColumn.x);
           expect(rightOf(l, small)).toBeLessThanOrEqual(leftEnd);
         }
         for (const l of right) {
-          expect(l.x).toBeGreaterThanOrEqual(INSPECTOR_SCORE_COLUMN.x);
+          expect(l.x).toBeGreaterThanOrEqual(rightColumn.x);
           expect(rightOf(l, small)).toBeLessThanOrEqual(rightEnd);
+        }
+        if (m.toggle) {
+          expect(m.toggle.x).toBe(rightColumn.x);
+          const box = estimatedBox(m.toggle.label, m.toggle.x, m.toggle.y, 0, 0.5, ui);
+          expect(box.x + box.w).toBeLessThanOrEqual(rightEnd);
         }
         for (const b of m.bars) {
           expect(b.x + small(b.label)).toBeLessThan(b.trackX);
@@ -483,14 +540,47 @@ describe('inspector layout', () => {
     });
 
     it('fits the longest stat line and note in their column', () => {
-      const end = oneColumn
-        ? x + w - INSPECTOR_INSET
-        : INSPECTOR_LEFT_COLUMN.x + INSPECTOR_LEFT_COLUMN.w;
+      const column = layout === 'compact' ? INSPECTOR_COMPACT_LEFT_COLUMN : INSPECTOR_LEFT_COLUMN;
+      const end = layout === 'one' ? x + w - INSPECTOR_INSET : column.x + column.w;
       const all = models.flatMap((m) => [...m.stats, ...m.notes]);
       expect(all.map((l) => l.text)).toContain('Low vigor - repotting would refresh it');
       expect(all.map((l) => l.text)).toContain('Branches: 4  |  Style: Windswept (Fukinagashi)');
       for (const l of all) expect(rightOf(l, small)).toBeLessThanOrEqual(end);
     });
+  });
+
+  it('picks one column on the desktop, two on the phone, compact with the browser bars showing', () => {
+    expect(inspectorLayout(DESKTOP_UI)).toBe('one');
+    expect(inspectorLayout(PHONE_UI)).toBe('two');
+    expect(inspectorLayout(touch(711, 273))).toBe('compact');
+  });
+
+  it('keeps the bars and every text line above the first button row at every touch viewport', () => {
+    // The viewports from the bars-showing phone (711x273) to the full-screen one (824x384),
+    // with the text sizes the scene made at create and the sizes a resize since gave it.
+    const viewports = Array.from({ length: 384 - 273 + 1 }, (_, i) => {
+      const height = 273 + i;
+      return touch(Math.max(711, Math.round((height * 824) / 384)), height);
+    });
+    for (const size of viewports) {
+      for (const text of [size, ...viewports.filter((_, i) => i % 10 === 0)]) {
+        const ui = mixed(text, size);
+        const line = inspectorLine(ui);
+        const buttonTop = hitRect(
+          estimatedBox('Water', x + INSPECTOR_INSET, inspectorButtonRows(ui)[0], 0, 0.5, ui),
+          ui.hit,
+        ).y;
+        for (const m of layoutModels(ui)) {
+          const lowest = [
+            ...m.stats,
+            ...m.notes,
+            ...m.breakdown.flatMap((c) => [c.label, c.value]),
+            ...m.bars,
+          ].map((l) => l.y);
+          expect(Math.max(...lowest) + line / 2).toBeLessThanOrEqual(buttonTop);
+        }
+      }
+    }
   });
 
   it('spreads each row of buttons (five, then four) across the box, the last inside the edge', () => {
