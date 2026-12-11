@@ -7,8 +7,8 @@
  */
 
 import { treeDailyTick } from './growth';
-import { scoreTree } from './scoring';
-import { potOf } from './pots';
+import { forestMult, scorePot } from './forestScore';
+import { potOf, treesInPot } from './pots';
 import { isDisplayed } from './tree';
 import type { GameState, Rng } from './types';
 
@@ -20,7 +20,7 @@ export const FANCY_POT_REVENUE_MULT = 1.25;
 /**
  * Advance the world `days` days: move the calendar first (as the prototype
  * did), tick every tree `days` times non-isolated, then credit display revenue
- * for each tree on a pedestal. Returns the revenue added to `state.money`.
+ * for each pot on a pedestal, once however many trees stand in it. Returns the revenue added to `state.money`.
  * While `state.paused` (the 3D viewer is open) it changes nothing and returns
  * 0, as the prototype's controller Step exited early on `global.game_paused`.
  */
@@ -34,11 +34,13 @@ export function advanceDayAllTrees(state: GameState, days: number, rng: Rng = Ma
   }
 
   let revenue = 0;
+  const paid = new Set<number>();
   for (const tree of state.trees) {
-    if (!isDisplayed(state, tree)) continue;
+    if (!isDisplayed(state, tree) || paid.has(tree.potId)) continue;
+    paid.add(tree.potId);
     const potMult = potOf(state, tree).tier === 1 ? FANCY_POT_REVENUE_MULT : 1.0;
-    revenue +=
-      roundHalfToEven(scoreTree(tree, state).total * DISPLAY_REVENUE_RATE * potMult) * days;
+    const mult = potMult * forestMult(treesInPot(state, tree).length);
+    revenue += roundHalfToEven(scorePot(state, tree).total * DISPLAY_REVENUE_RATE * mult) * days;
   }
   if (revenue > 0) state.money += revenue;
   return revenue;

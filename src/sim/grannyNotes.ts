@@ -8,6 +8,12 @@
  * caller can mutate what it gets.
  */
 
+import {
+  FOREST_COMPOSITION_WEIGHT,
+  FOREST_DOMINANT_RATIO,
+  FOREST_TREE_BONUS,
+  FOREST_TREE_WEIGHT,
+} from './forestScore';
 import { spawnTwig } from './growth';
 import { inventoryAdd } from './inventory';
 import {
@@ -20,6 +26,7 @@ import {
   TAPER_TARGET,
   VERTICAL_SPREAD_TARGET,
 } from './scoring';
+import { FOREST_MIN_GAP_CM } from './pots';
 import { createNewGameState } from './state';
 import {
   CLUMP_TRUNK_BAND,
@@ -83,6 +90,14 @@ export function scoringNotes(): ScoringNote[] {
       text: `This one is not a mark but a multiplier. A tree at full health keeps all its points, and a tree at half health keeps half of them, however pretty. Keep its water right, neither dry nor soaking, and do not wire it past what it can bear.`,
     },
   ];
+}
+
+/** Granny's note on forests: several trees of one kind in one pot. */
+export function forestNote(): ScoringNote {
+  return {
+    label: 'Forests',
+    text: `A forest is judged as one picture. ${pct(FOREST_TREE_WEIGHT)} of its mark is the average of its trees' own marks, and ${pct(FOREST_COMPOSITION_WEIGHT)} is how well they stand together. I like an odd number of trunks, one clearly taller than the rest (at least ${String(FOREST_DOMINANT_RATIO)} times the next), a good spread of heights rather than a row of twins, and room between the trunks, at least ${String(FOREST_MIN_GAP_CM)} cm. A forest is paid once, not once per tree, with ${pct(FOREST_TREE_BONUS)} more for every tree after the first.`,
+  };
 }
 
 export interface StyleExample {

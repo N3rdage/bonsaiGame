@@ -2,12 +2,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createInventory } from './inventory';
 import { deserializeSave } from './save';
+import { scorePot } from './forestScore';
 import { scoreTree } from './scoring';
 import { SHOP_CATALOGUE, sellPrice, sellTree, shopBuy } from './shop';
 import { createNewGameState } from './state';
-import { potOf } from './pots';
-import { carriedTree, pickUpTree } from './tree';
+import { addTree, potOf } from './pots';
+import { carriedTree, pickUpTree, spawnTree } from './tree';
 import type { GameState } from './types';
+import { roundHalfToEven } from './world';
 
 function makeState(money: number): GameState {
   return {
@@ -141,5 +143,30 @@ describe('shopBuy', () => {
     expect(shopBuy(state, 'fancy_pot', 1, 80)).toBe(false);
     expect(state.money).toBe(79);
     expect(state.inventory.fancy_pot).toBe(0);
+  });
+});
+
+describe('sellPrice for a forest', () => {
+  it('is round(forest score * 2 * (1 + 0.1 * (n - 1))), and a lone tree is round(score * 2)', () => {
+    const state = createNewGameState();
+    state.trees = [];
+    state.pots = [];
+    const host = spawnTree(state, 'juniper', 'seed');
+    host.trunk.heightCm = 30;
+    addTree(state, host, 'shed');
+    expect(sellPrice(host, state)).toBe(scoreTree(host, state).total * 2);
+
+    [18, 10].forEach((heightCm, i) => {
+      const t = spawnTree(state, 'juniper', 'seed');
+      t.trunk.heightCm = heightCm;
+      state.trees.push(t);
+      t.potId = host.potId;
+      t.potPosCm = { x: (i + 1) * 6, y: 0 };
+    });
+    const score = scorePot(state, host).total;
+    const price = roundHalfToEven(score * 2 * 1.2);
+    expect(sellPrice(host, state)).toBe(price);
+    expect(sellTree(state, host)).toBe(price);
+    expect(state.trees.every((t) => potOf(state, t).location === 'sold')).toBe(true);
   });
 });
