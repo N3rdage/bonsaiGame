@@ -83,7 +83,7 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         // Phaser changes rarely; keeping it in its own chunk lets browsers cache it across app updates.
-        advancedChunks: {
+        codeSplitting: {
           groups: [
             { name: 'phaser', test: 'node_modules/phaser/' },
             // Three.js likewise changes rarely and gets its own cacheable chunk.
