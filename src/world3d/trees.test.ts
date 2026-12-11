@@ -22,6 +22,32 @@ function stateWith(...locations: string[]): GameState {
   return state;
 }
 
+describe('treeStands for a pot with several trees', () => {
+  it('is one stand for the pot, led by its first tree, the rest as its mates', () => {
+    const state = stateWith('shed', 'shed', 'shed');
+    const [a, b, c] = state.trees;
+    if (!a || !b || !c) throw new Error('no trees');
+    b.potId = a.potId;
+    c.potId = a.potId;
+    b.potPosCm = { x: 5, y: 2 };
+    const stands = treeStands(state, SHED_ROOM, 'spring');
+    expect(stands).toHaveLength(1);
+    expect(stands[0]?.tree).toBe(a);
+    expect(stands[0]?.mates).toEqual([b, c]);
+  });
+
+  it('keys on the mates, so one that moves rebuilds the meshes, and a tree alone has none', () => {
+    const state = stateWith('shed', 'shed');
+    const [a, b] = state.trees;
+    if (!a || !b) throw new Error('no trees');
+    expect(treeStands(state, SHED_ROOM, 'spring').map((s) => s.mates)).toEqual([[], []]);
+    b.potId = a.potId;
+    const before = treeStands(state, SHED_ROOM, 'spring')[0]?.key;
+    b.potPosCm = { x: 4, y: 0 };
+    expect(treeStands(state, SHED_ROOM, 'spring')[0]?.key).not.toBe(before);
+  });
+});
+
 describe('treeStands', () => {
   it('stands each floor tree where its sprite stands, in metres on the floor', () => {
     const stands = treeStands(stateWith('shed', 'lounge', 'shed'), SHED_ROOM, 'spring');

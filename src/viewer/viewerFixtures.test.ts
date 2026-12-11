@@ -36,6 +36,7 @@ describe('viewer fixtures', () => {
     expect(isViewerFixtureKey('wired')).toBe(true);
     expect(isViewerFixtureKey('fancy')).toBe(true);
     expect(isViewerFixtureKey('twin')).toBe(true);
+    expect(isViewerFixtureKey('forest')).toBe(true);
     expect(isViewerFixtureKey('starter')).toBe(false);
     expect(isViewerFixtureKey('toString')).toBe(false);
     expect(isViewerFixtureKey(null)).toBe(false);

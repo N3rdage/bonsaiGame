@@ -11,6 +11,7 @@ import type { PotView } from '../sim/pots';
 import type { Season } from '../sim/seasons';
 import type { BonsaiTree } from '../sim/types';
 import { buildFoliageMesh } from '../viewer/foliageMesh';
+import { forestMesh } from '../viewer/forest';
 import type { MeshArrays } from '../viewer/meshArrays';
 import { buildPotGeometry } from '../viewer/potGeometry';
 import { bothWindings } from '../viewer/toon';
@@ -80,21 +81,24 @@ function lowestZ({ positions }: MeshArrays): number {
  * when there is none, and foliage when the species is bare in `season`. The viewer puts the soil at z 0 with the pot
  * below it, so every part is lifted by the depth of the pot (feet included):
  * the lowest point of the pot is y 0, the surface it stands on, and the tree
- * stays in its pot. The whole tree is then drawn `BONSAI_SCALE` times larger
+ * stays in its pot. `mates` are the other trees in the same pot: the pot is
+ * built once and every tree's trunk, dead wood and foliage stand at its
+ * `potPosCm` (src/viewer/forest.ts). The whole tree is then drawn `BONSAI_SCALE` times larger
  * about that point, so its feet stay on the surface.
  */
 export function treeMeshData(
   tree: BonsaiTree,
   potView: Pick<PotView, 'tier' | 'shape'>,
   season: Season,
+  mates: readonly BonsaiTree[] = [],
 ): { readonly part: TreePart; readonly data: WorldMeshData }[] {
   const pot = buildPotGeometry(potView.tier, potView.shape);
   const lift = -lowestZ(pot);
   const parts: [TreePart, MeshArrays][] = [
     ['pot', pot],
-    ['trunk', buildTreeMesh(tree)],
-    ['deadwood', buildDeadWoodMesh(tree)],
-    ['foliage', buildFoliageMesh(tree, season)],
+    ['trunk', forestMesh(tree, mates, (t) => buildTreeMesh(t))],
+    ['deadwood', forestMesh(tree, mates, buildDeadWoodMesh)],
+    ['foliage', forestMesh(tree, mates, (t) => buildFoliageMesh(t, season))],
   ];
   return parts
     .filter(([, arrays]) => arrays.positions.length > 0)
