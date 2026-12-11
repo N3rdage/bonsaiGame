@@ -54,6 +54,11 @@ export function uiStripHeight(mode: ViewerMode): number {
   return mode === 'wire' || mode === 'prune' ? UI_STRIP_HEIGHT_WIRE : UI_STRIP_HEIGHT;
 }
 
+/** CSS px at the top of the canvas the tree is framed below: nothing in view mode, the toolbar strip in a tool mode. */
+export function frameTopInset(mode: ViewerMode): number {
+  return mode === 'view' ? 0 : uiStripHeight(mode);
+}
+
 /** Branch hotspots sit this far along the branch. */
 export const BRANCH_HOTSPOT_T = 0.7;
 /** Trunk hotspots: this many, evenly spaced between the two arc fractions below. */
