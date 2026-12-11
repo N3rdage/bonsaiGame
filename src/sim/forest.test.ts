@@ -267,6 +267,14 @@ describe('liftOut', () => {
     expect(liftOut(small, state)).toBe('no_pot');
     expect(treesInPot(state, small)).toHaveLength(2);
   });
+
+  it('refuses while the forest is carried, so the player never holds two pots', () => {
+    const { state, trees } = forest(2);
+    const [big, small] = trees as [BonsaiTree, BonsaiTree];
+    pickUpTree(state, big);
+    expect(liftOut(small, state)).toBe('carried');
+    expect(treesInPot(state, small)).toHaveLength(2);
+  });
 });
 
 describe('a forest moves as one pot', () => {
