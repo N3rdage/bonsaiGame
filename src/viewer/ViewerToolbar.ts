@@ -44,7 +44,11 @@ export class ViewerToolbar {
   onToggle?: (toggle: ToolbarToggle) => void;
   onExit?: () => void;
   onCamera?: (action: CameraAction) => void;
+  /** The tree chooser's ‹ (-1) and › (+1). */
+  onChoose?: (delta: -1 | 1) => void;
 
+  private readonly chooser: HTMLDivElement;
+  private readonly chooserName: HTMLDivElement;
   private readonly bar: HTMLDivElement;
   private readonly help: HTMLDivElement;
   private readonly camera: HTMLDivElement;
@@ -63,10 +67,29 @@ export class ViewerToolbar {
     });
     this.camera = div('', ...cameraButtons);
     this.camera.id = 'viewer-camera';
+    const previous = button('ui-button', '‹', () => this.onChoose?.(-1));
+    previous.dataset.choose = 'previous';
+    previous.setAttribute('aria-label', 'Previous tree');
+    const next = button('ui-button', '›', () => this.onChoose?.(1));
+    next.dataset.choose = 'next';
+    next.setAttribute('aria-label', 'Next tree');
+    this.chooserName = div('chooser-name');
+    this.chooser = div('', previous, this.chooserName, next);
+    this.chooser.id = 'viewer-chooser';
     for (const [name, value] of Object.entries(toolbarCssVars())) {
-      for (const el of [this.bar, this.help, this.camera]) el.style.setProperty(name, value);
+      for (const el of [this.bar, this.help, this.camera, this.chooser]) {
+        el.style.setProperty(name, value);
+      }
     }
-    parent.append(this.bar, this.help, this.camera);
+    parent.append(this.bar, this.help, this.camera, this.chooser);
+  }
+
+  /** Shows the tree chooser with `label` between its buttons, or hides it for a tree alone (undefined). */
+  renderChooser(label: string | undefined, height: number): void {
+    this.chooser.classList.toggle('open', label !== undefined);
+    if (label === undefined) return;
+    this.chooser.style.setProperty('--tb-height', `${String(height)}px`);
+    if (this.chooserName.textContent !== label) this.chooserName.textContent = label;
   }
 
   /** Draws `model` for a viewport `viewportWidth` CSS px wide. */
@@ -110,18 +133,21 @@ export class ViewerToolbar {
   setInert(inert: boolean): void {
     this.bar.inert = inert;
     this.camera.inert = inert;
+    this.chooser.inert = inert;
   }
 
   hide(): void {
     this.bar.classList.remove('open');
     this.help.classList.remove('open');
     this.camera.classList.remove('open');
+    this.chooser.classList.remove('open');
   }
 
   destroy(): void {
     this.bar.remove();
     this.help.remove();
     this.camera.remove();
+    this.chooser.remove();
   }
 
   private group({ label, toggleWidth, toggles }: SubRowGroup): HTMLDivElement {

@@ -243,13 +243,16 @@ export function spawnTwig(tree: BonsaiTree, parentId: number, rng: Rng = Math.ra
   addBranch(tree, parentId, t * parent.length, angle, length);
 }
 
+/** One pour waters every tree in the tree's pot; each keeps its own water level. */
 export function waterTree(tree: BonsaiTree, state: GameState): void {
-  tree.waterLevel = Math.min(100, tree.waterLevel + WATER_POUR);
-  tree.lastWateredDay = state.day;
+  for (const t of treesInPot(state, tree)) {
+    t.waterLevel = Math.min(100, t.waterLevel + WATER_POUR);
+    t.lastWateredDay = state.day;
+  }
 }
 
 /**
- * Consume 1 fertiliser for a FERTILIZER_DAYS-day growth window. Refuses
+ * Consume 1 fertiliser to feed every tree in the pot for a FERTILIZER_DAYS-day growth window. Refuses
  * (without consuming) when the species is dormant this season, or when there
  * is no fertiliser.
  */
@@ -257,8 +260,10 @@ export function fertilizeTree(tree: BonsaiTree, state: GameState): boolean {
   const species = getSpecies(tree.speciesKey);
   if (seasonGrowthMultiplier(species.seasonsActive, seasonForDay(state.day)) <= 0) return false;
   if (!inventoryRemove(state.inventory, 'fertilizer', 1)) return false;
-  tree.fertilizedUntilDay = state.day + FERTILIZER_DAYS;
-  tree.lastFedDay = state.day;
+  for (const t of treesInPot(state, tree)) {
+    t.fertilizedUntilDay = state.day + FERTILIZER_DAYS;
+    t.lastFedDay = state.day;
+  }
   return true;
 }
 
@@ -450,7 +455,8 @@ export function skipTimeCost(days: number): number {
 
 /**
  * Spend fertiliser to fast-forward one tree by `days` isolated ticks (no water
- * decay; the world day does not advance), at `skipTimeCost(days)`.
+ * decay; the world day does not advance), at `skipTimeCost(days)` per tree in
+ * its pot: a forest is paid for and ticked as a whole.
  * Ignores `state.paused`: an inspector action the prototype could not reach from the viewer.
  */
 export function skipTreeTime(
@@ -459,9 +465,14 @@ export function skipTreeTime(
   days: number,
   rng: Rng = Math.random,
 ): boolean {
-  if (!inventoryRemove(state.inventory, 'fertilizer', skipTimeCost(days))) return false;
-  for (let i = 0; i < days; i++) {
-    treeDailyTick(tree, state, true, rng);
+  const trees = treesInPot(state, tree);
+  if (!inventoryRemove(state.inventory, 'fertilizer', skipTimeCost(days) * trees.length)) {
+    return false;
+  }
+  for (const t of trees) {
+    for (let i = 0; i < days; i++) {
+      treeDailyTick(t, state, true, rng);
+    }
   }
   return true;
 }

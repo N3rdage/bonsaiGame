@@ -68,6 +68,18 @@ test.describe('3D viewer', () => {
     expect(viewer?.treesDrawn).toBe(5);
     expect(viewer?.potShape).toBe('oval');
   });
+
+  test('cycles the shown tree of a forest with the chooser, wrapping round', async ({ page }) => {
+    await openViewer(page, '/?tree=forest');
+    const first = await page.evaluate(() => window.__bonsai?.viewer?.treeId);
+    await page.locator('#viewer-chooser [data-choose=next]').click();
+    await page.waitForFunction((id) => window.__bonsai?.viewer?.treeId !== id, first);
+    expect(await page.evaluate(() => window.__bonsai?.viewer?.treesDrawn)).toBe(5);
+    await page.locator('#viewer-chooser [data-choose=previous]').click();
+    await page.waitForFunction((id) => window.__bonsai?.viewer?.treeId === id, first);
+    await page.locator('#viewer-chooser [data-choose=previous]').click();
+    await page.waitForFunction((id) => window.__bonsai?.viewer?.treeId !== id, first);
+  });
 });
 
 test.describe('viewer hotspots', () => {

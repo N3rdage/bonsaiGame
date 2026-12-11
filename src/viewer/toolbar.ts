@@ -220,6 +220,17 @@ export function treeInfo(tree: BonsaiTree): readonly [string, string] {
   ];
 }
 
+/** The tree chooser's label for the tree shown among a forest's `count` trees: its name, with its place. */
+export function chooserLabel(tree: BonsaiTree, index: number, count: number): string {
+  const name = tree.name === '' ? getSpecies(tree.speciesKey).displayName : tree.name;
+  return `${name} ${String(index + 1)}/${String(count)}`;
+}
+
+/** The index `delta` steps from `index` among `count` trees, wrapping round. */
+export function cycleIndex(index: number, delta: number, count: number): number {
+  return (((index + delta) % count) + count) % count;
+}
+
 function subRow(ui: ViewerUiState): SubRowGroup[] {
   if (ui.mode === 'prune') {
     const cut = (value: PruneAction, label: string): ToolbarToggle => ({
