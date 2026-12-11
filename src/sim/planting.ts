@@ -7,7 +7,8 @@
 import { inventoryAdd, inventoryCount, inventoryHas, inventoryRemove } from './inventory';
 import { CUTTING_KEYS, SEED_KEYS } from './sourcePlant';
 import { getSpecies } from './species';
-import { spawnTree } from './tree';
+import { setPot } from './pots';
+import { setLocation, spawnTree } from './tree';
 import { TUTORIAL_PLANT, tutorialAdvanceIf } from './tutorial';
 import type { BonsaiTree, GameState, SpeciesKey } from './types';
 
@@ -47,9 +48,8 @@ export function plantCutting(
 
   const tree = spawnTree(state, speciesKey, 'cutting');
   tree.name = `New ${getSpecies(speciesKey).displayName}`;
-  tree.potTier = useFancyPot ? 1 : 0;
-  tree.soilTier = useSoil ? 1 : 0;
-  tree.location = PLANTED_LOCATION;
+  setPot(state, tree, { tier: useFancyPot ? 1 : 0, shape: 'round', soil: useSoil ? 1 : 0 });
+  setLocation(state, tree, PLANTED_LOCATION);
   state.trees.push(tree);
   tutorialAdvanceIf(state, TUTORIAL_PLANT);
   return tree;
@@ -84,9 +84,8 @@ export function plantSeed(
 
   const tree = spawnTree(state, speciesKey, 'seed');
   tree.name = `New ${getSpecies(speciesKey).displayName}`;
-  tree.potTier = useFancyPot ? 1 : 0;
-  tree.soilTier = useSoil ? 1 : 0;
-  tree.location = PLANTED_LOCATION;
+  setPot(state, tree, { tier: useFancyPot ? 1 : 0, shape: 'round', soil: useSoil ? 1 : 0 });
+  setLocation(state, tree, PLANTED_LOCATION);
   state.trees.push(tree);
   tutorialAdvanceIf(state, TUTORIAL_PLANT);
   return tree;

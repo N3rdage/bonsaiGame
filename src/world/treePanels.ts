@@ -168,7 +168,7 @@ function degrees(deg: number): string {
 }
 
 /** Sell: the score and the price `sellTree` will bank, then the Sell row. */
-export function sellPanel(tree: BonsaiTree): PanelModel {
+export function sellPanel(tree: BonsaiTree, state: GameState): PanelModel {
   return {
     key: `sell:${String(tree.id)}`,
     title: 'Sell Tree',
@@ -177,8 +177,8 @@ export function sellPanel(tree: BonsaiTree): PanelModel {
       [
         { text: `Sell ${quoted(tree)}?`, id: '', color: QUESTION_COLOR },
         { text: species(tree), id: '' },
-        { text: `Score: ${String(scoreTree(tree).total)} / 100`, id: '' },
-        { text: `Sale price: ${String(sellPrice(tree))} coins`, id: '', color: PRICE_COLOR },
+        { text: `Score: ${String(scoreTree(tree, state).total)} / 100`, id: '' },
+        { text: `Sale price: ${String(sellPrice(tree, state))} coins`, id: '', color: PRICE_COLOR },
         { text: 'Sell', id: 'panel-sell' },
       ],
       TALL_PANEL,

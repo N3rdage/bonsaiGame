@@ -9,7 +9,7 @@
 
 import { clamp } from './vec3';
 import { inventoryHas, inventoryRemove } from './inventory';
-import { baseHeading, baseLean } from './pots';
+import { baseHeading, baseLean, markRepotted, potOf, setPot } from './pots';
 import {
   seasonForDay,
   seasonGrowthMultiplier,
@@ -117,7 +117,7 @@ export function treeDailyTick(
   const season = seasonForDay(state.day);
   tree.ageDays++;
 
-  const driftMult = tree.soilTier === 1 ? PREMIUM_SOIL_DRIFT_MULT : 1;
+  const driftMult = potOf(state, tree).soil === 1 ? PREMIUM_SOIL_DRIFT_MULT : 1;
   tree.vigor = Math.max(VIGOR_FLOOR, tree.vigor - VIGOR_DRIFT_PER_DAY * driftMult);
 
   if (!isolated) {
@@ -128,7 +128,7 @@ export function treeDailyTick(
     );
   }
 
-  const stressMult = tree.soilTier === 1 ? PREMIUM_SOIL_STRESS_MULT : 1;
+  const stressMult = potOf(state, tree).soil === 1 ? PREMIUM_SOIL_STRESS_MULT : 1;
   if (tree.waterLevel < WATER_DRY_BELOW) tree.vitality -= VITALITY_LOSS_DRY * stressMult;
   else if (tree.waterLevel > WATER_WET_ABOVE) tree.vitality -= VITALITY_LOSS_WET * stressMult;
   else tree.vitality = Math.min(100, tree.vitality + VITALITY_RECOVERY_PER_DAY);
@@ -251,7 +251,7 @@ export type RepotStatus = 'ok' | 'out_of_season' | 'cooldown';
 /** Whether the tree can be repotted now: in REPOT_SEASONS (spring) only, REPOT_COOLDOWN_DAYS apart. */
 export function repotCheck(tree: BonsaiTree, state: GameState): RepotStatus {
   if (!REPOT_SEASONS.includes(seasonForDay(state.day))) return 'out_of_season';
-  if (state.day - tree.lastRepotDay < REPOT_COOLDOWN_DAYS) return 'cooldown';
+  if (state.day - potOf(state, tree).lastRepotDay < REPOT_COOLDOWN_DAYS) return 'cooldown';
   return 'ok';
 }
 
@@ -271,7 +271,7 @@ export function repotTree(
   state: GameState,
   newTier: PotTier,
   soilTier: SoilTier = 0,
-  shape: PotShape = tree.potShape,
+  shape: PotShape = potOf(state, tree).shape,
   lean: number = tree.trunk.baseLeanDeg,
   heading: number = tree.trunk.baseAngleDeg,
   cuttingAsTrunk = false,
@@ -285,14 +285,12 @@ export function repotTree(
   inventoryRemove(state.inventory, potKey, 1);
   if (soil === 1) inventoryRemove(state.inventory, 'soil_premium', 1);
 
-  tree.potTier = newTier;
-  tree.potShape = shape;
+  setPot(state, tree, { tier: newTier, shape, soil });
   tree.trunk.baseLeanDeg = baseLean(lean);
   tree.trunk.baseAngleDeg = baseHeading(heading);
-  tree.soilTier = soil;
   if (cuttingAsTrunk) plantCuttingAsTrunk(tree, state);
   tree.vigor = REPOT_VIGOR;
-  tree.lastRepotDay = state.day;
+  markRepotted(state, tree);
   appendToLog(tree.repotsHistory, {
     day: state.day,
     toTier: newTier,

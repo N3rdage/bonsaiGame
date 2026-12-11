@@ -17,6 +17,9 @@ import {
   secondaryTopOffset,
   windsweptLeanBand,
 } from './styles';
+import { createNewGameState } from './state';
+
+const testState = createNewGameState();
 
 function makeTree(
   opts: {
@@ -81,7 +84,7 @@ function makeTree(
   };
 }
 
-const score = (key: StyleKey, tree: BonsaiTree) => getStyle(key).score(tree);
+const score = (key: StyleKey, tree: BonsaiTree) => getStyle(key).score(tree, testState);
 
 describe('style table', () => {
   it('lists the six prototype styles in order, then the multi-trunk ones', () => {
@@ -235,7 +238,7 @@ describe('cascade', () => {
     for (let i = 0; i < 4; i++) movement.push({ y: 0, angleDeg: 0 });
     for (let i = 0; i < 4; i++) movement.push({ y: 5, angleDeg: 0 });
     const tree = makeTree({ movement });
-    const { fouled, below } = potFouling(tree);
+    const { fouled, below } = potFouling(tree, testState);
     expect(fouled).toBeGreaterThan(0);
     expect(fouled).toBeLessThan(below);
     expect(score('cascade', tree)).toBeCloseTo(1 - fouled / below, 9);
@@ -254,7 +257,7 @@ describe('cascade', () => {
       originCm: 0,
       angleDeg: 180,
     });
-    const { fouled, below } = potFouling(tree);
+    const { fouled, below } = potFouling(tree, testState);
     expect(fouled).toBeGreaterThan(0);
     expect(score('cascade', tree)).toBeCloseTo(1 - fouled / below, 9);
     expect(score('cascade', tree)).toBeLessThan(1);
@@ -426,7 +429,7 @@ describe('a lean at the roots', () => {
     expect(score('cascade', makeTree({ movement }))).toBe(0);
     const leaning = makeTree({ movement, baseLeanDeg: 45 });
     expect(score('cascade', leaning)).toBeGreaterThan(0);
-    expect(potFouling(leaning).fouled).toBe(0);
+    expect(potFouling(leaning, testState).fouled).toBe(0);
   });
 });
 

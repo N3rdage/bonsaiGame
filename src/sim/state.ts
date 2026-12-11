@@ -14,7 +14,7 @@
  */
 
 import { createInventory } from './inventory';
-import { addBranch, spawnTree } from './tree';
+import { addBranch, setLocation, spawnTree } from './tree';
 import { TUTORIAL_WATER, tutorialInitForNewGame } from './tutorial';
 import type { GameState } from './types';
 
@@ -49,7 +49,7 @@ export function createNewGameState(): GameState {
   addBranch(sample, -1, 18, 120, 10);
   addBranch(sample, -1, 22, 60, 9);
   sample.foliageDensity = 0.5;
-  sample.location = 'shed';
+  setLocation(state, sample, 'shed');
   state.trees.push(sample);
   tutorialInitForNewGame(state);
 

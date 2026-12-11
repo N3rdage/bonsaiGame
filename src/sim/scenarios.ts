@@ -7,6 +7,7 @@
  */
 
 import { repotCheck } from './growth';
+import { markRepotted } from './pots';
 import { inventoryAdd } from './inventory';
 import { YEAR_LENGTH } from './seasons';
 import { createNewGameState } from './state';
@@ -28,7 +29,7 @@ export const SCENARIOS = {
       const tree = state.trees[0];
       if (tree === undefined) throw new Error('a new game has no starter tree');
       tree.ageDays = YEAR_LENGTH; // planted a year ago
-      tree.lastRepotDay = 1; // far beyond the repot cooldown
+      markRepotted(state, tree, 1); // far beyond the repot cooldown
       if (repotCheck(tree, state) !== 'ok') throw new Error('the starter tree cannot be repotted');
       inventoryAdd(state.inventory, 'cutting_juniper', 2);
       inventoryAdd(state.inventory, 'pot', 2);

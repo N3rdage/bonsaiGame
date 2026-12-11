@@ -463,7 +463,7 @@ export function wireTrunk(
 ): boolean {
   const trunk = trunkId === -1 ? tree.trunk : tree.secondaryTrunks[trunkId];
   if (trunk === undefined) return false;
-  if (trunkBendRefusal(tree, heightCm, angleDeg, trunkId) !== null) return false;
+  if (trunkBendRefusal(tree, state, heightCm, angleDeg, trunkId) !== null) return false;
   if (!inventoryRemove(state.inventory, 'wire', 1)) return false;
   trunk.movement.push({ y: heightCm, angleDeg });
   markDirty(tree);

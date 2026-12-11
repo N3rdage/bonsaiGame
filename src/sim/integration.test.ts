@@ -63,10 +63,10 @@ describe('a new game played for a season', () => {
     const starter = state.trees[0];
     if (!starter) throw new Error('no starter');
     starter.location = 'displayed:lounge_mantel';
-    const expected = roundHalfToEven(scoreTree(starter).total * 0.1);
+    const expected = roundHalfToEven(scoreTree(starter, state).total * 0.1);
     const earned = advanceDayAllTrees(state, 1, () => 0.99);
     // Score may shift by one tick of growth, so compare against the post-tick value.
-    expect(earned).toBe(roundHalfToEven(scoreTree(starter).total * 0.1));
+    expect(earned).toBe(roundHalfToEven(scoreTree(starter, state).total * 0.1));
     expect(Math.abs(earned - expected)).toBeLessThanOrEqual(1);
     expect(state.money).toBe(100 + earned);
   });
@@ -115,7 +115,7 @@ describe('prototype save import judgement calls', () => {
   it('scores imported trees in the same range the prototype showed', () => {
     const state = deserializeSave(fixture('prototype-save-v1-day730.json'));
     for (const tree of state.trees) {
-      const score = scoreTree(tree);
+      const score = scoreTree(tree, state);
       expect(Number.isInteger(score.total)).toBe(true);
       expect(score.total).toBeGreaterThanOrEqual(0);
       expect(score.total).toBeLessThanOrEqual(100);
@@ -149,9 +149,9 @@ describe('review follow-ups', () => {
     const state = createNewGameState();
     const tree = state.trees[0];
     if (!tree) throw new Error('no starter');
-    const plain = scoreTree(tree).total;
+    const plain = scoreTree(tree, state).total;
     (tree as { targetStyle: string }).targetStyle = 'literati';
-    expect(scoreTree(tree).total).toBe(plain);
+    expect(scoreTree(tree, state).total).toBe(plain);
   });
 
   it('a v2 save with an unknown species is rejected at load, not deep in the sim', () => {

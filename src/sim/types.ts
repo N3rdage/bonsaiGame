@@ -237,7 +237,7 @@ export interface Style {
   displayName: string;
   description: string;
   /** 0..1 conformance of the tree to this style. */
-  score: (tree: BonsaiTree) => number;
+  score: (tree: BonsaiTree, state: GameState) => number;
 }
 
 export type InventoryKey =

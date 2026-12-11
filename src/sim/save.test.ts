@@ -850,7 +850,7 @@ describe('prototype import: day 730', () => {
 
   it('scores every imported tree as an integer in 0..100', () => {
     for (const t of state.trees) {
-      const { total } = scoreTree(t);
+      const { total } = scoreTree(t, state);
       expect(Number.isInteger(total)).toBe(true);
       expect(total).toBeGreaterThanOrEqual(0);
       expect(total).toBeLessThanOrEqual(100);

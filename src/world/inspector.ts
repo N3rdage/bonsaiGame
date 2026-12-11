@@ -251,7 +251,7 @@ export function inspectorPanel(
   }
   if (tree.vigor <= 30 && repot === 'ok') notes.push('Low vigor - repotting would refresh it');
 
-  const score = scoreTree(tree);
+  const score = scoreTree(tree, state);
   const bars = (
     [
       ['Vitality', tree.vitality, 0x78c864, []],
