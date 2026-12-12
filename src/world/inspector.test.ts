@@ -10,7 +10,7 @@ import { createNewGameState } from '../sim/state';
 import { TUTORIAL_DONE, TUTORIAL_SKIP_WEEK, TUTORIAL_TRAIN, TUTORIAL_WATER } from '../sim/tutorial';
 import type { BonsaiTree, GameState } from '../sim/types';
 import { STYLE_KEYS } from '../sim/styles';
-import { addTree, ownPot, potOf } from '../sim/pots';
+import { MAX_FOREST_TREES, addTree, ownPot, potOf } from '../sim/pots';
 import { MAX_TREE_NAME_LENGTH, spawnTree } from '../sim/tree';
 import {
   GLYPH_W,
@@ -121,7 +121,7 @@ describe('inspector panel model', () => {
   it('shows the forest score line, not in the tree own header, for a tree in a forest', () => {
     const { state, tree } = starter();
     state.day = 113;
-    state.inventory.pot = 2;
+    state.inventory.pot = 20;
     ownPot(state, tree).shape = 'oval';
     ownPot(state, tree).lastRepotDay = 0;
     const other = spawnTree(state, 'juniper', 'seed');
@@ -626,6 +626,75 @@ describe('inspector layout', () => {
         expect(b[0]?.x).toBe(x + INSPECTOR_INSET);
       }
     }
+  });
+});
+
+/** The starter joined by `names.length - 1` seedlings in one oval pot, named `names` in order. */
+function forestOf(names: readonly string[]): { state: GameState; tree: BonsaiTree } {
+  const { state, tree } = starter();
+  state.day = 113;
+  state.inventory.pot = 20;
+  ownPot(state, tree).shape = 'oval';
+  ownPot(state, tree).lastRepotDay = 0;
+  tree.name = names[0] ?? '';
+  for (const name of names.slice(1)) {
+    const other = spawnTree(state, 'juniper', 'seed');
+    other.name = name;
+    addTree(state, other, potOf(state, tree).location);
+    expect(joinForest(other, tree, state)).toBe('ok');
+    ownPot(state, tree).lastRepotDay = 0;
+  }
+  return { state, tree };
+}
+
+describe('inspector forest lines', () => {
+  it('puts the score and the names on two lines of their own, in place of Species', () => {
+    const { state, tree } = forestOf(['Ash', 'Birch', 'Cedar']);
+    const m = inspectorPanel(tree, state, DESKTOP_UI);
+    expect(texts(m.stats).slice(0, 3)).toEqual([
+      `Forest score: ${String(scorePot(state, tree).total)} / 100`,
+      'Forest of 3: Ash, Birch, Cedar',
+      'Age: 0 days  |  Origin: seed',
+    ]);
+  });
+
+  describe.each(METRICS)('at the $name metrics', ({ ui, small }) => {
+    it('holds a full forest of long names above the buttons, inside its column', () => {
+      const names = Array.from({ length: MAX_FOREST_TREES }, (_, i) =>
+        `${String(i)} Weeping Willow`.slice(0, MAX_TREE_NAME_LENGTH),
+      );
+      const { state, tree } = forestOf(names);
+      const layout = inspectorLayout(ui, true);
+      const column = layout === 'compact' ? INSPECTOR_COMPACT_LEFT_COLUMN : INSPECTOR_LEFT_COLUMN;
+      const end =
+        layout === 'one'
+          ? INSPECTOR_PANEL.x + INSPECTOR_PANEL.w - INSPECTOR_INSET
+          : column.x + column.w;
+      const buttonTop = hitRect(
+        estimatedBox(
+          'Water',
+          INSPECTOR_PANEL.x + INSPECTOR_INSET,
+          inspectorButtonRows(ui)[0],
+          0,
+          0.5,
+          ui,
+        ),
+        ui.hit,
+      ).y;
+      for (const view of VIEWS) {
+        const m = inspectorPanel(tree, state, ui, view);
+        expect(m.stats.length === 0).toBe(view === 'score' && layout === 'compact');
+        for (const l of [...m.stats, ...m.notes])
+          expect(rightOf(l, small)).toBeLessThanOrEqual(end);
+        const lowest = [...m.stats, ...m.notes, ...m.bars, ...m.breakdown.map((c) => c.label)];
+        expect(Math.max(...lowest.map((l) => l.y)) + inspectorLine(ui) / 2).toBeLessThanOrEqual(
+          buttonTop,
+        );
+        if (view === 'stats' || layout !== 'compact') {
+          expect(m.stats[1]?.text).toMatch(/^Forest of 7: 0 Weeping Willow, 1 Wee/);
+        }
+      }
+    });
   });
 });
 
