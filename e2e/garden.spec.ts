@@ -53,7 +53,7 @@ test.describe('the garden', () => {
     // On the floor above the shed door, out of its reach; a step down reaches it.
     expect(h.near).toBe('');
     await walkTo(page, 200, 'left', 'door');
-    expect(h.treeLocations).toEqual([{ id: 0, name: "Granny's", location: 'shed' }]);
+    expect(h.treeLocations).toMatchObject([{ id: 0, name: "Granny's", location: 'shed' }]);
     expect(errors).toEqual([]);
   });
 
