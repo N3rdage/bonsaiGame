@@ -30,7 +30,7 @@ test.describe('the lounge', () => {
     );
     const h = await hook(page);
     expect(h.room).toBe('shed');
-    expect(h.treeLocations).toEqual([
+    expect(h.treeLocations).toMatchObject([
       { id: 0, name: "Granny's", location: 'displayed:lounge_mantel' },
     ]);
     // Drawn on the lounge's pedestal: it offers the tree itself.

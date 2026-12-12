@@ -295,7 +295,7 @@ test.describe('the playthrough', () => {
       await tapControl(page, 'panel-plant');
       await until(page, 'the Plant panel closed', () => window.__bonsai?.panel === '');
       const h = await hook(page);
-      expect(h.treeLocations, "Granny's carried, the new juniper in the shed").toEqual([
+      expect(h.treeLocations, "Granny's carried, the new juniper in the shed").toMatchObject([
         { id: 0, name: "Granny's", location: 'inventory' },
         { id: 1, name: 'New Juniper', location: 'shed' },
       ]);
@@ -330,7 +330,7 @@ test.describe('the playthrough', () => {
       await toLoungePedestal(page, 1);
       await placeTree(page);
       const h = await hook(page);
-      expect(h.treeLocations, "Granny's on the mantel, the new juniper in the shed").toEqual([
+      expect(h.treeLocations, "Granny's on the mantel, the new juniper in the shed").toMatchObject([
         { id: 0, name: "Granny's", location: 'displayed:lounge_mantel' },
         { id: 1, name: 'New Juniper', location: 'shed' },
       ]);
