@@ -90,6 +90,7 @@ describe('repot panel', () => {
   it('greys the standard pot without stock and offers the soil toggle with akadama', () => {
     const { state, tree } = starter();
     tree.name = '';
+    state.day = 113;
     ownPot(state, tree).tier = 1;
     state.inventory.pot = 0;
     state.inventory.fancy_pot = 1;
@@ -304,6 +305,16 @@ describe('forest rows in the repot panel', () => {
     const forest = repotPanel(tree, state, false);
     expect(forest.rows.filter((r) => r.id === 'panel-lift-out')).toHaveLength(1);
     expect(fits(forest)).toBe(true);
+  });
+
+  it('keeps Lift out usable and the pot rows disabled in the spring a forest is planted', () => {
+    const { state, tree, other } = pair();
+    expect(joinForest(other, tree, state)).toBe('ok');
+    const m = repotPanel(tree, state, false);
+    expect(m.rows.filter((r) => r.id === 'panel-lift-out')).toHaveLength(1);
+    const pots = m.rows.filter((r) => /^panel-repot-(standard|fancy)$/.test(r.id));
+    expect(pots).toHaveLength(2);
+    expect(pots.every((r) => r.enabled === false)).toBe(true);
   });
 
   it('shows every refusal as its help line', () => {

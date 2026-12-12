@@ -8,7 +8,13 @@
 
 import { PANEL_STYLE } from '../scenes/textStyle';
 import { scorePot } from '../sim/forestScore';
-import { joinForestCheck, liftOutCheck, type JoinStatus, type LiftOutStatus } from '../sim/growth';
+import {
+  joinForestCheck,
+  liftOutCheck,
+  repotCheck,
+  type JoinStatus,
+  type LiftOutStatus,
+} from '../sim/growth';
 import { inventoryCount } from '../sim/inventory';
 import { sellPrice } from '../sim/shop';
 import { getSpecies } from '../sim/species';
@@ -55,7 +61,7 @@ const CUTTING_HELP: Record<Exclude<CuttingTrunkStatus, 'ok'>, string> = {
 };
 
 /** Why a tree cannot join a forest, in the order the check makes them: later ones are nearer to joining. */
-const JOIN_HELP: Record<Exclude<JoinStatus, 'ok'>, string> = {
+export const JOIN_HELP: Record<Exclude<JoinStatus, 'ok'>, string> = {
   out_of_season: 'Spring only',
   same_pot: 'Already in this pot',
   in_forest: 'Lift it out of its forest first',
@@ -68,7 +74,7 @@ const JOIN_HELP: Record<Exclude<JoinStatus, 'ok'>, string> = {
 };
 
 /** The repot panel's help line where a tree cannot be lifted out of its forest. */
-const LIFT_OUT_HELP: Record<Exclude<LiftOutStatus, 'ok'>, string> = {
+export const LIFT_OUT_HELP: Record<Exclude<LiftOutStatus, 'ok'>, string> = {
   out_of_season: 'Spring only',
   not_forest: 'Not in a forest',
   not_on_floor: "Lift out on a room's floor",
@@ -169,6 +175,7 @@ export function repotPanel(
   cuttingAsTrunk = false,
 ): PanelModel {
   const pot = potOf(state, tree);
+  const open = repotCheck(tree, state) === 'ok';
   const fit = needsFit(TALL_PANEL, ui);
   const soil = inventoryCount(state.inventory, 'soil_premium');
   const pots = inventoryCount(state.inventory, 'pot');
@@ -222,12 +229,12 @@ export function repotPanel(
   const standard = {
     text: `Standard Pot (${String(pots)})`,
     id: 'panel-repot-standard',
-    enabled: pots > 0,
+    enabled: pots > 0 && open,
   };
   const fancyPot = {
     text: `Fancy Pot (${String(fancy)})`,
     id: 'panel-repot-fancy',
-    enabled: fancy > 0,
+    enabled: fancy > 0 && open,
   };
   const potsY = rowY(TALL_PANEL, items.length + 1);
   const left = TALL_PANEL.x + PANEL_INSET;

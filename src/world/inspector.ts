@@ -22,6 +22,7 @@ import {
   WATER_DRY_BELOW,
   WATER_WET_ABOVE,
   fertilizeTree,
+  liftOutCheck,
   repotCheck,
   skipTimeCost,
   skipTreeTime,
@@ -211,9 +212,10 @@ export interface InspectorModel {
 /** The longest a stat line runs: the widest existing one (Age and Origin) at the small glyph width. */
 const FOREST_LINE_MAX = 42;
 
-/** `Forest of N: name, name, ...` (it stands in for the Species line, the forest sharing one), cut to one line. */
-function forestLine(trees: readonly BonsaiTree[]): string {
-  const line = `Forest of ${String(trees.length)}: ${trees.map(treeLabel).join(', ')}`;
+/** `Forest score: S / 100 (N): name, name, ...` (it stands in for the Species line, the forest sharing one), cut to one line. */
+function forestLine(trees: readonly BonsaiTree[], forestScore: number): string {
+  const names = trees.map(treeLabel).join(', ');
+  const line = `Forest score: ${String(forestScore)} / 100 (${String(trees.length)}): ${names}`;
   return line.length <= FOREST_LINE_MAX ? line : `${line.slice(0, FOREST_LINE_MAX - 3)}...`;
 }
 
@@ -239,7 +241,9 @@ export function inspectorPanel(
   const soil = held.soil === 1 ? 'Akadama (slower vigor loss)' : 'Basic';
 
   const stats = [
-    inForest(state, tree) ? forestLine(treesInPot(state, tree)) : `Species: ${species.displayName}`,
+    inForest(state, tree)
+      ? forestLine(treesInPot(state, tree), scorePot(state, tree).total)
+      : `Species: ${species.displayName}`,
     `Age: ${String(tree.ageDays)} days  |  Origin: ${tree.origin}`,
     `Trunk: ${tree.trunk.heightCm.toFixed(1)} cm tall, ${tree.trunk.girthMm.toFixed(1)} mm thick`,
     `Branches: ${String(trunkBranches(tree).length)}  |  Style: ${style?.displayName ?? '(none)'}`,
@@ -297,9 +301,7 @@ export function inspectorPanel(
     stats: showStats ? stats.map((text, i) => ({ text, x: LEFT, y: row(i) })) : [],
     notes: showStats ? notes.map((text, i) => ({ text, x: LEFT, y: row(stats.length + i) })) : [],
     score: {
-      text: inForest(state, tree)
-        ? `Forest score: ${String(scorePot(state, tree).total)} / 100`
-        : `Score: ${String(score.total)} / 100`,
+      text: `Score: ${String(score.total)} / 100`,
       x: scoreX,
       y: scoreTop,
     },
@@ -342,7 +344,7 @@ export function inspectorPanel(
         [
           'repot',
           'Repot',
-          repot === 'ok' &&
+          (repot === 'ok' || (inForest(state, tree) && liftOutCheck(tree, state) === 'ok')) &&
             (inventoryHas(state.inventory, 'pot', 1) ||
               inventoryHas(state.inventory, 'fancy_pot', 1)),
         ],

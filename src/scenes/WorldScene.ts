@@ -128,6 +128,8 @@ import {
 import { SHED_ROOM, type DoorTarget, type Prop, type Room } from '../world/shedRoom';
 import { treeSprites, treeTargets, treeLabel, type TreeTarget } from '../world/treeSprites';
 import {
+  JOIN_HELP,
+  LIFT_OUT_HELP,
   renameCounter,
   renameInput,
   renamePanel,
@@ -1099,11 +1101,11 @@ export class WorldScene extends Phaser.Scene {
       if (id === 'panel-lift-out') {
         const status = liftOut(tree, state);
         this.closePanel();
-        this.relocated();
+        if (status === 'ok') this.relocated();
         this.showToast(
           status === 'ok'
             ? `Lifted ${treeLabel(tree)} out into a pot of its own`
-            : 'Could not lift out',
+            : `Could not lift out: ${LIFT_OUT_HELP[status]}`,
         );
         return;
       }
@@ -1147,11 +1149,11 @@ export class WorldScene extends Phaser.Scene {
       if (!chosen) return;
       const status = joinForest(chosen, tree, state);
       this.closePanel();
-      this.relocated();
+      if (status === 'ok') this.relocated();
       this.showToast(
         status === 'ok'
           ? `Planted ${treeLabel(chosen)} with ${treeLabel(tree)}`
-          : 'Could not plant together',
+          : `Could not plant together: ${JOIN_HELP[status]}`,
       );
     });
   }
