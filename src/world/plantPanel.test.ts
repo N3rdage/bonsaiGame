@@ -9,6 +9,7 @@ import {
   PLANTING_TABLE_KEY,
   WORKBENCH_KEY,
   plantPanel,
+  nextSeedCount,
   plantSelection,
   type PlantSelection,
 } from './plantPanel';
@@ -266,6 +267,66 @@ describe('plant panel', () => {
     ]);
   });
 
+  describe('forest', () => {
+    const forestStock = (seeds: number): GameState => {
+      const state = stocked();
+      state.inventory.seed_juniper = seeds;
+      return state;
+    };
+    const forest = (count: number): PlantSelection => ({ ...seed('juniper'), seedCount: count });
+
+    it('offers Seeds in pot only with a seed selected and three of it in stock', () => {
+      expect(controls(forestStock(3), seed('juniper'))).toContain('panel-forest-count');
+      expect(controls(forestStock(2), seed('juniper'))).not.toContain('panel-forest-count');
+      expect(controls(forestStock(3), seed('maple'))).not.toContain('panel-forest-count');
+      expect(controls(forestStock(3), cutting('juniper'))).not.toContain('panel-forest-count');
+      expect(controls(forestStock(3), NO_SELECTION)).not.toContain('panel-forest-count');
+    });
+
+    it('shows Seeds in pot: 1 and Plant Seed with no forest pot row at one seed', () => {
+      const text = lines(forestStock(7), seed('juniper')).flat();
+      expect(text).toContain('Seeds in pot: 1');
+      expect(text).not.toContain('Forest pot: Slab');
+      expect(text.at(-1)).toBe('Plant Seed');
+    });
+
+    it('shows the forest pot, Slab at first, and Sow Forest with more than one seed', () => {
+      for (const ui of [DESKTOP_UI, PHONE_UI]) {
+        const text = lines(forestStock(7), forest(5), ui).flat();
+        expect(text).toContain('Seeds in pot: 5');
+        expect(text).toContain(ui === PHONE_UI ? 'Pot: Slab' : 'Forest pot: Slab');
+        expect(text.at(-1)).toBe('Sow Forest');
+        expect(controls(forestStock(7), forest(5), ui)).toEqual(
+          expect.arrayContaining(['panel-forest-count', 'panel-forest-shape', 'panel-plant']),
+        );
+      }
+      const oval = { ...forest(3), forestShape: 'oval' } as const;
+      expect(lines(forestStock(3), oval).flat()).toContain('Forest pot: Oval');
+    });
+
+    it('greys Sow Forest with the pot hint when the pot kind is out', () => {
+      const state = forestStock(7);
+      state.inventory.pot = 0;
+      expect(lines(state, forest(5)).slice(-2)).toEqual([['You need a pot.'], ['Sow Forest']]);
+      expect(controls(state, forest(5))).not.toContain('panel-plant');
+    });
+
+    it('cycles 1, 3, 5, 7 and back, skipping counts above the stock', () => {
+      expect([1, 3, 5, 7].map((n) => nextSeedCount(n, 7))).toEqual([3, 5, 7, 1]);
+      expect([1, 3, 5].map((n) => nextSeedCount(n, 5))).toEqual([3, 5, 1]);
+      expect([1, 3].map((n) => nextSeedCount(n, 3))).toEqual([3, 1]);
+      expect(nextSeedCount(1, 2)).toBe(1);
+    });
+
+    it('clamps the count back to 1 when the stock falls below it or the selection is not a seed', () => {
+      expect(plantSelection(forestStock(7), forest(7)).seedCount).toBe(7);
+      expect(plantSelection(forestStock(6), forest(7)).seedCount).toBe(1);
+      expect(
+        plantSelection(forestStock(7), { ...cutting('juniper'), seedCount: 3 }).seedCount,
+      ).toBe(1);
+    });
+  });
+
   it('keeps every line inside the box, a line apart and above Close, at the fullest', () => {
     const state = stocked();
     for (const key of [
@@ -281,7 +342,13 @@ describe('plant panel', () => {
       state.inventory[key] = 999;
     }
     for (const ui of [DESKTOP_UI, PHONE_UI]) {
-      for (const sel of [NO_SELECTION, cutting('maple'), seed('juniper')]) {
+      for (const sel of [
+        NO_SELECTION,
+        cutting('maple'),
+        seed('juniper'),
+        { ...seed('juniper'), seedCount: 5 },
+        { ...seed('maple'), seedCount: 3, forestShape: 'oval' as const },
+      ]) {
         const model = fitRows(plantPanel(state, sel, ui), ui);
         const box = model.box ?? TALL_PANEL;
         expect(box.y).toBeGreaterThanOrEqual(0);

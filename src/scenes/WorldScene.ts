@@ -16,7 +16,7 @@ import {
   potOf,
   type PotView,
 } from '../sim/pots';
-import { inventoryHas } from '../sim/inventory';
+import { inventoryCount, inventoryHas } from '../sim/inventory';
 import { sellTree, shopBuy } from '../sim/shop';
 import { STYLE_KEYS, getStyle } from '../sim/styles';
 import { SPECIES_KEYS, getSpecies } from '../sim/species';
@@ -64,10 +64,11 @@ import {
   pedestalPanel,
   type PanelModel,
 } from '../world/panels';
-import { makePot, plantCutting, plantSeed } from '../sim/planting';
+import { SEED_KEYS, makePot, plantCutting, plantSeed, sowForest } from '../sim/planting';
 import {
   NO_SELECTION,
   PLANTING_TABLE_KEY,
+  nextSeedCount,
   WORKBENCH_KEY,
   plantPanel,
   plantSelection,
@@ -1653,7 +1654,28 @@ export class WorldScene extends Phaser.Scene {
       if (choice) this.openPlant({ ...sel, ...choice });
       else if (id === 'panel-fancy') this.openPlant({ ...sel, useFancyPot: !sel.useFancyPot });
       else if (id === 'panel-soil') this.openPlant({ ...sel, usePremiumSoil: !sel.usePremiumSoil });
-      else if (id === 'panel-plant' && sel.species) {
+      else if (id === 'panel-forest-count' && sel.species) {
+        const seeds = inventoryCount(state.inventory, SEED_KEYS[sel.species]);
+        this.openPlant({ ...sel, seedCount: nextSeedCount(sel.seedCount, seeds) });
+      } else if (id === 'panel-forest-shape') {
+        this.openPlant({ ...sel, forestShape: nextForestShape(sel.forestShape) });
+      } else if (id === 'panel-plant' && sel.species && sel.seedCount > 1) {
+        const trees = sowForest(
+          state,
+          sel.species,
+          sel.seedCount,
+          sel.forestShape,
+          sel.useFancyPot,
+          sel.usePremiumSoil,
+        );
+        this.closePanel();
+        this.hud.setText(hudText(state));
+        this.relocated();
+        if (trees) {
+          const name = getSpecies(sel.species).displayName;
+          this.showToast(`Sowed a forest of ${String(trees.length)} ${name} seeds.`);
+        }
+      } else if (id === 'panel-plant' && sel.species) {
         const seed = sel.kind === 'seed';
         const plant = seed ? plantSeed : plantCutting;
         const tree = plant(state, sel.species, sel.useFancyPot, sel.usePremiumSoil);
