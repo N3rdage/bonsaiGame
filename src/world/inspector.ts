@@ -135,14 +135,17 @@ const TWO_COLUMN_MAX_LABEL = 12;
  * the score column's nine lines under them stay above the first button row's
  * tap targets (the desktop); else 'two' when its columns do, a gap clear of
  * those targets, and its left column holds the stat lines; else 'compact'.
+ * A forest has one more stat line (its score and its names stand in for Species).
  */
-export function inspectorLayout(ui: UiMetrics): InspectorLayout {
+export function inspectorLayout(ui: UiMetrics, forest = false): InspectorLayout {
   const line = inspectorLine(ui);
   const buttonTop = inspectorButtonRows(ui)[0] - hitHalf(ui);
+  const extra = forest ? 1 : 0;
   const oneLast =
-    INSPECTOR_TOP + (STAT_ROWS + NOTE_ROWS) * line + LOWER_GAP + (SCORE_ROWS - 1) * line;
+    INSPECTOR_TOP + (STAT_ROWS + extra + NOTE_ROWS) * line + LOWER_GAP + (SCORE_ROWS - 1) * line;
   if (oneLast + line / 2 <= buttonTop) return 'one';
-  const barsLast = INSPECTOR_TOP + (STAT_ROWS + 1 + NOTE_ROWS) * line + LOWER_GAP + 2 * line;
+  const barsLast =
+    INSPECTOR_TOP + (STAT_ROWS + 1 + extra + NOTE_ROWS) * line + LOWER_GAP + 2 * line;
   const scoreLast = INSPECTOR_TOP + (SCORE_ROWS - 1) * line;
   const fits = Math.max(barsLast, scoreLast) + line / 2 <= buttonTop - ui.gap;
   return fits && ui.label <= TWO_COLUMN_MAX_LABEL ? 'two' : 'compact';
@@ -209,14 +212,18 @@ export interface InspectorModel {
   readonly footer: InspectorText;
 }
 
-/** The longest a stat line runs: the widest existing one (Age and Origin) at the small glyph width. */
-const FOREST_LINE_MAX = 42;
+/** The longest a forest's names line runs, in characters: what the narrowest column (200 px at 5 px a character) holds. */
+const FOREST_NAMES_LINE_MAX = 40;
 
-/** `Forest score: S / 100 (N): name, name, ...` (it stands in for the Species line, the forest sharing one), cut to one line. */
-function forestLine(trees: readonly BonsaiTree[], forestScore: number): string {
-  const names = trees.map(treeLabel).join(', ');
-  const line = `Forest score: ${String(forestScore)} / 100 (${String(trees.length)}): ${names}`;
-  return line.length <= FOREST_LINE_MAX ? line : `${line.slice(0, FOREST_LINE_MAX - 3)}...`;
+/** The two lines that stand in for the Species line of a forest: `Forest score: S / 100`, then `Forest of N: name, name, ...` cut to one line. */
+function forestLines(trees: readonly BonsaiTree[], forestScore: number): string[] {
+  const names = `Forest of ${String(trees.length)}: ${trees.map(treeLabel).join(', ')}`;
+  return [
+    `Forest score: ${String(forestScore)} / 100`,
+    names.length <= FOREST_NAMES_LINE_MAX
+      ? names
+      : `${names.slice(0, FOREST_NAMES_LINE_MAX - 3)}...`,
+  ];
 }
 
 /** The inspector of `tree` laid out at the screen's metrics `ui`; `view` matters only in the compact layout. */
@@ -227,7 +234,8 @@ export function inspectorPanel(
   view: InspectorView = 'stats',
 ): InspectorModel {
   const line = inspectorLine(ui);
-  const layout = inspectorLayout(ui);
+  const forest = inForest(state, tree);
+  const layout = inspectorLayout(ui, forest);
   const columns = layout !== 'one';
   const compact = layout === 'compact';
   const row = (i: number): number => INSPECTOR_TOP + i * line;
@@ -241,9 +249,9 @@ export function inspectorPanel(
   const soil = held.soil === 1 ? 'Akadama (slower vigor loss)' : 'Basic';
 
   const stats = [
-    inForest(state, tree)
-      ? forestLine(treesInPot(state, tree), scorePot(state, tree).total)
-      : `Species: ${species.displayName}`,
+    ...(forest
+      ? forestLines(treesInPot(state, tree), scorePot(state, tree).total)
+      : [`Species: ${species.displayName}`]),
     `Age: ${String(tree.ageDays)} days  |  Origin: ${tree.origin}`,
     `Trunk: ${tree.trunk.heightCm.toFixed(1)} cm tall, ${tree.trunk.girthMm.toFixed(1)} mm thick`,
     `Branches: ${String(trunkBranches(tree).length)}  |  Style: ${style?.displayName ?? '(none)'}`,
