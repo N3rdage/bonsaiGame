@@ -2,14 +2,16 @@ import { readFileSync } from 'node:fs';
 import { textWidthEm } from '../scenes/caveatMetrics';
 import { inkPadding } from '../scenes/textStyle';
 import { describe, expect, it } from 'vitest';
-import { WATER_DRY_BELOW, WATER_POUR, WATER_WET_ABOVE } from '../sim/growth';
+import { WATER_DRY_BELOW, WATER_POUR, WATER_WET_ABOVE, joinForest, liftOut } from '../sim/growth';
+import { scorePot } from '../sim/forestScore';
+import { scoreTree } from '../sim/scoring';
 import { deserializeSave } from '../sim/save';
 import { createNewGameState } from '../sim/state';
 import { TUTORIAL_DONE, TUTORIAL_SKIP_WEEK, TUTORIAL_TRAIN, TUTORIAL_WATER } from '../sim/tutorial';
 import type { BonsaiTree, GameState } from '../sim/types';
 import { STYLE_KEYS } from '../sim/styles';
-import { ownPot, potOf } from '../sim/pots';
-import { MAX_TREE_NAME_LENGTH } from '../sim/tree';
+import { addTree, ownPot, potOf } from '../sim/pots';
+import { MAX_TREE_NAME_LENGTH, spawnTree } from '../sim/tree';
 import {
   GLYPH_W,
   INSPECTOR_CLOSE,
@@ -114,6 +116,28 @@ describe('inspector panel model', () => {
     ]);
     expect(enabled(m)).toEqual([...CARE, ...SUB]);
     expect(m.footer.text).toBe('Fertilizer: 50  |  Wire: 10  |  Day: 0  |  $100');
+  });
+
+  it('shows the forest score line, not in the tree own header, for a tree in a forest', () => {
+    const { state, tree } = starter();
+    state.day = 113;
+    state.inventory.pot = 2;
+    ownPot(state, tree).shape = 'oval';
+    ownPot(state, tree).lastRepotDay = 0;
+    const other = spawnTree(state, 'juniper', 'seed');
+    addTree(state, other, potOf(state, tree).location);
+    expect(joinForest(other, tree, state)).toBe('ok');
+    const m = inspectorPanel(tree, state, DESKTOP_UI);
+    expect(m.score.text).toBe(`Score: ${String(scoreTree(tree, state).total)} / 100`);
+    expect(m.stats[0]?.text).toContain(
+      `Forest score: ${String(scorePot(state, tree).total)} / 100`,
+    );
+    // Planted today, the pot is in its repot cooldown, yet Repot opens the panel for Lift out.
+    expect(m.buttons.find((b) => b.id === 'repot')?.enabled).toBe(true);
+    expect(liftOut(other, state)).toBe('ok');
+    const alone = inspectorPanel(other, state, DESKTOP_UI);
+    expect(alone.stats[0]?.text).toMatch(/^Species/);
+    expect(alone.buttons.find((b) => b.id === 'repot')?.enabled).toBe(false);
   });
 
   it('formats the score and its breakdown from scoreTree', () => {
