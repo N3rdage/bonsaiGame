@@ -128,6 +128,13 @@ export function addTree(state: GameState, tree: BonsaiTree, location: string): v
   state.trees.push(tree);
 }
 
+/** Adds `tree` to the state in the pot `host` stands in, its trunk at the centre. */
+export function addTreeToPot(state: GameState, tree: BonsaiTree, host: BonsaiTree): void {
+  tree.potId = host.potId;
+  tree.potPosCm = { x: 0, y: 0 };
+  state.trees.push(tree);
+}
+
 /** The pot `tree` stands in, to write to; a tree not yet in one gets a new one, carried. */
 export function ownPot(state: GameState, tree: BonsaiTree): Pot {
   const pot = state.pots.find((p) => p.id === tree.potId);
