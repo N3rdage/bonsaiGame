@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
+import { serializeState } from '../src/sim/save';
+import { createNewGameState } from '../src/sim/state';
+import { addTree } from '../src/sim/pots';
+import { spawnTree } from '../src/sim/tree';
 import {
   bootWorld,
   closePanel,
@@ -98,6 +102,44 @@ test.describe('tree inspector sub-panels', () => {
     expect([h.inspected?.baseLeanDeg, h.inspected?.baseAngleDeg]).toEqual([0, 0]);
     // Repotted today: on cooldown again, so Repot is greyed.
     expect(ids(h)).not.toContain('panel-repot');
+    expect(errors).toEqual([]);
+  });
+
+  test('plants a second juniper with the starter from the repot panel: one shared pot', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    const state = createNewGameState();
+    state.day = 120;
+    state.tutorialStep = -1;
+    state.inventory.pot = 2;
+    const starter = state.trees[0];
+    if (!starter) throw new Error('no starter');
+    const pot = state.pots.find((p) => p.id === starter.potId);
+    if (!pot) throw new Error('no pot');
+    pot.shape = 'oval';
+    pot.lastRepotDay = 0;
+    const second = spawnTree(state, 'juniper', 'seed');
+    addTree(state, second, pot.location);
+    await continueSave(page, serializeState(state, new Date(2026, 10, 11, 0, 0)));
+    await walkTo(page, 160, 'left', `tree:${String(starter.id)}`);
+    await reopenInspector(page);
+    await inspectorAction(page, 'repot');
+    await page.waitForFunction((k) => window.__bonsai?.panel === k, `repot:${String(starter.id)}`);
+    expect(ids(await hook(page))).toContain('panel-plant-with');
+
+    await tapControl(page, 'panel-plant-with');
+    await page.waitForFunction(
+      (k) => window.__bonsai?.panel === k,
+      `plant-with:${String(starter.id)}`,
+    );
+    await tapControl(page, `panel-join-${String(second.id)}`);
+    await page.waitForFunction(() => window.__bonsai?.inventory.pot === 1);
+    const h = await hook(page);
+    expect(h.panel).toBe('');
+    expect(h.toast).toMatch(/^Planted .* with /);
+    const pots = h.treeLocations.filter((t) => t.id === starter.id || t.id === second.id);
+    expect(new Set(pots.map((t) => t.potId)).size).toBe(1);
     expect(errors).toEqual([]);
   });
 

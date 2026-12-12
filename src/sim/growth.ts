@@ -284,7 +284,8 @@ export function repotCheck(tree: BonsaiTree, state: GameState): RepotStatus {
  * site for the pot and the base lean.
  * With `cuttingAsTrunk`, a juniper cutting is planted as a second trunk
  * (`plantCuttingAsTrunk`); its check is made first and a refusal refuses the
- * whole repot. Premium soil silently downgrades to basic if none is in stock; the pot is
+ * whole repot. A tree in a forest keeps to FOREST_POT_SHAPES: any other shape
+ * refuses. Premium soil silently downgrades to basic if none is in stock; the pot is
  * checked before anything is consumed.
  */
 export function repotTree(
@@ -298,6 +299,7 @@ export function repotTree(
   cuttingAsTrunk = false,
 ): boolean {
   if (repotCheck(tree, state) !== 'ok') return false;
+  if (inForest(state, tree) && !isForestShape(shape)) return false;
   if (cuttingAsTrunk && cuttingTrunkCheck(tree, state) !== 'ok') return false;
   const potKey: InventoryKey = newTier === 1 ? 'fancy_pot' : 'pot';
   let soil: SoilTier = soilTier;

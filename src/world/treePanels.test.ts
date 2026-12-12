@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ownPot } from '../sim/pots';
+import { scorePot } from '../sim/forestScore';
+import { joinForest } from '../sim/growth';
+import { addTree, ownPot, potOf } from '../sim/pots';
+import { sellPrice } from '../sim/shop';
 import { createNewGameState } from '../sim/state';
+import { CARRIED, setLocation, spawnTree } from '../sim/tree';
 import { STYLE_KEYS } from '../sim/styles';
 import { MAX_SECONDARY_TRUNKS } from '../sim/training';
 import type { BonsaiTree, GameState } from '../sim/types';
@@ -11,6 +15,7 @@ import {
   renameCounter,
   renameInput,
   renamePanel,
+  plantWithPanel,
   repotPanel,
   sellPanel,
   stylePanel,
@@ -72,10 +77,13 @@ describe('repot panel', () => {
       ['Lean: 0°', 'panel-base-lean'],
       ['Toward: 0°', 'panel-base-heading'],
       ['Standard Pot (2)', 'panel-repot-standard'],
+      ['No other tree of this species', ''],
       ['Fancy Pot (0)', 'panel-repot-fancy'],
+      ['Not in a forest', ''],
     ]);
-    expect(new Set(m.rows.slice(-5, -2).map((r) => r.y)).size).toBe(1);
-    expect(m.rows.map((r) => r.enabled ?? true).slice(-2)).toEqual([true, false]);
+    expect(new Set(m.rows.slice(-7, -4).map((r) => r.y)).size).toBe(1);
+    const pots = m.rows.filter((r) => r.id.startsWith('panel-repot-'));
+    expect(pots.map((r) => r.enabled ?? true)).toEqual([true, false]);
     expect(fits(m)).toBe(true);
   });
 
@@ -89,7 +97,7 @@ describe('repot panel', () => {
     const off = repotPanel(tree, state, false);
     expect(off.rows[0]?.text).toBe('Repot (unnamed)?');
     expect(off.rows[2]?.text).toBe('Current pot: Fancy, round');
-    expect(lines(off).slice(-8)).toEqual([
+    expect(lines(off).slice(-10)).toEqual([
       ['Akadama mix: 3', ''],
       ['[ ] Use premium soil (slower vigor loss)', 'panel-soil'],
       ['No juniper cutting', ''],
@@ -97,11 +105,14 @@ describe('repot panel', () => {
       ['Lean: 0°', 'panel-base-lean'],
       ['Toward: 0°', 'panel-base-heading'],
       ['Standard Pot (0)', 'panel-repot-standard'],
+      ['No other tree of this species', ''],
       ['Fancy Pot (1)', 'panel-repot-fancy'],
+      ['Not in a forest', ''],
     ]);
-    expect(off.rows.slice(-2).map((r) => r.enabled)).toEqual([false, true]);
+    const pots = off.rows.filter((r) => r.id.startsWith('panel-repot-'));
+    expect(pots.map((r) => r.enabled)).toEqual([false, true]);
     const on = repotPanel(tree, state, true);
-    expect(on.rows.at(-7)?.text).toBe('[x] Use premium soil (slower vigor loss)');
+    expect(on.rows.at(-9)?.text).toBe('[x] Use premium soil (slower vigor loss)');
     expect(fits(on)).toBe(true);
   });
 
@@ -155,7 +166,7 @@ describe('repot panel', () => {
     expect(shapeRow(cascade)).toBe('Shape: Cascade (tap to change)');
     expect(fits(cascade)).toBe(true);
     const phone = fitRows(repotPanel(tree, state, true, PHONE_UI, 'cascade'), PHONE_UI);
-    expect(phone.rows[1]?.text).toBe('Juniper in a fancy slab pot');
+    expect(phone.rows[1]?.text).toBe('Juniper, fancy slab');
     expect(phone.rows[2]?.text).toMatch(/^Vigor: \d+ \/ 100, repotted \d+ days ago$/);
     const box = phone.box ?? PANEL;
     expect(box.y).toBeGreaterThanOrEqual(0);
@@ -266,5 +277,91 @@ describe('rename panel', () => {
     }
     // At the desktop scale the panel is drawn as modelled, the input where it always was.
     expect(renameInput(renamePanel(tree, '', true))).toEqual({ x: 120, y: 118, w: 310, h: 16 });
+  });
+});
+
+/** A spring state with the starter tree in an oval pot and a second juniper beside it. */
+function pair(): { state: GameState; tree: BonsaiTree; other: BonsaiTree } {
+  const { state, tree } = starter();
+  state.day = 113;
+  state.inventory.pot = 3;
+  ownPot(state, tree).shape = 'oval';
+  ownPot(state, tree).lastRepotDay = 0;
+  const other = spawnTree(state, 'juniper', 'seed');
+  addTree(state, other, potOf(state, tree).location);
+  return { state, tree, other };
+}
+
+const texts = (m: PanelModel): string[] => m.rows.map((r) => r.text);
+
+describe('forest rows in the repot panel', () => {
+  it('offers Plant with... and, in a forest, Lift out', () => {
+    const { state, tree, other } = pair();
+    const m = repotPanel(tree, state, false);
+    expect(m.rows.filter((r) => r.id === 'panel-plant-with')).toHaveLength(1);
+    expect(texts(m)).toContain('Not in a forest');
+    expect(joinForest(other, tree, state)).toBe('ok');
+    const forest = repotPanel(tree, state, false);
+    expect(forest.rows.filter((r) => r.id === 'panel-lift-out')).toHaveLength(1);
+    expect(fits(forest)).toBe(true);
+  });
+
+  it('shows every refusal as its help line', () => {
+    const { state, tree, other } = pair();
+    state.day = 30;
+    expect(texts(repotPanel(tree, state, false)).filter((t) => t === 'Spring only')).toHaveLength(
+      2,
+    );
+    state.day = 113;
+    ownPot(state, tree).shape = 'round';
+    expect(texts(repotPanel(tree, state, false))).toContain('Forest pots are oval or slab');
+    ownPot(state, tree).shape = 'oval';
+    state.inventory.pot = 0;
+    expect(texts(repotPanel(tree, state, false))).toContain('No pot in stock');
+    state.inventory.pot = 3;
+    ownPot(state, other).lastRepotDay = 113;
+    expect(texts(repotPanel(tree, state, false))).toContain('Repotted too recently');
+    ownPot(state, other).lastRepotDay = 0;
+    other.speciesKey = 'maple';
+    expect(texts(repotPanel(tree, state, false))).toContain('No other tree of this species');
+    other.speciesKey = 'juniper';
+    expect(joinForest(other, tree, state)).toBe('ok');
+    ownPot(state, tree).lastRepotDay = 0;
+    setLocation(state, tree, CARRIED);
+    expect(texts(repotPanel(tree, state, false))).toContain("Lift out on a room's floor");
+  });
+
+  it('lists the trees that can join in the chooser and why the others cannot', () => {
+    const { state, tree, other } = pair();
+    const far = spawnTree(state, 'juniper', 'seed');
+    addTree(state, far, 'garden');
+    const m = plantWithPanel(tree, state);
+    expect(m.rows[1]?.id).toBe(`panel-join-${String(other.id)}`);
+    expect(m.rows[2]?.id).toBe('');
+    expect(m.rows[2]?.text).toMatch(/: Not here or carried$/);
+    expect(fits(m)).toBe(true);
+  });
+
+  it('keeps the new rows inside the box on a phone', () => {
+    const { state, tree } = pair();
+    state.inventory.soil_premium = 2;
+    for (const model of [repotPanel(tree, state, true, PHONE_UI), plantWithPanel(tree, state)]) {
+      const box = fitRows(model, PHONE_UI).box ?? PANEL;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.h).toBeLessThanOrEqual(270);
+    }
+    const phone = fitRows(repotPanel(tree, state, true, PHONE_UI), PHONE_UI);
+    expect(phone.rows.filter((r) => r.id === 'panel-plant-with')).toHaveLength(1);
+  });
+});
+
+describe('forest score in the sell panel', () => {
+  it('shows the forest score beside the forest price for a tree in a forest', () => {
+    const { state, tree, other } = pair();
+    expect(sellPanel(tree, state).rows[2]?.text).toBe('Score: 74 / 100');
+    expect(joinForest(other, tree, state)).toBe('ok');
+    const m = sellPanel(tree, state);
+    expect(m.rows[2]?.text).toBe(`Forest score: ${String(scorePot(state, tree).total)} / 100`);
+    expect(m.rows[3]?.text).toBe(`Sale price: ${String(sellPrice(tree, state))} coins`);
   });
 });

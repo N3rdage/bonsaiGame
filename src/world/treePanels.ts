@@ -7,14 +7,15 @@
  */
 
 import { PANEL_STYLE } from '../scenes/textStyle';
+import { scorePot } from '../sim/forestScore';
+import { joinForestCheck, liftOutCheck, type JoinStatus, type LiftOutStatus } from '../sim/growth';
 import { inventoryCount } from '../sim/inventory';
-import { scoreTree } from '../sim/scoring';
 import { sellPrice } from '../sim/shop';
 import { getSpecies } from '../sim/species';
 import { STYLE_KEYS, getStyle } from '../sim/styles';
 import { MAX_TREE_NAME_LENGTH } from '../sim/tree';
 import { cuttingTrunkCheck, type CuttingTrunkStatus } from '../sim/training';
-import { potOf, potShapeLabel } from '../sim/pots';
+import { MAX_FOREST_TREES, inForest, potOf, potShapeLabel } from '../sim/pots';
 import type { BonsaiTree, GameState, PotShape } from '../sim/types';
 import {
   PANEL,
@@ -53,6 +54,94 @@ const CUTTING_HELP: Record<Exclude<CuttingTrunkStatus, 'ok'>, string> = {
   no_cutting: 'No juniper cutting',
 };
 
+/** Why a tree cannot join a forest, in the order the check makes them: later ones are nearer to joining. */
+const JOIN_HELP: Record<Exclude<JoinStatus, 'ok'>, string> = {
+  out_of_season: 'Spring only',
+  same_pot: 'Already in this pot',
+  in_forest: 'Lift it out of its forest first',
+  not_here: 'Not here or carried',
+  pot_shape: 'Forest pots are oval or slab',
+  species: 'One species to a forest',
+  full: `Forest full (${String(MAX_FOREST_TREES)} trees)`,
+  cooldown: 'Repotted too recently',
+  no_pot: 'No pot in stock',
+};
+
+/** The repot panel's help line where a tree cannot be lifted out of its forest. */
+const LIFT_OUT_HELP: Record<Exclude<LiftOutStatus, 'ok'>, string> = {
+  out_of_season: 'Spring only',
+  not_forest: 'Not in a forest',
+  not_on_floor: "Lift out on a room's floor",
+  no_pot: 'No pot in stock',
+};
+
+/** The help line where Plant with... has no other tree of the species to offer. */
+const NO_PARTNER = 'No other tree of this species';
+/** The most trees the Plant with... chooser lists. */
+const MAX_CHOICES = 6;
+
+/** A tree's name, or its species where unnamed. */
+function label(tree: BonsaiTree): string {
+  return tree.name === '' ? getSpecies(tree.speciesKey).displayName : tree.name;
+}
+
+/** Every other unsold tree of `tree`'s species with the check's verdict on its joining `tree`'s pot, those that can first. */
+function partners(tree: BonsaiTree, state: GameState): { tree: BonsaiTree; status: JoinStatus }[] {
+  return state.trees
+    .filter(
+      (t) => t !== tree && t.speciesKey === tree.speciesKey && potOf(state, t).location !== 'sold',
+    )
+    .map((t) => ({ tree: t, status: joinForestCheck(t, tree, state) }))
+    .sort((a, b) => Number(b.status === 'ok') - Number(a.status === 'ok'));
+}
+
+/** The Plant with... control, or the help line saying why not: the refusal nearest to joining among the candidates. */
+function plantWith(tree: BonsaiTree, state: GameState): Pick<PanelRow, 'text' | 'id'> {
+  const found = partners(tree, state);
+  if (found.length === 0) return { text: NO_PARTNER, id: '' };
+  if (found.some((p) => p.status === 'ok'))
+    return { text: 'Plant with...', id: 'panel-plant-with' };
+  const order: readonly JoinStatus[] = Object.keys(JOIN_HELP) as JoinStatus[];
+  let nearest = 0;
+  found.forEach((p, i) => {
+    if (order.indexOf(p.status) > order.indexOf(found[nearest]?.status ?? 'ok')) nearest = i;
+  });
+  const status = found[nearest]?.status ?? 'ok';
+  return { text: status === 'ok' ? '' : JOIN_HELP[status], id: '' };
+}
+
+/** The Lift out control, or the help line saying why not. */
+function liftOutRow(tree: BonsaiTree, state: GameState): Pick<PanelRow, 'text' | 'id'> {
+  const status = liftOutCheck(tree, state);
+  return status === 'ok'
+    ? { text: 'Lift out', id: 'panel-lift-out' }
+    : { text: LIFT_OUT_HELP[status], id: '' };
+}
+
+/**
+ * Plant with...: the trees of the same species that could join `tree`'s pot
+ * (one row each, a tap plants it here) and, as help lines, those that cannot,
+ * at most MAX_CHOICES.
+ */
+export function plantWithPanel(tree: BonsaiTree, state: GameState): PanelModel {
+  const choices = partners(tree, state)
+    .slice(0, MAX_CHOICES)
+    .map(({ tree: t, status }) =>
+      status === 'ok'
+        ? { text: label(t), id: `panel-join-${String(t.id)}` }
+        : { text: `${label(t)}: ${JOIN_HELP[status]}`, id: '' },
+    );
+  return {
+    key: `plant-with:${String(tree.id)}`,
+    title: 'Plant With',
+    box: TALL_PANEL,
+    rows: rows(
+      [{ text: `Who joins ${quoted(tree)}?`, id: '', color: QUESTION_COLOR }, ...choices],
+      TALL_PANEL,
+    ),
+  };
+}
+
 /**
  * Repot: the tree's pot, vigor and days since the last repot, the premium
  * soil toggle while any is in stock, then one line for how the tree is
@@ -65,7 +154,9 @@ const CUTTING_HELP: Record<Exclude<CuttingTrunkStatus, 'ok'>, string> = {
  * one row per pot tier, greyed at 0. Where the rows need a taller pitch
  * (`needsFit`), the species and the current pot share a line, as do the vigor
  * and the days, and the two pot rows share a line, so the box still fits the
- * canvas.
+ * canvas. The Plant with... and Lift out controls sit right of the two pot
+ * rows (on a line of their own where the pots share one); each is replaced by
+ * the help line saying why not where the sim would refuse it.
  */
 export function repotPanel(
   tree: BonsaiTree,
@@ -88,26 +179,23 @@ export function repotPanel(
   const items: Omit<PanelRow, 'y'>[] = [
     { text: `Repot ${quoted(tree)}?`, id: '', color: QUESTION_COLOR },
     ...(fit
-      ? [
-          {
-            text: `${getSpecies(tree.speciesKey).displayName} in a ${tier.toLowerCase()} ${pot.shape} pot`,
-            id: '',
-          },
-          { text: `${vigor}, repotted ${days} days ago`, id: '' },
-        ]
+      ? [{ text: `${vigor}, repotted ${days} days ago`, id: '' }]
       : [
           { text: species(tree), id: '' },
           { text: `Current pot: ${tier}, ${pot.shape}`, id: '' },
           { text: `${vigor} (resets to 50)`, id: '' },
           { text: `Days since last repot: ${days}`, id: '' },
         ]),
-    { text: `Akadama mix: ${String(soil)}`, id: '' },
   ];
-  if (soil > 0) {
-    items.push({
-      text: `[${premiumSoil ? 'x' : ' '}] Use premium soil (slower vigor loss)`,
-      id: 'panel-soil',
-    });
+  const mark = `[${premiumSoil ? 'x' : ' '}]`;
+  if (soil === 0) items.push({ text: 'Akadama mix: 0', id: '' });
+  else if (fit) {
+    items.push({ text: `${mark} Use premium soil (${String(soil)} in stock)`, id: 'panel-soil' });
+  } else {
+    items.push(
+      { text: `Akadama mix: ${String(soil)}`, id: '' },
+      { text: `${mark} Use premium soil (slower vigor loss)`, id: 'panel-soil' },
+    );
   }
   const cuttingY = rowY(TALL_PANEL, items.length - 1);
   const cuttingStatus = cuttingTrunkCheck(tree, state);
@@ -142,22 +230,41 @@ export function repotPanel(
     enabled: fancy > 0,
   };
   const potsY = rowY(TALL_PANEL, items.length + 1);
+  const left = TALL_PANEL.x + PANEL_INSET;
+  const speciesBesideQuestion: PanelRow[] = fit
+    ? [
+        {
+          text: `${getSpecies(tree.speciesKey).displayName}, ${tier.toLowerCase()} ${pot.shape}`,
+          id: '',
+          x: SECOND_COLUMN_X,
+          y: rowY(TALL_PANEL, 0),
+        },
+      ]
+    : [];
+  const plant = plantWith(tree, state);
+  const lift = liftOutRow(tree, state);
   return {
     key: `repot:${String(tree.id)}`,
     title: 'Repot Tree',
     box: TALL_PANEL,
     rows: [
-      ...rows(items, TALL_PANEL),
+      ...rows(items.slice(0, 1), TALL_PANEL),
+      ...speciesBesideQuestion,
+      ...rows(items, TALL_PANEL).slice(1),
       cutting,
       ...planting,
       ...(fit
         ? [
-            { ...standard, x: TALL_PANEL.x + PANEL_INSET, y: potsY },
+            { ...standard, x: left, y: potsY },
             { ...fancyPot, x: SECOND_COLUMN_X, y: potsY },
+            { ...plant, x: left, y: rowY(TALL_PANEL, items.length + 2) },
+            { ...lift, x: SECOND_COLUMN_X, y: rowY(TALL_PANEL, items.length + 2) },
           ]
         : [
             { ...standard, y: potsY },
+            { ...plant, x: SECOND_COLUMN_X, y: potsY },
             { ...fancyPot, y: rowY(TALL_PANEL, items.length + 2) },
+            { ...lift, x: SECOND_COLUMN_X, y: rowY(TALL_PANEL, items.length + 2) },
           ]),
     ],
   };
@@ -178,7 +285,10 @@ export function sellPanel(tree: BonsaiTree, state: GameState): PanelModel {
       [
         { text: `Sell ${quoted(tree)}?`, id: '', color: QUESTION_COLOR },
         { text: species(tree), id: '' },
-        { text: `Score: ${String(scoreTree(tree, state).total)} / 100`, id: '' },
+        {
+          text: `${inForest(state, tree) ? 'Forest score' : 'Score'}: ${String(scorePot(state, tree).total)} / 100`,
+          id: '',
+        },
         { text: `Sale price: ${String(sellPrice(tree, state))} coins`, id: '', color: PRICE_COLOR },
         { text: 'Sell', id: 'panel-sell' },
       ],

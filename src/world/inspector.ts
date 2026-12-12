@@ -33,6 +33,7 @@ import { seasonForDay, seasonGrowthMultiplier, seasonLabel } from '../sim/season
 import { getSpecies } from '../sim/species';
 import { findStyle } from '../sim/styles';
 import { inForest, potOf, treesInPot } from '../sim/pots';
+import { scorePot } from '../sim/forestScore';
 import { trunkBranches } from '../sim/tree';
 import { TUTORIAL_SKIP_WEEK, TUTORIAL_WATER, tutorialAdvanceIf } from '../sim/tutorial';
 import type { BonsaiTree, GameState, Rng } from '../sim/types';
@@ -295,7 +296,13 @@ export function inspectorPanel(
     title: treeLabel(tree),
     stats: showStats ? stats.map((text, i) => ({ text, x: LEFT, y: row(i) })) : [],
     notes: showStats ? notes.map((text, i) => ({ text, x: LEFT, y: row(stats.length + i) })) : [],
-    score: { text: `Score: ${String(score.total)} / 100`, x: scoreX, y: scoreTop },
+    score: {
+      text: inForest(state, tree)
+        ? `Forest score: ${String(scorePot(state, tree).total)} / 100`
+        : `Score: ${String(score.total)} / 100`,
+      x: scoreX,
+      y: scoreTop,
+    },
     breakdown: (compact && showStats ? [] : score.breakdown).map((c, i) => {
       // The compact layout's breakdown replaces the stats in the left column, from the top.
       const y = compact ? row(i) : scoreTop + (i + 1) * line;

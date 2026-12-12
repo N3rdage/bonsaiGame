@@ -6,6 +6,7 @@ import {
   joinForestCheck,
   liftOut,
   liftOutCheck,
+  repotTree,
 } from './growth';
 import {
   FOREST_MIN_GAP_CM,
@@ -14,6 +15,7 @@ import {
   POT_DIMENSIONS,
   addTree,
   forestPlacement,
+  nextForestShape,
   ownPot,
   potOf,
   treesInPot,
@@ -325,5 +327,23 @@ describe('a forest moves as one pot', () => {
     const state = emptyState();
     const t = plant(state);
     expect(sellPrice(t, state)).toBe(roundHalfToEven(scoreTree(t, state).total * 2));
+  });
+});
+
+describe('repotting a forest', () => {
+  it('refuses a round or cascade pot, keeps the forest shapes and cycles only through them', () => {
+    const state = emptyState();
+    const big = host(state);
+    expect(joinForest(plant(state), big, state)).toBe('ok');
+    ownPot(state, big).lastRepotDay = 0;
+    for (const shape of ['round', 'cascade'] as const) {
+      expect(repotTree(big, state, 0, 0, shape)).toBe(false);
+    }
+    expect(state.inventory.pot).toBe(4);
+    expect(potOf(state, big).shape).toBe('oval');
+    expect(repotTree(big, state, 0, 0, 'slab')).toBe(true);
+    expect(treesInPot(state, big).every((t) => potOf(state, t).shape === 'slab')).toBe(true);
+    expect(FOREST_POT_SHAPES.map(nextForestShape)).toEqual(['slab', 'oval']);
+    expect(nextForestShape('round')).toBe('oval');
   });
 });

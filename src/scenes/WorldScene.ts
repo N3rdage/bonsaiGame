@@ -6,8 +6,16 @@ import { registerSaveBeforeReload } from '../platform/swUpdate';
 import { loadGame, saveGame } from '../sim/save';
 import { seasonForDay, type Season } from '../sim/seasons';
 import { scoreTree } from '../sim/scoring';
-import { repotTree } from '../sim/growth';
-import { nextBaseHeading, nextBaseLean, nextPotShape, potOf, type PotView } from '../sim/pots';
+import { joinForest, liftOut, repotTree } from '../sim/growth';
+import {
+  inForest,
+  nextBaseHeading,
+  nextBaseLean,
+  nextForestShape,
+  nextPotShape,
+  potOf,
+  type PotView,
+} from '../sim/pots';
 import { inventoryHas } from '../sim/inventory';
 import { sellTree, shopBuy } from '../sim/shop';
 import { STYLE_KEYS, getStyle } from '../sim/styles';
@@ -123,6 +131,7 @@ import {
   renameCounter,
   renameInput,
   renamePanel,
+  plantWithPanel,
   repotPanel,
   sellPanel,
   stylePanel,
@@ -1079,7 +1088,23 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
       if (id === 'panel-pot-shape') {
-        this.openRepot(tree, premiumSoil, nextPotShape(shape), lean, heading, cutting);
+        const next = inForest(state, tree) ? nextForestShape(shape) : nextPotShape(shape);
+        this.openRepot(tree, premiumSoil, next, lean, heading, cutting);
+        return;
+      }
+      if (id === 'panel-plant-with') {
+        this.openPlantWith(tree);
+        return;
+      }
+      if (id === 'panel-lift-out') {
+        const status = liftOut(tree, state);
+        this.closePanel();
+        this.relocated();
+        this.showToast(
+          status === 'ok'
+            ? `Lifted ${treeLabel(tree)} out into a pot of its own`
+            : 'Could not lift out',
+        );
         return;
       }
       if (id === 'panel-base-lean') {
@@ -1108,6 +1133,25 @@ export class WorldScene extends Phaser.Scene {
                 ? ', with a cutting planted as a new trunk'
                 : '')
           : 'Could not repot',
+      );
+    });
+  }
+
+  /** The Plant with... chooser: the tree tapped joins `tree`'s pot as a forest. */
+  private openPlantWith(tree: BonsaiTree): void {
+    const { state } = this.ctx;
+    const model = plantWithPanel(tree, state);
+    this.openPanel(model, (i) => {
+      const id = model.rows[i]?.id ?? '';
+      const chosen = state.trees.find((t) => `panel-join-${String(t.id)}` === id);
+      if (!chosen) return;
+      const status = joinForest(chosen, tree, state);
+      this.closePanel();
+      this.relocated();
+      this.showToast(
+        status === 'ok'
+          ? `Planted ${treeLabel(chosen)} with ${treeLabel(tree)}`
+          : 'Could not plant together',
       );
     });
   }
@@ -2236,6 +2280,7 @@ export class WorldScene extends Phaser.Scene {
         id: t.id,
         name: treeLabel(t),
         location: potOf(state, t).location,
+        potId: t.potId,
       })),
       treeScores: state.trees.map((t) => scoreTree(t, state).total),
       controls: this.controls(),

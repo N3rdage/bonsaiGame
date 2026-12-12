@@ -279,11 +279,12 @@ interface BonsaiTestHook {
   readonly prompt?: string;
   /** World only: label (name, or species display name) of the tree carried (location 'inventory'), or '' (always on the title). */
   readonly carrying: string;
-  /** World only: every tree in the state, in order, with its label and `location` ('shed', 'garden', 'inventory', 'sold', 'displayed:<pedestalKey>'); empty on the title. */
+  /** World only: every tree in the state, in order, with its label and `location` ('shed', 'garden', 'inventory', 'sold', 'displayed:<pedestalKey>') and the id of the pot it stands in (trees of one forest share it); empty on the title. */
   readonly treeLocations: readonly {
     readonly id: number;
     readonly name: string;
     readonly location: string;
+    readonly potId: number;
   }[];
   /** World: `scoreTree(t).total` for every tree in the state, in `treeLocations` order, derived at each publish. Title: empty. */
   readonly treeScores: readonly number[];

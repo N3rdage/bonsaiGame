@@ -164,6 +164,12 @@ export function nextPotShape(shape: PotShape): PotShape {
   return POT_SHAPES[(POT_SHAPES.indexOf(shape) + 1) % POT_SHAPES.length] ?? 'round';
 }
 
+/** The shape after `shape` among FOREST_POT_SHAPES, wrapping; the first when `shape` is not one. */
+export function nextForestShape(shape: PotShape): PotShape {
+  const i = FOREST_POT_SHAPES.indexOf(shape);
+  return FOREST_POT_SHAPES[(i + 1) % FOREST_POT_SHAPES.length] ?? 'oval';
+}
+
 /** The shape's name for the UI, capitalised: `Round`. */
 export function potShapeLabel(shape: PotShape): string {
   return shape.charAt(0).toUpperCase() + shape.slice(1);
