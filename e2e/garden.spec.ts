@@ -15,17 +15,22 @@ import {
   toTitle,
   walkTo,
 } from './drive';
+import { landing, wallDoor } from '../src/world/doors';
+import { GARDEN_ROOM } from '../src/world/gardenRoom';
 import { gardenToShed, throughDoor } from './rooms';
 
-// Shed door (240, 216), in the bottom wall, to the garden at (80, 274); the
-// garden's door (80, 248), in the shed's south face, back to the shed at
-// (240, 190). Source plants along the south fence on the row y 472: juniper
+// Shed door (240, 216), in the bottom wall, to the garden at the landing below
+// the garden's door, which stands in the shed's south face at x 4.5 m; that
+// door back to the shed at (240, 190). Source plants along the south fence on the row y 472: juniper
 // x 80, maple 112, pine 144; a walk along the row y 469 has each in reach
 // from either side. The side gate (496, 8) tops the passage, to the front
 // garden (rooms.ts).
 
 /** The row the walks to the source plants take, 3 px above the plants' centres. */
 const BED_ROW = 469;
+
+/** Where the shed door sets the player down in the garden, below the garden's door back. */
+const SHED_LANDING = landing(GARDEN_ROOM, wallDoor(GARDEN_ROOM, 'door'));
 
 async function toGarden(page: Page): Promise<void> {
   await walkTo(page, 200, 'left', 'door');
@@ -41,7 +46,7 @@ test.describe('the garden', () => {
     await toGarden(page);
     let h = await hook(page);
     const feet = await playerPx(page);
-    expect([h.room, feet.x, feet.y]).toEqual(['garden', 80, 274]);
+    expect([h.room, feet.x, feet.y]).toEqual(['garden', SHED_LANDING.x, SHED_LANDING.y]);
     expect(h.near).toBe('');
 
     await gardenToShed(page);
