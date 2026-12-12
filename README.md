@@ -92,7 +92,7 @@ The game has sound effects and quiet ambient music, each with its own switch in 
 3. Find a juniper bush (juniper is the only species that accepts cuttings at the moment — maple and pine can only be grown from seed). Cuttings can be taken in spring and summer only; in autumn the same plants give seeds (Take Seeds), and the shop sells seed packets all year.
 4. Press E on the bush to take a cutting. Each bush gives 3 cuttings before needing two weeks to recover.
 5. Return to the shed through the "Back to Shed" door.
-6. Walk to the planting table, press E to open the planting panel. Select your cutting, click "Plant Cutting." (The panel also lists the juniper and maple seed you start with; select one and click "Plant Seed" to sow it.)
+6. Walk to the planting table, press E to open the planting panel. Select your cutting, click "Plant Cutting." (The panel also lists the juniper and maple seed you start with; select one and click "Plant Seed" to sow it. With three or more seeds of one species selected, Seeds in pot sows 3, 5 or 7 of them into one oval or slab pot as a forest: tap it to change the count, and Forest pot to switch between oval and slab.)
 7. A new tree appears. Press E on it to open the inspector.
 8. Water it, use Skip 7d to grow it a week, and use View in 3D to see it in 3D and wire, clip, pinch or (in winter) prune its branches.
 9. To show a tree off, pick it up in the inspector and place it on a display pedestal: two stand in the lounge, through the shed's top door marked "To Lounge", and two in the study, through the lounge's right-hand door to the hallway and on through its far door.

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { makePot, plantCutting, plantSeed } from './planting';
+import {
+  FOREST_SEED_COUNTS,
+  PLANTED_LOCATION,
+  makePot,
+  plantCutting,
+  plantSeed,
+  sowForest,
+} from './planting';
+import { FOREST_MIN_GAP_CM, MAX_FOREST_TREES } from './pots';
 import { createNewGameState } from './state';
+import type { GameState, PotShape } from './types';
 import { TUTORIAL_DONE, TUTORIAL_PLANT, TUTORIAL_WATER } from './tutorial';
 
 describe('makePot', () => {
@@ -200,6 +209,115 @@ describe('plantSeed', () => {
     expect(state.tutorialStep).toBe(TUTORIAL_WATER);
     state.tutorialStep = TUTORIAL_PLANT;
     plantSeed(state, 'maple', false, false);
+    expect(state.tutorialStep).toBe(TUTORIAL_DONE);
+  });
+});
+
+describe('sowForest', () => {
+  const withSeeds = () => {
+    const state = createNewGameState();
+    state.inventory.seed_juniper = 8;
+    state.inventory.fancy_pot = 1;
+    state.inventory.soil_premium = 2;
+    return state;
+  };
+
+  it('allows three, five and seven seeds, the most a pot holds', () => {
+    expect(FOREST_SEED_COUNTS).toEqual([3, 5, 7]);
+    expect(FOREST_SEED_COUNTS.at(-1)).toBe(MAX_FOREST_TREES);
+  });
+
+  it('uses one pot, the seeds and one premium soil, and sows every tree in one pot', () => {
+    const state = withSeeds();
+    const before = { ...state.inventory };
+    const potsBefore = state.pots.length;
+    const trees = sowForest(state, 'juniper', 5, 'slab', false, true);
+    expect(state.inventory).toEqual({
+      ...before,
+      pot: before.pot - 1,
+      seed_juniper: 3,
+      soil_premium: 1,
+    });
+    expect(trees).toHaveLength(5);
+    expect(trees?.map((t) => t.name)).toEqual([
+      'New Juniper 1',
+      'New Juniper 2',
+      'New Juniper 3',
+      'New Juniper 4',
+      'New Juniper 5',
+    ]);
+    expect(state.pots).toHaveLength(potsBefore + 1);
+    const pot = state.pots.find((p) => p.id === trees?.[0]?.potId);
+    expect(pot).toMatchObject({ tier: 0, shape: 'slab', soil: 1, location: PLANTED_LOCATION });
+    for (const tree of trees ?? []) {
+      expect(tree).toMatchObject({ origin: 'seed', potId: pot?.id, trunk: { heightCm: 2 } });
+    }
+  });
+
+  it('uses a fancy pot when asked and no soil when none is asked for', () => {
+    const state = withSeeds();
+    const trees = sowForest(state, 'juniper', 3, 'oval', true, false);
+    expect(state.inventory).toMatchObject({ fancy_pot: 0, seed_juniper: 5, soil_premium: 2 });
+    expect(state.pots.find((p) => p.id === trees?.[0]?.potId)).toMatchObject({
+      tier: 1,
+      shape: 'oval',
+      soil: 0,
+    });
+  });
+
+  it('places the trunks apart, inside the pot', () => {
+    for (const count of FOREST_SEED_COUNTS) {
+      for (const shape of ['oval', 'slab'] as const) {
+        const state = withSeeds();
+        const trees = sowForest(state, 'juniper', count, shape, false, false) ?? [];
+        const spots = trees.map((t) => t.potPosCm);
+        expect(new Set(spots.map((p) => `${String(p.x)},${String(p.y)}`)).size).toBe(count);
+        spots.forEach((a, i) => {
+          for (const b of spots.slice(i + 1)) {
+            expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(FOREST_MIN_GAP_CM);
+          }
+        });
+      }
+    }
+  });
+
+  it('leaves every tree in a pot that exists and no pot without a tree', () => {
+    const state = withSeeds();
+    sowForest(state, 'juniper', 7, 'oval', false, false);
+    const ids = new Set(state.pots.map((p) => p.id));
+    expect(state.trees.every((t) => ids.has(t.potId))).toBe(true);
+    expect(state.pots.every((p) => state.trees.some((t) => t.potId === p.id))).toBe(true);
+    expect(state.trees).toHaveLength(8);
+  });
+
+  it('refuses, consuming nothing, without the pot, enough seeds, an allowed count or a forest shape', () => {
+    const refused = (
+      change: (state: GameState) => void,
+      count: number,
+      shape: PotShape,
+      fancy = false,
+    ): void => {
+      const state = withSeeds();
+      change(state);
+      const before = { ...state.inventory };
+      expect(sowForest(state, 'juniper', count, shape, fancy, true)).toBeUndefined();
+      expect(state.inventory).toEqual(before);
+      expect(state.trees).toHaveLength(1);
+      expect(state.pots).toHaveLength(1);
+    };
+    refused((s) => (s.inventory.pot = 0), 3, 'slab');
+    refused((s) => (s.inventory.fancy_pot = 0), 3, 'slab', true);
+    refused((s) => (s.inventory.seed_juniper = 4), 5, 'slab');
+    refused(() => undefined, 4, 'slab');
+    refused(() => undefined, 1, 'slab');
+    refused(() => undefined, 3, 'round');
+    refused(() => undefined, 3, 'cascade');
+  });
+
+  it('advances the tutorial from its Plant step', () => {
+    const state = withSeeds();
+    state.tutorialStep = TUTORIAL_PLANT;
+    sowForest(state, 'juniper', 3, 'slab', false, false);
     expect(state.tutorialStep).toBe(TUTORIAL_DONE);
   });
 });

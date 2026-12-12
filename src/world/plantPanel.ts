@@ -2,17 +2,19 @@
  * The planting table's panel (obj_planting_table, obj_ui_plant_cutting) as a
  * PanelModel: the cuttings and the seeds in stock with Select, the pot and
  * premium-soil stock with their toggles, and Plant Cutting (Plant Seed with a
- * seed chosen), greyed with a hint until it can plant. Pure; WorldScene keeps
- * the selection, plants through `plantCutting` or `plantSeed` and reopens the
- * panel after every Select and toggle.
+ * seed chosen, Sow Forest with several seeds a pot), greyed with a hint until
+ * it can plant. Pure; WorldScene keeps the selection, plants through
+ * `plantCutting`, `plantSeed` or `sowForest` and reopens the panel after every
+ * Select and toggle.
  */
 
 import { PANEL_STYLE } from '../scenes/textStyle';
 import { inventoryCount } from '../sim/inventory';
-import { SEED_KEYS } from '../sim/planting';
+import { FOREST_SEED_COUNTS, SEED_KEYS } from '../sim/planting';
+import { potShapeLabel } from '../sim/pots';
 import { CUTTING_KEYS } from '../sim/sourcePlant';
 import { SPECIES_KEYS, getSpecies } from '../sim/species';
-import type { GameState, InventoryKey, Origin, SpeciesKey } from '../sim/types';
+import type { GameState, InventoryKey, Origin, PotShape, SpeciesKey } from '../sim/types';
 import {
   PANEL_INSET,
   TALL_PANEL,
@@ -44,6 +46,8 @@ const POTS_WIDTH = 145;
 const AKADAMA_WIDTH = 85;
 /** A column's Select, past `Japanese Maple  x999` (20 characters at the layouts' 6 px; 7.4 em, 74 px, in Caveat) and a gap. */
 const COLUMN_SELECT_DX = 130;
+/** On the seeds column's forest line at a taller pitch: the pot's text after `Seeds in pot: 7` and a gap. */
+const FOREST_POT_DX = 110;
 
 /** The panel's scene state, never saved: what is chosen (a cutting or a seed of a species) and the two flags. */
 export interface PlantSelection {
@@ -51,6 +55,10 @@ export interface PlantSelection {
   readonly species: SpeciesKey | undefined;
   readonly useFancyPot: boolean;
   readonly usePremiumSoil: boolean;
+  /** Seeds sown into the pot: 1 for a single seed, else one of FOREST_SEED_COUNTS. */
+  readonly seedCount: number;
+  /** The pot a forest is sown in. */
+  readonly forestShape: PotShape;
 }
 
 export const NO_SELECTION: PlantSelection = {
@@ -58,6 +66,8 @@ export const NO_SELECTION: PlantSelection = {
   species: undefined,
   useFancyPot: false,
   usePremiumSoil: false,
+  seedCount: 1,
+  forestShape: 'slab',
 };
 
 /** The control id of the Select button of `species`' cutting, or of its seed. */
@@ -65,7 +75,23 @@ export function selectId(species: SpeciesKey, kind: Origin = 'cutting'): string 
   return kind === 'seed' ? `panel-select-seed-${species}` : `panel-select-${species}`;
 }
 
-/** `selection` with each flag cleared while its stock is 0, as the prototype's draw did. */
+/** The seeds in stock of the selected seed: 0 with a cutting or nothing selected. */
+function selectedSeeds(state: Pick<GameState, 'inventory'>, selection: PlantSelection): number {
+  if (selection.kind !== 'seed' || selection.species === undefined) return 0;
+  return inventoryCount(state.inventory, SEED_KEYS[selection.species]);
+}
+
+/** The seeds-per-pot choice after `count` for `seeds` in stock: 1, then each forest count they cover, wrapping to 1. */
+export function nextSeedCount(count: number, seeds: number): number {
+  const choices = [1, ...FOREST_SEED_COUNTS.filter((n) => n <= seeds)];
+  return choices[(choices.indexOf(count) + 1) % choices.length] ?? 1;
+}
+
+/**
+ * `selection` with each flag cleared while its stock is 0, as the prototype's
+ * draw did, and the seeds per pot back to 1 where the seeds in stock no longer
+ * cover it.
+ */
 export function plantSelection(
   state: Pick<GameState, 'inventory'>,
   selection: PlantSelection,
@@ -75,6 +101,8 @@ export function plantSelection(
     species: selection.species,
     useFancyPot: selection.useFancyPot && inventoryCount(state.inventory, 'fancy_pot') > 0,
     usePremiumSoil: selection.usePremiumSoil && inventoryCount(state.inventory, 'soil_premium') > 0,
+    seedCount: selection.seedCount <= selectedSeeds(state, selection) ? selection.seedCount : 1,
+    forestShape: selection.forestShape,
   };
 }
 
@@ -142,7 +170,17 @@ export function plantPanel(
       : [];
   const potHave = count(sel.useFancyPot ? 'fancy_pot' : 'pot');
   const canPlant = sel.species !== undefined && potHave > 0;
-  const label = sel.species !== undefined && sel.kind === 'seed' ? 'Plant Seed' : 'Plant Cutting';
+  const seedSelected = sel.species !== undefined && sel.kind === 'seed';
+  const label = !seedSelected ? 'Plant Cutting' : sel.seedCount > 1 ? 'Sow Forest' : 'Plant Seed';
+  // With three or more of the selected seed in stock: how many go in the pot, and a forest's pot.
+  const forest = selectedSeeds(state, sel) >= FOREST_SEED_COUNTS[0];
+  const forestCount: Row[] = forest
+    ? [{ text: `Seeds in pot: ${String(sel.seedCount)}`, id: 'panel-forest-count' }]
+    : [];
+  const forestShape: Row[] =
+    forest && sel.seedCount > 1
+      ? [{ text: `Forest pot: ${potShapeLabel(sel.forestShape)}`, id: 'panel-forest-shape' }]
+      : [];
   const plant = { text: label, id: 'panel-plant', enabled: canPlant };
   // The prototype's `You need a fancy pot.` never shows: the fancy flag clears at 0 stock first.
   const hintText = canPlant
@@ -161,6 +199,17 @@ export function plantPanel(
     // Plant on Close's line, left of it.
     const cuttings = section('cutting', left, left + COLUMN_SELECT_DX);
     const seeds = section('seed', FIT_RIGHT_X, FIT_RIGHT_X + COLUMN_SELECT_DX);
+    // Under the seeds, the count and the pot (shortened to fit) share one line.
+    if (forestCount.length > 0) {
+      seeds.push([
+        ...forestCount.map((row) => ({ ...row, x: FIT_RIGHT_X })),
+        ...forestShape.map((row) => ({
+          ...row,
+          text: `Pot: ${potShapeLabel(sel.forestShape)}`,
+          x: FIT_RIGHT_X + FOREST_POT_DX,
+        })),
+      ]);
+    }
     const toggles = [fancy, soil].filter((toggleRow) => toggleRow.length > 0);
     const lines: Row[][] = [];
     if (cuttings.length + seeds.length === 0) {
@@ -201,7 +250,16 @@ export function plantPanel(
       ])
     : [...cuttings, ...seeds];
   if (lines.length === 0) lines.push(...none);
-  lines.push(...[pots, fancy, akadama, soil].filter((line) => line.length > 0));
+  // The forest rows ride the short pot and akadama lines, in the seeds' column.
+  const beside = (rows: Row[]): Row[] => rows.map((row) => ({ ...row, x: SEED_COLUMN_X }));
+  lines.push(
+    ...[
+      [...pots, ...beside(forestCount)],
+      fancy,
+      [...akadama, ...beside(forestShape)],
+      soil,
+    ].filter((line) => line.length > 0),
+  );
   if (hint.length > 0) lines.push(hint);
   lines.push([plant]);
   return {
