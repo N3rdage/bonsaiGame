@@ -33,3 +33,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # The same seven-day wait as the npm entry above, for action releases (security check BG-022).
+    cooldown:
+      default-days: 7
