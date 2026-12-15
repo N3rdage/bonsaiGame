@@ -99,12 +99,21 @@ export default defineConfig<RouteOptions>({
       testMatch: ORIENTATION,
     },
     { name: 's22-landscape', use: { ...s22Ultra(824, 384), tapRoute: true }, testIgnore: PARITY },
-    // The run-through, one game in one long test, by touch in landscape, after
-    // the four projects above have finished: run beside them its 3D render on
-    // software GL starves the other worker's walks past their timeouts.
+    // The run-through, one game in one long test, in two formats: by touch on
+    // the phone in landscape, and by keyboard and mouse in desktop Chrome at
+    // 1280 x 720. Each runs after the four projects above have finished: run
+    // beside them its 3D render on software GL starves the other worker's walks
+    // past their timeouts. The nightly run plays every `-parity` project.
     {
       name: 's22-landscape-parity',
       use: { ...s22Ultra(824, 384), tapRoute: true },
+      testMatch: PARITY,
+      timeout: 1_200_000,
+      dependencies: ['chromium', 'mobile', 's22-portrait', 's22-landscape'],
+    },
+    {
+      name: 'desktop-parity',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } },
       testMatch: PARITY,
       timeout: 1_200_000,
       dependencies: ['chromium', 'mobile', 's22-portrait', 's22-landscape'],

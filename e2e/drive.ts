@@ -589,6 +589,12 @@ export async function openNotebook(page: Page): Promise<void> {
   await waitFor(page, "the 'notebook' panel", () => window.__bonsai?.panel === 'notebook');
 }
 
+/** Opens the inventory: I, or the menu's Inventory row on the tap route. */
+export async function openInventory(page: Page): Promise<void> {
+  await menuRow(page, 'i', 'menu-inventory');
+  await waitFor(page, "the 'inventory' panel", () => window.__bonsai?.panel === 'inventory');
+}
+
 /** Taps the notebook's `< Prev` or `Next >` (no keys, as in the prototype) and waits for the page to change. */
 export async function turnNotebookPage(page: Page, id: 'panel-prev' | 'panel-next'): Promise<void> {
   const before = (await hook(page)).notebook?.indicator;

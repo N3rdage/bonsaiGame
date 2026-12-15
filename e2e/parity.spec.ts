@@ -12,6 +12,7 @@ import {
   inspectorAction,
   interact,
   nextPlacingKind,
+  openInventory,
   openInspector,
   openMenu,
   openLoadPicker,
@@ -56,11 +57,14 @@ import {
   toLoungePedestal,
 } from './rooms';
 
-// The playthrough: one browser and one game, played by touch on the phone in
-// landscape (`s22-landscape-parity`, playwright.config.ts) as a demonstration
-// someone could watch. After every merge the release runs it against staging
-// (.github/workflows/release.yml), and production takes the build only if it
-// passes. Each stretch is a named step, so the report and the video read as a
+// The playthrough: one browser and one game, as a demonstration someone could
+// watch, in two formats (playwright.config.ts): by touch on the phone in
+// landscape (`s22-landscape-parity`), and by keyboard and mouse in desktop
+// Chrome at 1280 x 720 (`desktop-parity`). The steps are shared; the drivers
+// in drive.ts pick each action's route, a tap on the phone and its key (or a
+// click, where it has none) on desktop. Once a night
+// .github/workflows/run-through.yml plays both against the live site; it gates
+// nothing. Each stretch is a named step, so the report and the video read as a
 // list of what was shown and the first failure names itself; each step asserts
 // through `window.__bonsai`, right after doing it, that the thing took effect.
 // It compares no screenshots: it looks for function, not pixels.
@@ -624,9 +628,7 @@ test.describe('the playthrough', () => {
         'the New Juniper displayed on the shelf',
       ).toBe('displayed:placed_0');
 
-      await openMenu(page);
-      await tapControl(page, 'menu-inventory');
-      await until(page, 'the inventory open', () => window.__bonsai?.panel === 'inventory');
+      await openInventory(page);
       const furniture = (await hook(page)).inventorySections?.find((x) => x.title === 'Furniture');
       expect(furniture?.entries, 'the inventory lists the pedestal left, not the shelf').toEqual([
         { label: 'Pedestals', count: 1 },
