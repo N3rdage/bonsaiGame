@@ -183,9 +183,14 @@ export function formatSaveTimestamp(date: Date): string {
 
 /** Writes a version-13 save. `state.paused` is transient and never written; loads start unpaused. */
 export function serializeState(state: GameState, now: Date): string {
+  return serializeStateAt(state, formatSaveTimestamp(now));
+}
+
+/** `serializeState` with the saved time given as text, for a save that keeps the time it was written. */
+export function serializeStateAt(state: GameState, savedAt: string): string {
   const file: SaveFileV13 = {
     version: SAVE_VERSION,
-    savedAt: formatSaveTimestamp(now),
+    savedAt,
     day: state.day,
     timeOfDayS: state.timeOfDayS,
     room: state.room,
