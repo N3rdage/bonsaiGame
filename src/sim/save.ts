@@ -183,9 +183,14 @@ export function formatSaveTimestamp(date: Date): string {
 
 /** Writes a version-13 save. `state.paused` is transient and never written; loads start unpaused. */
 export function serializeState(state: GameState, now: Date): string {
+  return serializeStateAt(state, formatSaveTimestamp(now));
+}
+
+/** `serializeState` with the saved time given as text, for a save that keeps the time it was written. */
+export function serializeStateAt(state: GameState, savedAt: string): string {
   const file: SaveFileV13 = {
     version: SAVE_VERSION,
-    savedAt: formatSaveTimestamp(now),
+    savedAt,
     day: state.day,
     timeOfDayS: state.timeOfDayS,
     room: state.room,
@@ -884,11 +889,15 @@ export function loadGame(storage: SaveStorage, slot = 1): GameState | undefined 
 export function saveSlotMetadata(storage: SaveStorage, slot: number): SaveSlotMetadata | undefined {
   const text = storage.read(slot);
   if (text === undefined) return undefined;
+  return { slot, ...saveHeader(text) };
+}
+
+/** A save text's header fields, for every save version. Throws when the text is not a JSON object. */
+export function saveHeader(text: string): Omit<SaveSlotMetadata, 'slot'> {
   const raw = parseSaveText(text);
   const version = num(raw.version, 0);
   const v1 = version === 1;
   return {
-    slot,
     day: int(v1 ? raw.game_day : raw.day, 0),
     money: num(raw.money, 0),
     savedAt: str(v1 ? raw.saved_at : raw.savedAt, ''),
