@@ -230,18 +230,24 @@ export class TitleScene extends Phaser.Scene {
 
   /** Offers slot `slot`'s text to the share sheet or a download; the outcome or a failure shows as the title's message. */
   private async exportSlot(slot: number): Promise<void> {
+    const picker = this.view;
+    let message: string;
     try {
       const file = exportSave(this.ctx.storage, slot);
       if (!file) {
-        this.message = `Slot ${String(slot)} cannot be exported`;
+        message = `Slot ${String(slot)} cannot be exported`;
       } else {
         const outcome = await shareOrDownloadSave(file);
-        this.message = outcome === 'cancelled' ? '' : `Exported slot ${String(slot)}`;
+        message = outcome === 'cancelled' ? '' : `Exported slot ${String(slot)}`;
       }
     } catch (err) {
-      this.message = `Could not export slot ${String(slot)}: ${errorText(err)}`;
+      message = `Could not export slot ${String(slot)}: ${errorText(err)}`;
     }
-    if (this.view.kind === 'picker') this.draw();
+    // The share sheet can stay open while the player backs out of this picker
+    // or starts a game; a result arriving then belongs to no screen, so it is dropped.
+    if (this.view !== picker || this.leaving) return;
+    this.message = message;
+    this.draw();
   }
 
   /**
