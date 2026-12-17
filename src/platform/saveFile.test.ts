@@ -47,13 +47,20 @@ describe('shareOrDownloadSave', () => {
     expect(link.click).not.toHaveBeenCalled();
   });
 
-  it('downloads when sharing files is unsupported', async () => {
-    const { link, revokeObjectURL } = stubDownload();
-    vi.stubGlobal('navigator', {});
-    expect(await shareOrDownloadSave(SAVE)).toBe('downloaded');
-    expect(link).toMatchObject({ href: 'blob:save', download: SAVE.fileName });
-    expect(link.click).toHaveBeenCalledOnce();
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:save');
+  it('downloads when sharing files is unsupported, freeing the URL only after the click', async () => {
+    vi.useFakeTimers();
+    try {
+      const { link, revokeObjectURL } = stubDownload();
+      vi.stubGlobal('navigator', {});
+      expect(await shareOrDownloadSave(SAVE)).toBe('downloaded');
+      expect(link).toMatchObject({ href: 'blob:save', download: SAVE.fileName });
+      expect(link.click).toHaveBeenCalledOnce();
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      vi.runAllTimers();
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:save');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('downloads when the share fails for another reason', async () => {

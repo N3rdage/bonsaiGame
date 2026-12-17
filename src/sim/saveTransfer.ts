@@ -8,6 +8,7 @@ import {
   SAVE_SLOT_COUNT,
   deserializeSave,
   formatSaveTimestamp,
+  saveHeader,
   serializeStateAt,
   type SaveStorage,
 } from './save';
@@ -45,19 +46,15 @@ export function exportSave(storage: SaveStorage, slot: number): SaveExport | und
 
 /** The file's version and its saved time ('' when it has none in the game's format). */
 function readHeader(text: string): { savedAt: string; version: number } | undefined {
-  let raw: unknown;
+  let header: ReturnType<typeof saveHeader>;
   try {
-    raw = JSON.parse(text.replace(/\0+$/, ''));
+    header = saveHeader(text);
   } catch {
     return undefined;
   }
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
-  const record = raw as Record<string, unknown>;
-  const version = Number(record.version);
-  const savedAt = record.savedAt ?? record.saved_at;
   return {
-    version: Number.isFinite(version) ? version : 0,
-    savedAt: typeof savedAt === 'string' && SAVED_AT.test(savedAt) ? savedAt : '',
+    version: header.version,
+    savedAt: SAVED_AT.test(header.savedAt) ? header.savedAt : '',
   };
 }
 

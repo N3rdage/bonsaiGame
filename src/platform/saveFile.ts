@@ -6,16 +6,18 @@ import { MAX_IMPORT_CHARS, type SaveExport } from '../sim/saveTransfer';
 
 export type ShareOutcome = 'shared' | 'downloaded' | 'cancelled';
 
+/** How long the file's object URL outlives the click; revoked at once, some browsers drop the download. */
+const REVOKE_DELAY_MS = 60_000;
+
 function download(file: File): void {
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
   link.download = file.name;
-  try {
-    link.click();
-  } finally {
+  link.click();
+  setTimeout(() => {
     URL.revokeObjectURL(url);
-  }
+  }, REVOKE_DELAY_MS);
 }
 
 /** Shares the save as a file where the browser can, otherwise downloads it. */
