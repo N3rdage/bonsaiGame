@@ -97,8 +97,31 @@ export async function clickLogical(page: Page, x: number, y: number): Promise<vo
 }
 
 /**
+ * Waits until the page has drawn two more frames, so the game has stepped at
+ * least once since now.
+ */
+async function nextFrames(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
+  );
+}
+
+/**
  * Taps the Phaser control `id` from `window.__bonsai.controls` at its centre.
  * Touch projects tap with the touchscreen, the others click with the mouse.
+ *
+ * Phaser hit-tests a button only from the game step after it was made
+ * (InputPlugin queues it until its preUpdate), while the hook names it at
+ * once. A mouse click is handled the moment it arrives and, on a fast
+ * machine, can land before that step and hit nothing, so the mouse waits for
+ * the next frames first. The touch route has not met this, and is left as it is.
  */
 export async function tapControl(page: Page, id: string): Promise<void> {
   const controls = (await hook(page)).controls;
@@ -110,6 +133,7 @@ export async function tapControl(page: Page, id: string): Promise<void> {
   if (test.info().project.use.hasTouch) {
     await page.touchscreen.tap(x, y);
   } else {
+    await nextFrames(page);
     await page.mouse.click(x, y);
   }
 }
