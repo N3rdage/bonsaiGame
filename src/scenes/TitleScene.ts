@@ -59,7 +59,7 @@ const PICKER_CANCEL_Y = 200;
 /** The slot picker's text inset from its box, Cancel's and Import's offset from the centre, and the room under the lowest button. */
 const PICKER_INSET = 12;
 const PICKER_BUTTON_DX = 60;
-const PICKER_BOTTOM_PAD = 25;
+const PICKER_BOTTOM_PAD = 16;
 /** The file chooser's types: what an export writes, and JSON saves. */
 const IMPORT_ACCEPT = '.txt,text/plain,application/json';
 /** The text of a thrown value. */
@@ -449,7 +449,9 @@ export class TitleScene extends Phaser.Scene {
         this.startGame(view.slot, createNewGameState());
       });
     }
-    if (this.message) this.label(CENTER_X, 240, this.message, PANEL_STYLE.warn);
+    // A picker grows past this line on a phone, so it shows the message in its own title band.
+    const inPicker = view.kind === 'picker' || view.kind === 'import';
+    if (this.message && !inPicker) this.label(CENTER_X, 240, this.message, PANEL_STYLE.warn);
     this.publishHook();
   }
 
@@ -465,6 +467,12 @@ export class TitleScene extends Phaser.Scene {
     return { box, rowY, bottomY };
   }
 
+  /** A picker's title band: the title's message (an import refused, an export done) when there is one, else `title`. */
+  private pickerTitle(title: string): void {
+    if (this.message) this.label(CENTER_X, 88, this.message, PANEL_STYLE.warn);
+    else this.label(CENTER_X, 88, title);
+  }
+
   /**
    * The slot picker: a row per slot with its text, and in Load mode an Export
    * button at the right of a readable save's row and Import beside Cancel.
@@ -472,7 +480,7 @@ export class TitleScene extends Phaser.Scene {
   private drawPicker(mode: PickerMode, pitch: (base: number) => number): void {
     const { box, rowY, bottomY } = this.pickerBox(pitch);
     this.panel(box, PANEL_TITLE_H);
-    this.label(CENTER_X, 88, mode === 'new' ? 'New Game - Pick a Slot' : 'Load Game');
+    this.pickerTitle(mode === 'new' ? 'New Game - Pick a Slot' : 'Load Game');
     this.rows.forEach((row, i) => {
       const action = mode === 'new' ? (row.status === 'empty' ? '  [Use]' : '  [Overwrite]') : '';
       this.button(
@@ -518,7 +526,7 @@ export class TitleScene extends Phaser.Scene {
   private drawImportPick(file: ImportFile, pitch: (base: number) => number): void {
     const { box, rowY, bottomY } = this.pickerBox(pitch);
     this.panel(box, PANEL_TITLE_H);
-    this.label(CENTER_X, 88, 'Import - Pick a Slot');
+    this.pickerTitle('Import - Pick a Slot');
     this.rows.forEach((row, i) => {
       this.button(
         `slot-${String(row.slot)}`,
