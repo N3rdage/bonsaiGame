@@ -2,7 +2,9 @@ import Phaser from 'phaser';
 import { shortCommit } from '../buildVersion';
 import { closeKeyState } from '../platform/fullscreen';
 import { currentViewport, isPhone } from '../platform/orientation';
+import { readSaveFile, shareOrDownloadSave } from '../platform/saveFile';
 import { loadGame, mostRecentSaveSlot } from '../sim/save';
+import { checkImport, exportSave, importSave, type ImportCheck } from '../sim/saveTransfer';
 import { createNewGameState } from '../sim/state';
 import type { GameState } from '../sim/types';
 import { closeKeyName, withCloseKey } from '../world/closeKey';
@@ -12,6 +14,8 @@ import { onKeyDown } from '../world/keys';
 import {
   canPickSlot,
   corruptSlotsMessage,
+  importFileText,
+  importResultMessage,
   occupiedSlots,
   readSlotRows,
   slotRowText,
@@ -52,17 +56,39 @@ const MENU_PITCH = 26;
 const PICKER_TOP = 112;
 const PICKER_PITCH = 24;
 const PICKER_CANCEL_Y = 200;
+/** The slot picker's text inset from its box, Cancel's and Import's offset from the centre, and the room under the lowest button. */
+const PICKER_INSET = 12;
+const PICKER_BUTTON_DX = 60;
+const PICKER_BOTTOM_PAD = 16;
+/** The file chooser's types: what an export writes, and JSON saves. */
+const IMPORT_ACCEPT = '.txt,text/plain,application/json';
+/** The text of a thrown value. */
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 /** The short SHA the version line shows. */
 const COMMIT = shortCommit(__APP_COMMIT__);
 
 /** Whether a title tap has already asked for fullscreen this page load (see TitleScene.phoneFullscreen). */
 let phoneFullscreenAsked = false;
 
-/** Which panel is up: the menu, the slot picker, the overwrite confirmation for a slot, or Settings. */
+/** A save file the import accepted, held until a slot is picked. */
+interface ImportFile {
+  readonly text: string;
+  readonly check: Extract<ImportCheck, { ok: true }>;
+}
+
+/**
+ * Which panel is up: the menu, the slot picker, the overwrite confirmation for
+ * a slot, the import's slot pick and its confirmation, or Settings.
+ */
 type View =
   | { kind: 'menu' }
   | { kind: 'picker'; mode: PickerMode }
   | { kind: 'confirm'; slot: number }
+  | { kind: 'import'; file: ImportFile }
+  | { kind: 'import-confirm'; file: ImportFile; slot: number }
   | { kind: 'settings' };
 
 /**
@@ -131,25 +157,36 @@ export class TitleScene extends Phaser.Scene {
     (['ONE', 'TWO', 'THREE'] as const).forEach((name, i) => {
       onKeyDown(keyboard, name, () => {
         if (this.view.kind === 'picker') this.pickSlot(this.view.mode, i + 1);
+        else if (this.view.kind === 'import') this.pickImportSlot(this.view.file, i + 1);
       });
     });
     onKeyDown(keyboard, 'Y', () => {
       if (this.view.kind === 'confirm') this.startGame(this.view.slot, createNewGameState());
+      else if (this.view.kind === 'import-confirm') this.finishImport(this.view);
     });
     onKeyDown(keyboard, 'N', () => {
-      if (this.view.kind === 'confirm') this.show({ kind: 'picker', mode: 'new' });
+      if (this.view.kind === 'confirm' || this.view.kind === 'import-confirm') this.back();
     });
-    const back = (): void => {
-      if (this.view.kind === 'picker' || this.view.kind === 'settings') this.show({ kind: 'menu' });
-      else if (this.view.kind === 'confirm') this.show({ kind: 'picker', mode: 'new' });
-    };
-    onKeyDown(keyboard, 'ESC', back);
-    onKeyDown(keyboard, 'Q', back);
+    onKeyDown(keyboard, 'ESC', () => {
+      this.back();
+    });
+    onKeyDown(keyboard, 'Q', () => {
+      this.back();
+    });
     onFullscreenChange(this, () => {
       if (this.view.kind === 'settings') this.draw();
     });
 
     this.draw();
+  }
+
+  /** One step back: a confirmation to its picker, a picker to the menu (the import's to the Load picker). */
+  private back(): void {
+    const view = this.view;
+    if (view.kind === 'picker' || view.kind === 'settings') this.show({ kind: 'menu' });
+    else if (view.kind === 'confirm') this.show({ kind: 'picker', mode: 'new' });
+    else if (view.kind === 'import') this.show({ kind: 'picker', mode: 'load' });
+    else if (view.kind === 'import-confirm') this.show({ kind: 'import', file: view.file });
   }
 
   private get continueSlot(): number {
@@ -170,7 +207,6 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private openPicker(mode: PickerMode): void {
-    if (mode === 'load' && this.rows.every((r) => r.status === 'empty')) return;
     this.show({ kind: 'picker', mode });
   }
 
@@ -182,13 +218,83 @@ export class TitleScene extends Phaser.Scene {
     else this.show({ kind: 'confirm', slot });
   }
 
+  /** Offers slot `slot`'s text to the share sheet or a download; the outcome or a failure shows as the title's message. */
+  private async exportSlot(slot: number): Promise<void> {
+    try {
+      const file = exportSave(this.ctx.storage, slot);
+      if (!file) {
+        this.message = `Slot ${String(slot)} cannot be exported`;
+      } else {
+        const outcome = await shareOrDownloadSave(file);
+        this.message = outcome === 'cancelled' ? '' : `Exported slot ${String(slot)}`;
+      }
+    } catch (err) {
+      this.message = `Could not export slot ${String(slot)}: ${errorText(err)}`;
+    }
+    if (this.view.kind === 'picker') this.draw();
+  }
+
+  /**
+   * Opens the file chooser. The input is made and clicked inside the button's
+   * tap, so the browser counts it as the player's own action.
+   */
+  private chooseImportFile(): void {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = IMPORT_ACCEPT;
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      if (file) void this.readImport(file);
+    });
+    input.click();
+  }
+
+  private async readImport(file: File): Promise<void> {
+    let text: string;
+    try {
+      text = await readSaveFile(file);
+    } catch (err) {
+      this.refuseImport(errorText(err));
+      return;
+    }
+    const check = checkImport(text);
+    if (check.ok) {
+      this.message = '';
+      this.show({ kind: 'import', file: { text, check } });
+    } else {
+      this.refuseImport(check.reason);
+    }
+  }
+
+  /** A refused file changes nothing: its reason shows over the Load picker. */
+  private refuseImport(reason: string): void {
+    this.message = reason;
+    this.show({ kind: 'picker', mode: 'load' });
+  }
+
+  private pickImportSlot(file: ImportFile, slot: number): void {
+    if (slot < 1 || slot > this.rows.length) return;
+    this.show({ kind: 'import-confirm', file, slot });
+  }
+
+  private finishImport({ file, slot }: { file: ImportFile; slot: number }): void {
+    let message: string;
+    try {
+      message = importResultMessage(slot, importSave(this.ctx.storage, slot, file.text));
+    } catch (err) {
+      message = `Could not import into slot ${String(slot)}: ${errorText(err)}`;
+    }
+    this.rows = readSlotRows(this.ctx.storage);
+    this.message = message;
+    this.show({ kind: 'picker', mode: 'load' });
+  }
+
   private loadSlot(slot: number): void {
     let state: GameState | undefined;
     try {
       state = loadGame(this.ctx.storage, slot);
     } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err);
-      this.message = `Could not load slot ${String(slot)}: ${reason}`;
+      this.message = `Could not load slot ${String(slot)}: ${errorText(err)}`;
       this.show({ kind: 'menu' });
       return;
     }
@@ -301,7 +407,6 @@ export class TitleScene extends Phaser.Scene {
     // Rows a tap target and its gap apart where that is more than the layout's own pitch.
     const pitch = (base: number): number => Math.max(base, controlPitch(this.ui));
     if (view.kind === 'menu') {
-      const anySave = this.rows.some((r) => r.status !== 'empty');
       const y = (i: number): number => MENU_TOP + i * pitch(MENU_PITCH);
       this.button('new', CENTER_X, y(0), 'New Game (Enter)', true, () => {
         this.phoneFullscreen();
@@ -311,7 +416,7 @@ export class TitleScene extends Phaser.Scene {
         this.phoneFullscreen();
         this.continueGame();
       });
-      this.button('load', CENTER_X, y(2), 'Load Game (L)', anySave, () => {
+      this.button('load', CENTER_X, y(2), 'Load Game (L)', true, () => {
         this.phoneFullscreen();
         this.openPicker('load');
       });
@@ -321,35 +426,11 @@ export class TitleScene extends Phaser.Scene {
     } else if (view.kind === 'settings') {
       this.drawSettings();
     } else if (view.kind === 'picker') {
-      this.panel(PICKER_BOX, PANEL_TITLE_H);
-      this.label(CENTER_X, 88, view.mode === 'new' ? 'New Game - Pick a Slot' : 'Load Game');
-      const y = (i: number): number => PICKER_TOP + i * pitch(PICKER_PITCH);
-      this.rows.forEach((row, i) => {
-        const action =
-          view.mode === 'new' ? (row.status === 'empty' ? 'Use' : 'Overwrite') : 'Load';
-        this.button(
-          `slot-${String(row.slot)}`,
-          CENTER_X,
-          y(i),
-          `${String(row.slot)}: ${slotRowText(row)}  [${action}]`,
-          canPickSlot(view.mode, row),
-          () => {
-            this.pickSlot(view.mode, row.slot);
-          },
-          { size: this.ui.body },
-        );
-      });
-      const cancelY = Math.max(PICKER_CANCEL_Y, y(this.rows.length));
-      this.button(
-        'cancel',
-        CENTER_X,
-        cancelY,
-        withCloseKey('Cancel', closeKeyName(closeKeyState())),
-        true,
-        () => {
-          this.show({ kind: 'menu' });
-        },
-      );
+      this.drawPicker(view.mode, pitch);
+    } else if (view.kind === 'import') {
+      this.drawImportPick(view.file, pitch);
+    } else if (view.kind === 'import-confirm') {
+      this.drawImportConfirm(view);
     } else {
       const row = this.rows[view.slot - 1];
       this.panel(PICKER_BOX);
@@ -368,8 +449,123 @@ export class TitleScene extends Phaser.Scene {
         this.startGame(view.slot, createNewGameState());
       });
     }
-    if (this.message) this.label(CENTER_X, 240, this.message, PANEL_STYLE.warn);
+    // A picker grows past this line on a phone, so it shows the message in its own title band.
+    const inPicker = view.kind === 'picker' || view.kind === 'import';
+    if (this.message && !inPicker) this.label(CENTER_X, 240, this.message, PANEL_STYLE.warn);
     this.publishHook();
+  }
+
+  /** The picker's box and its lowest button's centre, tall enough for a row per slot at `pitch`. */
+  private pickerBox(pitch: (base: number) => number): {
+    box: { x: number; y: number; w: number; h: number };
+    rowY: (i: number) => number;
+    bottomY: number;
+  } {
+    const rowY = (i: number): number => PICKER_TOP + i * pitch(PICKER_PITCH);
+    const bottomY = Math.max(PICKER_CANCEL_Y, rowY(this.rows.length));
+    const box = { ...PICKER_BOX, h: bottomY + PICKER_BOTTOM_PAD - PICKER_BOX.y };
+    return { box, rowY, bottomY };
+  }
+
+  /** A picker's title band: the title's message (an import refused, an export done) when there is one, else `title`. */
+  private pickerTitle(title: string): void {
+    if (this.message) this.label(CENTER_X, 88, this.message, PANEL_STYLE.warn);
+    else this.label(CENTER_X, 88, title);
+  }
+
+  /**
+   * The slot picker: a row per slot with its text, and in Load mode an Export
+   * button at the right of a readable save's row and Import beside Cancel.
+   */
+  private drawPicker(mode: PickerMode, pitch: (base: number) => number): void {
+    const { box, rowY, bottomY } = this.pickerBox(pitch);
+    this.panel(box, PANEL_TITLE_H);
+    this.pickerTitle(mode === 'new' ? 'New Game - Pick a Slot' : 'Load Game');
+    this.rows.forEach((row, i) => {
+      const action = mode === 'new' ? (row.status === 'empty' ? '  [Use]' : '  [Overwrite]') : '';
+      this.button(
+        `slot-${String(row.slot)}`,
+        box.x + PICKER_INSET,
+        rowY(i),
+        `${String(row.slot)}: ${slotRowText(row)}${action}`,
+        canPickSlot(mode, row),
+        () => {
+          this.pickSlot(mode, row.slot);
+        },
+        { size: this.ui.body, originX: 0 },
+      );
+      if (mode === 'load' && row.status === 'occupied') {
+        this.button(
+          `export-${String(row.slot)}`,
+          box.x + box.w - PICKER_INSET,
+          rowY(i),
+          'Export',
+          true,
+          () => {
+            void this.exportSlot(row.slot);
+          },
+          { size: this.ui.body, originX: 1 },
+        );
+      }
+    });
+    const cancel = withCloseKey('Cancel', closeKeyName(closeKeyState()));
+    const close = (): void => {
+      this.show({ kind: 'menu' });
+    };
+    if (mode === 'load') {
+      this.button('cancel', CENTER_X - PICKER_BUTTON_DX, bottomY, cancel, true, close);
+      this.button('import', CENTER_X + PICKER_BUTTON_DX, bottomY, 'Import', true, () => {
+        this.chooseImportFile();
+      });
+    } else {
+      this.button('cancel', CENTER_X, bottomY, cancel, true, close);
+    }
+  }
+
+  /** Which slot an accepted import file goes into: every slot, empty or not. */
+  private drawImportPick(file: ImportFile, pitch: (base: number) => number): void {
+    const { box, rowY, bottomY } = this.pickerBox(pitch);
+    this.panel(box, PANEL_TITLE_H);
+    this.pickerTitle('Import - Pick a Slot');
+    this.rows.forEach((row, i) => {
+      this.button(
+        `slot-${String(row.slot)}`,
+        box.x + PICKER_INSET,
+        rowY(i),
+        `${String(row.slot)}: ${slotRowText(row)}`,
+        true,
+        () => {
+          this.pickImportSlot(file, row.slot);
+        },
+        { size: this.ui.body, originX: 0 },
+      );
+    });
+    this.button(
+      'cancel',
+      CENTER_X,
+      bottomY,
+      withCloseKey('Cancel', closeKeyName(closeKeyState())),
+      true,
+      () => {
+        this.back();
+      },
+    );
+  }
+
+  /** The file beside the slot it would replace. */
+  private drawImportConfirm(view: { file: ImportFile; slot: number }): void {
+    const row = this.rows[view.slot - 1];
+    this.panel(PICKER_BOX);
+    this.label(CENTER_X, 92, 'Import this save:');
+    this.label(CENTER_X, 108, importFileText(view.file.check), PANEL_STYLE.note);
+    this.label(CENTER_X, 130, `into slot ${String(view.slot)}, replacing:`);
+    if (row) this.label(CENTER_X, 146, slotRowText(row), PANEL_STYLE.note);
+    this.button('confirm-no', CENTER_X - PICKER_BUTTON_DX, 190, 'Cancel (N)', true, () => {
+      this.back();
+    });
+    this.button('confirm-yes', CENTER_X + PICKER_BUTTON_DX, 190, 'Import (Y)', true, () => {
+      this.finishImport(view);
+    });
   }
 
   /** The Settings panel model in its box, fitted as the world fits it; a toggle applies, saves and redraws it. */
@@ -439,6 +635,10 @@ export class TitleScene extends Phaser.Scene {
         return this.view.mode;
       case 'confirm':
         return 'confirm';
+      case 'import':
+        return 'import';
+      case 'import-confirm':
+        return 'import-confirm';
       default:
         return '';
     }

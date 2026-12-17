@@ -157,7 +157,7 @@ Two styles are built from raised trunks. **Twin Trunk (Sokan)** wants exactly on
 
 ### Saving
 
-The game can save and load its entire state to JSON. Every tree, every branch, every training history entry, and the inventory are preserved. Press **F5** (or Menu → Save) to save and **F9** (or Menu → Load) to load; the three save slots live in the browser's local storage. The save format reads the prototype's `saveN.json` files through a one-way importer, though the game has no button to bring such a file in.
+The game can save and load its entire state to JSON. Every tree, every branch, every training history entry, and the inventory are preserved. Press **F5** (or Menu → Save) to save and **F9** (or Menu → Load) to load; the three save slots live in the browser's local storage. To move a save to another device, open Load Game on the old one and tap Export beside its slot (the phone shares the file, a desktop downloads it); on the new device open Load Game, tap Import, choose the file, pick a slot and confirm. Load Game opens with no saves so Import works on a fresh device. The save format reads the prototype's `saveN.json` files through a one-way importer, and Import accepts such a file too.
 
 ## Credits
 

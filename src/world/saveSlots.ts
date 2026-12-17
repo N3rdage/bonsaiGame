@@ -1,4 +1,5 @@
 import { SAVE_SLOT_COUNT, saveSlotMetadata, type SaveStorage } from '../sim/save';
+import type { ImportCheck } from '../sim/saveTransfer';
 
 /**
  * The title's slot picker as plain data (obj_ui_save_slots): one row per slot,
@@ -54,6 +55,17 @@ export function slotRowText(row: SlotRow): string {
 /** "load" mode: only slots with a save; "new" mode: every slot (occupied ones confirm). */
 export function canPickSlot(mode: PickerMode, row: SlotRow): boolean {
   return mode === 'new' || row.status !== 'empty';
+}
+
+/** An accepted import file as the confirmation shows it: "Day 3  $120  saved ...". */
+export function importFileText(check: Extract<ImportCheck, { ok: true }>): string {
+  const saved = check.savedAt === '' ? 'time unknown' : check.savedAt;
+  return `Day ${String(check.day)}  $${String(check.money)}  saved ${saved}`;
+}
+
+/** The title's line after an import: the slot it went to, or why it did not. */
+export function importResultMessage(slot: number, result: ImportCheck): string {
+  return result.ok ? `Imported into slot ${String(slot)}` : result.reason;
 }
 
 /** The message the title shows for unreadable slots, or '' when every slot is fine. */
