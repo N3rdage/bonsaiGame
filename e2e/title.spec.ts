@@ -236,6 +236,11 @@ test.describe('title', () => {
       [1, PROTOTYPE.game_day],
       [2, PROTOTYPE.game_day + 16],
     ]);
+
+    // Leaving the picker clears the result, so the next picker shows its own title.
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.__bonsai?.picker === '');
+    expect((await hook(page)).toast).toBe('');
     expect(errors).toEqual([]);
   });
 });

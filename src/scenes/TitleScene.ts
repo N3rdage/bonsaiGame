@@ -183,7 +183,8 @@ export class TitleScene extends Phaser.Scene {
   /** One step back: a confirmation to its picker, a picker to the menu (the import's to the Load picker). */
   private back(): void {
     const view = this.view;
-    if (view.kind === 'picker' || view.kind === 'settings') this.show({ kind: 'menu' });
+    if (view.kind === 'picker') this.leavePicker();
+    else if (view.kind === 'settings') this.show({ kind: 'menu' });
     else if (view.kind === 'confirm') this.show({ kind: 'picker', mode: 'new' });
     else if (view.kind === 'import') this.show({ kind: 'picker', mode: 'load' });
     else if (view.kind === 'import-confirm') this.show({ kind: 'import', file: view.file });
@@ -208,6 +209,15 @@ export class TitleScene extends Phaser.Scene {
 
   private openPicker(mode: PickerMode): void {
     this.show({ kind: 'picker', mode });
+  }
+
+  /**
+   * Back to the menu from a picker. An export or import result belongs to the
+   * picker it happened in, so it goes; an unreadable slot's warning stays.
+   */
+  private leavePicker(): void {
+    this.message = corruptSlotsMessage(this.rows);
+    this.show({ kind: 'menu' });
   }
 
   private pickSlot(mode: PickerMode, slot: number): void {
@@ -510,7 +520,7 @@ export class TitleScene extends Phaser.Scene {
     });
     const cancel = withCloseKey('Cancel', closeKeyName(closeKeyState()));
     const close = (): void => {
-      this.show({ kind: 'menu' });
+      this.leavePicker();
     };
     if (mode === 'load') {
       this.button('cancel', CENTER_X - PICKER_BUTTON_DX, bottomY, cancel, true, close);
