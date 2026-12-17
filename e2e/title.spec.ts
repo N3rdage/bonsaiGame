@@ -14,6 +14,7 @@ import {
   pickSlot,
   saveGame,
   startNewGame,
+  tapControl,
   test,
   toTitle,
 } from './drive';
@@ -196,6 +197,45 @@ test.describe('title', () => {
     h = await hook(page);
     expect(h.scene).toBe('title');
     expect(h.toast).toContain('Could not load slot 1');
+    expect(errors).toEqual([]);
+  });
+
+  test('imports a save file into a chosen slot and refuses a junk file', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.evaluate((text) => {
+      localStorage.setItem('bonsai.save.1', text);
+    }, PROTOTYPE_SAVE);
+    await toTitle(page);
+    await openLoadPicker(page);
+    await page.waitForFunction(() => window.__bonsai?.picker === 'load');
+
+    const chooseFile = async (name: string, text: string): Promise<void> => {
+      const chooser = page.waitForEvent('filechooser');
+      await tapControl(page, 'import');
+      await (await chooser).setFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+    };
+
+    await chooseFile('junk.txt', 'not a save');
+    await page.waitForFunction(
+      () => window.__bonsai?.toast === 'That file is not a Bonsai Greenhouse save.',
+    );
+    let h = await hook(page);
+    expect(h.picker).toBe('load');
+    expect(h.slots.map((s) => s.slot)).toEqual([1]);
+
+    const later = JSON.stringify({ ...PROTOTYPE, game_day: PROTOTYPE.game_day + 16 });
+    await chooseFile('later.txt', later);
+    await page.waitForFunction(() => window.__bonsai?.picker === 'import');
+    await tapControl(page, 'slot-2');
+    await page.waitForFunction(() => window.__bonsai?.picker === 'import-confirm');
+    await tapControl(page, 'confirm-yes');
+    await page.waitForFunction(() => window.__bonsai?.toast === 'Imported into slot 2');
+    h = await hook(page);
+    expect(h.picker).toBe('load');
+    expect(h.slots.map((s) => [s.slot, s.day])).toEqual([
+      [1, PROTOTYPE.game_day],
+      [2, PROTOTYPE.game_day + 16],
+    ]);
     expect(errors).toEqual([]);
   });
 });

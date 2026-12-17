@@ -251,7 +251,7 @@ interface BonsaiTestHook {
   }[];
   /** World: the save toast (e.g. 'Saved to slot 1') while shown. Title: its message line. '' when none. */
   readonly toast: string;
-  /** Title only: the open panel, 'new' or 'load' (slot picker) or 'confirm' (overwrite); '' otherwise. */
+  /** Title only: the open panel, 'new' or 'load' (slot picker), 'confirm' (overwrite), 'import' (the slot pick for an accepted import file) or 'import-confirm'; '' otherwise. */
   readonly picker: string;
   /** World: the open panel, 'menu' (HUD menu), 'slots' (load picker), 'tree:<id>' (a tree's inspector), its sub-panels 'repot:<id>', 'rename:<id>', 'style:<id>' and 'sell:<id>', 'pedestal:<pedestalKey>' (an empty pedestal), 'shop', 'plant' (the planting table's Plant), 'notebook', 'inventory', 'tutorial-skip' (the Skip confirmation) or 'settings'; '' otherwise. Title: 'settings' while its Settings panel is up, else ''. */
   readonly panel: string;

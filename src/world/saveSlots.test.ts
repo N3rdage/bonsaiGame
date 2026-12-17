@@ -4,6 +4,8 @@ import { createNewGameState } from '../sim/state';
 import {
   canPickSlot,
   corruptSlotsMessage,
+  importFileText,
+  importResultMessage,
   occupiedSlots,
   readSlotRows,
   slotRowText,
@@ -39,5 +41,21 @@ describe('save slot rows', () => {
     expect(canPickSlot('load', corrupt)).toBe(true);
     expect(canPickSlot('new', empty)).toBe(true);
     expect(corruptSlotsMessage(readSlotRows(new MemorySaveStorage()))).toBe('');
+  });
+});
+
+describe('import text', () => {
+  const ok = { ok: true, day: 7, money: 310, savedAt: '2026-03-02 09:15', version: 3 } as const;
+
+  it('shows the file as day, money and saved time', () => {
+    expect(importFileText(ok)).toBe('Day 7  $310  saved 2026-03-02 09:15');
+    expect(importFileText({ ...ok, savedAt: '' })).toBe('Day 7  $310  saved time unknown');
+  });
+
+  it('reports the slot, or the refusal as is', () => {
+    expect(importResultMessage(2, ok)).toBe('Imported into slot 2');
+    expect(importResultMessage(2, { ok: false, reason: 'That is not a save slot.' })).toBe(
+      'That is not a save slot.',
+    );
   });
 });
