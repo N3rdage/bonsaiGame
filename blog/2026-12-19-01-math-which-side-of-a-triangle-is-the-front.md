@@ -8,7 +8,7 @@ slug: math-which-side-of-a-triangle-is-the-front
 tags: [math, graphics, 3d]
 ---
 
-_The [last math post](./2026-12-17-01-math-a-random-number-you-can-replay.md) placed every leaf on a tree with a random number that can be replayed. This one is about the triangles those leaves are made of, and a question the GPU asks about each of them: which way round do its corners go on screen? [Z-up in a Y-down World](./2026-11-17-04-math-z-up-in-a-y-down-world.md) ended on that question in one paragraph: the viewer's mirror reverses every triangle's winding, and drawing every triangle twice means the reversal hides nothing. Both halves are true, but together they give the doubling credit it did not earn. You need `cos` and `sin` and nothing more for this one._
+_The [last math post](./2026-12-17-01-math-a-random-number-you-can-replay.md) placed every leaf on a tree with a random number that can be replayed. This one is about the triangles those leaves are made of, and a question the GPU asks about each of them: which way round do its corners go on screen? [Z-up in a Y-down World](./2026-11-17-04-math-z-up-in-a-y-down-world.md) ended on that question in one paragraph: the viewer's mirror reverses every triangle's winding, and drawing every triangle twice means the reversal hides nothing. Both halves are true, but together they give the doubling credit it did not earn. No trigonometry this time: the tools are a 2D cross product, which I build from scratch below, a dot product, and the determinant from the Z-up post._
 
 ## Going round
 
