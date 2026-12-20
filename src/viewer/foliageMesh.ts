@@ -87,13 +87,29 @@ export function treeLeafBudget(tree: BonsaiTree): number {
 
 /**
  * Each pad's leaf count: `wanted` as it is when it fits `budget`, else every
- * count scaled down together and rounded down, so the sum never passes the
- * budget and a fuller pad keeps more leaves than a thinner one.
+ * count scaled down together and rounded down, then each pad that wanted a
+ * leaf raised to one, and the largest pads (the lowest index among equals)
+ * give up one leaf at a time until the sum fits. A pad that wants none stays
+ * at none. When one leaf per wanting pad alone passes the budget, every such
+ * pad keeps its one; that does not happen in practice, as a trunk branch
+ * carries at most 1 + 4 + 8 + 16 = 29 branches (at most 16 of them pads)
+ * against its share of 120 leaves.
  */
 export function fitLeafBudget(wanted: readonly number[], budget: number): number[] {
   const total = wanted.reduce((sum, n) => sum + n, 0);
   if (total <= budget) return [...wanted];
-  return wanted.map((n) => Math.floor((n * budget) / total));
+  const counts = wanted.map((n) => (n >= 1 ? Math.max(1, Math.floor((n * budget) / total)) : 0));
+  let excess = counts.reduce((sum, n) => sum + n, 0) - budget;
+  while (excess > 0) {
+    let largest = 0;
+    counts.forEach((n, i) => {
+      if (n > (counts[largest] ?? 0)) largest = i;
+    });
+    if ((counts[largest] ?? 0) <= 1) break;
+    counts[largest] = (counts[largest] ?? 0) - 1;
+    excess--;
+  }
+  return counts;
 }
 
 /** Stable per-branch seed, so rebuilds never reroll the leaves (the prototype's jitter fix). */

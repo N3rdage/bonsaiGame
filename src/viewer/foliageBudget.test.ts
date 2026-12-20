@@ -64,6 +64,21 @@ describe('the leaf budget', () => {
     expect(fitLeafBudget([7, 7, 7], 10).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(10);
   });
 
+  it('keeps one leaf on every pad that wants one, within the budget', () => {
+    const fitted = fitLeafBudget([100, 100, 1], 100);
+    expect(fitted[2]).toBe(1);
+    expect(fitted.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(100);
+    expect(fitted).toEqual([49, 49, 1]);
+  });
+
+  it('leaves a pad that wants none at none', () => {
+    expect(fitLeafBudget([0, 100, 100], 100)).toEqual([0, 50, 50]);
+  });
+
+  it('gives every pad its one leaf when the floors alone pass the budget', () => {
+    expect(fitLeafBudget([5, 9, 1], 2)).toEqual([1, 1, 1]);
+  });
+
   it('never lets a tree of many order-3 twigs draw more leaves than its budget', () => {
     for (const [trunk, fan] of [
       [1, 2],
