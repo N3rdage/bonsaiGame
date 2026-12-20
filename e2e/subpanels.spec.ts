@@ -184,7 +184,10 @@ test.describe('tree inspector sub-panels', () => {
     expect(ids(await hook(page))).not.toContain('panel-repot-rock');
     await tapControl(page, 'panel-repot-uncover');
     await tapControl(page, 'panel-repot-standard');
-    await page.waitForFunction(() => window.__bonsai?.inventory.pot === 1);
+    await page.waitForFunction(
+      (n) => window.__bonsai?.inventory.pot === n,
+      state.inventory.pot - 1,
+    );
     const h = await hook(page);
     expect(h.panel).toBe('');
     expect(h.toast).toBe('Repotted into a standard round pot, roots uncovered');
