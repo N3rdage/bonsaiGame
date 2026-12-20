@@ -2,12 +2,14 @@
  * Foliage pads as flat textured triangle-list arrays. Pure: no three.js
  * import, so it is unit-tested in Node.
  *
- * Every foliage-bearing branch without twigs, and every twig of a
- * foliage-bearing branch, carries a pad of leaves along its outer half
- * (`branchPoint` from t = 0.5 to t = 1), scattered wider than tall, so the pad
- * follows a bent or wired branch and a clipped branch has a shorter, smaller
- * one. A branch with twigs leaves its foliage to them. The leaf count grows with the branch's length and the tree's foliage
- * density, and never falls below the tuft the prototype put at a branch tip.
+ * Every branch that bears a pad (`branchBearsPad`: a foliage-carrying tip, at
+ * any order) has a pad of leaves along its outer half (`branchPoint` from
+ * t = 0.5 to t = 1), scattered wider than tall, so the pad follows a bent or
+ * wired branch and a clipped branch has a shorter, smaller one. A branch with
+ * twigs leaves its foliage to them. A pad's leaf count and size come from its
+ * own foliage and its branch's length, never below the tuft the prototype put
+ * at a branch tip, and the tree's pads share a leaf budget
+ * (`treeLeafBudget`): deeper twigs spread the same leaves over finer pads.
  *
  * The leaf shape and numbers come from `add_foliage_cluster`, `_add_quad_xz`,
  * `_add_quad_yz` and the foliage gate at the end of `build_branch` in
@@ -23,7 +25,7 @@ import type { BonsaiTree, Branch, SpeciesLook, Vec3 } from '../sim/types';
 import { DISPLAY_SCALE, branchPoint } from '../sim/geometry';
 import type { Season } from '../sim/seasons';
 import { getSpecies, speciesSeasonalColor } from '../sim/species';
-import { branchBearsPad, foliageDensity } from '../sim/tree';
+import { branchBearsPad, trunkBranches } from '../sim/tree';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
 import { seededRandom } from './seededRandom';
@@ -72,6 +74,26 @@ export function padLeafCount(lengthCm: number, density: number, countScale = 1):
   const perCm = PAD_LEAVES_PER_CM_BASE + density * PAD_LEAVES_PER_CM_PER_DENSITY;
   const grown = Math.floor(Math.max(0, lengthCm) * perCm * countScale);
   return Math.min(PAD_LEAF_CAP, Math.max(leafCount(density, countScale), grown));
+}
+
+/**
+ * The most leaves a tree's foliage holds: `PAD_LEAF_CAP` for each of its live
+ * trunk branches, and for one at least, so ramifying a branch into twigs
+ * shares its leaves out and never adds any.
+ */
+export function treeLeafBudget(tree: BonsaiTree): number {
+  return PAD_LEAF_CAP * Math.max(1, trunkBranches(tree).length);
+}
+
+/**
+ * Each pad's leaf count: `wanted` as it is when it fits `budget`, else every
+ * count scaled down together and rounded down, so the sum never passes the
+ * budget and a fuller pad keeps more leaves than a thinner one.
+ */
+export function fitLeafBudget(wanted: readonly number[], budget: number): number[] {
+  const total = wanted.reduce((sum, n) => sum + n, 0);
+  if (total <= budget) return [...wanted];
+  return wanted.map((n) => Math.floor((n * budget) / total));
 }
 
 /** Stable per-branch seed, so rebuilds never reroll the leaves (the prototype's jitter fix). */
@@ -154,20 +176,20 @@ export function leafNormal(o: Vec3): Vec3 {
 }
 
 /**
- * One branch's pad: seeded leaves along its outer half, each scattered around
- * the centreline (wider than tall) and shaded by its offset from it.
+ * One branch's pad of `count` leaves, sized by the branch's own foliage:
+ * seeded leaves along its outer half, each scattered around the centreline
+ * (wider than tall) and shaded by its offset from it.
  */
 export function addFoliagePad(
   list: TriangleList,
   tree: BonsaiTree,
   branch: Branch,
+  count: number,
   col: Rgb,
   look: SpeciesLook,
 ): void {
-  const density = foliageDensity(tree);
   const rng = seededRandom(foliageSeed(tree, branch));
-  const count = padLeafCount(branch.length, density, look.leafCountScale);
-  const size = leafHalfSize(density, look.leafSizeScale);
+  const size = leafHalfSize(branch.foliage, look.leafSizeScale);
   for (let i = 0; i < count; i++) {
     // Stratified along the pad so leaves cover it evenly rather than clumping.
     const t = PAD_START + (1 - PAD_START) * ((i + rng.next()) / count);
@@ -180,16 +202,20 @@ export function addFoliagePad(
   }
 }
 
-/** Every branch's foliage pad for `season`; empty when the species is bare that season. */
+/** Every pad for `season`, each by its own foliage within the tree's leaf budget; empty when the species is bare that season. */
 export function buildFoliageMesh(tree: BonsaiTree, season: Season): MeshArrays {
   const list = new TriangleList();
   const species = getSpecies(tree.speciesKey);
   const hex = speciesSeasonalColor(species, season);
   if (hex === undefined) return list.build();
   const col = hexToRgb(hex);
-  for (const branch of tree.branches) {
-    if (!branchBearsPad(tree, branch)) continue;
-    addFoliagePad(list, tree, branch, col, species.look);
-  }
+  const pads = tree.branches.filter((b) => branchBearsPad(tree, b));
+  const counts = fitLeafBudget(
+    pads.map((b) => padLeafCount(b.length, b.foliage, species.look.leafCountScale)),
+    treeLeafBudget(tree),
+  );
+  pads.forEach((branch, i) => {
+    addFoliagePad(list, tree, branch, counts[i] ?? 0, col, species.look);
+  });
   return list.build();
 }
