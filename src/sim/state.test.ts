@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createInventory } from './inventory';
 import { potOf } from './pots';
 import { createNewGameState } from './state';
+import { foliageDensity } from './tree';
 import { TUTORIAL_WATER } from './tutorial';
 
 describe('createNewGameState', () => {
@@ -29,7 +30,7 @@ describe('createNewGameState', () => {
     expect(t.trunk.heightCm).toBe(25);
     expect(t.trunk.girthMm).toBe(18);
     expect(t.trunk.taper).toBe(0.7);
-    expect(t.foliageDensity).toBe(0.5);
+    expect(foliageDensity(t)).toBe(0.5);
     expect(t.waterLevel).toBe(50);
     expect(t.vitality).toBe(100);
     expect(t.branches.map((b) => [b.id, b.parentId, b.originY, b.angle, b.length])).toEqual([

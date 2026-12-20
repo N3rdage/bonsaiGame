@@ -17,6 +17,7 @@ import {
   deadBranchCount,
   inSubtreeOf,
   markDirty,
+  thinFoliage,
 } from './tree';
 import { TUTORIAL_TRAIN, tutorialAdvanceIf } from './tutorial';
 import type { BonsaiTree, Branch, GameState, Rng, WireRecord } from './types';
@@ -125,7 +126,10 @@ export function activeWireForBranch(tree: BonsaiTree, branchId: number): WireRec
   return tree.wiresApplied.find((w) => w.branchId === branchId && w.removedDay === -1);
 }
 
-/** Shorten a branch by `amountCm` (minimum length 1 cm); thins foliage by 0.05 unless it is dead wood. */
+/**
+ * Shorten a branch by `amountCm` (minimum length 1 cm); thins the pads it carries
+ * (`thinFoliage`) by 0.05 unless it is dead wood.
+ */
 export function clipBranch(
   tree: BonsaiTree,
   state: GameState,
@@ -136,7 +140,7 @@ export function clipBranch(
   if (branchId < 0 || branch === undefined) return false;
 
   branch.length = Math.max(1, branch.length - amountCm);
-  if (!branch.dead) tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.05);
+  if (!branch.dead) thinFoliage(tree, 0.05, branchId);
 
   appendToLog(tree.clipsHistory, { branchId, day: state.day, amount: amountCm });
 
@@ -229,7 +233,7 @@ export function pruneCheck(tree: BonsaiTree, branchId: number, state: GameState)
 export function pruneBranch(tree: BonsaiTree, state: GameState, branchId: number): boolean {
   if (pruneCheck(tree, branchId, state) !== 'ok') return false;
   removeBranches(tree, state, (b) => inSubtreeOf(tree, b, branchId));
-  tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.1);
+  thinFoliage(tree, 0.1);
 
   appendToLog(tree.prunesHistory, { branchId, day: state.day });
 
@@ -274,7 +278,7 @@ export function jinBranch(tree: BonsaiTree, state: GameState, branchId: number):
   branch.wired = false;
   branch.dead = true;
   removeBranches(tree, state, (b) => b.id !== branchId && inSubtreeOf(tree, b, branchId));
-  tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.1);
+  thinFoliage(tree, 0.1);
 
   markDirty(tree);
   tutorialAdvanceIf(state, TUTORIAL_TRAIN);
@@ -297,7 +301,7 @@ export function pruneTrunk(tree: BonsaiTree, state: GameState, trunkId: number):
     if (b.trunkId > trunkId) b.trunkId -= 1;
   }
   tree.secondaryTrunks.splice(trunkId, 1);
-  tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.1);
+  thinFoliage(tree, 0.1);
 
   markDirty(tree);
   tutorialAdvanceIf(state, TUTORIAL_TRAIN);

@@ -47,6 +47,7 @@ import {
   allTrunks,
   appendToLog,
   branchOrder,
+  growFoliage,
   isTwig,
   markDirty,
   trunkBranches,
@@ -265,7 +266,7 @@ export function treeDailyTick(
     }
   }
 
-  tree.foliageDensity = clamp(tree.foliageDensity + 0.01 * growthMult, 0, 1);
+  growFoliage(tree, 0.01 * growthMult);
   markDirty(tree);
 }
 

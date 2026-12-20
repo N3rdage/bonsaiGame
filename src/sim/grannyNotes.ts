@@ -38,7 +38,7 @@ import {
   WINDSWEPT_LEAN_BAND,
 } from './styles';
 import { applyWire, wireTrunk } from './training';
-import { addBranch, createTree } from './tree';
+import { addBranch, createTree, setFoliage } from './tree';
 import { rootPathLengthCm } from './rock';
 import type { BonsaiTree, Rock, StyleKey } from './types';
 
@@ -175,7 +175,7 @@ function build(
   tree.trunk.heightCm = heightCm;
   tree.trunk.girthMm = girthMm;
   tree.trunk.taper = TAPER_TARGET;
-  tree.foliageDensity = 0.5;
+  setFoliage(tree, 0.5);
   tree.targetStyle = key;
   for (const [originCm, angleDeg, h, g] of trunks) {
     tree.secondaryTrunks.push({

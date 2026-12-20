@@ -4,7 +4,15 @@ import { addTree } from './pots';
 import { MAX_SAVE_HISTORY, deserializeSave, serializeState } from './save';
 import { seasonForDay } from './seasons';
 import { createNewGameState } from './state';
-import { addBranch, branchOrder, createTree, deadBranchCount, twigsOf } from './tree';
+import {
+  addBranch,
+  branchOrder,
+  createTree,
+  deadBranchCount,
+  foliageDensity,
+  setFoliage,
+  twigsOf,
+} from './tree';
 import {
   MAX_DEAD_BRANCHES,
   MAX_SECONDARY_TRUNKS,
@@ -191,14 +199,15 @@ describe('activeWireForBranch', () => {
 });
 
 describe('clipBranch', () => {
-  it('shortens the branch, clamps at 1 cm and thins foliage 0.05', () => {
+  it("shortens the branch, clamps at 1 cm and thins that branch's pad 0.05", () => {
     const { state, tree } = fixture();
     expect(clipBranch(tree, state, 0, 2)).toBe(true);
     expect(tree.branches[0]?.length).toBe(3);
-    expect(tree.foliageDensity).toBeCloseTo(0.05, 10);
+    expect(tree.branches.map((b) => b.foliage)).toEqual([0.05, 0.1, 0.1]);
+    expect(foliageDensity(tree)).toBeCloseTo(0.25 / 3, 10);
     clipBranch(tree, state, 0, 10);
     expect(tree.branches[0]?.length).toBe(1);
-    expect(tree.foliageDensity).toBe(0);
+    expect(tree.branches[0]?.foliage).toBe(0);
     expect(tree.clipsHistory).toEqual([
       { branchId: 0, day: 10, amount: 2 },
       { branchId: 0, day: 10, amount: 10 },
@@ -264,11 +273,11 @@ describe('pruneBranch', () => {
   it('removes the branch, renumbers survivors and thins foliage 0.1', () => {
     const { state, tree } = fixture();
     state.day = WINTER_DAY;
-    tree.foliageDensity = 0.5;
+    setFoliage(tree, 0.5);
     expect(pruneBranch(tree, state, 1)).toBe(true);
     expect(tree.branches.map((b) => b.id)).toEqual([0, 1]);
     expect(tree.branches.map((b) => b.angle)).toEqual([0, 90]);
-    expect(tree.foliageDensity).toBeCloseTo(0.4, 10);
+    expect(foliageDensity(tree)).toBeCloseTo(0.4, 10);
     expect(tree.prunesHistory).toEqual([{ branchId: 1, day: WINTER_DAY }]);
   });
 
@@ -354,7 +363,7 @@ describe('jinBranch', () => {
     const { state, tree } = fixture();
     state.day = WINTER_DAY;
     state.tutorialStep = TUTORIAL_TRAIN;
-    tree.foliageDensity = 0.5;
+    setFoliage(tree, 0.5);
     const rev = tree.revision;
     expect(jinBranch(tree, state, 1)).toBe(true);
     expect(tree.branches.map((b) => [b.id, b.dead])).toEqual([
@@ -362,7 +371,7 @@ describe('jinBranch', () => {
       [1, true],
       [2, false],
     ]);
-    expect(tree.foliageDensity).toBeCloseTo(0.4, 10);
+    expect(foliageDensity(tree)).toBeCloseTo(0.4, 10);
     expect(tree.prunesHistory).toEqual([]);
     expect(tree.revision).toBeGreaterThan(rev);
     expect(state.tutorialStep).not.toBe(TUTORIAL_TRAIN);
@@ -449,14 +458,14 @@ describe('jinBranch', () => {
     const { state, tree } = fixture();
     state.day = WINTER_DAY;
     jinBranch(tree, state, 0);
-    tree.foliageDensity = 0.5;
+    setFoliage(tree, 0.5);
     expect(applyWire(tree, state, 0, 15)).toBe(false);
     expect(state.inventory.wire).toBe(10);
     expect(pinchCheck(tree, 0, state)).toBe('no_branch');
     expect(pinchBranch(tree, state, 0)).toBe('no_branch');
     expect(clipBranch(tree, state, 0, 1)).toBe(true);
     expect(tree.branches[0]?.length).toBe(4);
-    expect(tree.foliageDensity).toBe(0.5);
+    expect(foliageDensity(tree)).toBe(0.5);
   });
 });
 
@@ -478,7 +487,7 @@ describe('pruneTrunk', () => {
 
   it('cuts a secondary with its branches and twigs, renumbering the rest', () => {
     const { state, tree } = threeTrunks();
-    tree.foliageDensity = 0.5;
+    setFoliage(tree, 0.5);
     const second = tree.secondaryTrunks[1];
     const rev = tree.revision;
     expect(pruneTrunk(tree, state, 0)).toBe(true);
@@ -489,7 +498,7 @@ describe('pruneTrunk', () => {
       [2, -1, 0, 270],
       [3, 2, 0, 300],
     ]);
-    expect(tree.foliageDensity).toBeCloseTo(0.4, 10);
+    expect(foliageDensity(tree)).toBeCloseTo(0.4, 10);
     expect(tree.revision).toBeGreaterThan(rev);
   });
 
@@ -772,11 +781,11 @@ describe('pinchBranch', () => {
   it('shortens the tip, records the pinch and leaves foliage and inventory alone', () => {
     const { state, tree } = fixture();
     const inventory = { ...state.inventory };
-    const density = tree.foliageDensity;
+    const density = foliageDensity(tree);
     const rev = tree.revision;
     expect(pinchBranch(tree, state, 0, seq(0.99))).toBe('ok');
     expect(tree.branches[0]?.length).toBeCloseTo(5 - PINCH_REMOVES_CM);
-    expect(tree.foliageDensity).toBe(density);
+    expect(foliageDensity(tree)).toBe(density);
     expect(state.inventory).toEqual(inventory);
     expect(tree.pinchesHistory).toEqual([{ branchId: 0, day: 10 }]);
     expect(tree.revision).toBeGreaterThan(rev);
@@ -916,5 +925,38 @@ describe('pinchBranch', () => {
       { branchId: 0, day: 10 },
       { branchId: 1, day: 10 },
     ]);
+  });
+});
+
+describe('training on foliage pads', () => {
+  it("removes a pruned branch's pads with it before thinning the rest 0.1", () => {
+    const { state, tree } = fixture();
+    state.day = WINTER_DAY;
+    setFoliage(tree, 0.5);
+    const pruned = tree.branches[1];
+    if (!pruned) throw new Error('fixture has branch 1');
+    pruned.foliage = 0.875;
+    expect(foliageDensity(tree)).toBe(0.625);
+    expect(pruneBranch(tree, state, 1)).toBe(true);
+    expect(tree.branches).not.toContain(pruned);
+    expect(tree.branches.map((b) => b.foliage)).toEqual([0.4, 0.4]);
+    expect(foliageDensity(tree)).toBe(0.4);
+  });
+
+  it("thins a clipped branch's twigs with it and leaves the other pads alone", () => {
+    const { state, tree } = fixture();
+    setFoliage(tree, 0.5);
+    addBranch(tree, 0, 2, 30, 2);
+    clipBranch(tree, state, 0, 1);
+    expect(tree.branches.map((b) => b.foliage)).toEqual([0.45, 0.5, 0.5, 0.45]);
+  });
+
+  it('thins the same 0.05 a clip took from the whole tree when it has one pad', () => {
+    const state = createNewGameState();
+    const tree = createTree('juniper', 'seed', 99);
+    addBranch(tree, -1, 1, 0, 5);
+    setFoliage(tree, 0.5);
+    clipBranch(tree, state, 0, 1);
+    expect(foliageDensity(tree)).toBe(0.45);
   });
 });

@@ -23,7 +23,7 @@ import type { BonsaiTree, Branch, SpeciesLook, Vec3 } from '../sim/types';
 import { DISPLAY_SCALE, branchPoint } from '../sim/geometry';
 import type { Season } from '../sim/seasons';
 import { getSpecies, speciesSeasonalColor } from '../sim/species';
-import { branchBearsPad } from '../sim/tree';
+import { branchBearsPad, foliageDensity } from '../sim/tree';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
 import { seededRandom } from './seededRandom';
@@ -164,7 +164,7 @@ export function addFoliagePad(
   col: Rgb,
   look: SpeciesLook,
 ): void {
-  const density = tree.foliageDensity;
+  const density = foliageDensity(tree);
   const rng = seededRandom(foliageSeed(tree, branch));
   const count = padLeafCount(branch.length, density, look.leafCountScale);
   const size = leafHalfSize(density, look.leafSizeScale);

@@ -7,7 +7,9 @@ import {
   branchBearsPad,
   branchCarriesFoliage,
   createTree,
+  foliageDensity,
   markDirty,
+  setFoliage,
 } from '../sim/tree';
 import type { BonsaiTree, Branch, Vec3 } from '../sim/types';
 import {
@@ -45,7 +47,7 @@ function oneBranchTree(originY: number, density = 0.5): BonsaiTree {
   tree.trunk.heightCm = 10;
   markDirty(tree);
   addBranch(tree, -1, originY, 45, 4);
-  tree.foliageDensity = density;
+  setFoliage(tree, density);
   return tree;
 }
 
@@ -301,7 +303,7 @@ describe('species leaf shape', () => {
     maple.trunk.heightCm = 10;
     markDirty(maple);
     addBranch(maple, -1, 5, 45, 4);
-    maple.foliageDensity = 0.5;
+    setFoliage(maple, 0.5);
     const mesh = buildFoliageMesh(maple, 'summer');
     expect(mesh.positions.length / 3).toBe(16 * 12);
     const { w, h } = firstLeafSize(mesh);
@@ -314,7 +316,7 @@ describe('species leaf shape', () => {
     pine.trunk.heightCm = 10;
     markDirty(pine);
     addBranch(pine, -1, 5, 45, 4);
-    pine.foliageDensity = 0.5;
+    setFoliage(pine, 0.5);
     const mesh = buildFoliageMesh(pine, 'summer');
     expect(mesh.positions.length / 3).toBe(32 * 12);
     const { w, h } = firstLeafSize(mesh);
@@ -380,11 +382,11 @@ describe('buildFoliageMesh', () => {
   it('keeps every leaf centre within the spread of the branch point it sits at, along the outer half', () => {
     const tree = starterTree();
     const mesh = buildFoliageMesh(tree, 'summer');
-    const s = leafHalfSize(tree.foliageDensity);
+    const s = leafHalfSize(foliageDensity(tree));
     const eps = 1e-6;
     let first = 0;
     for (const branch of tree.branches) {
-      const count = padLeafCount(branch.length, tree.foliageDensity);
+      const count = padLeafCount(branch.length, foliageDensity(tree));
       for (let leaf = 0; leaf < count; leaf++, first += VERTICES_PER_LEAF) {
         // Vertex 0 of the xz quad is (cx - s, cy, cz - s).
         const p = positionAt(mesh, first);

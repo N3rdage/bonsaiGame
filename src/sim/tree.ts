@@ -59,12 +59,12 @@ export function createTree(speciesKey: SpeciesKey, origin: Origin, id: number): 
       movement: [],
       baseLeanDeg: 0,
       baseAngleDeg: 0,
+      foliage: cutting ? 0.25 : 0.1,
     },
     secondaryTrunks: [],
     branches: [],
     rock: null,
     roots: [],
-    foliageDensity: cutting ? 0.25 : 0.1,
 
     wiresApplied: [],
     clipsHistory: [],
@@ -99,7 +99,8 @@ export function spawnTree(state: GameState, speciesKey: SpeciesKey, origin: Orig
 /**
  * Append a branch and return its id (its index in `tree.branches`). A trunk
  * branch grows from trunk `trunkId` (the main trunk by default); a twig from
- * its parent's trunk.
+ * its parent's trunk. A twig's foliage starts as its parent's, whose pad it
+ * takes over; a trunk branch's starts at the tree's density.
  */
 export function addBranch(
   tree: BonsaiTree,
@@ -110,6 +111,8 @@ export function addBranch(
   trunkId = -1,
 ): number {
   const id = tree.branches.length;
+  const parent = tree.branches[parentId];
+  const foliage = parent !== undefined ? parent.foliage : foliageDensity(tree);
   tree.branches.push({
     id,
     parentId,
@@ -122,6 +125,7 @@ export function addBranch(
     bend: 0, // horizontal sweep (degrees, around world +z)
     bendV: 0, // vertical sweep (degrees, around horizontal axis perpendicular to initial direction)
     dead: false,
+    foliage,
   });
   tree.revision++;
   return id;
@@ -231,6 +235,68 @@ export function branchCarriesFoliage(tree: BonsaiTree, branch: Branch): boolean 
  */
 export function branchBearsPad(tree: BonsaiTree, branch: Branch): boolean {
   return branchCarriesFoliage(tree, branch) && twigsOf(tree, branch.id).every((t) => t.dead);
+}
+
+/** Something that holds foliage: a branch's pad, or the trunk tip. */
+export interface FoliageHolder {
+  foliage: number;
+}
+
+/**
+ * The tree's foliage pads: the branches that bear one. A tree with none (a
+ * bare seedling, or one whose branches all sit too low or are jin) holds
+ * foliage as the prototype's tree-wide density did, so its trunk tip counts
+ * as its one pad.
+ */
+export function foliagePads(tree: BonsaiTree): FoliageHolder[] {
+  const pads = tree.branches.filter((b) => branchBearsPad(tree, b));
+  return pads.length > 0 ? pads : [tree.trunk];
+}
+
+/**
+ * The tree's foliage density, 0..1: the mean of its pads' foliage, derived
+ * and never stored. Equal pads read exactly as their shared value.
+ */
+export function foliageDensity(tree: BonsaiTree): number {
+  const pads = foliagePads(tree);
+  const first = pads[0]?.foliage ?? 0;
+  if (pads.every((p) => p.foliage === first)) return first;
+  return pads.reduce((sum, p) => sum + p.foliage, 0) / pads.length;
+}
+
+/**
+ * The trunk tip and every live branch: the pads, and every place a pad can
+ * move to as twigs sprout and are pruned. Tree-wide changes act on all of
+ * them, so equal pads stay equal and a pad that moves on carries the tree's
+ * foliage. Dead wood (jin) never leafs out again, so it is left as it is.
+ */
+function foliageHolders(tree: BonsaiTree): FoliageHolder[] {
+  return [tree.trunk, ...tree.branches.filter((b) => !b.dead)];
+}
+
+/** Set every pad of the tree to `value`. */
+export function setFoliage(tree: BonsaiTree, value: number): void {
+  for (const h of foliageHolders(tree)) h.foliage = value;
+}
+
+/** Add `amount` to every pad of the tree, clamped to 0..1: a day's growth. */
+export function growFoliage(tree: BonsaiTree, amount: number): void {
+  for (const h of foliageHolders(tree)) h.foliage = clamp(h.foliage + amount, 0, 1);
+}
+
+/**
+ * Thin pads by `amount`, never below 0. With `branchId`, only the pads
+ * that branch carries: it and its twigs at every order, or the trunk tip when
+ * no branch of the tree bears a pad. Without it, every pad.
+ */
+export function thinFoliage(tree: BonsaiTree, amount: number, branchId?: number): void {
+  const holders =
+    branchId === undefined
+      ? foliageHolders(tree)
+      : foliagePads(tree)[0] === tree.trunk
+        ? [tree.trunk]
+        : tree.branches.filter((b) => inSubtreeOf(tree, b, branchId));
+  for (const h of holders) h.foliage = Math.max(0, h.foliage - amount);
 }
 
 /**

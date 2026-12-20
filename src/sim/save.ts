@@ -55,6 +55,10 @@
  * (`revision`). A game reads the same from version 15 and version 16;
  * `saveHeader` reads the new fields as '' and 0 from older saves and from a
  * value that is not one.
+ * Version 17 (`SaveFileV17`) gives each branch its pad's `foliage` and the
+ * trunk its tip's, in place of the tree's one `foliageDensity`; an older
+ * save's or a prototype save's density seeds every one of them
+ * (`migratePadFoliage`), so the tree loads at the density it was saved at.
  * Storage is injected (MemorySaveStorage here, localStorage in src/platform)
  * so this module stays free of DOM APIs.
  */
@@ -66,7 +70,7 @@ import { SPECIES_KEYS } from './species';
 import { STYLE_KEYS } from './styles';
 import { START_ROOM } from './state';
 import { SECONDS_PER_DAY } from './timeOfDay';
-import { DISPLAYED_PREFIX, MAX_TREE_NAME_LENGTH, createTree } from './tree';
+import { DISPLAYED_PREFIX, MAX_TREE_NAME_LENGTH, createTree, setFoliage } from './tree';
 import { MAX_SECONDARY_TRUNKS } from './training';
 import { tutorialStepFromSave } from './tutorial';
 import { clamp } from './vec3';
@@ -92,7 +96,7 @@ import type {
   WireRecord,
 } from './types';
 
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 export const SAVE_SLOT_COUNT = 3;
 
 // Size caps on untrusted save text. A save over a count cap or the key cap is
@@ -136,8 +140,9 @@ export interface SaveFileHeader {
 }
 
 /**
- * The shape `serializeState` writes. Version 15 was this shape without
- * `savedAtUtc` and `revision`; version 14 was version 15 without
+ * The shape `serializeState` writes. Version 16 was this shape with the
+ * trees' `foliageDensity` in place of the branches' and trunks' `foliage`;
+ * version 15 was version 16 without `savedAtUtc` and `revision`; version 14 was version 15 without
  * `gardenRockFound`; version 13 was version 14 without the trees' `rock` and
  * `roots`; version 12 was version 13 without `pots`
  * and `nextPotId`, each tree carrying its pot's fields itself (`potTier`,
@@ -152,8 +157,8 @@ export interface SaveFileHeader {
  * `nextPlacedId`; version 3 was version 4 with the old display keys; version 2
  * was version 3 without `seasonTipShown`.
  */
-export interface SaveFileV16 extends SaveFileHeader {
-  version: 16;
+export interface SaveFileV17 extends SaveFileHeader {
+  version: 17;
   day: number;
   /** Game seconds into the day, in [0, SECONDS_PER_DAY). */
   timeOfDayS: number;
@@ -225,7 +230,7 @@ export function formatSaveTimestamp(date: Date): string {
 }
 
 /**
- * Writes a version-16 save made at `now` as its slot's `revision`th write.
+ * Writes a version-17 save made at `now` as its slot's `revision`th write.
  * `state.paused` is transient and never written; loads start unpaused.
  */
 export function serializeState(state: GameState, now: Date, revision = 0): string {
@@ -238,7 +243,7 @@ export function serializeState(state: GameState, now: Date, revision = 0): strin
 
 /** `serializeState` with the header given whole, for a save that keeps the time it was written. */
 export function serializeStateAt(state: GameState, header: SaveFileHeader): string {
-  const file: SaveFileV16 = {
+  const file: SaveFileV17 = {
     version: SAVE_VERSION,
     savedAt: header.savedAt,
     savedAtUtc: header.savedAtUtc,
@@ -279,6 +284,11 @@ export function deserializeSave(text: string): GameState {
   const raw = parseSaveText(text);
   // GameMaker writes the prototype's version as 1.0; Number() compares it as 1.
   const version = Number(raw.version);
+  if (version === 17) return readGardenRockSave(raw, 'Save v17');
+  return migratePadFoliage(readBeforeV17(raw, version));
+}
+
+function readBeforeV17(raw: Record<string, unknown>, version: number): GameState {
   if (version === 16) return readGardenRockSave(raw, 'Save v16');
   return readBeforeV16(raw, version);
 }
@@ -289,8 +299,8 @@ function readBeforeV16(raw: Record<string, unknown>, version: number): GameState
 }
 
 /**
- * A version-15 or version-16 save: version 14 plus `gardenRockFound`. Version
- * 16's `savedAtUtc` and `revision` describe the file, not the game, and are
+ * A version-15 to version-17 save: version 14 plus `gardenRockFound`. Version
+ * 16's and 17's `savedAtUtc` and `revision` describe the file, not the game, and are
  * read only by `saveHeader`.
  */
 function readGardenRockSave(raw: Record<string, unknown>, where: string): GameState {
@@ -401,6 +411,17 @@ function migrateRockRoots(state: GameState): GameState {
  */
 function migrateGardenRock(state: GameState): GameState {
   state.gardenRockFound = false;
+  return state;
+}
+
+/**
+ * Every save from before version 17, and every prototype save, passes through
+ * here: the tree had one foliage density, which `coerceTree` reads as its
+ * trunk tip's foliage, so every branch's pad starts from it, whatever stray
+ * value the save carries.
+ */
+function migratePadFoliage(state: GameState): GameState {
+  for (const tree of state.trees) setFoliage(tree, tree.trunk.foliage);
   return state;
 }
 
@@ -564,7 +585,8 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
   const pos = asRecord(data.potPosCm);
   t.potPosCm = { x: num(pos.x, 0), y: num(pos.y, 0) };
   t.timeAccel = num(data.timeAccel, t.timeAccel);
-  t.foliageDensity = num(data.foliageDensity, t.foliageDensity);
+  // A save from before version 17 holds the tree's one density here.
+  t.trunk.foliage = num(data.foliageDensity, t.trunk.foliage);
   if ('targetStyle' in data) t.targetStyle = styleKey(data.targetStyle);
   if (Array.isArray(data.styleTags)) {
     t.styleTags = capped(data.styleTags, MAX_SAVE_STYLE_TAGS, `${where} styleTags`).map(String);
@@ -578,6 +600,7 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
     t.trunk.taper = num(tr.taper, t.trunk.taper);
     t.trunk.baseLeanDeg = baseLean(tr.baseLeanDeg);
     t.trunk.baseAngleDeg = baseHeading(tr.baseAngleDeg);
+    t.trunk.foliage = num(tr.foliage, t.trunk.foliage);
     t.trunk.movement = mapArray(
       tr.movement,
       t.trunk.movement,
@@ -631,6 +654,7 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
       bend: num(r.bend, 0),
       bendV: num(r.bendV, 0), // pre-bend_v prototype saves migrate to 0
       dead: r.dead === true,
+      foliage: num(r.foliage, t.trunk.foliage),
     }),
   );
   // A twig always follows the branch it grows from, so a parent id naming
@@ -799,7 +823,7 @@ export function importPrototypeSave(raw: unknown): GameState {
     nextPlacedId: 0,
     paused: false,
   });
-  return migrateGardenRock(migrateRockRoots(migrateSecondaryTrunks(state)));
+  return migratePadFoliage(migrateGardenRock(migrateRockRoots(migrateSecondaryTrunks(state))));
 }
 
 // ---------------------------------------------------------------------------

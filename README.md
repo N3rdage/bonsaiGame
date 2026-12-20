@@ -127,7 +127,7 @@ Training is what separates a growing plant from a *bonsai*. The art of bonsai is
 Pours in 40 water, capped at 100. One pour on a thirsty tree (under 30) lands it in the healthy band of 10 to 90; a second pour on a tree that is still wet pushes it over 90 and waterlogs it. The Water bar in the inspector marks the dry (10) and soaking (90) lines.
 
 #### Clip
-**Shorten a branch by a small amount.** Clipping controls the length and density of a branch. Repeated clipping encourages the branch to thicken and sprout secondary growth near the cut — this is how the bushy, dense canopy of a mature bonsai is formed. Cost: nothing. Clipping removes a little foliage density each time.
+**Shorten a branch by a small amount.** Clipping controls the length and density of a branch. Repeated clipping encourages the branch to thicken and sprout secondary growth near the cut — this is how the bushy, dense canopy of a mature bonsai is formed. Cost: nothing. Each clip thins the foliage of that branch's pads, its own and its twigs', a little; the tree's foliage density is the average of all its pads.
 
 #### Pinch
 **Pinch a branch's or twig's soft tip.** A pinch takes 0.3 cm off the tip and leaves the foliage as it is. On a trunk branch at least 4 cm long, or a twig long enough for its order (3 cm for a twig on a branch, 2 cm for one on a twig; a twig three orders out never sprouts), with fewer than 4 twigs, it can start a new twig while the species is growing: a 30% chance times the season's growth multiplier, so none while the tree is dormant. Each branch takes one pinch every 7 days; Pinch mode says so when you try sooner. Cost: nothing.

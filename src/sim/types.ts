@@ -67,6 +67,8 @@ export interface Trunk {
   baseLeanDeg: number;
   /** Heading of that tilt around world +z, degrees in [0, 360), as `TrunkMovement.angleDeg`. */
   baseAngleDeg: number;
+  /** 0..1, the trunk tip's foliage: the tree's one pad while no branch bears a pad (tree.ts `foliagePads`). */
+  foliage: number;
 }
 
 /**
@@ -136,6 +138,12 @@ export interface Branch {
   bendV: number;
   /** Jin: dead wood left on the tree, bare and bleached. It never grows, twigs or leafs out. */
   dead: boolean;
+  /**
+   * 0..1, the foliage of its pad. Only a pad-bearing tip's counts (tree.ts
+   * `branchBearsPad`); every branch keeps one, so a pad passed on to a new
+   * twig, or back to its branch when the twig is pruned, carries on from it.
+   */
+  foliage: number;
 }
 
 export interface WireRecord {
@@ -227,8 +235,6 @@ export interface BonsaiTree {
   rock: Rock | null;
   /** Its exposed roots over `rock`; empty when it has none. */
   roots: Root[];
-  /** 0..1 */
-  foliageDensity: number;
 
   wiresApplied: WireRecord[];
   clipsHistory: ClipRecord[];

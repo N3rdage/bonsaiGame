@@ -47,7 +47,9 @@ import {
   addBranch,
   branchOrder,
   createTree,
+  foliageDensity,
   needsWater,
+  setFoliage,
   trunkBranches,
   twigsOf,
 } from './tree';
@@ -92,7 +94,7 @@ describe('treeDailyTick', () => {
       expect(b.length - (old?.length ?? 0)).toBeCloseTo(0.1, 10);
       expect(b.girth - (old?.girth ?? 0)).toBeCloseTo(0.01, 10);
     });
-    expect(tree.foliageDensity - before.foliageDensity).toBeCloseTo(0.01, 10);
+    expect(foliageDensity(tree) - foliageDensity(before)).toBeCloseTo(0.01, 10);
     expect(tree.branches).toHaveLength(2);
     expect(tree.ageDays).toBe(1);
     expect(tree.revision).toBe(before.revision + 1);
@@ -126,7 +128,7 @@ describe('treeDailyTick', () => {
 
     expect(tree.trunk).toEqual(before.trunk);
     expect(tree.branches).toEqual(before.branches);
-    expect(tree.foliageDensity).toBe(before.foliageDensity);
+    expect(foliageDensity(tree)).toBe(foliageDensity(before));
     expect(tree.ageDays).toBe(1);
     expect(tree.vigor).toBeCloseTo(49.8, 10);
     expect(tree.waterLevel).toBeCloseTo(50 - 0.8 * 5 * 0.3, 10);
@@ -762,5 +764,42 @@ describe('roots over a rock', () => {
       return n;
     };
     expect(draws(true)).toBe(draws(false));
+  });
+});
+
+describe('foliage pads and daily growth', () => {
+  it("grows every pad by the same day's amount, clamped at 1", () => {
+    const { state, tree } = fixture(SUMMER);
+    const [a, b] = tree.branches;
+    if (!a || !b) throw new Error('fixture has two branches');
+    a.foliage = 0.2;
+    b.foliage = 1;
+    tree.trunk.foliage = 0.4;
+    treeDailyTick(tree, state, false, NEVER);
+    // Vigor drifts to 49.8 before growth, so the day's growth is 0.01 * 0.996.
+    expect(a.foliage).toBeCloseTo(0.2 + 0.00996, 10);
+    expect(b.foliage).toBe(1);
+    expect(tree.trunk.foliage).toBeCloseTo(0.4 + 0.00996, 10);
+  });
+
+  it('moves equal pads exactly as the old tree-wide density, through sprouting twigs and branches', () => {
+    const state = createNewGameState();
+    state.day = SPRING_YEAR_2;
+    const tree = must(state.trees[0]);
+    setFoliage(tree, 0);
+    let seed = 7;
+    const rng = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    let density = foliageDensity(tree);
+    for (let day = 0; day < YEAR_LENGTH * 2; day++, state.day++) {
+      tree.waterLevel = 50;
+      const girth = tree.trunk.girthMm;
+      treeDailyTick(tree, state, false, rng);
+      // The trunk thickens 0.05 mm per unit of the day's growth multiplier.
+      density = Math.min(1, density + (0.01 * (tree.trunk.girthMm - girth)) / 0.05);
+      const live = [tree.trunk, ...tree.branches.filter((b) => !b.dead)];
+      expect(new Set(live.map((h) => h.foliage)).size).toBe(1);
+      expect(foliageDensity(tree)).toBeCloseTo(density, 9);
+    }
+    expect(tree.branches.length).toBeGreaterThan(4);
   });
 });

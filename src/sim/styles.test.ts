@@ -44,6 +44,7 @@ function makeTree(
     bend: 0,
     bendV: 0,
     dead: false,
+    foliage: 0.5,
     ...b,
   }));
   return {
@@ -68,12 +69,12 @@ function makeTree(
       movement: opts.movement ?? [],
       baseLeanDeg: opts.baseLeanDeg ?? 0,
       baseAngleDeg: opts.baseAngleDeg ?? 0,
+      foliage: 0.5,
     },
     secondaryTrunks: [],
     branches,
     rock: null,
     roots: [],
-    foliageDensity: 0.5,
     wiresApplied: [],
     clipsHistory: [],
     prunesHistory: [],

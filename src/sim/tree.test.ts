@@ -13,6 +13,8 @@ import {
   carriedTree,
   createTree,
   displayedPedestalKey,
+  foliageDensity,
+  foliagePads,
   isDisplayed,
   isSold,
   markDirty,
@@ -21,9 +23,11 @@ import {
   placeTree,
   putDownTree,
   renameTree,
+  setFoliage,
   setLocation,
   setTargetStyle,
   spawnTree,
+  thinFoliage,
   treeOnPedestal,
   treesInRoom,
   trunkAttachFraction,
@@ -70,7 +74,7 @@ describe('createTree', () => {
     const t = createTree('juniper', 'cutting', 0);
     expect(t.trunk.heightCm).toBe(8);
     expect(t.trunk.girthMm).toBe(4);
-    expect(t.foliageDensity).toBe(0.25);
+    expect(foliageDensity(t)).toBe(0.25);
     expect(t.branches).toEqual([
       {
         id: 0,
@@ -84,6 +88,7 @@ describe('createTree', () => {
         bend: 0,
         bendV: 0,
         dead: false,
+        foliage: 0.25,
       },
       {
         id: 1,
@@ -97,6 +102,7 @@ describe('createTree', () => {
         bend: 0,
         bendV: 0,
         dead: false,
+        foliage: 0.25,
       },
     ]);
     // The constructor's own addBranch calls bump the counter, as they set mesh_dirty in GML.
@@ -107,7 +113,7 @@ describe('createTree', () => {
     const t = createTree('maple', 'seed', 0);
     expect(t.trunk.heightCm).toBe(2);
     expect(t.trunk.girthMm).toBe(1.5);
-    expect(t.foliageDensity).toBe(0.1);
+    expect(foliageDensity(t)).toBe(0.1);
     expect(t.branches).toEqual([]);
   });
 });
@@ -412,5 +418,67 @@ describe('twigs on twigs', () => {
     const t = ramified();
     expect(t.branches.map((b) => trunkAttachFraction(t, b))).toEqual([0.6, 0.6, 0.6]);
     expect(t.branches.map((b) => branchBearsPad(t, b))).toEqual([false, false, true]);
+  });
+});
+
+describe('foliage pads', () => {
+  /** On a 10 cm trunk: branch 0 high with twig 3 on it, branch 1 high, branch 2 too low to leaf. */
+  function padded(): BonsaiTree {
+    const t = createTree('juniper', 'seed', 0);
+    t.trunk.heightCm = 10;
+    addBranch(t, -1, 6, 0, 5);
+    addBranch(t, -1, 8, 180, 4);
+    addBranch(t, -1, 1, 90, 3);
+    addBranch(t, 0, 3, 30, 2);
+    return t;
+  }
+
+  it('derives the density as the mean of the pad-bearing tips alone', () => {
+    const t = padded();
+    [0.9, 0.2, 0.8, 0.6].forEach((f, i) => (must(t.branches[i]).foliage = f));
+    expect(foliagePads(t)).toEqual([t.branches[1], t.branches[3]]);
+    expect(foliageDensity(t)).toBeCloseTo(0.4, 10);
+    setFoliage(t, 0.3);
+    expect(foliageDensity(t)).toBe(0.3);
+  });
+
+  it('counts the trunk tip as the one pad of a tree with none on a branch', () => {
+    const t = createTree('juniper', 'seed', 0);
+    expect(foliagePads(t)).toEqual([t.trunk]);
+    addBranch(t, -1, 0.5, 0, 1);
+    expect(foliagePads(t)).toEqual([t.trunk]);
+    t.trunk.foliage = 0.3;
+    expect(foliageDensity(t)).toBe(0.3);
+  });
+
+  it("starts a twig at its parent's foliage and a trunk branch at the tree's density", () => {
+    const t = createTree('juniper', 'seed', 0);
+    t.trunk.heightCm = 10;
+    addBranch(t, -1, 6, 0, 5);
+    addBranch(t, -1, 8, 180, 4);
+    must(t.branches[0]).foliage = 0.75;
+    must(t.branches[1]).foliage = 0.25;
+    addBranch(t, 0, 3, 30, 2);
+    expect(t.branches[2]?.foliage).toBe(0.75);
+    expect(foliageDensity(t)).toBe(0.5);
+    addBranch(t, -1, 9, 90, 2);
+    expect(t.branches[3]?.foliage).toBe(0.5);
+  });
+
+  it('thins only the pads a branch carries, every pad tree-wide, and the trunk tip of a bare tree', () => {
+    const t = padded();
+    setFoliage(t, 0.5);
+    thinFoliage(t, 0.125, 0);
+    expect(t.branches.map((b) => b.foliage)).toEqual([0.375, 0.5, 0.5, 0.375]);
+    thinFoliage(t, 0.25);
+    expect(t.branches.map((b) => b.foliage)).toEqual([0.125, 0.25, 0.25, 0.125]);
+    expect(t.trunk.foliage).toBe(0.25);
+
+    const bare = createTree('juniper', 'seed', 0);
+    addBranch(bare, -1, 0.5, 0, 1);
+    bare.trunk.foliage = 0.5;
+    thinFoliage(bare, 0.125, 0);
+    expect(foliageDensity(bare)).toBe(0.375);
+    expect(bare.branches[0]?.foliage).toBe(0.1);
   });
 });
