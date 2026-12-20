@@ -35,6 +35,7 @@ export function createNewGameState(): GameState {
     nextPotId: 0,
     tutorialStep: TUTORIAL_WATER,
     seasonTipShown: false,
+    gardenRockFound: false,
     placed: [],
     nextPlacedId: 0,
     paused: false,

@@ -349,6 +349,8 @@ export interface GameState {
   tutorialStep: number;
   /** Whether the first-dormancy tip (seasonTip.ts) has fired; it fires once a game. Saved from version 3. */
   seasonTipShown: boolean;
+  /** Whether the rock lying in the back garden has been taken (gardenRock.ts); it is found once a game. Saved from version 15. */
+  gardenRockFound: boolean;
   /** The furniture the player has put down, in placing order. Saved from version 5. */
   placed: PlacedItem[];
   /** The id the next placed item gets. */

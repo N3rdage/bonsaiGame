@@ -24,6 +24,7 @@ function makeState(money: number): GameState {
     nextPotId: 0,
     tutorialStep: -1,
     seasonTipShown: false,
+    gardenRockFound: false,
     placed: [],
     nextPlacedId: 0,
     paused: false,

@@ -46,6 +46,9 @@
  * rock's size and a root's length that are not finite or are negative read
  * as 0, a root's heading is normalised to [0, 360), its girth clamped to
  * [0, the main trunk's girth] and its exposed length to [0, its length].
+ * Version 15 (`SaveFileV15`) adds whether the back garden's rock has been
+ * taken (`gardenRockFound`), read as not found from older saves and prototype
+ * saves (`migrateGardenRock`) and from a value that is not `true`.
  * Storage is injected (MemorySaveStorage here, localStorage in src/platform)
  * so this module stays free of DOM APIs.
  */
@@ -83,7 +86,7 @@ import type {
   WireRecord,
 } from './types';
 
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 export const SAVE_SLOT_COUNT = 3;
 
 // Size caps on untrusted save text. A save over a count cap or the key cap is
@@ -110,8 +113,9 @@ export const MAX_SAVE_STYLE_TAGS = 32;
 export const MAX_SAVE_KEY_LENGTH = 64;
 
 /**
- * The shape `serializeState` writes. Version 13 was this shape without the
- * trees' `rock` and `roots`; version 12 was version 13 without `pots`
+ * The shape `serializeState` writes. Version 14 was this shape without
+ * `gardenRockFound`; version 13 was version 14 without the trees' `rock` and
+ * `roots`; version 12 was version 13 without `pots`
  * and `nextPotId`, each tree carrying its pot's fields itself (`potTier`,
  * `potShape`, `soilTier`, `lastRepotDay`, `location`) in place of `potId` and
  * `potPosCm`; version 11 was version 12 without the
@@ -124,8 +128,8 @@ export const MAX_SAVE_KEY_LENGTH = 64;
  * `nextPlacedId`; version 3 was version 4 with the old display keys; version 2
  * was version 3 without `seasonTipShown`.
  */
-export interface SaveFileV14 {
-  version: 14;
+export interface SaveFileV15 {
+  version: 15;
   savedAt: string;
   day: number;
   /** Game seconds into the day, in [0, SECONDS_PER_DAY). */
@@ -140,6 +144,7 @@ export interface SaveFileV14 {
   nextPotId: number;
   tutorialStep: number;
   seasonTipShown: boolean;
+  gardenRockFound: boolean;
   placed: PlacedItem[];
   nextPlacedId: number;
 }
@@ -192,14 +197,14 @@ export function formatSaveTimestamp(date: Date): string {
   );
 }
 
-/** Writes a version-14 save. `state.paused` is transient and never written; loads start unpaused. */
+/** Writes a version-15 save. `state.paused` is transient and never written; loads start unpaused. */
 export function serializeState(state: GameState, now: Date): string {
   return serializeStateAt(state, formatSaveTimestamp(now));
 }
 
 /** `serializeState` with the saved time given as text, for a save that keeps the time it was written. */
 export function serializeStateAt(state: GameState, savedAt: string): string {
-  const file: SaveFileV14 = {
+  const file: SaveFileV15 = {
     version: SAVE_VERSION,
     savedAt,
     day: state.day,
@@ -213,6 +218,7 @@ export function serializeStateAt(state: GameState, savedAt: string): string {
     nextPotId: state.nextPotId,
     tutorialStep: state.tutorialStep,
     seasonTipShown: state.seasonTipShown,
+    gardenRockFound: state.gardenRockFound,
     placed: state.placed,
     nextPlacedId: state.nextPlacedId,
   };
@@ -237,6 +243,13 @@ export function deserializeSave(text: string): GameState {
   const raw = parseSaveText(text);
   // GameMaker writes the prototype's version as 1.0; Number() compares it as 1.
   const version = Number(raw.version);
+  if (version === 15) {
+    return { ...readPotsSave(raw, 'Save v15'), gardenRockFound: raw.gardenRockFound === true };
+  }
+  return migrateGardenRock(readBeforeV15(raw, version));
+}
+
+function readBeforeV15(raw: Record<string, unknown>, version: number): GameState {
   if (version === 14) return readPotsSave(raw, 'Save v14');
   return migrateRockRoots(readBeforeV14(raw, version));
 }
@@ -330,6 +343,16 @@ function migrateRockRoots(state: GameState): GameState {
     tree.rock = null;
     tree.roots = [];
   }
+  return state;
+}
+
+/**
+ * Every save from before version 15, and every prototype save, passes through
+ * here: the garden's rock had not been taken yet, whatever stray value the
+ * save carries.
+ */
+function migrateGardenRock(state: GameState): GameState {
+  state.gardenRockFound = false;
   return state;
 }
 
@@ -716,11 +739,13 @@ export function importPrototypeSave(raw: unknown): GameState {
     ),
     // The prototype had no season tip, so it can still fire once.
     seasonTipShown: false,
+    // The prototype had no rock in the garden, so it can still be found.
+    gardenRockFound: false,
     placed: [],
     nextPlacedId: 0,
     paused: false,
   });
-  return migrateRockRoots(migrateSecondaryTrunks(state));
+  return migrateGardenRock(migrateRockRoots(migrateSecondaryTrunks(state)));
 }
 
 // ---------------------------------------------------------------------------
@@ -731,7 +756,8 @@ export function importPrototypeSave(raw: unknown): GameState {
  * migrates as false so the tip can still fire once. No version before 5 had
  * placed furniture, so they all load with none; no version before 7 had the
  * time of day, so they all wake at morning; no version before 8 had the room,
- * so they all load in the shed.
+ * so they all load in the shed; no version before 15 had the garden's rock,
+ * so in all of them it is still to be found.
  */
 function readV2Save(raw: Record<string, unknown>, where = 'Save v2'): GameState {
   return {
@@ -746,6 +772,7 @@ function readV2Save(raw: Record<string, unknown>, where = 'Save v2'): GameState 
       typeof raw.tutorialStep === 'number' ? raw.tutorialStep : undefined,
     ),
     seasonTipShown: false,
+    gardenRockFound: false,
     placed: [],
     nextPlacedId: 0,
     paused: false,
@@ -829,7 +856,7 @@ function readV8Save(raw: Record<string, unknown>, where: string): GameState {
 }
 
 /**
- * A version-13 or version-14 save: version 12's other fields, read as version
+ * A version-13 to version-15 save: version 12's other fields, read as version
  * 8's, plus the pots the trees name. A negative or duplicate pot id, and a
  * tree whose `potId` names no pot, are refused; `nextPotId` is raised above
  * every pot id. Version 14's rock and roots are coerced per tree by `coerceTree`.

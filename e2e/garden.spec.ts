@@ -14,9 +14,10 @@ import {
   test,
   toTitle,
   walkTo,
+  walkToColumn,
 } from './drive';
 import { landing, wallDoor } from '../src/world/doors';
-import { GARDEN_ROOM } from '../src/world/gardenRoom';
+import { GARDEN_ROCK, GARDEN_ROOM } from '../src/world/gardenRoom';
 import { gardenToShed, throughDoor } from './rooms';
 
 // Shed door (240, 216), in the bottom wall, to the garden at the landing below
@@ -28,6 +29,9 @@ import { gardenToShed, throughDoor } from './rooms';
 
 /** The row the walks to the source plants take, 3 px above the plants' centres. */
 const BED_ROW = 469;
+
+/** How far west of the garden's rock the walk to it comes down the lawn, out of its reach and the pine's. */
+const ROCK_APPROACH = 40;
 
 /** Where the shed door sets the player down in the garden, below the garden's door back. */
 const SHED_LANDING = landing(GARDEN_ROOM, wallDoor(GARDEN_ROOM, 'door'));
@@ -91,6 +95,25 @@ test.describe('the garden', () => {
     await page.waitForFunction(() => window.__bonsai?.inventory.seed_maple === 2);
     expect((await hook(page)).toast).toBe('Took a Japanese Maple seed  (2 in inventory)');
     expect(await mapleSeeds(page)).toBe(2);
+    expect(errors).toEqual([]);
+  });
+
+  test('the rock in the lawn reads Take Rock, gives one rock and is gone', async ({ page }) => {
+    const errors = collectErrors(page);
+    await bootWorld(page);
+    await toGarden(page);
+    expect((await hook(page)).world3d?.gardenRock).toBe(true);
+    // Down a column west of the rock, clear of the pine's reach, then along its row.
+    await walkToColumn(page, GARDEN_ROCK.x - ROCK_APPROACH);
+    await walkTo(page, GARDEN_ROCK.y, 'right', GARDEN_ROCK.key);
+    expect((await hook(page)).prompt).toBe('E: Take Rock');
+    expect((await hook(page)).inventory.rock).toBe(0);
+
+    await interact(page);
+    await page.waitForFunction(() => window.__bonsai?.inventory.rock === 1);
+    const h = await hook(page);
+    expect([h.toast, h.near, h.world3d?.gardenRock]).toEqual(['Found a rock', '', false]);
+    expect(h.world3d?.hotspots.map((s) => s.id)).not.toContain(GARDEN_ROCK.key);
     expect(errors).toEqual([]);
   });
 });

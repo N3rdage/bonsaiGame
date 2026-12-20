@@ -227,6 +227,25 @@ function door(
 /** The row the source plants stand on, just clear of the south fence's band. */
 const BED_Y = BOUNDS.h - WALL_BAND - 1.5 * WALL_BAND;
 
+/**
+ * The rock lying in the lawn (src/sim/gardenRock.ts), x 7 m and y 15 m: open
+ * lawn between the source plants' bed and the greenhouse, 2.5 m east of the
+ * pine and 2 m west of the greenhouse, south of the walk from the shed's door
+ * to the greenhouse's, so it is in reach only from its own patch of grass. Its
+ * footprint is a `WALL_BAND` (0.5 m) square, for placement to keep clear. It
+ * is not in GARDEN_ROOM's props: WorldScene adds it to the garden's live room
+ * until it has been found.
+ */
+export const GARDEN_ROCK: Prop = {
+  key: 'garden_rock',
+  label: 'Rock',
+  prompt: 'Take Rock',
+  x: 7 * METRE,
+  y: 15 * METRE,
+  w: WALL_BAND,
+  h: WALL_BAND,
+};
+
 export const GARDEN_ROOM: Room = {
   key: 'garden',
   width: BOUNDS.w,

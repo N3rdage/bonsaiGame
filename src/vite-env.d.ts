@@ -63,6 +63,8 @@ interface BonsaiTestHook {
     readonly trees: number;
     /** The mats marking the room's empty display spots (a stone stand on each spot with no tree); 0 while off. */
     readonly spotMats: number;
+    /** True while the back garden's rock lies in its lawn (drawn until it is found); false in any other room and while off. */
+    readonly gardenRock: boolean;
     /** The placement ghost drawn on the floor (footprint top-left and size in room px, and whether the item can go there); undefined while not placing, under a modal panel and while off. */
     readonly ghost?:
       | {

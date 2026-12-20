@@ -5,11 +5,12 @@ import {
   DRESSING,
   EXTERIORS,
   GARDEN_BENCH,
+  GARDEN_ROCK,
   GARDEN_ROOM,
   TERRACOTTA_POTS,
   WATER_BUTT,
 } from '../world/gardenRoom';
-import { INTERACT_RANGE } from '../world/interactables';
+import { INTERACT_RANGE, nearestInteractable } from '../world/interactables';
 import { furnitureWalls, type Furniture, type Rect } from '../world/shedRoom';
 import { FURNITURE_MODELS, MODELLED_SHEETS, type FurnitureModel } from './furnitureModels';
 import { BODY_HALF } from './move';
@@ -149,6 +150,51 @@ describe("the back garden's dressing", () => {
       for (const b of DRESSING.slice(i + 1)) {
         expect(overlaps(a, b), `${a.sheet.key} on ${b.sheet.key}`).toBe(false);
       }
+    }
+  });
+
+  it('lies the rock on open lawn, off the walls, the dressing, the doors and the walks, out of every other reach', () => {
+    expect([GARDEN_ROCK.key, GARDEN_ROCK.label, GARDEN_ROCK.prompt]).toEqual([
+      'garden_rock',
+      'Rock',
+      'Take Rock',
+    ]);
+    expect([GARDEN_ROCK.x, GARDEN_ROCK.y, GARDEN_ROCK.w, GARDEN_ROCK.h]).toEqual([
+      224, 480, 16, 16,
+    ]);
+    // Live only: WorldScene adds it until it is found.
+    expect(GARDEN_ROOM.props).not.toContain(GARDEN_ROCK);
+    const rock = rectOf(GARDEN_ROCK);
+    for (const wall of GARDEN_ROOM.walls) expect(overlaps(rock, wall)).toBe(false);
+    for (const piece of GARDEN_ROOM.furniture)
+      expect(overlaps(rock, piece), piece.sheet.key).toBe(false);
+    // Its reach, as the 3D body has it, from any stance.
+    const reach = INTERACT_RANGE + BODY_HALF;
+    for (const { key, rect, spot } of doors) {
+      expect(overlaps(rock, rect), key).toBe(false);
+      expect(Math.hypot(spot.x - GARDEN_ROCK.x, spot.y - GARDEN_ROCK.y), key).toBeGreaterThan(
+        reach,
+      );
+    }
+    for (const walk of WALKS) {
+      for (const [i, from] of walk.slice(0, -1).entries()) {
+        const to = walk[i + 1];
+        if (to === undefined) continue;
+        expect(toSegment(GARDEN_ROCK, from, to)).toBeGreaterThan(reach);
+      }
+    }
+    // No stance is in reach of both the rock and a source plant, so it never steals a plant's prompt.
+    for (const plant of plants) {
+      expect(
+        Math.hypot(plant.x - GARDEN_ROCK.x, plant.y - GARDEN_ROCK.y),
+        plant.key,
+      ).toBeGreaterThan(2 * reach);
+    }
+    const live = [...GARDEN_ROOM.props, GARDEN_ROCK];
+    expect(nearestInteractable({ x: 224, y: 470 }, live, BODY_HALF)?.key).toBe('garden_rock');
+    for (const plant of plants) {
+      const above = { x: plant.x, y: plant.y - 9 };
+      expect(nearestInteractable(above, live, BODY_HALF)?.key).toBe(plant.key);
     }
   });
 

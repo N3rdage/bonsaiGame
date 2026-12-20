@@ -197,6 +197,7 @@ export class World3d {
       meshes: state?.meshes ?? 0,
       trees: state?.trees ?? 0,
       spotMats: state?.spotMats ?? 0,
+      gardenRock: state?.gardenRock ?? false,
       ghost: this.renderer?.ghost(),
       instances: state ? { ...state.instances } : {},
       packed: state ? [...state.packed] : [],

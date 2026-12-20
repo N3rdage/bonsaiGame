@@ -19,6 +19,7 @@ import {
 } from '../sim/pots';
 import { inventoryCount, inventoryHas } from '../sim/inventory';
 import { sellTree, shopBuy } from '../sim/shop';
+import { takeGardenRock } from '../sim/gardenRock';
 import { STYLE_KEYS, getStyle } from '../sim/styles';
 import { SPECIES_KEYS, getSpecies } from '../sim/species';
 import {
@@ -113,7 +114,7 @@ import {
 import type { SpeciesKey } from '../sim/types';
 import { effectiveTimeScale, tickClock } from '../world/clock';
 import { SLEEP_WEEK_DAYS, sleep } from '../world/sleep';
-import { ROOMS } from '../world/gardenRoom';
+import { GARDEN_ROCK, GARDEN_ROOM, ROOMS } from '../world/gardenRoom';
 import { landing, wallDoor } from '../world/doors';
 import {
   PICK_UP_PROMPT,
@@ -1689,6 +1690,10 @@ export class WorldScene extends Phaser.Scene {
       this.showToast(makePot(state));
     } else if (near.key === PLANTING_TABLE_KEY) {
       this.openPlant(NO_SELECTION);
+    } else if (near.key === GARDEN_ROCK.key) {
+      // Taken, the rock leaves the live room: the targets and the 3D lawn follow.
+      this.showToast(takeGardenRock(state));
+      this.relocated();
     }
   }
 
@@ -1830,9 +1835,10 @@ export class WorldScene extends Phaser.Scene {
   private liveRoomOf(room: Room): Room {
     const { state } = this.ctx;
     const carrying = carriedTree(state) !== undefined;
+    const rock = room.key === GARDEN_ROOM.key && !state.gardenRockFound ? [GARDEN_ROCK] : [];
     return {
       ...room,
-      props: [...room.props, ...placedProps(state, room, carrying)],
+      props: [...room.props, ...rock, ...placedProps(state, room, carrying)],
       furniture: [...room.furniture, ...placedFurniture(state, room)],
     };
   }
