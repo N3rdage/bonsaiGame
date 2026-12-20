@@ -32,6 +32,7 @@ function makeState(step: number): GameState {
     nextPotId: 0,
     tutorialStep: step,
     seasonTipShown: false,
+    gardenRockFound: false,
     placed: [],
     nextPlacedId: 0,
     paused: false,
