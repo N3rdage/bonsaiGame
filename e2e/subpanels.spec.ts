@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { serializeState } from '../src/sim/save';
+import { SCENARIOS } from '../src/sim/scenarios';
 import { createNewGameState } from '../src/sim/state';
 import { addTree } from '../src/sim/pots';
 import { spawnTree } from '../src/sim/tree';
@@ -167,6 +168,26 @@ test.describe('tree inspector sub-panels', () => {
     const h = await hook(page);
     expect(h.panel).toBe('');
     expect(h.toast).toBe('Repotted into a standard round pot, planted over a rock');
+    expect(errors).toEqual([]);
+  });
+
+  test('uncovers the roots of a tree on a rock at a spring repot', async ({ page }) => {
+    const errors = collectErrors(page);
+    const state = SCENARIOS['root-over-rock-repot'].build();
+    const starter = state.trees[0];
+    if (!starter) throw new Error('no starter');
+    await continueSave(page, serializeState(state, new Date(2026, 10, 11, 0, 0)));
+    await walkTo(page, 160, 'left', `tree:${String(starter.id)}`);
+    await reopenInspector(page);
+    await inspectorAction(page, 'repot');
+    await page.waitForFunction((k) => window.__bonsai?.panel === k, `repot:${String(starter.id)}`);
+    expect(ids(await hook(page))).not.toContain('panel-repot-rock');
+    await tapControl(page, 'panel-repot-uncover');
+    await tapControl(page, 'panel-repot-standard');
+    await page.waitForFunction(() => window.__bonsai?.inventory.pot === 1);
+    const h = await hook(page);
+    expect(h.panel).toBe('');
+    expect(h.toast).toBe('Repotted into a standard round pot, roots uncovered');
     expect(errors).toEqual([]);
   });
 

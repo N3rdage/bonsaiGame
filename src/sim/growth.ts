@@ -30,7 +30,14 @@ import {
   seasonWaterMultiplier,
   type Season,
 } from './seasons';
-import { overRockCheck, plantOverNewRock, rootPathLengthCm } from './rock';
+import {
+  overRockCheck,
+  plantOverNewRock,
+  rootPathLengthCm,
+  uncoverCheck,
+  uncoverRoots,
+  uncoverStepsValid,
+} from './rock';
 import { getSpecies } from './species';
 import { cuttingTrunkCheck, plantCuttingAsTrunk } from './training';
 import {
@@ -319,7 +326,10 @@ export function repotCheck(tree: BonsaiTree, state: GameState): RepotStatus {
  * (`plantCuttingAsTrunk`); its check is made first and a refusal refuses the
  * whole repot. With `overRock`, the tree is planted over a rock from the
  * inventory (`plantOverNewRock`, its rock's shape drawn with `rng`), checked
- * and refused the same way. A tree in a forest keeps to FOREST_POT_SHAPES:
+ * and refused the same way. With `uncoverSteps` above 0, the roots of a tree
+ * on a rock are uncovered that many steps (`uncoverRoots`), checked and refused
+ * the same way. A tree is never both: planting over a rock needs a tree off a
+ * rock, and uncovering needs one on a rock. A tree in a forest keeps to FOREST_POT_SHAPES:
  * any other shape refuses. Premium soil silently downgrades to basic if none
  * is in stock; the pot is checked before anything is consumed.
  */
@@ -333,12 +343,16 @@ export function repotTree(
   heading: number = tree.trunk.baseAngleDeg,
   cuttingAsTrunk = false,
   overRock = false,
+  uncoverSteps = 0,
   rng: Rng = Math.random,
 ): boolean {
   if (repotCheck(tree, state) !== 'ok') return false;
   if (inForest(state, tree) && !isForestShape(shape)) return false;
   if (cuttingAsTrunk && cuttingTrunkCheck(tree, state) !== 'ok') return false;
   if (overRock && overRockCheck(tree, state) !== 'ok') return false;
+  if (uncoverSteps !== 0 && (!uncoverStepsValid(uncoverSteps) || uncoverCheck(tree) !== 'ok')) {
+    return false;
+  }
   const potKey: InventoryKey = newTier === 1 ? 'fancy_pot' : 'pot';
   let soil: SoilTier = soilTier;
   if (soil === 1 && !inventoryHas(state.inventory, 'soil_premium', 1)) soil = 0;
@@ -351,6 +365,7 @@ export function repotTree(
   tree.trunk.baseAngleDeg = baseHeading(heading);
   if (cuttingAsTrunk) plantCuttingAsTrunk(tree, state);
   if (overRock) plantOverNewRock(tree, state, rng);
+  if (uncoverSteps > 0) uncoverRoots(tree, uncoverSteps);
   tree.vigor = REPOT_VIGOR;
   markRepotted(state, tree);
   appendToLog(tree.repotsHistory, {

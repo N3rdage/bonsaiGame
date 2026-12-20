@@ -16,6 +16,11 @@ import {
   plantOverNewRock,
   plantOverRock,
   rootPathLengthCm,
+  UNCOVER_EXTRA_STEP_VITALITY,
+  UNCOVER_MAX_STEPS,
+  UNCOVER_STEP_CM,
+  uncoverCheck,
+  uncoverRoots,
 } from './rock';
 import { createNewGameState } from './state';
 import { createTree } from './tree';
@@ -230,6 +235,121 @@ describe('repotTree over a rock', () => {
     const inventory = { ...state.inventory };
     const before = structuredClone(tree);
     expect(repotTree(tree, state, 0, 0, 'round', 0, 0, false, true)).toBe(false);
+    expect(state.inventory).toEqual(inventory);
+    expect(tree).toEqual(before);
+  });
+});
+
+/** A fixture tree over a rock with roots of [lengthCm, exposedCm]. */
+function onRock(...roots: [number, number][]): { state: GameState; tree: BonsaiTree } {
+  const f = fixture();
+  plantOverRock(f.tree, ROCK, () => 0.5);
+  f.tree.roots = roots.map(([lengthCm, exposedCm]) => ({
+    angleDeg: 0,
+    lengthCm,
+    girthMm: 1,
+    exposedCm,
+  }));
+  return f;
+}
+
+describe('uncovering roots', () => {
+  it('pins the numbers', () => {
+    expect(UNCOVER_STEP_CM).toBe(2);
+    expect(UNCOVER_MAX_STEPS).toBe(3);
+    expect(UNCOVER_EXTRA_STEP_VITALITY).toBe(10);
+  });
+
+  it('checks for a rock and for a root left to bare', () => {
+    expect(uncoverCheck(fixture().tree)).toBe('no_rock');
+    expect(uncoverCheck(onRock([10, 0]).tree)).toBe('ok');
+    expect(uncoverCheck(onRock([10, 10], [6, 6]).tree)).toBe('all_exposed');
+    expect(uncoverCheck(onRock([10, 10], [6, 5]).tree)).toBe('ok');
+    expect(uncoverCheck(onRock().tree)).toBe('all_exposed');
+  });
+
+  it('bares each root by steps times the step, capped at its length', () => {
+    const { tree } = onRock([20, 3], [4, 1], [5, 5]);
+    expect(uncoverRoots(tree, 2)).toBe('ok');
+    expect(tree.roots.map((r) => r.exposedCm)).toEqual([7, 4, 5]);
+    expect(uncoverRoots(tree, 3)).toBe('ok');
+    expect(tree.roots.map((r) => r.exposedCm)).toEqual([13, 4, 5]);
+  });
+
+  it('costs nothing for one step, 10 vitality for two and 20 for three', () => {
+    for (const [steps, lost] of [
+      [1, 0],
+      [2, 10],
+      [3, 20],
+    ] as const) {
+      const { tree } = onRock([30, 0]);
+      tree.vitality = 80;
+      uncoverRoots(tree, steps);
+      expect(tree.vitality).toBe(80 - lost);
+    }
+  });
+
+  it('clamps vitality at 0', () => {
+    const { tree } = onRock([30, 0]);
+    tree.vitality = 5;
+    uncoverRoots(tree, 3);
+    expect(tree.vitality).toBe(0);
+  });
+
+  it('refuses, changing nothing, with no rock, nothing to bare or steps out of range', () => {
+    const cases: [BonsaiTree, number, string][] = [
+      [fixture().tree, 1, 'no_rock'],
+      [onRock([5, 5]).tree, 1, 'all_exposed'],
+      [onRock([10, 0]).tree, 0, 'bad_steps'],
+      [onRock([10, 0]).tree, 4, 'bad_steps'],
+      [onRock([10, 0]).tree, 1.5, 'bad_steps'],
+      [onRock([10, 0]).tree, -1, 'bad_steps'],
+    ];
+    for (const [tree, steps, status] of cases) {
+      const before = structuredClone(tree);
+      expect(uncoverRoots(tree, steps)).toBe(status);
+      expect(tree).toEqual(before);
+    }
+  });
+});
+
+describe('repotTree uncovering roots', () => {
+  it('uncovers after the pot is set, consuming only the pot', () => {
+    const { state, tree } = onRock([10, 0]);
+    tree.vitality = 90;
+    expect(repotTree(tree, state, 0, 0, 'round', 0, 0, false, false, 2)).toBe(true);
+    expect(state.inventory.pot).toBe(1);
+    expect(state.inventory.rock).toBe(2);
+    expect(tree.roots[0]?.exposedCm).toBe(4);
+    expect(tree.vitality).toBe(80);
+  });
+
+  it('leaves the roots alone when not asked', () => {
+    const { state, tree } = onRock([10, 0]);
+    expect(repotTree(tree, state, 0)).toBe(true);
+    expect(tree.roots[0]?.exposedCm).toBe(0);
+  });
+
+  const refusals: [string, (s: GameState, t: BonsaiTree) => void, boolean, number][] = [
+    ['with no rock under the tree', (_, t) => void (t.rock = null), false, 1],
+    [
+      'with every root bare',
+      (_, t) => {
+        for (const r of t.roots) r.exposedCm = r.lengthCm;
+      },
+      false,
+      1,
+    ],
+    ['with too many steps', () => undefined, false, UNCOVER_MAX_STEPS + 1],
+    ['out of season', (s) => void (s.day = 150), false, 1],
+    ['together with planting over a new rock', () => undefined, true, 1],
+  ];
+  it.each(refusals)('refuses %s, changing and consuming nothing', (_n, spoil, overRock, steps) => {
+    const { state, tree } = onRock([10, 0]);
+    spoil(state, tree);
+    const inventory = { ...state.inventory };
+    const before = structuredClone(tree);
+    expect(repotTree(tree, state, 0, 0, 'round', 0, 0, false, overRock, steps)).toBe(false);
     expect(state.inventory).toEqual(inventory);
     expect(tree).toEqual(before);
   });

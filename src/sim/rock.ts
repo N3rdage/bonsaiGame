@@ -109,3 +109,53 @@ export function plantOverNewRock(
   plantOverRock(tree, newRock(rng), rng);
   return 'ok';
 }
+
+/** Cm of soil one uncovering step takes down, baring that much more of every root. */
+export const UNCOVER_STEP_CM = 2;
+/** The most steps one repot may take. */
+export const UNCOVER_MAX_STEPS = 3;
+/**
+ * Vitality lost for every step past the first in one repot. A repot comes at
+ * most once a year (spring is 28 days and the repot cooldown is 60), so steps
+ * past the first in one repot are more than one step a year: the first is
+ * free, the rest stress the tree.
+ */
+export const UNCOVER_EXTRA_STEP_VITALITY = 10;
+
+export type UncoverStatus = 'ok' | 'no_rock' | 'all_exposed';
+
+/**
+ * Whether the roots of `tree` can be uncovered: it stands on a rock, and some
+ * root is not yet bare to its full length. A rock with no roots has nothing
+ * left to uncover.
+ */
+export function uncoverCheck(tree: BonsaiTree): UncoverStatus {
+  if (tree.rock === null) return 'no_rock';
+  if (tree.roots.every((root) => root.exposedCm >= root.lengthCm)) return 'all_exposed';
+  return 'ok';
+}
+
+/** Whether `steps` is a whole number of uncovering steps a repot may take. */
+export function uncoverStepsValid(steps: number): boolean {
+  return Number.isInteger(steps) && steps >= 1 && steps <= UNCOVER_MAX_STEPS;
+}
+
+/**
+ * Take the soil down `steps` steps of UNCOVER_STEP_CM: every root's
+ * `exposedCm` rises by that much, capped at its length. Every step past the
+ * first costs UNCOVER_EXTRA_STEP_VITALITY vitality, to a floor of 0. Refuses,
+ * changing nothing, unless `uncoverCheck` is `ok` (returning its status) and
+ * `steps` is valid (returning `bad_steps`). The repot's season gate is
+ * `repotTree`'s.
+ */
+export function uncoverRoots(tree: BonsaiTree, steps: number): UncoverStatus | 'bad_steps' {
+  const status = uncoverCheck(tree);
+  if (status !== 'ok') return status;
+  if (!uncoverStepsValid(steps)) return 'bad_steps';
+  for (const root of tree.roots) {
+    root.exposedCm = Math.min(root.lengthCm, root.exposedCm + steps * UNCOVER_STEP_CM);
+  }
+  tree.vitality = Math.max(0, tree.vitality - (steps - 1) * UNCOVER_EXTRA_STEP_VITALITY);
+  markDirty(tree);
+  return 'ok';
+}
