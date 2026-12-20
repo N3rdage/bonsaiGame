@@ -339,7 +339,7 @@ export function styleNote(key: StyleKey): StyleNote {
     case 'formal_upright':
       return {
         key,
-        note: 'Formal upright is the stiff, proud tree: a straight trunk with branches taking turns. The score looks at neighbouring branches, going up the trunk, and likes each one to point the opposite way from the last.',
+        note: 'Formal upright is the stiff, proud tree: a straight trunk with branches taking turns. The score looks at neighbouring branches, going up the trunk, and likes each one to point the opposite way from the last. It also wants the crown to make a triangle, widest low and narrowing to the top.',
         examples: [
           example(
             'good',
