@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CROWN_BANDS, crownShape } from './crownShape';
-import { crownRemarks } from './grannyNotes';
 import { addBranch, createTree, setFoliage } from './tree';
 import type { BonsaiTree } from './types';
 
@@ -44,7 +43,6 @@ describe('crownShape', () => {
     expect(shape.widestAtCm).toBeLessThan(15);
     expect(shape.triangleFit).toBeGreaterThan(0.8);
     expect(shape.gaps).toEqual([]);
-    expect(crownRemarks(crown(TRIANGLE))).toEqual([]);
   });
 
   it('scores an inverted crown, wide at the top, lower than the triangle', () => {
@@ -69,7 +67,6 @@ describe('crownShape', () => {
     expect(angleGaps).toHaveLength(1);
     const gap = angleGaps[0];
     expect(((gap?.to ?? 0) - (gap?.from ?? 0) + 360) % 360).toBeGreaterThanOrEqual(225);
-    expect(crownRemarks(crown(lopsided))[0]).toContain('bare on one side');
   });
 
   it('finds the hole in a crown with no branches mid-height', () => {
@@ -84,7 +81,6 @@ describe('crownShape', () => {
     // Tips sit at about 13.5 and 26.5 cm: the three bands between them are empty.
     const span = (26.5 - 13.5) * ((CROWN_BANDS - 2) / CROWN_BANDS);
     expect((heightGaps[0]?.to ?? 0) - (heightGaps[0]?.from ?? 0)).toBeCloseTo(span, 0);
-    expect(crownRemarks(withHole)[0]).toContain('hole in the crown');
   });
 
   it('ignores branches that bear no pad (a dead branch)', () => {

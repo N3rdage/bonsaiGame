@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { BonsaiTree, Branch, SecondaryTrunk, StyleKey, TrunkMovement } from './types';
+import { crownShape } from './crownShape';
 import { potFouling } from './pots';
 import {
   BROOM_BRANCH_SHARE,
   BROOM_UPPER_FRACTION,
   CLUMP_TRUNK_BAND,
+  FORMAL_UPRIGHT_CROWN_SHARE,
   ROOT_OVER_ROCK_GIRTH_BAND,
   ROOT_OVER_ROCK_ROOT_BAND,
   STYLES,
@@ -119,12 +121,25 @@ describe('style table', () => {
 });
 
 describe('formal_upright', () => {
+  /** The score for a given alternation part: the crown's share is the tree's own triangle fit. */
+  function blended(tree: BonsaiTree, alternation: number): number {
+    return (
+      (1 - FORMAL_UPRIGHT_CROWN_SHARE) * alternation +
+      FORMAL_UPRIGHT_CROWN_SHARE * crownShape(tree).triangleFit
+    );
+  }
+
+  it('shares a quarter of the score with the crown', () => {
+    expect(FORMAL_UPRIGHT_CROWN_SHARE).toBe(0.25);
+  });
+
   it('returns 0.5 with fewer than 2 branches', () => {
     expect(score('formal_upright', makeTree())).toBe(0.5);
     expect(score('formal_upright', makeTree({ branches: [{}] }))).toBe(0.5);
   });
 
-  it('scores alternating 0/180 angles as 1.0', () => {
+  it('scores alternating 0/180 angles as a full alternation part plus the crown share', () => {
+    // Moves because formal upright now reads the crown (#1184).
     const tree = makeTree({
       branches: [
         { originY: 5, angle: 0 },
@@ -133,10 +148,11 @@ describe('formal_upright', () => {
         { originY: 20, angle: 180 },
       ],
     });
-    expect(score('formal_upright', tree)).toBe(1);
+    expect(score('formal_upright', tree)).toBeCloseTo(blended(tree, 1), 12);
   });
 
-  it('scores identical angles as 0', () => {
+  it('scores identical angles as only the crown share', () => {
+    // Moves because formal upright now reads the crown (#1184).
     const tree = makeTree({
       branches: [
         { originY: 5, angle: 90 },
@@ -144,18 +160,45 @@ describe('formal_upright', () => {
         { originY: 15, angle: 90 },
       ],
     });
-    expect(score('formal_upright', tree)).toBe(0);
+    expect(score('formal_upright', tree)).toBeCloseTo(blended(tree, 0), 12);
   });
 
   it('sorts by height and uses the shortest arc', () => {
     // Unsorted input; by height: 0 (y=5), 350 (y=10) -> arc 10 -> 10/180.
+    // Moves because formal upright now reads the crown (#1184).
     const tree = makeTree({
       branches: [
         { originY: 10, angle: 350 },
         { originY: 5, angle: 0 },
       ],
     });
-    expect(score('formal_upright', tree)).toBeCloseTo(10 / 180, 12);
+    expect(score('formal_upright', tree)).toBeCloseTo(blended(tree, 10 / 180), 12);
+  });
+
+  it('scores a triangle crown above an inverted one by the share of the fit difference', () => {
+    // The same alternating angles and tiers; only the lengths differ: long low and short
+    // high (a triangle), or short low and long high (inverted).
+    const tiers = [
+      { originY: 10, angle: 0 },
+      { originY: 14, angle: 180 },
+      { originY: 18, angle: 0 },
+      { originY: 22, angle: 180 },
+      { originY: 26, angle: 0 },
+    ];
+    const lengths = [14, 11, 8, 5, 2];
+    const withLengths = (ls: number[]): BonsaiTree =>
+      makeTree({
+        heightCm: 30,
+        branches: tiers.map((t, i) => ({ ...t, length: ls[i] ?? 0 })),
+      });
+    const triangle = withLengths(lengths);
+    const inverted = withLengths([...lengths].reverse());
+    const fitGap = crownShape(triangle).triangleFit - crownShape(inverted).triangleFit;
+    expect(fitGap).toBeGreaterThan(0.3);
+    expect(score('formal_upright', triangle) - score('formal_upright', inverted)).toBeCloseTo(
+      FORMAL_UPRIGHT_CROWN_SHARE * fitGap,
+      12,
+    );
   });
 });
 
@@ -404,10 +447,13 @@ describe('windswept', () => {
 });
 
 describe('a lean at the roots', () => {
-  it('leaves formal upright alone: it scores only the branches alternating', () => {
+  it('gives formal upright no lean term: only the crown it reads moves', () => {
+    // Moves because formal upright now reads the crown (#1184); the alternation part is still 1.
     const branches = [{ angle: 0 }, { angle: 180, originY: 15 }];
-    expect(score('formal_upright', makeTree({ branches, baseLeanDeg: 45 }))).toBe(
-      score('formal_upright', makeTree({ branches })),
+    const leaned = makeTree({ branches, baseLeanDeg: 45 });
+    expect(score('formal_upright', leaned)).toBeCloseTo(
+      1 - FORMAL_UPRIGHT_CROWN_SHARE + FORMAL_UPRIGHT_CROWN_SHARE * crownShape(leaned).triangleFit,
+      12,
     );
   });
 

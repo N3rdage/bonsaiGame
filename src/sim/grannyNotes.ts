@@ -8,7 +8,6 @@
  * caller can mutate what it gets.
  */
 
-import { CROWN_SECTORS, crownShape } from './crownShape';
 import {
   FOREST_COMPOSITION_WEIGHT,
   FOREST_DOMINANT_RATIO,
@@ -102,31 +101,6 @@ export function forestNote(): ScoringNote {
     label: 'Forests',
     text: `A forest is judged as one picture. ${pct(FOREST_TREE_WEIGHT)} of its mark is the average of its trees' own marks, and ${pct(FOREST_COMPOSITION_WEIGHT)} is how well they stand together. I like an odd number of trunks, one clearly taller than the rest (at least ${String(FOREST_DOMINANT_RATIO)} times the next), a good spread of heights rather than a row of twins, and room between the trunks, at least ${String(FOREST_MIN_GAP_CM)} cm. A forest is paid once, not once per tree, with ${pct(FOREST_TREE_BONUS)} more for every tree after the first.`,
   };
-}
-
-/** An empty arc of this many crown sectors or more (of CROWN_SECTORS) is a bare side. */
-export const BARE_SIDE_SECTORS = 3;
-
-/**
- * Granny's remarks on this tree's crown, read from `crownShape`: a hole between
- * two heights of the crown, and a bare side (an empty arc of at least
- * BARE_SIDE_SECTORS sectors). Empty when the outline has neither.
- */
-export function crownRemarks(tree: BonsaiTree): string[] {
-  const remarks: string[] = [];
-  const sectorDeg = 360 / CROWN_SECTORS;
-  for (const gap of crownShape(tree).gaps) {
-    if (gap.kind === 'height') {
-      remarks.push(
-        `There is a hole in the crown, between ${String(Math.round(gap.from))} and ${String(Math.round(gap.to))} cm up. Let a branch fill it.`,
-      );
-    } else if ((gap.to - gap.from + 360) % 360 >= BARE_SIDE_SECTORS * sectorDeg) {
-      remarks.push(
-        `The crown is bare on one side, from ${String(Math.round(gap.from))} to ${String(Math.round(gap.to))} degrees round the trunk. Grow or turn a branch that way.`,
-      );
-    }
-  }
-  return remarks;
 }
 
 export interface StyleExample {
@@ -365,7 +339,7 @@ export function styleNote(key: StyleKey): StyleNote {
     case 'formal_upright':
       return {
         key,
-        note: 'Formal upright is the stiff, proud tree: a straight trunk with branches taking turns. The score looks at neighbouring branches, going up the trunk, and likes each one to point the opposite way from the last.',
+        note: 'Formal upright is the stiff, proud tree: a straight trunk with branches taking turns. The score looks at neighbouring branches, going up the trunk, and likes each one to point the opposite way from the last. It also wants the crown to make a triangle, widest low and narrowing to the top.',
         examples: [
           example(
             'good',

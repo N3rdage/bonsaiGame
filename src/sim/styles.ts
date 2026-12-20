@@ -7,6 +7,7 @@
  * styles (informal_upright, slanting, cascade, and windswept's lean) read the trunk's curve via
  * trunkFrames(tree), the same parallel-transported frame walk that drives the
  * renderer, so what the player sees IS what they're scored on. The
+ * formal_upright also reads the crown's triangular outline through crownShape. The
  * multi-trunk styles (twin_trunk, clump, and windswept's secondary trunks)
  * read each secondary trunk's frames the same way, through trunkFramesOf.
  *
@@ -15,6 +16,7 @@
 
 import type { BonsaiTree, GameState, Style, StyleKey } from './types';
 import { DISPLAY_SCALE, trunkFrames, trunkFramesOf } from './geometry';
+import { crownShape } from './crownShape';
 import { potFouling } from './pots';
 import { rootPathLengthCm } from './rock';
 import { branchBearsPad, trunkAttachFraction, trunkBranches, twigsOf } from './tree';
@@ -52,6 +54,12 @@ export function broomCrown(tree: BonsaiTree): number {
   const padCover = padCm > 0 ? highPadCm / padCm : 0;
   return (twigShare + padCover) / 2;
 }
+
+/**
+ * What the crown's triangular silhouette (`crownShape(tree).triangleFit`) earns a formal
+ * upright tree; the branches' alternation earns the rest.
+ */
+export const FORMAL_UPRIGHT_CROWN_SHARE = 0.25;
 
 /** What a windswept tree's sweep earns with an upright trunk; the trunk's lean earns the rest. */
 export const WINDSWEPT_BRANCH_SHARE = 0.4;
@@ -152,7 +160,11 @@ export const STYLES: Record<StyleKey, Style> = {
         diff = Math.min(diff, 360 - diff); // shortest arc, [0..180]
         sum += diff / 180; // 1.0 when opposite, 0 when same dir
       }
-      return sum / (n - 1);
+      const alternation = sum / (n - 1);
+      return (
+        (1 - FORMAL_UPRIGHT_CROWN_SHARE) * alternation +
+        FORMAL_UPRIGHT_CROWN_SHARE * crownShape(tree).triangleFit
+      );
     },
   },
   informal_upright: {

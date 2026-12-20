@@ -42,7 +42,7 @@ The logical resolution is 480x270, fitted to the window with crisp text over pix
 | `scr_species_data`, `scr_styles_data` | `src/sim/species.ts`, `src/sim/styles.ts` | each species' `look` (bark colours, sprite trunk, leaf aspect, size and count scales) is new, the juniper's the prototype's one look |
 | `scr_scoring` | `src/sim/scoring.ts` | |
 | none (a pot of several trees scores as a forest: derived, never saved; display revenue and sale price use its score) | `src/sim/forestScore.ts` | |
-| none (the crown's outline, derived from the foliage pads and never saved: apex, widest point, triangle fit, gaps; Granny's crown remarks read it) | `src/sim/crownShape.ts` | |
+| none (the crown's outline, derived from the foliage pads and never saved: apex, widest point, triangle fit, gaps; the formal upright style reads it) | `src/sim/crownShape.ts` | |
 | `scr_growth` (daily tick, water, fertilise, repot, skip) | `src/sim/growth.ts` | |
 | `scr_growth` (`advance_day_all_trees`, display revenue) | `src/sim/world.ts` | |
 | `scr_training` | `src/sim/training.ts` | |
