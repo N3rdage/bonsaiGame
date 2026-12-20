@@ -1311,6 +1311,14 @@ describe('rock and roots', () => {
     expect(loaded).toEqual(state);
   });
 
+  it('round-trips the root over rock target style', () => {
+    const state = onRock();
+    must(state.trees[0]).targetStyle = 'root_over_rock';
+    const loaded = deserializeSave(serializeState(state, NOW));
+    expect(must(loaded.trees[0]).targetStyle).toBe('root_over_rock');
+    expect(loaded).toEqual(state);
+  });
+
   it('loads a version-13 save, and a prototype save, with no rock and no roots', () => {
     const v13 = JSON.parse(serializeState(onRock(), NOW)) as Record<string, unknown>;
     v13.version = 13;

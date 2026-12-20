@@ -301,7 +301,6 @@ describe('style panel', () => {
     const none = stylePanel(tree);
     expect([none.key, none.title]).toEqual(['style:0', 'Tree Style']);
     expect(lines(none)).toEqual([
-      ['Pick a target style for this tree.', ''],
       ['  Formal Upright (Chokkan)', 'panel-style-formal_upright'],
       ['  Informal Upright (Moyogi)', 'panel-style-informal_upright'],
       ['  Slanting (Shakan)', 'panel-style-slanting'],
@@ -310,15 +309,21 @@ describe('style panel', () => {
       ['  Windswept (Fukinagashi)', 'panel-style-windswept'],
       ['  Twin Trunk (Sokan)', 'panel-style-twin_trunk'],
       ['  Clump (Kabudachi)', 'panel-style-clump'],
+      ['  Root over Rock (Sekijoju)', 'panel-style-root_over_rock'],
       ['> (none)', 'panel-style-none'],
     ]);
-    expect(none.rows).toHaveLength(STYLE_KEYS.length + 2);
+    expect(none.rows).toHaveLength(STYLE_KEYS.length + 1);
     tree.targetStyle = 'cascade';
     const cascade = stylePanel(tree);
     expect(cascade.rows.filter((r) => r.text.startsWith('>')).map((r) => r.id)).toEqual([
       'panel-style-cascade',
     ]);
-    expect(fits(cascade)).toBe(true);
+    const [left, right] = [cascade.rows.slice(0, 5), cascade.rows.slice(5)];
+    expect(left.every((r) => r.x === left[0]?.x)).toBe(true);
+    expect(right.every((r) => r.x === right[0]?.x)).toBe(true);
+    expect(left[0]?.x).toBeLessThan(right[0]?.x ?? 0);
+    expect(fits({ ...cascade, rows: left })).toBe(true);
+    expect(fits({ ...cascade, rows: right })).toBe(true);
   });
 });
 
