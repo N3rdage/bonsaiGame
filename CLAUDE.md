@@ -44,6 +44,7 @@ npm run build && npm run test:e2e -- <one spec or test>   # Playwright against t
 ## Layout
 
 - `src/main.ts` boots Phaser. `src/scenes/` holds the Phaser scenes (boot, title, and the world scene's HUD and UI). `src/world/` is the pure room data, movement and input the world scene runs on; `src/world3d/` draws that world in 3D with Babylon.js. `src/sim/` is the simulation: pure, deterministic, no rendering or browser imports; `src/sim/types.ts` is its data model and `src/sim/__fixtures__/` holds real prototype saves for the importer tests. `src/platform/` is the thin browser-facing layer (storage adapters). `src/viewer/` is the Three.js tree viewer.
+- `api/` the save sync server, Static Web Apps managed functions with their own `package.json`; its rules are covered by the root gates, its Azure glue only by `npm run build` in `api/` (`api/README.md`).
 - `e2e/` Playwright specs. `public/` static assets including `staticwebapp.config.json`, which Vite copies into `dist/`.
 - `archive/gamemaker/` the prototype. Read it, do not edit it.
 - `art/` the deterministic scripts that generate the committed assets under `public/assets/`: the Inked textures (`npm run art:garden`, `art:shed`, `art:house-caps` and the other room scripts, `art:viewer`), the furniture models (`art:furniture`), the sounds (`art:sounds`) and the music (`art:music`). `art/README.md` lists them.

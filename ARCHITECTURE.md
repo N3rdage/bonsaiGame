@@ -17,6 +17,7 @@ index.html
   src/world3d/           Babylon.js 3D world: plan.ts (a room's 3D plan in metres, derived from src/world/), meshes.ts, character.ts, glb.ts, trees.ts and treeMeshes.ts are pure, renderer.ts draws with Babylon, world3d.ts is the world scene's adapter, ghost.ts (pure) maps the placement ghost's footprint and verdict to the quad the renderer keeps on the floor while the player is placing (the hook's `world3d.ghost`), bench.ts (pure) is the Menu's on-screen frame-time benchmark and benchPanel.ts shows its result (and, from the Menu's Room times row, the latest room-change and build-ahead times that roomTimes.ts words), paint/ (pure) paints the look's surface textures (wallpaper, wood, tiles) as byte rasters with seeded brush strokes, no canvas, and `PaintCache` paints each once per session
   src/viewer/            Three.js tree viewer: scaffold, pot, trunk/branch/foliage/wire meshes, hotspots and modes, toolbar, actions, lifecycle. A tree planted over a rock (`tree.rock`) stands on `buildRockMesh`'s rock (`rockMesh.ts`, its own part in the world) with its trunk base at the rock's top (`trunkBaseZ`), and `exposedCm` of each root is drawn as a bark tube down the rock in the trunk mesh.
   e2e/                   Playwright browser tests
+  api/                   save sync server: Static Web Apps managed functions with their own package.json (api/README.md)
   public/                static assets, PWA icons, staticwebapp.config.json
 ```
 

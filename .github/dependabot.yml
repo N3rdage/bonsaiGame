@@ -29,6 +29,13 @@ updates:
       runtime-minor:
         dependency-type: production
         update-types: [minor, patch]
+  - package-ecosystem: npm
+    # The save sync functions' own packages (api/README.md), on the root entry's schedule and wait.
+    directory: /api
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: github-actions
     directory: /
     schedule:

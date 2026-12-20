@@ -1,0 +1,22 @@
+{
+  "name": "bonsai-greenhouse-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Save sync functions for the Bonsai Greenhouse Static Web App.",
+  "type": "module",
+  "main": "dist/functions/*.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@azure/data-tables": "^13.3.2",
+    "@azure/functions": "^4.17.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^6.0.3"
+  }
+}
