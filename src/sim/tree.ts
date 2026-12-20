@@ -175,12 +175,40 @@ export function parentBranch(tree: BonsaiTree, branch: Branch): Branch | undefin
 }
 
 /**
+ * `branch` and the branches it grows from, out to its trunk branch. A dangling
+ * or cyclic parent chain stops at the last branch reached.
+ */
+export function branchLineage(tree: BonsaiTree, branch: Branch): Branch[] {
+  const lineage = [branch];
+  let parent = parentBranch(tree, branch);
+  while (parent !== undefined && lineage.length <= tree.branches.length) {
+    lineage.push(parent);
+    parent = parentBranch(tree, parent);
+  }
+  return lineage;
+}
+
+/**
+ * How many branches `branch` is from the trunk: 0 for a trunk branch, 1 for a
+ * twig on it, 2 for a twig on that twig, and so on.
+ */
+export function branchOrder(tree: BonsaiTree, branch: Branch): number {
+  return branchLineage(tree, branch).length - 1;
+}
+
+/** Whether `branch` is branch `branchId` or grows from it at any depth. */
+export function inSubtreeOf(tree: BonsaiTree, branch: Branch, branchId: number): boolean {
+  return branchLineage(tree, branch).some((b) => b.id === branchId);
+}
+
+/**
  * Where `branch` meets its trunk, as a fraction of its own trunk's height (the
  * main trunk's, or the secondary trunk it grows on): its own origin, or its
- * parent's for a twig.
+ * trunk branch's for a twig at any depth.
  */
 export function trunkAttachFraction(tree: BonsaiTree, branch: Branch): number {
-  const onTrunk = parentBranch(tree, branch) ?? branch;
+  const lineage = branchLineage(tree, branch);
+  const onTrunk = lineage[lineage.length - 1] ?? branch;
   return clamp(onTrunk.originY / trunkShapeOf(tree, onTrunk.trunkId).heightCm, 0, 1);
 }
 
@@ -189,7 +217,7 @@ export const FOLIAGE_MIN_ORIGIN_FRACTION = 0.3;
 
 /**
  * The prototype's `build_branch` gate: only branches starting above 30% of
- * their own trunk's height leaf out. A twig passes when the branch it grows from does.
+ * their own trunk's height leaf out. A twig passes when its trunk branch does.
  * Dead wood (jin) carries none.
  */
 export function branchCarriesFoliage(tree: BonsaiTree, branch: Branch): boolean {
@@ -197,12 +225,12 @@ export function branchCarriesFoliage(tree: BonsaiTree, branch: Branch): boolean 
 }
 
 /**
- * Whether `branch` bears a foliage pad: it carries foliage and has no twigs to
- * pass it to. The viewer draws a pad on exactly these, and the broom score
- * reads where they sit.
+ * Whether `branch` bears a foliage pad: it carries foliage and is a tip, with
+ * no live twigs to pass it to, at any order. The viewer draws a pad on exactly
+ * these, and the broom score reads where they sit.
  */
 export function branchBearsPad(tree: BonsaiTree, branch: Branch): boolean {
-  return branchCarriesFoliage(tree, branch) && twigsOf(tree, branch.id).length === 0;
+  return branchCarriesFoliage(tree, branch) && twigsOf(tree, branch.id).every((t) => t.dead);
 }
 
 /**

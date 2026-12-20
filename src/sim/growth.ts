@@ -46,6 +46,8 @@ import {
   addBranch,
   allTrunks,
   appendToLog,
+  branchOrder,
+  isTwig,
   markDirty,
   trunkBranches,
   trunkShapeOf,
@@ -53,6 +55,7 @@ import {
 } from './tree';
 import type {
   BonsaiTree,
+  Branch,
   GameState,
   InventoryKey,
   PotShape,
@@ -117,6 +120,54 @@ export const TWIG_ANGLE_MAX_DEG = 60;
 /** Fraction along the parent of the first twig, and the step to each next one (±0.05 jitter). */
 export const TWIG_FIRST_AT = 0.4;
 export const TWIG_STEP = 0.15;
+
+/**
+ * How twigs of one order grow: the length (cm) their parent must reach to
+ * sprout one, the parent's daily chance of a new one (times the growth
+ * multiplier), and a new twig's length range, cm.
+ */
+export interface TwigOrderRule {
+  readonly minParentCm: number;
+  readonly spawnChance: number;
+  readonly minCm: number;
+  readonly maxCm: number;
+  /** The parent stops sprouting twigs of this order once it carries this many. */
+  readonly maxTwigs: number;
+}
+
+/**
+ * Twigs grow twigs (ramification), each order shorter and slower than the one
+ * it grows from. Entry `i` is the rule for twigs of order `i + 1`, sprouted by
+ * a branch of order `i`: a trunk branch (order 0) grows order-1 twigs by the
+ * TWIG_* numbers above, an order-1 twig order-2 ones, an order-2 twig order-3
+ * ones, and an order-3 twig none. A twig carries at most 2 twigs, so a fully
+ * ramified trunk branch ends in 16 tips (pads), which keeps the leaves a tree
+ * draws within a few times what a tree with order-1 twigs only draws.
+ */
+export const TWIG_ORDER_RULES: readonly TwigOrderRule[] = [
+  {
+    minParentCm: TWIG_MIN_PARENT_CM,
+    spawnChance: TWIG_SPAWN_CHANCE,
+    minCm: TWIG_MIN_CM,
+    maxCm: TWIG_MAX_CM,
+    maxTwigs: MAX_TWIGS_PER_BRANCH,
+  },
+  { minParentCm: 3, spawnChance: 0.03, minCm: 0.6, maxCm: 1.2, maxTwigs: 2 },
+  { minParentCm: 2, spawnChance: 0.02, minCm: 0.4, maxCm: 0.8, maxTwigs: 2 },
+];
+/** The deepest twig order; a twig of this order never sprouts. */
+export const MAX_TWIG_ORDER = TWIG_ORDER_RULES.length;
+
+/**
+ * The rule for the twigs `branch` would sprout now, or undefined when it
+ * cannot: dead wood, a twig of MAX_TWIG_ORDER, a branch shorter than the
+ * rule's `minParentCm`, or one already carrying the rule's `maxTwigs`.
+ */
+export function sproutRule(tree: BonsaiTree, branch: Branch): TwigOrderRule | undefined {
+  const rule = TWIG_ORDER_RULES[branchOrder(tree, branch)];
+  if (rule === undefined || branch.dead || branch.length < rule.minParentCm) return undefined;
+  return twigsOf(tree, branch.id).length < rule.maxTwigs ? rule : undefined;
+}
 
 /**
  * A root on a rock grows this many cm a day, times the growth multiplier, the
@@ -204,11 +255,14 @@ export function treeDailyTick(
   }
 
   // Twig rolls come after, and only for eligible branches, so a tree with
-  // none draws exactly the sequence it did before twigs existed.
-  for (const branch of trunkBranches(tree)) {
-    if (branch.length < TWIG_MIN_PARENT_CM) continue;
-    if (twigsOf(tree, branch.id).length >= MAX_TWIGS_PER_BRANCH) continue;
-    if (rng() < TWIG_SPAWN_CHANCE * growthMult) spawnTwig(tree, branch.id, rng);
+  // none draws exactly the sequence it did before twigs existed. Trunk
+  // branches roll first, then the twigs, so a tree with no twig long enough
+  // to sprout draws what it did before twigs grew twigs.
+  for (const branch of [...trunkBranches(tree), ...tree.branches.filter(isTwig)]) {
+    const rule = sproutRule(tree, branch);
+    if (rule !== undefined && rng() < rule.spawnChance * growthMult) {
+      spawnTwig(tree, branch.id, rng);
+    }
   }
 
   tree.foliageDensity = clamp(tree.foliageDensity + 0.01 * growthMult, 0, 1);
@@ -270,16 +324,20 @@ function pickTrunk(tree: BonsaiTree, roll: number): number {
 
 /**
  * Add a twig to branch `parentId`: spaced out along the parent from
- * TWIG_FIRST_AT of its length, alternating sides of its heading.
+ * TWIG_FIRST_AT of its length, alternating sides of its heading, as long as
+ * its order's rule in TWIG_ORDER_RULES says. A parent of MAX_TWIG_ORDER gets
+ * none.
  */
 export function spawnTwig(tree: BonsaiTree, parentId: number, rng: Rng = Math.random): void {
   const parent = tree.branches[parentId];
   if (parent === undefined) return;
+  const rule = TWIG_ORDER_RULES[branchOrder(tree, parent)];
+  if (rule === undefined) return;
   const count = twigsOf(tree, parentId).length;
   const t = clamp(TWIG_FIRST_AT + count * TWIG_STEP + randomRange(rng, -0.05, 0.05), 0.3, 0.95);
   const side = count % 2 === 0 ? 1 : -1;
   const angle = parent.angle + side * randomRange(rng, TWIG_ANGLE_MIN_DEG, TWIG_ANGLE_MAX_DEG);
-  const length = randomRange(rng, TWIG_MIN_CM, TWIG_MAX_CM);
+  const length = randomRange(rng, rule.minCm, rule.maxCm);
   addBranch(tree, parentId, t * parent.length, angle, length);
 }
 

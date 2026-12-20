@@ -383,13 +383,37 @@ describe('branchBase', () => {
     expect(tip.z).toBeCloseTo(base.z + len * 0.25, 12);
   });
 
-  it('clamps a twig to its parent tip and hangs a twig of a twig on the trunk', () => {
+  it('clamps a twig to its parent tip and hangs a twig of a twig on that twig', () => {
     const parent = makeBranch();
-    const twig = makeBranch({ id: 1, parentId: 0, originY: 20 });
-    const nested = makeBranch({ id: 2, parentId: 1 });
-    const tree = makeTree({}, [parent, twig, nested]);
+    const twig = makeBranch({ id: 1, parentId: 0, originY: 20, angle: 60, length: 2 });
+    const nested = makeBranch({ id: 2, parentId: 1, originY: 1, length: 1 });
+    const deepest = makeBranch({ id: 3, parentId: 2, originY: 0.5, length: 0.5 });
+    const tree = makeTree({}, [parent, twig, nested, deepest]);
     expect(branchBase(tree, twig)).toEqual(branchPoint(tree, parent, 1));
-    expect(branchBase(tree, nested)).toEqual(branchBase(makeTree(), makeBranch({ id: 2 })));
+    expect(branchBase(tree, nested)).toEqual(branchPoint(tree, twig, 0.5));
+    expect(branchBase(tree, deepest)).toEqual(branchPoint(tree, nested, 1 / 2));
+  });
+
+  it('turns a twig of a twig by the bend of every wired branch below it', () => {
+    const parent = makeBranch({ bend: 40, length: 10 });
+    const twig = makeBranch({ id: 1, parentId: 0, originY: 10, angle: 30, length: 2 });
+    const nested = makeBranch({ id: 2, parentId: 1, originY: 2, angle: 60, length: 1 });
+    const tree = makeTree({}, [parent, twig, nested]);
+    const straight = makeTree({}, [{ ...parent, bend: 0 }, twig, nested]);
+    // The nested twig starts on the twig's tip and leaves along the twig's
+    // turned heading, so its tip moves with the parent's bend too.
+    expect(branchBase(tree, nested)).toEqual(branchPoint(tree, twig, 1));
+    const d = (t: BonsaiTree): Vec3 => {
+      const a = branchBase(t, nested);
+      const b = branchPoint(t, nested, 1);
+      return vec3(b.x - a.x, b.y - a.y, b.z - a.z);
+    };
+    const len = Math.hypot(d(tree).x, d(tree).y, d(tree).z);
+    expect(len).toBeCloseTo(Math.hypot(d(straight).x, d(straight).y, d(straight).z), 12);
+    expect(Math.atan2(d(tree).y, d(tree).x) - Math.atan2(d(straight).y, d(straight).x)).toBeCloseTo(
+      (40 * Math.PI) / 180,
+      9,
+    );
   });
 });
 

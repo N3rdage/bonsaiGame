@@ -3,7 +3,9 @@ import {
   FERTILIZER_DAYS,
   MAX_NATURAL_BRANCHES,
   MAX_TWIGS_PER_BRANCH,
+  MAX_TWIG_ORDER,
   REPOT_COOLDOWN_DAYS,
+  TWIG_ORDER_RULES,
   TWIG_ANGLE_MAX_DEG,
   TWIG_ANGLE_MIN_DEG,
   TWIG_FIRST_AT,
@@ -31,6 +33,7 @@ import {
   skipTreeTime,
   spawnBranchNaturally,
   spawnTwig,
+  sproutRule,
   treeDailyTick,
   waterTree,
 } from './growth';
@@ -42,6 +45,7 @@ import { SPECIES_KEYS } from './species';
 import {
   WATER_NEEDS_BELOW,
   addBranch,
+  branchOrder,
   createTree,
   needsWater,
   trunkBranches,
@@ -54,6 +58,11 @@ const WINTER = 85;
 const SPRING_YEAR_2 = 120;
 const NEVER = (): number => 0.99;
 const ALWAYS = (): number => 0;
+
+function must<T>(v: T | undefined): T {
+  if (v === undefined) throw new Error('expected a value');
+  return v;
+}
 
 function fixture(day: number): { state: GameState; tree: BonsaiTree } {
   const state = createNewGameState();
@@ -258,6 +267,59 @@ describe('treeDailyTick', () => {
       return 0.99;
     });
     expect(draws).toBe(1);
+  });
+
+  it('pins the twig order rules, each order shorter and slower than the one before', () => {
+    expect(MAX_TWIG_ORDER).toBe(3);
+    expect(TWIG_ORDER_RULES).toEqual([
+      { minParentCm: 4, spawnChance: 0.05, minCm: 1, maxCm: 2, maxTwigs: 4 },
+      { minParentCm: 3, spawnChance: 0.03, minCm: 0.6, maxCm: 1.2, maxTwigs: 2 },
+      { minParentCm: 2, spawnChance: 0.02, minCm: 0.4, maxCm: 0.8, maxTwigs: 2 },
+    ]);
+  });
+
+  it('rolls the twigs after the trunk branches, each by its own order, and never an order-3 twig', () => {
+    const { state, tree } = fixture(SUMMER);
+    tree.vigor = 50.2; // drifts to 50: growthMult 1, and every branch grows 0.1 cm
+    for (let i = 0; i < MAX_TWIGS_PER_BRANCH; i++) addBranch(tree, 0, 2, 0, 1);
+    const twig = addBranch(tree, 1, 1, 0, 3); // order 1, long enough
+    addBranch(tree, 1, 1, 0, 2.8); // order 1, too short
+    const sub = addBranch(tree, twig, 1, 0, 2); // order 2, long enough
+    const deepest = addBranch(tree, sub, 1, 0, 9); // order 3
+    expect([1, twig, sub, deepest].map((id) => branchOrder(tree, must(tree.branches[id])))).toEqual(
+      [0, 1, 2, 3],
+    );
+    expect(sproutRule(tree, must(tree.branches[deepest]))).toBeUndefined();
+    // The trunk-branch spawn; branch 0 (full) draws nothing, branch 1 its
+    // order-1 roll; then the order-1 twig sprouts (three draws place it) and
+    // the order-2 twig misses; the order-3 twig draws nothing.
+    const rolls = [0.99, 0.5, 0.029, 0.5, 0.5, 0.5, 0.0201];
+    let i = 0;
+    treeDailyTick(tree, state, true, () => rolls[i++] ?? 0.99);
+    expect(i).toBe(rolls.length);
+    expect(twigsOf(tree, twig)).toHaveLength(2);
+    const added = must(twigsOf(tree, twig)[1]);
+    expect(branchOrder(tree, added)).toBe(2);
+    expect(added.length).toBeCloseTo(0.9, 12);
+    expect(tree.branches).toHaveLength(deepest + 2);
+  });
+
+  it('stops a twig sprouting once it carries two twigs, where a trunk branch takes four', () => {
+    const { tree } = fixture(SUMMER);
+    const twig = addBranch(tree, 0, 2, 0, 5);
+    addBranch(tree, twig, 1, 0, 1);
+    expect(sproutRule(tree, must(tree.branches[twig]))).toBeDefined();
+    addBranch(tree, twig, 2, 0, 1);
+    expect(sproutRule(tree, must(tree.branches[twig]))).toBeUndefined();
+  });
+
+  it('never sprouts a twig on dead wood', () => {
+    const { tree } = fixture(SUMMER);
+    const twig = addBranch(tree, 0, 2, 0, 5);
+    must(tree.branches[0]).dead = true;
+    must(tree.branches[twig]).dead = true;
+    expect(sproutRule(tree, must(tree.branches[0]))).toBeUndefined();
+    expect(sproutRule(tree, must(tree.branches[twig]))).toBeUndefined();
   });
 
   it('does not spawn when dormant even with the lowest roll', () => {
