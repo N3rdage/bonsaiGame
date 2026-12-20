@@ -37,9 +37,11 @@ const toCm = (display: number): number => (display / DISPLAY_SCALE) * 100;
  * heading round it). The tips are cut into CROWN_BANDS height bands between
  * the lowest tip and the apex; a band's radius is its farthest tip. The ideal
  * triangle has the widest radius R at the bottom and narrows linearly to 0 at
- * the apex, so `triangleFit` is 1 minus the mean gap between each band's radius
- * and that line (an empty band reads 0), as a share of R. A height gap is a
- * run of empty bands between occupied ones; an angle gap a run of empty
+ * the apex. `triangleFit` is 1 minus the mean gap between each band's radius
+ * and that line, as a share of R: the line is read at the height of the tip
+ * that sets the band's radius, so a tree whose tips sit exactly on the triangle
+ * scores 1. An empty band has radius 0 and is read at its middle height. A
+ * height gap is a run of empty bands between occupied ones; an angle gap a run of empty
  * CROWN_SECTORS sectors. A tree whose only pad is its trunk tip, or whose pads
  * all sit at one height, has no outline: only its apex.
  */
@@ -54,32 +56,36 @@ export function crownShape(tree: BonsaiTree): CrownShape {
       const p = branchPoint(tree, b, 1);
       const dx = toCm(p.x - base.x);
       const dy = toCm(p.y - base.y);
+      const degrees = (Math.atan2(dy, dx) * 180) / Math.PI;
+      // A due-west tip with dy = -0 gives -180 here; the modulo folds it to 180.
       return {
         z: toCm(p.z),
         r: Math.hypot(dx, dy),
-        heading: (((Math.atan2(dy, dx) * 180) / Math.PI) % 360) + (dy < 0 ? 360 : 0),
+        heading: ((degrees % 360) + 360) % 360,
       };
     });
   const lowest = Math.min(...tips.map((t) => t.z));
   const apexCm = Math.max(...tips.map((t) => t.z));
   const span = apexCm - lowest;
 
-  const radii = new Array<number>(CROWN_BANDS).fill(0);
-  const occupied = new Array<boolean>(CROWN_BANDS).fill(false);
+  // Each occupied band keeps its farthest tip: that tip sets the band's radius and height.
+  const farthest = new Array<{ r: number; z: number } | undefined>(CROWN_BANDS).fill(undefined);
   for (const t of tips) {
     const i = Math.min(CROWN_BANDS - 1, Math.floor(((t.z - lowest) / span) * CROWN_BANDS));
-    radii[i] = Math.max(radii[i] ?? 0, t.r);
-    occupied[i] = true;
+    if ((farthest[i]?.r ?? -1) < t.r) farthest[i] = { r: t.r, z: t.z };
   }
+  const radii = farthest.map((band) => band?.r ?? 0);
+  const occupied = farthest.map((band) => band !== undefined);
   const widest = Math.max(...radii);
   if (!(span > 0) || widest <= 0) return { ...noOutline(), apexCm };
 
   const bandHeight = span / CROWN_BANDS;
   const centre = (i: number): number => lowest + (i + 0.5) * bandHeight;
   let error = 0;
-  radii.forEach((r, i) => {
-    const ideal = (widest * (apexCm - centre(i))) / span;
-    error += Math.abs(r - ideal) / widest;
+  farthest.forEach((band, i) => {
+    const z = band?.z ?? centre(i);
+    const ideal = (widest * (apexCm - z)) / span;
+    error += Math.abs((band?.r ?? 0) - ideal) / widest;
   });
   const triangleFit = Math.max(0, 1 - error / CROWN_BANDS);
 
