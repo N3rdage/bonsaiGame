@@ -105,11 +105,13 @@ export const MAX_SAVE_TREES = 500;
 export const MAX_SAVE_POTS = MAX_SAVE_TREES;
 /**
  * Branches per tree. Growth stops adding trunk branches at
- * MAX_NATURAL_BRANCHES (15), on top of a starter's 2 to 4, and each carries at
+ * MAX_NATURAL_BRANCHES (15), and each of the 4 raises a tree allows
+ * (MAX_SECONDARY_TRUNKS) turns a branch's up to 4 twigs into trunk branches,
+ * 3 more each, so a tree holds at most 27 live trunk branches. Each carries at
  * most 4 twigs, each twig at most 2 more, to 3 orders (29 branches with its
- * own), so 500 is past the 440 a fully ramified tree with its 5 jins reaches.
+ * own), so 1000 is past the 788 a fully ramified tree with its 5 jins reaches.
  */
-export const MAX_SAVE_BRANCHES = 500;
+export const MAX_SAVE_BRANCHES = 1000;
 /** Trunk bend events per tree. The game has no limit (one wire each), so a generous 256. */
 export const MAX_SAVE_TRUNK_MOVEMENTS = 256;
 /** Roots per tree. Planting over a rock gives at most ROCK_ROOTS_MAX (5) and nothing adds more, so 64 is far past any. */

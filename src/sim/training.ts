@@ -242,8 +242,9 @@ export function pruneBranch(tree: BonsaiTree, state: GameState, branchId: number
  * The most jin (dead trunk branches) a tree carries. Real bonsai have a few
  * jins, not dozens, and the cap keeps a tree's branch count far below
  * `MAX_SAVE_BRANCHES`: live trunk branches top out at `MAX_NATURAL_BRANCHES`
- * (or a starter's count), each branch and twig below `MAX_TWIG_ORDER` with up
- * to its order's `maxTwigs` twigs, plus this many dead. Dead wood is left out of `trunkBranches`, so without a cap
+ * plus the twigs each of `MAX_SECONDARY_TRUNKS` raises turns into trunk
+ * branches, each branch and twig below `MAX_TWIG_ORDER` with up to its
+ * order's `maxTwigs` twigs, plus this many dead. Dead wood is left out of `trunkBranches`, so without a cap
  * every jin would free a slot for a new live branch.
  */
 export const MAX_DEAD_BRANCHES = 5;

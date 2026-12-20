@@ -1057,7 +1057,7 @@ describe('untrusted save text', () => {
       MAX_SAVE_STYLE_TAGS,
       MAX_SAVE_KEY_LENGTH,
       MAX_TREE_NAME_LENGTH,
-    ]).toEqual([500, 500, 256, 2000, 500, 32, 64, 20]);
+    ]).toEqual([500, 1000, 256, 2000, 500, 32, 64, 20]);
   });
 
   /** `n` copies of `item`, as a save's array. */
@@ -1206,10 +1206,14 @@ describe('untrusted save text', () => {
     const state = createNewGameState();
     const tree = must(state.trees[0]);
     tree.branches = [];
-    for (let i = 0; i < MAX_NATURAL_BRANCHES + MAX_DEAD_BRANCHES; i++) {
+    // Each raise turns a branch's twigs into trunk branches: one branch out, MAX_TWIGS_PER_BRANCH in.
+    const liveTrunkBranches =
+      MAX_NATURAL_BRANCHES + MAX_SECONDARY_TRUNKS * (MAX_TWIGS_PER_BRANCH - 1);
+    expect(liveTrunkBranches).toBe(27);
+    for (let i = 0; i < liveTrunkBranches + MAX_DEAD_BRANCHES; i++) {
       const id = addBranch(tree, -1, 1, 0, 5);
       const branch = must(tree.branches[id]);
-      if (i >= MAX_NATURAL_BRANCHES) {
+      if (i >= liveTrunkBranches) {
         branch.dead = true;
         continue;
       }
@@ -1222,8 +1226,8 @@ describe('untrusted save text', () => {
         );
       }
     }
-    const worst = MAX_NATURAL_BRANCHES * (1 + 4 + 8 + 16) + MAX_DEAD_BRANCHES;
-    expect(worst).toBe(440);
+    const worst = liveTrunkBranches * (1 + 4 + 8 + 16) + MAX_DEAD_BRANCHES;
+    expect(worst).toBe(788);
     expect(tree.branches).toHaveLength(worst);
     expect(worst).toBeLessThanOrEqual(MAX_SAVE_BRANCHES);
     expect(deserializeSave(serializeState(state, NOW))).toEqual(state);
