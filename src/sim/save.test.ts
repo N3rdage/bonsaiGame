@@ -23,14 +23,14 @@ import {
   saveSlotMetadata,
   serializeState,
 } from './save';
-import { MAX_NATURAL_BRANCHES, MAX_TWIGS_PER_BRANCH, MAX_TWIG_ORDER } from './growth';
+import { MAX_NATURAL_BRANCHES, MAX_TWIGS_PER_BRANCH, MAX_TWIG_ORDER, spawnTwig } from './growth';
 import { plantOverRock } from './rock';
 import { scoreTree } from './scoring';
 import { START_ROOM, createNewGameState } from './state';
 import { addTree, markRepotted, ownPot, potOf, setPot } from './pots';
-import { MAX_TREE_NAME_LENGTH, addBranch, createTree, setLocation } from './tree';
+import { MAX_TREE_NAME_LENGTH, addBranch, branchOrder, createTree, setLocation } from './tree';
 import { MAX_DEAD_BRANCHES, MAX_SECONDARY_TRUNKS } from './training';
-import type { BonsaiTree, GameState, SecondaryTrunk } from './types';
+import type { BonsaiTree, Branch, GameState, SecondaryTrunk } from './types';
 
 function must<T>(v: T | undefined): T {
   if (v === undefined) throw new Error('expected a value');
@@ -1164,6 +1164,34 @@ describe('untrusted save text', () => {
     );
     const v1 = { version: 1, trees: many(MAX_SAVE_TREES + 1, { species_key: 'pine' }) };
     expect(() => importPrototypeSave(v1)).toThrow('Prototype save trees: 501 entries exceed');
+  });
+
+  it('loads saves from before twigs grew twigs unchanged, with order-1 twigs at most', () => {
+    const prototype = deserializeSave(DAY730);
+    expect(prototype.trees.flatMap((t) => t.branches.map((b) => branchOrder(t, b)))).toEqual(
+      prototype.trees.flatMap((t) => t.branches.map(() => 0)),
+    );
+    expect(deserializeSave(serializeState(prototype, NOW))).toEqual(prototype);
+    const state = createNewGameState();
+    const tree = must(state.trees[0]);
+    tree.branches.forEach((b) => {
+      for (let i = 0; i < MAX_TWIGS_PER_BRANCH; i++) spawnTwig(tree, b.id, () => 0.5);
+    });
+    const loaded = deserializeSave(serializeState(state, NOW));
+    expect(loaded).toEqual(state);
+    expect(Math.max(...must(loaded.trees[0]).branches.map((b) => branchOrder(tree, b)))).toBe(1);
+  });
+
+  it('loads a parent id naming the branch itself or a later one as a trunk branch', () => {
+    const state = createNewGameState();
+    const tree = must(state.trees[0]);
+    addBranch(tree, 0, 1, 0, 1);
+    const file = JSON.parse(serializeState(state, NOW)) as { trees: { branches: Branch[] }[] };
+    const branches = must(file.trees[0]).branches;
+    must(branches[0]).parentId = 0;
+    must(branches[1]).parentId = branches.length - 1;
+    const loaded = must(deserializeSave(JSON.stringify(file)).trees[0]).branches;
+    expect([loaded[0]?.parentId, loaded[1]?.parentId, loaded.at(-1)?.parentId]).toEqual([-1, -1, 0]);
   });
 
   it('loads a tree at the worst-case branch bound, below the cap', () => {

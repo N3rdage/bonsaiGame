@@ -110,7 +110,7 @@ Time passes in **game days**. One game day passes every fifteen real minutes (Se
 ### The growth loop
 
 1. **Water** trees regularly. Dry trees lose vitality. Overwatered trees (water over 90) lose less but still suffer mild damage.
-2. A healthy, well-watered tree will slowly sprout new branches (and, once a branch is 4 cm long, up to four twigs along it, where its leaves move) and gain height and trunk girth over time.
+2. A healthy, well-watered tree will slowly sprout new branches (and, once a branch is 4 cm long, up to four twigs along it, where its leaves move; a twig grows shorter, slower twigs of its own, three orders deep, and the leaves always sit at the tips) and gain height and trunk girth over time.
 3. **Vigor** accelerates growth. It starts at 50 and slowly falls as the pot ages (more slowly in premium soil); repotting resets it to 50.
 4. **Vitality** governs everything — a weak tree grows slower and is more fragile to aggressive training.
 
@@ -130,7 +130,7 @@ Pours in 40 water, capped at 100. One pour on a thirsty tree (under 30) lands it
 **Shorten a branch by a small amount.** Clipping controls the length and density of a branch. Repeated clipping encourages the branch to thicken and sprout secondary growth near the cut — this is how the bushy, dense canopy of a mature bonsai is formed. Cost: nothing. Clipping removes a little foliage density each time.
 
 #### Pinch
-**Pinch a branch's or twig's soft tip.** A pinch takes 0.3 cm off the tip and leaves the foliage as it is. On a trunk branch at least 4 cm long with fewer than 4 twigs, it can start a new twig while the species is growing: a 30% chance times the season's growth multiplier, so none while the tree is dormant. Each branch takes one pinch every 7 days; Pinch mode says so when you try sooner. Cost: nothing.
+**Pinch a branch's or twig's soft tip.** A pinch takes 0.3 cm off the tip and leaves the foliage as it is. On a trunk branch at least 4 cm long, or a twig long enough for its order (3 cm for a twig on a branch, 2 cm for one on a twig; a twig three orders out never sprouts), with fewer than 4 twigs, it can start a new twig while the species is growing: a 30% chance times the season's growth multiplier, so none while the tree is dormant. Each branch takes one pinch every 7 days; Pinch mode says so when you try sooner. Cost: nothing.
 
 #### Prune
 **Remove a branch entirely, with its twigs.** Pruning is a bigger decision than clipping — you're committing to a tree without that branch forever (it'll never grow back in the same place). Pruning is used to remove branches that don't fit the intended style (a "formal upright" style typically wants branches only on certain sides; a "cascade" wants everything going downward). Cost: nothing monetary, but the tree loses significant foliage density and will take time to recover. Pruning is done in winter only; in the other seasons Prune mode says `Prune: requires winter` and leaves the tree alone. Clipping works all year.
@@ -142,7 +142,7 @@ Prune mode's sub-row also offers **Make jin** for a branch growing from the trun
 
 The tree remembers when each wire was applied. If you remove a wire after 8+ weeks of game time (56 days), the bend becomes permanent. If you remove it earlier, the branch springs back partway. Wire mode's Remove action takes a wire off, after asking first.
 
-Wire mode's **Raise** action turns a low branch into a second trunk, for one wire, in spring or summer: a live branch growing from the main trunk's lowest third becomes a trunk as long and thick as it was, heading the same way, and its twigs become that trunk's branches. A tree carries at most four trunks beside the main one (`MAX_SECONDARY_TRUNKS` in `training.ts`); a refused raise uses no wire, and the help line says why.
+Wire mode's **Raise** action turns a low branch into a second trunk, for one wire, in spring or summer: a live branch growing from the main trunk's lowest third becomes a trunk as long and thick as it was, heading the same way, and its twigs become that trunk's branches, keeping their own twigs. A tree carries at most four trunks beside the main one (`MAX_SECONDARY_TRUNKS` in `training.ts`); a refused raise uses no wire, and the help line says why.
 
 Two styles are built from raised trunks. **Twin Trunk (Sokan)** wants exactly one second trunk that splits off in the lowest fifth of the main trunk, grows to 0.6 to 0.85 of its height, stays thinner, and keeps its top on its own side rather than crossing the main trunk. **Clump (Kabudachi)** wants two to four second trunks, each shorter than the main one, with their tops spread all round it. Every species suits both. On any tree the branch count and the angular and vertical spreads read the branches of every trunk, each branch's height measured up its own trunk, and a second trunk leaning with a windswept tree's growth adds to its sweep while one leaning against it takes away.
 
