@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { FACE_WINDOWS } from '../world/frontGardenRoom';
 import {
   KITCHEN_WINDOW_CX,
@@ -276,16 +276,10 @@ describe('every window stands above what is under it', () => {
     'frontGarden:S@512,192:spr_front_planter':
       "the 0.75 m flowering shrub in the planter under the study's window",
   };
-  const seen = new Set<string>();
-  afterAll(() => {
-    expect([...seen].sort()).toEqual(Object.keys(TALL_BY_DESIGN).sort());
-  });
-  const check = (id: string, piece: Furniture, sill: number): void => {
-    const key = `${id}:${piece.sheet.key}`;
-    if (standHeight(piece) < sill) return;
-    expect(TALL_BY_DESIGN, key).toHaveProperty([key]);
-    seen.add(key);
-  };
+  /** `piece`'s TALL_BY_DESIGN key against window `id`, if it stands at or above `sill`. */
+  const tallKey = (id: string, piece: Furniture, sill: number): string[] =>
+    standHeight(piece) < sill ? [] : [`${id}:${piece.sheet.key}`];
+  const unlisted = (keys: string[]): string[] => keys.filter((k) => !(k in TALL_BY_DESIGN));
   /** How far from a window's wall furniture still counts as under it, logical px (0.5 m). */
   const NEAR = METRE / 2;
   const overlap = (a0: number, a1: number, b0: number, b1: number): boolean => a0 < b1 && b0 < a1;
@@ -301,43 +295,49 @@ describe('every window stands above what is under it', () => {
     expect(onFace.length).toBeGreaterThan(0);
   });
 
+  /** The tall pieces against a window in a room's wall, as TALL_BY_DESIGN keys. */
+  const tallInWall = ({ room, window, n }: (typeof inWall)[number]): string[] => {
+    const tall: string[] = [];
+    const { bounds } = room;
+    const wall = window.wall ?? 'N';
+    const alongX = wall === 'N' || wall === 'S';
+    const [a0, a1] = [window.x, window.x + window.w];
+    const inner = {
+      N: bounds.y + WALL_BAND,
+      S: bounds.y + bounds.h - WALL_BAND,
+      W: bounds.x + WALL_BAND,
+      E: bounds.x + bounds.w - WALL_BAND,
+    }[wall];
+    const [lo, hi] =
+      wall === 'N' || wall === 'W'
+        ? [inner - WALL_BAND, inner + NEAR]
+        : [inner - NEAR, inner + WALL_BAND];
+    const sill = windowSill(room.key, { index: n });
+    for (const piece of room.furniture) {
+      if (piece.sheet.key === WINDOW_SHEET || isPapered(piece)) continue;
+      const [p0, p1] = alongX ? [piece.x, piece.x + piece.w] : [piece.y, piece.y + piece.h];
+      const [q0, q1] = alongX ? [piece.y, piece.y + piece.h] : [piece.x, piece.x + piece.w];
+      if (!overlap(p0, p1, a0, a1) || !overlap(q0, q1, lo, hi)) continue;
+      tall.push(...tallKey(`${room.key}:window.${String(n)}`, piece, sill));
+    }
+    return tall;
+  };
+
   it.each(inWall.map((w) => [`${w.room.key}:window.${String(w.n)}`, w] as const))(
     '%s stands above the furniture against it',
-    (_, { room, window, n }) => {
-      const { bounds } = room;
-      const wall = window.wall ?? 'N';
-      const alongX = wall === 'N' || wall === 'S';
-      const [a0, a1] = [window.x, window.x + window.w];
-      const inner = {
-        N: bounds.y + WALL_BAND,
-        S: bounds.y + bounds.h - WALL_BAND,
-        W: bounds.x + WALL_BAND,
-        E: bounds.x + bounds.w - WALL_BAND,
-      }[wall];
-      const [lo, hi] =
-        wall === 'N' || wall === 'W'
-          ? [inner - WALL_BAND, inner + NEAR]
-          : [inner - NEAR, inner + WALL_BAND];
-      const sill = windowSill(room.key, { index: n });
-      for (const piece of room.furniture) {
-        if (piece.sheet.key === WINDOW_SHEET || isPapered(piece)) continue;
-        const [p0, p1] = alongX ? [piece.x, piece.x + piece.w] : [piece.y, piece.y + piece.h];
-        const [q0, q1] = alongX ? [piece.y, piece.y + piece.h] : [piece.x, piece.x + piece.w];
-        if (!overlap(p0, p1, a0, a1) || !overlap(q0, q1, lo, hi)) continue;
-        check(`${room.key}:window.${String(n)}`, piece, sill);
-      }
+    (_, w) => {
+      expect(unlisted(tallInWall(w))).toEqual([]);
     },
   );
 
-  it.each(
-    onFace.map(
-      (w) =>
-        [
-          `${w.room.key}:${w.face.side ?? 'S'}@${String(w.face.x + w.face.w / 2)},${String(w.face.y + w.face.h / 2)}`,
-          w,
-        ] as const,
-    ),
-  )('%s stands above the furniture against it', (id, { room, face }) => {
+  const faceId = ({ room, face }: (typeof onFace)[number]): string =>
+    `${room.key}:${face.side ?? 'S'}@${String(face.x + face.w / 2)},${String(face.y + face.h / 2)}`;
+
+  /** The tall pieces against a window in a building's face, as TALL_BY_DESIGN keys. */
+  const tallOnFace = (w: (typeof onFace)[number]): string[] => {
+    const { room, face } = w;
+    const id = faceId(w);
+    const tall: string[] = [];
     const sill = windowSill(room.key, face);
     const [fx0, fx1, fy0, fy1] = [face.x, face.x + face.w, face.y, face.y + face.h];
     for (const piece of room.furniture) {
@@ -355,7 +355,20 @@ describe('every window stands above what is under it', () => {
               ? overlap(px0, px1, fx1 - NEAR, fx1 + NEAR)
               : overlap(px0, px1, fx0 - NEAR, fx0 + NEAR));
       if (!against) continue;
-      check(id, piece, sill);
+      tall.push(...tallKey(id, piece, sill));
     }
+    return tall;
+  };
+
+  it.each(onFace.map((w) => [faceId(w), w] as const))(
+    '%s stands above the furniture against it',
+    (_, w) => {
+      expect(unlisted(tallOnFace(w))).toEqual([]);
+    },
+  );
+
+  it('lists only the tall pieces that are there', () => {
+    const tall = [...inWall.flatMap(tallInWall), ...onFace.flatMap(tallOnFace)];
+    expect(tall.sort()).toEqual(Object.keys(TALL_BY_DESIGN).sort());
   });
 });
