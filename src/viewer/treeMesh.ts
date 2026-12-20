@@ -24,7 +24,7 @@ import {
   trunkRadiusAt,
 } from '../sim/geometry';
 import { getSpecies } from '../sim/species';
-import { isTwig, parentBranch, trunkShapeOf } from '../sim/tree';
+import { branchLineage, isTwig, parentBranch, trunkShapeOf } from '../sim/tree';
 import { clamp, dcos, dsin } from '../sim/vec3';
 import { hexToRgb } from './foliageMesh';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
@@ -40,6 +40,8 @@ export const BRANCH_RING_SEGMENTS = 6;
 /** Branch radius at the tip as a fraction of its base radius. */
 export const BRANCH_TIP_FRACTION = 0.2;
 export const BRANCH_MIN_RADIUS = 0.005;
+/** A twig's base radius is at most this fraction of its parent's radius where it joins, so each order is finer than the last. */
+export const TWIG_RADIUS_FRACTION = 0.7;
 
 /** Training wire in a dark ink brown, below every species' bark, so the coil reads as a drawn line over it. */
 export const WIRE_RGB: Rgb = { r: 46, g: 30, b: 22 };
@@ -323,19 +325,45 @@ function buildRoots(list: TriangleList, tree: BonsaiTree, bark: Rgb): void {
 
 /**
  * Branch bark radius at `t` (0 at the base, 1 at the tip) in display units:
- * the girth (mm) as the base radius, tapering to `BRANCH_TIP_FRACTION` of it
- * at the tip, never under `BRANCH_MIN_RADIUS`.
+ * the base radius (the girth in mm unless `baseRadius` says otherwise)
+ * tapering to `BRANCH_TIP_FRACTION` of it at the tip, never under
+ * `BRANCH_MIN_RADIUS`.
  */
-export function branchRadiusAt(branch: Branch, t: number): number {
-  const r0 = (branch.girth / 1000) * DISPLAY_SCALE;
-  return Math.max(lerp(r0, r0 * BRANCH_TIP_FRACTION, t), BRANCH_MIN_RADIUS);
+export function branchRadiusAt(
+  branch: Branch,
+  t: number,
+  baseRadius = (branch.girth / 1000) * DISPLAY_SCALE,
+): number {
+  return Math.max(lerp(baseRadius, baseRadius * BRANCH_TIP_FRACTION, t), BRANCH_MIN_RADIUS);
+}
+
+/**
+ * The base radius a branch is drawn with: its girth, but for a twig no more
+ * than `TWIG_RADIUS_FRACTION` of the parent's drawn radius where it joins, so
+ * a twig of any order is thinner than the branch it grows from.
+ */
+export function branchBaseRadius(tree: BonsaiTree, branch: Branch): number {
+  let parent: Branch | undefined;
+  let drawn = 0;
+  for (const b of branchLineage(tree, branch).reverse()) {
+    const own = (b.girth / 1000) * DISPLAY_SCALE;
+    if (parent === undefined) {
+      drawn = own;
+    } else {
+      const s = clamp(parent.length > 0 ? b.originY / parent.length : 0, 0, 1);
+      drawn = Math.min(own, TWIG_RADIUS_FRACTION * branchRadiusAt(parent, s, drawn));
+    }
+    parent = b;
+  }
+  return drawn;
 }
 
 function buildBranchBark(list: TriangleList, tree: BonsaiTree, branch: Branch, bark: Rgb): void {
   const tube = new Tube(list, bark);
+  const base = branchBaseRadius(tree, branch);
   for (let i = 0; i <= BRANCH_SEGMENTS; i++) {
     const t = i / BRANCH_SEGMENTS;
-    const r = branchRadiusAt(branch, t);
+    const r = branchRadiusAt(branch, t, base);
     // Flat rings (the prototype's shape), shaded radial to the branch's tangent.
     const { pos, tangent } = branchFrameAt(tree, branch, t);
     const ring = buildRing(pos, r, BRANCH_RING_SEGMENTS);
@@ -355,8 +383,8 @@ export function wireRadius(branch: Branch): number {
  * (0 at the base, 1 at the tip): the floored bark radius plus the wire
  * radius, so the wire lies on the bark and never enters it.
  */
-export function wireCoilOffset(branch: Branch, s: number): number {
-  return branchRadiusAt(branch, s) + wireRadius(branch);
+export function wireCoilOffset(branch: Branch, s: number, baseRadius?: number): number {
+  return branchRadiusAt(branch, s, baseRadius) + wireRadius(branch);
 }
 
 /** Coil turns along a branch: its length over the pitch, at least one. */
@@ -421,7 +449,7 @@ function anchorHost(
     const turn = branch.angle - parent.angle;
     return {
       f: branchFrameAt(tree, parent, s),
-      hostR: branchRadiusAt(parent, s),
+      hostR: branchRadiusAt(parent, s, branchBaseRadius(tree, parent)),
       endAngle: dsin(turn) >= 0 ? 0 : 180,
     };
   }
@@ -486,12 +514,13 @@ export function addWireCoil(list: TriangleList, tree: BonsaiTree, branch: Branch
   const turns = wireCoilTurns(branch);
   const segs = wireCoilSegments(branch);
   const radialSpeed = turns * 2 * Math.PI;
+  const base = branchBaseRadius(tree, branch);
 
   const tube = new Tube(list, WIRE_RGB);
   let basis: RingBasis | undefined;
   for (let i = 0; i <= segs; i++) {
     const s = i / segs;
-    const offset = wireCoilOffset(branch, s);
+    const offset = wireCoilOffset(branch, s, base);
     const { centre, tangent } = helixSample(
       branchFrameAt(tree, branch, s),
       s * turns * 360,
