@@ -21,7 +21,7 @@ import {
   FACE_RELIEF,
   ROLLER_DOOR_SHEET,
   WINDOW_HEAD,
-  WINDOW_SILL,
+  windowSill,
   furnitureBox,
   heightMetres,
   isGlazedDoor,
@@ -255,7 +255,7 @@ function footprintOf(room: Room, r: Rect): { f: Furniture; index: number } | und
 
 /**
  * The fixtures set in a building's face: each `spr_house_window` over its span
- * along the face, from `WINDOW_SILL` to `WINDOW_HEAD`, and the garage's roller
+ * along the face, from the sill to `WINDOW_HEAD`, and the garage's roller
  * door, a slab `heightMetres` of its frame tall. Each stands `FACE_RELIEF`
  * proud of the face on either side and hangs from the face's box (the
  * `spr_*_face` piece whose rect holds the fixture's), so the camera's cut
@@ -311,7 +311,13 @@ function faceFixtures(room: Room, plan: RoomPlan3d): Detail[] {
       const door: ModelPart = { wash: 'paint', ...span, z0: 0, z1: heightMetres(f.h) };
       return [{ name, kind: 'door', host: face.name, parts: [door] }];
     }
-    const opening: Opening = { name, kind: 'window', ...span, z0: WINDOW_SILL, z1: WINDOW_HEAD };
+    const opening: Opening = {
+      name,
+      kind: 'window',
+      ...span,
+      z0: windowSill(room.key, f),
+      z1: WINDOW_HEAD,
+    };
     const linked =
       f.side === undefined
         ? linkedFaceCentres(room.key).includes(f.x + f.w / 2)

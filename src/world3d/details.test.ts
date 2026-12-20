@@ -15,6 +15,7 @@ import {
   DOOR_WIDTH,
   FACE_RELIEF,
   type Box,
+  KITCHEN_WINDOW_SILL,
   WINDOW_HEAD,
   WINDOW_SILL,
   heightMetres,
@@ -269,7 +270,8 @@ describe('roomDetails', () => {
       for (const window of windows) {
         const { x0, x1, y0, y1, z1 } = extent(window);
         const zs = window.parts.map((p) => p.z0);
-        expect(Math.min(...zs)).toBe(WINDOW_SILL);
+        const kitchen = key === 'garden' && (x0 + x1) / 2 === 9.75;
+        expect(Math.min(...zs)).toBe(kitchen ? KITCHEN_WINDOW_SILL : WINDOW_SILL);
         expect(z1).toBe(WINDOW_HEAD);
         // On a face (where it is open for a window, over its lintel), standing proud of it on both sides, and no taller than it.
         const face = faces

@@ -92,12 +92,13 @@ describe("the study's glazed double doors and the garden's study door", () => {
     }
   });
 
-  it('cuts only the house block and the north ring wall behind the door, and the shed block at its windows, each drawn as one group', () => {
+  it('cuts only the house block and the north ring wall behind the door, and the shed block at its windows (with the west fence band under its side window), each drawn as one group', () => {
     const { walls } = roomPlan3d(ROOMS.garden);
     const x = metres(door.x);
     const grouped = walls.filter((w) => w.group !== undefined);
     expect([...new Set(grouped.map((w) => w.group))].sort()).toEqual([
       'wall.0',
+      'wall.2',
       'wall.4',
       'wall.5',
     ]);

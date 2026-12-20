@@ -12,7 +12,7 @@ import {
   DOOR_HEIGHT,
   WINDOW_HEAD,
   WINDOW_SHEET,
-  WINDOW_SILL,
+  windowSill,
   doorWidth,
   furnitureBox,
   metres,
@@ -111,7 +111,7 @@ function fixtureAt(room: Room, at: number, along: 'x' | 'y'): Fixture | undefine
       along === 'x'
         ? [metres(window.x), metres(window.x + window.w)]
         : [metres(window.y), metres(window.y + window.h)];
-    return { rect: window, door: false, a0, a1, z0: WINDOW_SILL, z1: WINDOW_HEAD };
+    return { rect: window, door: false, a0, a1, z0: windowSill(room.key, window), z1: WINDOW_HEAD };
   }
   const door = room.props.find(
     (p) => p.wall !== undefined && alongOf(p.wall) === along && (along === 'x' ? p.x : p.y) === at,
