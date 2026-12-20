@@ -20,7 +20,12 @@ import { sellPrice } from '../sim/shop';
 import { getSpecies } from '../sim/species';
 import { STYLE_KEYS, getStyle } from '../sim/styles';
 import { MAX_TREE_NAME_LENGTH } from '../sim/tree';
-import { overRockCheck, type OverRockStatus } from '../sim/rock';
+import {
+  UNCOVER_EXTRA_STEP_VITALITY,
+  overRockCheck,
+  uncoverCheck,
+  type OverRockStatus,
+} from '../sim/rock';
 import { cuttingTrunkCheck, type CuttingTrunkStatus } from '../sim/training';
 import { MAX_FOREST_TREES, inForest, potOf, potShapeLabel } from '../sim/pots';
 import type { BonsaiTree, GameState, PotShape } from '../sim/types';
@@ -62,11 +67,21 @@ const CUTTING_HELP: Record<Exclude<CuttingTrunkStatus, 'ok'>, string> = {
 };
 
 /** The repot panel's help line where a tree cannot be planted over a rock, by the check's refusal. */
-const OVER_ROCK_HELP: Record<Exclude<OverRockStatus, 'ok'>, string> = {
+const OVER_ROCK_HELP: Record<Exclude<OverRockStatus, 'ok' | 'on_rock'>, string> = {
   in_forest: 'Forest trees cannot',
-  on_rock: 'Already on a rock',
   no_rock: 'No rock in stock',
 };
+
+/** The repot panel's help line where a tree on a rock has no root left to uncover. */
+const UNCOVER_HELP = 'Roots all uncovered';
+
+/** The uncover row's label for `steps` steps, with its vitality cost beyond the first step. */
+function uncoverLabel(steps: number): string {
+  if (steps === 0) return 'Uncover roots: No';
+  const cost = (steps - 1) * UNCOVER_EXTRA_STEP_VITALITY;
+  const unit = steps === 1 ? 'step' : 'steps';
+  return `Uncover roots: ${String(steps)} ${unit}${cost > 0 ? ` (-${String(cost)} vitality)` : ''}`;
+}
 
 /** Why a tree cannot join a forest, in the order the check makes them: later ones are nearer to joining. */
 export const JOIN_HELP: Record<Exclude<JoinStatus, 'ok'>, string> = {
@@ -184,10 +199,15 @@ export function repotPanel(
   heading: number = tree.trunk.baseAngleDeg,
   cuttingAsTrunk = false,
   overRock = false,
+  uncoverSteps = 0,
 ): PanelModel {
   const pot = potOf(state, tree);
   const open = repotCheck(tree, state) === 'ok';
-  const fit = needsFit(TALL_PANEL, ui);
+  const rockStatus = overRockCheck(tree, state);
+  // The uncover row's label is too long for the right-hand column, so it is a line of its own,
+  // and the panel takes the compact layout of the phone to make room for it.
+  const uncovering = rockStatus === 'on_rock' && uncoverCheck(tree) === 'ok';
+  const fit = needsFit(TALL_PANEL, ui) || uncovering;
   const soil = inventoryCount(state.inventory, 'soil_premium');
   const pots = inventoryCount(state.inventory, 'pot');
   const fancy = inventoryCount(state.inventory, 'fancy_pot');
@@ -215,6 +235,7 @@ export function repotPanel(
       { text: `${mark} Use premium soil (slower vigor loss)`, id: 'panel-soil' },
     );
   }
+  if (uncovering) items.push({ text: uncoverLabel(uncoverSteps), id: 'panel-repot-uncover' });
   const cuttingY = rowY(TALL_PANEL, items.length - 1);
   const cuttingStatus = cuttingTrunkCheck(tree, state);
   const cutting: PanelRow =
@@ -227,18 +248,19 @@ export function repotPanel(
         }
       : { text: CUTTING_HELP[cuttingStatus], id: '', x: CUTTING_X, y: cuttingY };
   const rockY = rowY(TALL_PANEL, items.length - 2);
-  const rockStatus = overRockCheck(tree, state);
   const rock: PanelRow =
-    rockStatus === 'ok'
-      ? {
-          text: `Over a rock: ${overRock ? 'Yes' : 'No'}`,
-          id: 'panel-repot-rock',
-          x: CUTTING_X,
-          y: rockY,
-        }
-      : { text: OVER_ROCK_HELP[rockStatus], id: '', x: CUTTING_X, y: rockY };
+    rockStatus === 'on_rock'
+      ? { text: UNCOVER_HELP, id: '', x: CUTTING_X, y: rockY }
+      : rockStatus === 'ok'
+        ? {
+            text: `Over a rock: ${overRock ? 'Yes' : 'No'}`,
+            id: 'panel-repot-rock',
+            x: CUTTING_X,
+            y: rockY,
+          }
+        : { text: OVER_ROCK_HELP[rockStatus], id: '', x: CUTTING_X, y: rockY };
   const itemRows = rows(items, TALL_PANEL).slice(1);
-  itemRows.splice(items.length - 2, 0, rock);
+  if (!uncovering) itemRows.splice(items.length - 2, 0, rock);
   const plantingY = rowY(TALL_PANEL, items.length);
   const planting: PanelRow[] = [
     {

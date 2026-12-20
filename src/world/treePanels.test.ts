@@ -185,12 +185,50 @@ describe('repot panel', () => {
     state.inventory.rock = 1;
     tree.rock = { heightCm: 8, widthCm: 12, seed: 1 };
     const on = repotPanel(tree, state, false);
-    expect(on.rows.map((r) => r.text)).toContain('Already on a rock');
+    expect(on.rows.some((r) => r.id === 'panel-repot-rock')).toBe(false);
     tree.rock = null;
     addTreeToPot(state, spawnTree(state, 'juniper', 'seed'), tree);
     const forest = repotPanel(tree, state, false);
     expect(forest.rows.map((r) => r.text)).toContain('Forest trees cannot');
     expect(fits(forest)).toBe(true);
+  });
+
+  it('offers the uncover roots row to a tree on a rock with roots to bare, on every layout', () => {
+    const { state, tree } = starter();
+    tree.rock = { heightCm: 8, widthCm: 12, seed: 1 };
+    tree.roots = [{ angleDeg: 0, lengthCm: 10, girthMm: 1, exposedCm: 2 }];
+    const labels = [
+      'Uncover roots: No',
+      'Uncover roots: 1 step',
+      'Uncover roots: 2 steps (-10 vitality)',
+      'Uncover roots: 3 steps (-20 vitality)',
+    ];
+    for (const ui of [DESKTOP_UI, PHONE_UI]) {
+      for (const soil of [0, 3]) {
+        state.inventory.soil_premium = soil;
+        labels.forEach((label, steps) => {
+          const m = fitRows(
+            repotPanel(tree, state, false, ui, 'round', 0, 0, false, false, steps),
+            ui,
+          );
+          expect(m.rows.find((r) => r.id === 'panel-repot-uncover')?.text).toBe(label);
+          expect(m.rows.some((r) => r.id === 'panel-repot-rock')).toBe(false);
+          expect(fits(m)).toBe(true);
+        });
+      }
+    }
+  });
+
+  it('says so when a tree on a rock has every root bare', () => {
+    const { state, tree } = starter();
+    tree.rock = { heightCm: 8, widthCm: 12, seed: 1 };
+    tree.roots = [{ angleDeg: 0, lengthCm: 10, girthMm: 1, exposedCm: 10 }];
+    for (const ui of [DESKTOP_UI, PHONE_UI]) {
+      const m = fitRows(repotPanel(tree, state, false, ui), ui);
+      expect(m.rows.map((r) => r.text)).toContain('Roots all uncovered');
+      expect(m.rows.some((r) => r.id === 'panel-repot-uncover')).toBe(false);
+      expect(fits(m)).toBe(true);
+    }
   });
 
   it('offers the tree current shape by default and shows the one chosen', () => {

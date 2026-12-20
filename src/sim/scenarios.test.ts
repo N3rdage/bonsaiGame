@@ -49,6 +49,17 @@ describe('scenarios', () => {
     expect(state.tutorialStep).toBe(TUTORIAL_DONE);
   });
 
+  it('root-over-rock-repot is the root-over-rock tree in spring, repottable, with pots', () => {
+    const state = SCENARIOS['root-over-rock-repot'].build();
+    const tree = state.trees[0];
+    expect(seasonForDay(state.day)).toBe('spring');
+    expect(tree && repotCheck(tree, state)).toBe('ok');
+    expect(tree?.rock).toEqual(SCENARIO_ROCK);
+    expect(tree?.roots).toEqual(SCENARIOS['root-over-rock'].build().trees[0]?.roots);
+    expect(state.inventory.pot).toBeGreaterThanOrEqual(1);
+    expect(state.tutorialStep).toBe(TUTORIAL_DONE);
+  });
+
   it('root-over-rock is the same game each time', () => {
     expect(SCENARIOS['root-over-rock'].build().trees).toEqual(
       SCENARIOS['root-over-rock'].build().trees,
