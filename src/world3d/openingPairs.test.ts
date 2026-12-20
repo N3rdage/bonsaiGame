@@ -315,7 +315,9 @@ describe('every window stands above what is under it', () => {
         E: bounds.x + bounds.w - WALL_BAND,
       }[wall];
       const [lo, hi] =
-        wall === 'N' || wall === 'W' ? [inner - WALL_BAND, inner + NEAR] : [inner - NEAR, inner + WALL_BAND];
+        wall === 'N' || wall === 'W'
+          ? [inner - WALL_BAND, inner + NEAR]
+          : [inner - NEAR, inner + WALL_BAND];
       const sill = windowSill(room.key, { index: n });
       for (const piece of room.furniture) {
         if (piece.sheet.key === WINDOW_SHEET || isPapered(piece)) continue;
