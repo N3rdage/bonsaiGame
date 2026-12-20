@@ -154,6 +154,7 @@ Two styles are built from raised trunks. **Twin Trunk (Sokan)** wants exactly on
 - **Fertilizer** is consumed when you skip time forward on a tree. Cost is roughly half a fertilizer per day skipped.
 - **Wire** is used up by each bend and each raise in the 3D viewer's wire mode.
 - The **shop**, reached from the bicycle in the front garden (E: Go to the shop), sells clay, pots, wire, fertilizer, fancy pots, premium soil, a rock ($20) for a root-over-rock, seed packets, and furniture for the greenhouse: pedestals ($30) and floor shelves ($50).
+- One **rock** lies free in the back garden's lawn, west of the greenhouse: E (Take Rock) puts it in your inventory. It is there once a game; after that, rocks come from the shop.
 
 ### Saving
 
