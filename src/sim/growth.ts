@@ -30,9 +30,8 @@ import {
   seasonWaterMultiplier,
   type Season,
 } from './seasons';
-import { rootPathLengthCm } from './rock';
+import { overRockCheck, plantOverNewRock, rootPathLengthCm } from './rock';
 import { getSpecies } from './species';
-import { overRockCheck, plantOverNewRock } from './rock';
 import { cuttingTrunkCheck, plantCuttingAsTrunk } from './training';
 import {
   CARRIED,
@@ -319,9 +318,10 @@ export function repotCheck(tree: BonsaiTree, state: GameState): RepotStatus {
  * With `cuttingAsTrunk`, a juniper cutting is planted as a second trunk
  * (`plantCuttingAsTrunk`); its check is made first and a refusal refuses the
  * whole repot. With `overRock`, the tree is planted over a rock from the
- * inventory (`plantOverNewRock`), checked and refused the same way. A tree in a forest keeps to FOREST_POT_SHAPES: any other shape
- * refuses. Premium soil silently downgrades to basic if none is in stock; the pot is
- * checked before anything is consumed.
+ * inventory (`plantOverNewRock`, its rock's shape drawn with `rng`), checked
+ * and refused the same way. A tree in a forest keeps to FOREST_POT_SHAPES:
+ * any other shape refuses. Premium soil silently downgrades to basic if none
+ * is in stock; the pot is checked before anything is consumed.
  */
 export function repotTree(
   tree: BonsaiTree,

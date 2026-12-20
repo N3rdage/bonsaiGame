@@ -143,6 +143,31 @@ test.describe('tree inspector sub-panels', () => {
     expect(errors).toEqual([]);
   });
 
+  test('plants the starter over a rock at a spring repot: the rock is used up', async ({ page }) => {
+    const errors = collectErrors(page);
+    const state = createNewGameState();
+    state.day = 120;
+    state.tutorialStep = -1;
+    state.inventory.rock = 1;
+    const starter = state.trees[0];
+    if (!starter) throw new Error('no starter');
+    const pot = state.pots.find((p) => p.id === starter.potId);
+    if (!pot) throw new Error('no pot');
+    pot.lastRepotDay = 0;
+    await continueSave(page, serializeState(state, new Date(2026, 10, 11, 0, 0)));
+    await walkTo(page, 160, 'left', `tree:${String(starter.id)}`);
+    await reopenInspector(page);
+    await inspectorAction(page, 'repot');
+    await page.waitForFunction((k) => window.__bonsai?.panel === k, `repot:${String(starter.id)}`);
+    await tapControl(page, 'panel-repot-rock');
+    await tapControl(page, 'panel-repot-standard');
+    await page.waitForFunction(() => window.__bonsai?.inventory.rock === 0);
+    const h = await hook(page);
+    expect(h.panel).toBe('');
+    expect(h.toast).toBe('Repotted into a standard round pot, planted over a rock');
+    expect(errors).toEqual([]);
+  });
+
   test('offers no Repot on a new game, the starter on cooldown', async ({ page }) => {
     await inspectStarter(page);
     const h = await hook(page);
