@@ -52,7 +52,7 @@ describe('inventory panel', () => {
   it('labels every item: Fancy Pots, Akadama Mix, cuttings by species name and the furniture', () => {
     const labels = inventorySections(full()).map((s) => [s.title, s.entries.map((e) => e.label)]);
     expect(labels).toEqual([
-      ['Resources', ['Clay', 'Pots', 'Fancy Pots', 'Akadama Mix', 'Wire', 'Fertilizer']],
+      ['Resources', ['Clay', 'Pots', 'Fancy Pots', 'Akadama Mix', 'Rocks', 'Wire', 'Fertilizer']],
       ['Seeds', ['Juniper', 'Japanese Maple', 'Pine']],
       ['Cuttings', ['Juniper', 'Japanese Maple']],
       ['Furniture', ['Pedestals', 'Floor shelves']],

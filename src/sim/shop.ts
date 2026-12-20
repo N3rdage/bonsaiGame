@@ -36,6 +36,8 @@ export const SHOP_CATALOGUE: readonly ShopItem[] = [
   // Premium soil is a per-repot horticultural upgrade (slower vigor drift +
   // softer water-stress penalties); basic soil is free/implicit.
   { key: 'soil_premium', label: 'Akadama Mix', price: 18, section: 'supplies' },
+  // A rock for the root-over-rock style (backlog #1131); the price is not from the prototype.
+  { key: 'rock', label: 'Rock', price: 20, section: 'supplies' },
   // Seed packets (backlog #93): dearer than clay, far below a fancy pot; a
   // garden seed in autumn is free.
   { key: 'seed_juniper', label: 'Juniper Seed', price: 9, section: 'seeds' },
