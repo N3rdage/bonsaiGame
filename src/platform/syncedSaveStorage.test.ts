@@ -239,6 +239,48 @@ describe('SyncedSaveStorage.sync', () => {
     expect(server.saves.get(1)).toEqual({ text: newer, revision: 2 });
   });
 
+  it('pushes again when the cloud copy is gone, whether or not local moved', async () => {
+    for (const moved of [false, true]) {
+      const { local, server, records, synced } = setup();
+      saveAt(local, 3);
+      await synced.sync(1);
+      server.saves.clear();
+      if (moved) saveAt(local, 4);
+      expect(await synced.sync(1)).toEqual({ kind: 'pushed' });
+      expect(server.saves.get(1)).toEqual({ text: local.read(1), revision: 1 });
+      expect(records.read(1)).toEqual({ localRevision: slotRevision(local, 1), cloudRevision: 1 });
+    }
+  });
+
+  it('pushes on revision 0 when a put loses and the cloud copy is then gone', async () => {
+    const { local, server, records, synced } = setup();
+    saveAt(local, 3);
+    await synced.sync(1);
+    const text = saveAt(local, 4);
+    server.beforePut = () => {
+      server.saves.set(1, { text: otherDevice(9), revision: 7 });
+    };
+    const get = server.get.bind(server);
+    let gets = 0;
+    server.get = (slot) => {
+      gets += 1;
+      if (gets === 2) server.saves.delete(slot);
+      return get(slot);
+    };
+    expect(await synced.sync(1)).toEqual({ kind: 'pushed' });
+    expect(server.saves.get(1)).toEqual({ text, revision: 1 });
+    expect(records.read(1)).toEqual({ localRevision: 2, cloudRevision: 1 });
+  });
+
+  it('is in sync, not a conflict, when both sides hold the same text', async () => {
+    const { local, server, records, synced } = setup();
+    const text = saveAt(local, 3);
+    server.saves.set(1, { text, revision: 4 });
+    expect(await synced.sync(1)).toEqual({ kind: 'in-sync' });
+    expect(records.read(1)).toEqual({ localRevision: 1, cloudRevision: 4 });
+    expect(await synced.sync(1)).toEqual({ kind: 'in-sync' });
+  });
+
   it('turns a put conflict into a conflict outcome after one more get', async () => {
     const { local, server, records, synced } = setup();
     saveAt(local, 3);

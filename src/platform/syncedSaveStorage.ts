@@ -128,7 +128,12 @@ export class SyncedSaveStorage implements SaveStorage {
     const cloudMoved =
       record === undefined ? cloud !== undefined : (cloud?.revision ?? 0) !== record.cloudRevision;
 
-    if (localMoved && cloudMoved) return this.conflict(localText, cloud);
+    // No cloud copy (never pushed, or gone since: a reset or another account):
+    // the local save seeds it, whatever the record says.
+    if (localText !== undefined && cloud === undefined) return this.push(slot, localText, 0);
+    if (localMoved && cloudMoved && cloud !== undefined) {
+      return this.conflict(slot, localText, cloud);
+    }
     if (localMoved) return this.push(slot, localText, record?.cloudRevision ?? 0);
     if (cloudMoved && cloud !== undefined) return this.pull(slot, cloud);
     return { kind: 'in-sync' };
@@ -159,7 +164,17 @@ export class SyncedSaveStorage implements SaveStorage {
     return this.pull(slot, cloud);
   }
 
-  private async push(slot: number, text: string, baseRevision: number): Promise<SyncOutcome> {
+  /**
+   * Puts `text` on `baseRevision`. A put that loses (409) is followed by one
+   * more get: a cloud copy there is a conflict; none at all gets one last put on
+   * revision 0 (`retry`), and losing that too is `offline`.
+   */
+  private async push(
+    slot: number,
+    text: string,
+    baseRevision: number,
+    retry = true,
+  ): Promise<SyncOutcome> {
     // A damaged local save must never overwrite the cloud copy.
     const check = checkImport(text);
     if (!check.ok) return { kind: 'refused', reason: check.reason };
@@ -173,7 +188,9 @@ export class SyncedSaveStorage implements SaveStorage {
         return { kind: 'pushed' };
       }
       // Someone pushed in between: look once more and let the player choose.
-      return this.conflict(text, await this.api.get(slot));
+      const cloud = await this.api.get(slot);
+      if (cloud !== undefined) return this.conflict(slot, text, cloud);
+      return retry ? await this.push(slot, text, 0, false) : { kind: 'offline' };
     } catch {
       return { kind: 'offline' };
     }
@@ -190,12 +207,19 @@ export class SyncedSaveStorage implements SaveStorage {
     return { kind: 'pulled' };
   }
 
-  private conflict(localText: string, cloud: CloudSave | undefined): SyncOutcome {
-    if (cloud === undefined) return { kind: 'offline' };
+  /** Both sides moved: the player chooses, unless they hold the same text. */
+  private conflict(slot: number, localText: string, cloud: CloudSave): SyncOutcome {
     // Either side damaged: nothing to choose between, and nothing is written.
     for (const text of [localText, cloud.text]) {
       const check = checkImport(text);
       if (!check.ok) return { kind: 'refused', reason: check.reason };
+    }
+    if (localText === cloud.text) {
+      this.records.write(slot, {
+        localRevision: saveHeader(localText).revision,
+        cloudRevision: cloud.revision,
+      });
+      return { kind: 'in-sync' };
     }
     return {
       kind: 'conflict',
