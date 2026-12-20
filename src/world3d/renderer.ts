@@ -150,6 +150,7 @@ import { LOOK, OBJECTS, outlineWidthMetres, unitRgb } from './look';
 import { lookLit } from './lookPlugin';
 import { treeMeshData, type WorldMeshData } from './treeMeshes';
 import type { SpotMat, TreeStand } from './trees';
+import { gardenRockAt, gardenRockMeshData } from './gardenRock';
 import {
   massLayout,
   paintedFaces,
@@ -190,6 +191,8 @@ export interface RendererSnapshot {
   readonly trees: number;
   /** The mats marking the room's empty display spots. */
   readonly spotMats: number;
+  /** True while the garden's rock lies in the lawn shown. */
+  readonly gardenRock: boolean;
   /** The furniture standing in the room, as instances of each kind's one model. */
   readonly instances: Readonly<Record<string, number>>;
   /** The pack furniture kinds whose model file has loaded, sorted. */
@@ -637,6 +640,8 @@ export class Renderer {
   private readonly trees = new Map<number, Planted>();
   /** The mats on the room's empty display spots, by spot key. */
   private readonly mats = new Map<string, Mesh>();
+  /** The garden's rock lying in the lawn, while the room shown has it. */
+  private rock: Planted | undefined;
   /** The placement ghost's one quad and its material, made when first wanted and only moved, scaled and tinted after. */
   private ghostMesh: Mesh | undefined;
   private ghostMaterial: StandardMaterial | undefined;
@@ -965,6 +970,7 @@ export class Renderer {
       meshes: this.scene.meshes.filter((mesh) => mesh.isEnabled()).length,
       trees: this.trees.size,
       spotMats: this.mats.size,
+      gardenRock: this.rock !== undefined,
       instances: Object.fromEntries([...this.instanced].map(([kind, { count }]) => [kind, count])),
       packed: [...this.packed].sort(),
       camera: { alpha, beta, radius },
@@ -1136,6 +1142,7 @@ export class Renderer {
     this.furnish(room);
     this.plant(trees, season, this.trees, undefined, true);
     this.lay(mats);
+    this.layRock(room);
     this.sky(weather);
     this.season = season;
     this.tintStandIns();
@@ -1625,6 +1632,25 @@ export class Renderer {
       root.computeWorldMatrix(true);
       for (const part of parts) part.computeWorldMatrix(true);
     }
+  }
+
+  /** Lays the garden's rock where `room` has it (gardenRock.ts), made when it first appears and disposed once the room has none. */
+  private layRock(room: Room): void {
+    const at = gardenRockAt(room);
+    if (at === undefined) {
+      if (this.rock) this.discardTree(this.rock);
+      this.rock = undefined;
+      return;
+    }
+    if (!this.rock) {
+      const root = new TransformNode('gardenRock', this.scene);
+      const mesh = meshOf('gardenRock.mesh', gardenRockMeshData(), root, this.colourMaterial);
+      this.shadows.addShadowCaster(mesh);
+      this.ink(mesh);
+      this.rock = { root, parts: [mesh], key: 'gardenRock' };
+    }
+    const feet = toBabylon(at);
+    this.rock.root.position.set(feet.x, feet.y, feet.z);
   }
 
   /** Lays `mats`: a new spot gets a mat, one that left has its mat disposed, and each stays on its spot. */
