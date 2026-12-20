@@ -143,7 +143,9 @@ test.describe('tree inspector sub-panels', () => {
     expect(errors).toEqual([]);
   });
 
-  test('plants the starter over a rock at a spring repot: the rock is used up', async ({ page }) => {
+  test('plants the starter over a rock at a spring repot: the rock is used up', async ({
+    page,
+  }) => {
     const errors = collectErrors(page);
     const state = createNewGameState();
     state.day = 120;
