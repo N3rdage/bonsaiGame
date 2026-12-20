@@ -103,8 +103,15 @@ export const SAVE_SLOT_COUNT = 3;
 export const MAX_SAVE_TREES = 500;
 /** Pots in a save. Every pot came with a tree planted in it, so there are never more than trees. */
 export const MAX_SAVE_POTS = MAX_SAVE_TREES;
-/** Branches per tree. Growth stops adding them at MAX_NATURAL_BRANCHES (15), on top of a starter's 2 to 4. */
-export const MAX_SAVE_BRANCHES = 400;
+/**
+ * Branches per tree. Growth stops adding trunk branches at
+ * MAX_NATURAL_BRANCHES (15), and each of the 4 raises a tree allows
+ * (MAX_SECONDARY_TRUNKS) turns a branch's up to 4 twigs into trunk branches,
+ * 3 more each, so a tree holds at most 27 live trunk branches. Each carries at
+ * most 4 twigs, each twig at most 2 more, to 3 orders (29 branches with its
+ * own), so 1000 is past the 788 a fully ramified tree with its 5 jins reaches.
+ */
+export const MAX_SAVE_BRANCHES = 1000;
 /** Trunk bend events per tree. The game has no limit (one wire each), so a generous 256. */
 export const MAX_SAVE_TRUNK_MOVEMENTS = 256;
 /** Roots per tree. Planting over a rock gives at most ROCK_ROOTS_MAX (5) and nothing adds more, so 64 is far past any. */
@@ -626,6 +633,12 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
       dead: r.dead === true,
     }),
   );
+  // A twig always follows the branch it grows from, so a parent id naming
+  // itself or a later branch (a damaged save, which could loop the twig
+  // chain) loads as a trunk branch.
+  t.branches.forEach((branch, i) => {
+    if (branch.parentId >= i) branch.parentId = -1;
+  });
   for (const branch of t.branches) branch.trunkId = rootBranch(t.branches, branch).trunkId;
   t.rock = isRecord(data.rock)
     ? {

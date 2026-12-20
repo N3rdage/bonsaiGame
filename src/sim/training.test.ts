@@ -4,7 +4,7 @@ import { addTree } from './pots';
 import { MAX_SAVE_HISTORY, deserializeSave, serializeState } from './save';
 import { seasonForDay } from './seasons';
 import { createNewGameState } from './state';
-import { addBranch, createTree, deadBranchCount, twigsOf } from './tree';
+import { addBranch, branchOrder, createTree, deadBranchCount, twigsOf } from './tree';
 import {
   MAX_DEAD_BRANCHES,
   MAX_SECONDARY_TRUNKS,
@@ -317,6 +317,28 @@ describe('pruneBranch', () => {
     expect(tree.clipsHistory.map((c) => c.branchId)).toEqual([-1, 3]);
   });
 
+  it('takes twigs at every order with the branch and renumbers parents at every depth', () => {
+    const { state, tree } = fixture();
+    addBranch(tree, 1, 2, 10, 3); // 3: twig of 1
+    addBranch(tree, 3, 1, 11, 2); // 4: of 3
+    addBranch(tree, 2, 2, 20, 3); // 5: twig of 2
+    addBranch(tree, 4, 1, 12, 1); // 6: of 4
+    addBranch(tree, 5, 1, 21, 2); // 7: of 5
+    addBranch(tree, 7, 1, 22, 1); // 8: of 7
+    state.day = WINTER_DAY;
+    expect(pruneBranch(tree, state, 3)).toBe(true);
+    expect(tree.branches.map((b) => [b.id, b.parentId, b.angle])).toEqual([
+      [0, -1, 0],
+      [1, -1, 180],
+      [2, -1, 90],
+      [3, 2, 20],
+      [4, 3, 21],
+      [5, 4, 22],
+    ]);
+    expect(pruneBranch(tree, state, 2)).toBe(true);
+    expect(tree.branches.map((b) => b.id)).toEqual([0, 1]);
+  });
+
   it('leaves clipping open in every season', () => {
     for (const day of [10, 40, 70, WINTER_DAY]) {
       const { state, tree } = fixture();
@@ -384,6 +406,24 @@ describe('jinBranch', () => {
       [0, -1, true],
       [1, -1, false],
       [2, 1, false],
+    ]);
+  });
+
+  it('cuts away twigs at every order and keeps the other branches twigs', () => {
+    const { state, tree } = fixture();
+    addBranch(tree, 1, 2, 10, 3); // 3: twig of 1
+    addBranch(tree, 2, 2, 20, 3); // 4: twig of 2
+    addBranch(tree, 3, 1, 11, 2); // 5: of 3
+    addBranch(tree, 4, 1, 21, 2); // 6: of 4
+    addBranch(tree, 5, 1, 12, 1); // 7: of 5
+    state.day = WINTER_DAY;
+    expect(jinBranch(tree, state, 1)).toBe(true);
+    expect(tree.branches.map((b) => [b.id, b.parentId, b.dead, b.angle])).toEqual([
+      [0, -1, false, 0],
+      [1, -1, true, 180],
+      [2, -1, false, 90],
+      [3, 2, false, 20],
+      [4, 3, false, 21],
     ]);
   });
 
@@ -534,6 +574,22 @@ describe('raiseAsTrunk', () => {
     ]);
     expect(tree.revision).toBeGreaterThan(rev);
     expect(state.tutorialStep).not.toBe(TUTORIAL_TRAIN);
+  });
+
+  it('carries the twigs of its twigs onto the new trunk, one order shallower', () => {
+    const { state, tree } = lowBranches();
+    addBranch(tree, 3, 1, 210, 1); // 5: twig of twig 3
+    addBranch(tree, 5, 0.5, 220, 0.5); // 6: of 5
+    expect(raiseAsTrunk(tree, state, 0)).toBe('ok');
+    expect(tree.branches.map((b) => [b.id, b.parentId, b.trunkId, b.angle])).toEqual([
+      [0, -1, -1, 90],
+      [1, -1, -1, 180],
+      [2, -1, 0, 200],
+      [3, -1, 0, 250],
+      [4, 2, 0, 210],
+      [5, 4, 0, 220],
+    ]);
+    expect(tree.branches.map((b) => branchOrder(tree, b))).toEqual([0, 0, 0, 0, 1, 2]);
   });
 
   it('retires the raised branch wire and keeps the other histories on their branches', () => {
@@ -757,10 +813,10 @@ describe('pinchBranch', () => {
     expect(pinchBranch(tree, state, 0, seq(PINCH_TWIG_CHANCE * 0.4 - 0.01))).toBe('twig');
   });
 
-  it('draws no roll for a branch that cannot take a twig, and twigs grow no twigs', () => {
+  it('draws no roll for a branch or twig too short for its order to take a twig', () => {
     const { state, tree } = fixture();
     addBranch(tree, -1, 1, 0, 4.2); // 3: under TWIG_MIN_PARENT_CM once pinched
-    addBranch(tree, 0, 2, 30, 1.5); // 4: twig of 0
+    addBranch(tree, 0, 2, 30, 3.2); // 4: twig of 0, under 3 cm once pinched
     let draws = 0;
     const rng = (): number => {
       draws++;
@@ -770,6 +826,24 @@ describe('pinchBranch', () => {
     expect(pinchBranch(tree, state, 4, rng)).toBe('ok');
     expect(draws).toBe(0);
     expect(tree.branches).toHaveLength(5);
+  });
+
+  it('starts a twig on a long enough twig, one order deeper, but never on an order-3 twig', () => {
+    const { state, tree } = fixture();
+    const twig = addBranch(tree, 0, 2, 30, 3.5); // order 1
+    const roll = PINCH_TWIG_CHANCE * 1.3 - 0.01;
+    expect(pinchBranch(tree, state, twig, seq(roll))).toBe('twig');
+    const sub = tree.branches.length - 1;
+    expect(tree.branches[sub]).toMatchObject({ parentId: twig, length: 0.6 + 0.5 * 0.6 });
+    const deepest = addBranch(tree, sub, 0.5, 0, 9); // order 3
+    let draws = 0;
+    expect(
+      pinchBranch(tree, state, deepest, () => {
+        draws++;
+        return 0;
+      }),
+    ).toBe('ok');
+    expect(draws).toBe(0);
   });
 
   it('keeps only the pinches the cooldown still needs', () => {

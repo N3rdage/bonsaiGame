@@ -7,6 +7,9 @@ import {
   allTrunks,
   branchBearsPad,
   branchCarriesFoliage,
+  branchLineage,
+  branchOrder,
+  inSubtreeOf,
   carriedTree,
   createTree,
   displayedPedestalKey,
@@ -382,5 +385,32 @@ describe('foliage gate on each branch own trunk', () => {
     addBranch(t, -1, 31, 0, 4);
     expect(branchCarriesFoliage(t, branchAt(t, 0))).toBe(false);
     expect(branchCarriesFoliage(t, branchAt(t, 1))).toBe(true);
+  });
+});
+
+describe('twigs on twigs', () => {
+  /** A trunk branch high on a 10 cm trunk, a twig on it, and a twig on that. */
+  function ramified(): BonsaiTree {
+    const t = createTree('juniper', 'seed', 0);
+    t.trunk.heightCm = 10;
+    addBranch(t, -1, 6, 0, 5);
+    addBranch(t, 0, 3, 30, 3);
+    addBranch(t, 1, 1, 60, 1);
+    return t;
+  }
+
+  it('reads each branch order from its parent chain, and a broken chain as ending there', () => {
+    const t = ramified();
+    expect(t.branches.map((b) => branchOrder(t, b))).toEqual([0, 1, 2]);
+    expect(branchLineage(t, must(t.branches[2])).map((b) => b.id)).toEqual([2, 1, 0]);
+    expect(t.branches.map((b) => inSubtreeOf(t, b, 1))).toEqual([false, true, true]);
+    must(t.branches[0]).parentId = 2; // a damaged cycle still ends
+    expect(branchOrder(t, must(t.branches[2]))).toBe(3);
+  });
+
+  it('attaches every order at its trunk branch and bears the pad on the tip alone', () => {
+    const t = ramified();
+    expect(t.branches.map((b) => trunkAttachFraction(t, b))).toEqual([0.6, 0.6, 0.6]);
+    expect(t.branches.map((b) => branchBearsPad(t, b))).toEqual([false, false, true]);
   });
 });

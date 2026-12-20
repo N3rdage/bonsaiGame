@@ -23,14 +23,20 @@ import {
   saveSlotMetadata,
   serializeState,
 } from './save';
-import { MAX_NATURAL_BRANCHES, MAX_TWIGS_PER_BRANCH } from './growth';
+import {
+  MAX_NATURAL_BRANCHES,
+  MAX_TWIGS_PER_BRANCH,
+  MAX_TWIG_ORDER,
+  TWIG_ORDER_RULES,
+  spawnTwig,
+} from './growth';
 import { plantOverRock } from './rock';
 import { scoreTree } from './scoring';
 import { START_ROOM, createNewGameState } from './state';
 import { addTree, markRepotted, ownPot, potOf, setPot } from './pots';
-import { MAX_TREE_NAME_LENGTH, addBranch, createTree, setLocation } from './tree';
+import { MAX_TREE_NAME_LENGTH, addBranch, branchOrder, createTree, setLocation } from './tree';
 import { MAX_DEAD_BRANCHES, MAX_SECONDARY_TRUNKS } from './training';
-import type { BonsaiTree, GameState, SecondaryTrunk } from './types';
+import type { BonsaiTree, Branch, GameState, SecondaryTrunk } from './types';
 
 function must<T>(v: T | undefined): T {
   if (v === undefined) throw new Error('expected a value');
@@ -1051,7 +1057,7 @@ describe('untrusted save text', () => {
       MAX_SAVE_STYLE_TAGS,
       MAX_SAVE_KEY_LENGTH,
       MAX_TREE_NAME_LENGTH,
-    ]).toEqual([500, 400, 256, 2000, 500, 32, 64, 20]);
+    ]).toEqual([500, 1000, 256, 2000, 500, 32, 64, 20]);
   });
 
   /** `n` copies of `item`, as a save's array. */
@@ -1166,20 +1172,62 @@ describe('untrusted save text', () => {
     expect(() => importPrototypeSave(v1)).toThrow('Prototype save trees: 501 entries exceed');
   });
 
+  it('loads saves from before twigs grew twigs unchanged, with order-1 twigs at most', () => {
+    const prototype = deserializeSave(DAY730);
+    expect(prototype.trees.flatMap((t) => t.branches.map((b) => branchOrder(t, b)))).toEqual(
+      prototype.trees.flatMap((t) => t.branches.map(() => 0)),
+    );
+    expect(deserializeSave(serializeState(prototype, NOW))).toEqual(prototype);
+    const state = createNewGameState();
+    const tree = must(state.trees[0]);
+    tree.branches.forEach((b) => {
+      for (let i = 0; i < MAX_TWIGS_PER_BRANCH; i++) spawnTwig(tree, b.id, () => 0.5);
+    });
+    const loaded = deserializeSave(serializeState(state, NOW));
+    expect(loaded).toEqual(state);
+    expect(Math.max(...must(loaded.trees[0]).branches.map((b) => branchOrder(tree, b)))).toBe(1);
+  });
+
+  it('loads a parent id naming the branch itself or a later one as a trunk branch', () => {
+    const state = createNewGameState();
+    const tree = must(state.trees[0]);
+    addBranch(tree, 0, 1, 0, 1);
+    const file = JSON.parse(serializeState(state, NOW)) as { trees: { branches: Branch[] }[] };
+    const branches = must(file.trees[0]).branches;
+    must(branches[0]).parentId = 0;
+    must(branches[1]).parentId = branches.length - 1;
+    const loaded = must(deserializeSave(JSON.stringify(file)).trees[0]).branches;
+    expect([loaded[0]?.parentId, loaded[1]?.parentId, loaded.at(-1)?.parentId]).toEqual([
+      -1, -1, 0,
+    ]);
+  });
+
   it('loads a tree at the worst-case branch bound, below the cap', () => {
     const state = createNewGameState();
     const tree = must(state.trees[0]);
     tree.branches = [];
-    for (let i = 0; i < MAX_NATURAL_BRANCHES + MAX_DEAD_BRANCHES; i++) {
+    // Each raise turns a branch's twigs into trunk branches: one branch out, MAX_TWIGS_PER_BRANCH in.
+    const liveTrunkBranches =
+      MAX_NATURAL_BRANCHES + MAX_SECONDARY_TRUNKS * (MAX_TWIGS_PER_BRANCH - 1);
+    expect(liveTrunkBranches).toBe(27);
+    for (let i = 0; i < liveTrunkBranches + MAX_DEAD_BRANCHES; i++) {
       const id = addBranch(tree, -1, 1, 0, 5);
       const branch = must(tree.branches[id]);
-      if (i >= MAX_NATURAL_BRANCHES) {
+      if (i >= liveTrunkBranches) {
         branch.dead = true;
         continue;
       }
-      for (let t = 0; t < MAX_TWIGS_PER_BRANCH; t++) addBranch(tree, id, 2, 90, 1.5);
+      let tips = [id];
+      for (let order = 1; order <= MAX_TWIG_ORDER; order++) {
+        tips = tips.flatMap((p) =>
+          Array.from({ length: must(TWIG_ORDER_RULES[order - 1]).maxTwigs }, () =>
+            addBranch(tree, p, 0.5, 90, 1),
+          ),
+        );
+      }
     }
-    const worst = MAX_NATURAL_BRANCHES * (1 + MAX_TWIGS_PER_BRANCH) + MAX_DEAD_BRANCHES;
+    const worst = liveTrunkBranches * (1 + 4 + 8 + 16) + MAX_DEAD_BRANCHES;
+    expect(worst).toBe(788);
     expect(tree.branches).toHaveLength(worst);
     expect(worst).toBeLessThanOrEqual(MAX_SAVE_BRANCHES);
     expect(deserializeSave(serializeState(state, NOW))).toEqual(state);
