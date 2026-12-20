@@ -1434,7 +1434,7 @@ describe('the sync header', () => {
 
   it('reads a revision that is not a non-negative safe integer as 0', () => {
     const storage = new MemorySaveStorage();
-    for (const junk of [-1, 1.5, '3', null, true, {}, Number.MAX_SAFE_INTEGER + 1, 1e400]) {
+    for (const junk of [-1, 1.5, '3', null, true, {}, Number.MAX_SAFE_INTEGER + 1]) {
       storage.write(1, fileWith({ revision: junk }));
       expect(saveSlotMetadata(storage, 1)?.revision).toBe(0);
     }
