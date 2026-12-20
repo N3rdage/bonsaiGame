@@ -353,12 +353,11 @@ export function sellPanel(tree: BonsaiTree, state: GameState): PanelModel {
 /**
  * Set Style: one row per style, the current one marked `>`, then `(none)`.
  * A tap sets it at once (the prototype selected, then saved); the
- * descriptions are left out to fit the width. Where the rows need a taller
- * pitch (`needsFit`), the intro line is left out and the choices run down two
- * columns, the left one first, so the box still fits the canvas.
+ * descriptions are left out to fit the width. The choices run down two
+ * columns, the left one first, so the list stays clear of Close at either
+ * row pitch.
  */
-export function stylePanel(tree: BonsaiTree, ui: UiMetrics = DESKTOP_UI): PanelModel {
-  const intro = { text: 'Pick a target style for this tree.', id: '' };
+export function stylePanel(tree: BonsaiTree): PanelModel {
   const choices = [
     ...STYLE_KEYS.map((key) => ({
       text: `${tree.targetStyle === key ? '>' : ' '} ${getStyle(key).displayName}`,
@@ -371,13 +370,11 @@ export function stylePanel(tree: BonsaiTree, ui: UiMetrics = DESKTOP_UI): PanelM
     key: `style:${String(tree.id)}`,
     title: 'Tree Style',
     box: TALL_PANEL,
-    rows: needsFit(TALL_PANEL, ui)
-      ? choices.map((choice, i) => ({
-          ...choice,
-          x: i < perColumn ? TALL_PANEL.x + PANEL_INSET : SECOND_COLUMN_X,
-          y: rowY(TALL_PANEL, i % perColumn),
-        }))
-      : rows([intro, ...choices], TALL_PANEL),
+    rows: choices.map((choice, i) => ({
+      ...choice,
+      x: i < perColumn ? TALL_PANEL.x + PANEL_INSET : SECOND_COLUMN_X,
+      y: rowY(TALL_PANEL, i % perColumn),
+    })),
   };
 }
 

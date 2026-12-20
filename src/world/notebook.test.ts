@@ -102,8 +102,8 @@ describe("Granny's notebook", () => {
       'styles',
       'wiring',
     ]);
-    expect(notebookPages(TUTORIAL_WATER)).toHaveLength(57);
-    expect(notebookPages(TUTORIAL_DONE)).toHaveLength(58);
+    expect(notebookPages(TUTORIAL_WATER)).toHaveLength(61);
+    expect(notebookPages(TUTORIAL_DONE)).toHaveLength(62);
   });
 
   it('lists each present section on the contents page with its first page', () => {
@@ -116,11 +116,11 @@ describe("Granny's notebook", () => {
       ['care', 11],
       ['scoring', 13],
       ['styles', 19],
-      ['wiring', 51],
+      ['wiring', 55],
     ]);
     const m = notebookPanel(state, CONTENTS_PAGE);
     expect(notebookHeader(state, CONTENTS_PAGE)).toEqual({
-      indicator: '57 pages',
+      indicator: '61 pages',
       title: 'Contents',
       badge: '',
       section: 'contents',
@@ -134,7 +134,7 @@ describe("Granny's notebook", () => {
     );
     expect(enabled(m)).toEqual([...rows.map((r) => r.id), 'panel-next']);
     // The finale shifts later sections by one page.
-    expect(notebookSections(TUTORIAL_DONE).map((s) => s.first)).toEqual([0, 6, 7, 12, 14, 20, 52]);
+    expect(notebookSections(TUTORIAL_DONE).map((s) => s.first)).toEqual([0, 6, 7, 12, 14, 20, 56]);
   });
 
   it('jumps from a contents row to its first page, and back with Contents', () => {
@@ -220,13 +220,13 @@ describe("Granny's notebook", () => {
     const m = notebookPanel(state, 0);
     expect([m.key, m.title]).toEqual(['notebook', "Granny's Notebook"]);
     expect(notebookHeader(state, 0)).toEqual({
-      indicator: 'Page 1 / 57',
+      indicator: 'Page 1 / 61',
       title: "Water Granny's juniper",
       badge: 'done',
       section: 'tutorial',
     });
     const lines = texts(m);
-    expect(lines.slice(0, 3)).toEqual(["Water Granny's juniper", 'Page 1 / 57', 'done']);
+    expect(lines.slice(0, 3)).toEqual(["Water Granny's juniper", 'Page 1 / 61', 'done']);
     const prompt = lines.indexOf('Quick prompt:');
     expect(lines.slice(3, prompt).join(' ')).toBe(tutorialStepFlavour(TUTORIAL_WATER));
     expect(lines.slice(prompt + 1).join(' ')).toBe(tutorialStepBody(TUTORIAL_WATER));
@@ -237,7 +237,7 @@ describe("Granny's notebook", () => {
     const state = at(TUTORIAL_SKIP_WEEK);
     expect(texts(notebookPanel(state, 2))).toEqual([
       'Train a branch in the 3D viewer',
-      'Page 3 / 57',
+      'Page 3 / 61',
       'not yet',
       'Granny left this page blank for now.',
     ]);
@@ -247,31 +247,31 @@ describe("Granny's notebook", () => {
     const state = at(TUTORIAL_DONE);
     expect(notebookHeader(state, 4).badge).toBe('done');
     expect(notebookHeader(state, 5)).toEqual({
-      indicator: 'Page 6 / 58',
+      indicator: 'Page 6 / 62',
       title: 'All caught up',
       badge: '',
       section: 'tutorial',
     });
     const lines = texts(notebookPanel(state, 5));
-    expect(lines.slice(0, 2)).toEqual(['All caught up', 'Page 6 / 58']);
+    expect(lines.slice(0, 2)).toEqual(['All caught up', 'Page 6 / 62']);
     expect(lines.slice(2).join(' ')).toBe(tutorialStepFlavour(TUTORIAL_DONE));
   });
 
   it('has a Seasons page after the tutorial, with no badge', () => {
     expect(notebookHeader(at(TUTORIAL_WATER), 5)).toEqual({
-      indicator: 'Page 6 / 57',
+      indicator: 'Page 6 / 61',
       title: 'Seasons',
       badge: '',
       section: 'seasons',
     });
     expect(notebookHeader(at(TUTORIAL_DONE), 6)).toEqual({
-      indicator: 'Page 7 / 58',
+      indicator: 'Page 7 / 62',
       title: 'Seasons',
       badge: '',
       section: 'seasons',
     });
     const lines = texts(notebookPanel(at(TUTORIAL_DONE), 6));
-    expect(lines.slice(0, 2)).toEqual(['Seasons', 'Page 7 / 58']);
+    expect(lines.slice(0, 2)).toEqual(['Seasons', 'Page 7 / 62']);
     expect(lines.slice(2).join(' ')).toBe(
       seasonsPageParagraphs()
         .filter((p) => p !== '')
@@ -335,7 +335,7 @@ describe("Granny's notebook", () => {
       'panel-next',
       'panel-contents',
     ]);
-    expect(enabled(notebookPanel(state, 56))).toEqual(['panel-prev', 'panel-contents']);
+    expect(enabled(notebookPanel(state, 60))).toEqual(['panel-prev', 'panel-contents']);
     expect(enabled(notebookPanel(at(TUTORIAL_DONE), 12))).toEqual([
       'panel-prev',
       'panel-next',

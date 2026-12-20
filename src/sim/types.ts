@@ -23,7 +23,8 @@ export type StyleKey =
   | 'broom'
   | 'windswept'
   | 'twin_trunk'
-  | 'clump';
+  | 'clump'
+  | 'root_over_rock';
 
 export type Origin = 'cutting' | 'seed';
 

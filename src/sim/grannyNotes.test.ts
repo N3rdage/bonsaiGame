@@ -22,6 +22,7 @@ import {
 import { FOREST_DOMINANT_RATIO } from './forestScore';
 import { FOREST_MIN_GAP_CM } from './pots';
 import { STYLE_KEYS, WINDSWEPT_LEAN_BAND, broomCrown } from './styles';
+import { rootPathLengthCm } from './rock';
 import { createTree, isTwig, trunkBranches, twigsOf } from './tree';
 import type { BonsaiTree } from './types';
 import { createNewGameState } from './state';
@@ -163,6 +164,21 @@ describe('style examples', () => {
     expect(styleNote('windswept').note).toContain(
       `between ${String(WINDSWEPT_LEAN_BAND.lo)} and ${String(WINDSWEPT_LEAN_BAND.hi)} degrees`,
     );
+  });
+
+  it("stands every root-over-rock example on a rock with roots, and states the score's figures", () => {
+    const { note, examples } = styleNote('root_over_rock');
+    for (const e of examples) {
+      expect(e.tree.rock, e.label).not.toBeNull();
+      expect(e.tree.roots.length, e.label).toBeGreaterThan(0);
+    }
+    const [good] = examples;
+    const rock = good?.tree.rock;
+    if (good === undefined || rock === null || rock === undefined)
+      throw new Error('missing example');
+    for (const root of good.tree.roots) expect(root.exposedCm).toBe(rootPathLengthCm(rock));
+    expect(note).toContain('3 to 5 roots');
+    expect(note).toContain('between 30% and 70% of the trunk');
   });
 
   it('builds fresh trees on every call', () => {

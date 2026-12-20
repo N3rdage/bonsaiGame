@@ -16,6 +16,7 @@
 import type { BonsaiTree, GameState, Style, StyleKey } from './types';
 import { DISPLAY_SCALE, trunkFrames, trunkFramesOf } from './geometry';
 import { potFouling } from './pots';
+import { rootPathLengthCm } from './rock';
 import { branchBearsPad, trunkAttachFraction, trunkBranches, twigsOf } from './tree';
 import { clamp, darccos, dcos, degToRad } from './vec3';
 
@@ -113,6 +114,11 @@ export const TWIN_TRUNK_HEIGHT_BAND = { lo: 0.6, hi: 0.85, falloff: 0.25 } as co
 /** A clump's count of secondary trunks scores full marks in this band, falling to nothing `falloff` either side. */
 export const CLUMP_TRUNK_BAND = { lo: 2, hi: 4, falloff: 2 } as const;
 
+/** A root-over-rock tree's count of roots scores full marks in this band, falling to nothing `falloff` either side. */
+export const ROOT_OVER_ROCK_ROOT_BAND = { lo: 3, hi: 5, falloff: 2 } as const;
+/** A root-over-rock tree's mean root girth, as a fraction of the trunk's girth, scores full marks in this band, falling to nothing `falloff` either side. */
+export const ROOT_OVER_ROCK_GIRTH_BAND = { lo: 0.3, hi: 0.7, falloff: 0.3 } as const;
+
 export const STYLE_KEYS: readonly StyleKey[] = [
   'formal_upright',
   'informal_upright',
@@ -122,6 +128,7 @@ export const STYLE_KEYS: readonly StyleKey[] = [
   'windswept',
   'twin_trunk',
   'clump',
+  'root_over_rock',
 ];
 
 export const STYLES: Record<StyleKey, Style> = {
@@ -351,6 +358,30 @@ export const STYLES: Record<StyleKey, Style> = {
       });
       const spread = 1 - Math.hypot(sx, sy) / n;
       return count * shorter * spread;
+    },
+  },
+  root_over_rock: {
+    key: 'root_over_rock',
+    displayName: 'Root over Rock (Sekijoju)',
+    description: 'Roots clasp a rock on their way down to the soil.',
+    score(tree: BonsaiTree): number {
+      // No rock or no roots scores 0. Then three factors multiplied:
+      //  - count: the number of roots in ROOT_OVER_ROCK_ROOT_BAND
+      //  - exposure: the mean over roots of the share of the rock's path
+      //    (rootPathLengthCm) the root shows bare, at most 1 each
+      //  - girth: the mean root girth over the trunk's girth in
+      //    ROOT_OVER_ROCK_GIRTH_BAND (0 for a trunk with no girth)
+      const { rock, roots } = tree;
+      if (rock === null || roots.length === 0 || tree.trunk.girthMm <= 0) return 0;
+      const rootBand = ROOT_OVER_ROCK_ROOT_BAND;
+      const count = band(roots.length, rootBand.lo, rootBand.hi, rootBand.falloff);
+      const path = rootPathLengthCm(rock);
+      const exposure =
+        roots.reduce((sum, root) => sum + Math.min(1, root.exposedCm / path), 0) / roots.length;
+      const meanGirth = roots.reduce((sum, root) => sum + root.girthMm, 0) / roots.length;
+      const g = ROOT_OVER_ROCK_GIRTH_BAND;
+      const girth = band(meanGirth / tree.trunk.girthMm, g.lo, g.hi, g.falloff);
+      return count * exposure * girth;
     },
   },
 };

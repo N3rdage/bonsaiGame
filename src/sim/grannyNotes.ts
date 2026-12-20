@@ -30,6 +30,8 @@ import { FOREST_MIN_GAP_CM } from './pots';
 import { createNewGameState } from './state';
 import {
   CLUMP_TRUNK_BAND,
+  ROOT_OVER_ROCK_GIRTH_BAND,
+  ROOT_OVER_ROCK_ROOT_BAND,
   STYLE_KEYS,
   TWIN_TRUNK_HEIGHT_BAND,
   TWIN_TRUNK_SPLIT,
@@ -37,7 +39,8 @@ import {
 } from './styles';
 import { applyWire, wireTrunk } from './training';
 import { addBranch, createTree } from './tree';
-import type { BonsaiTree, StyleKey } from './types';
+import { rootPathLengthCm } from './rock';
+import type { BonsaiTree, Rock, StyleKey } from './types';
 
 /** The label `scoreTree` gives the style criterion's note; the real label also names the style. */
 export const STYLE_NOTE_LABEL = 'Style';
@@ -133,6 +136,11 @@ interface Build {
   /** Trunk height and girth, 30 cm and 40 mm unless given. */
   heightCm?: number;
   girthMm?: number;
+  /** The rock the tree stands on and [heading degrees, exposed cm, girth mm] of each root over it; none unless given. */
+  overRock?: {
+    rock: Rock;
+    roots: readonly (readonly [number, number, number])[];
+  };
   /** Twigs sprouted on each branch, by the branch's index; none unless given. */
   twigs?: readonly number[];
   /** [lean degrees, heading degrees] the trunk was planted at; upright unless given. */
@@ -160,6 +168,7 @@ function build(
     lean = [0, 0],
     trunks = [],
     trunkBends = [],
+    overRock,
   }: Build,
 ): BonsaiTree {
   const tree = createTree('juniper', 'seed', 0);
@@ -189,6 +198,15 @@ function build(
     for (let i = 0; i < count; i++) spawnTwig(tree, parentId, twigRoll);
   });
   [tree.trunk.baseLeanDeg, tree.trunk.baseAngleDeg] = lean;
+  if (overRock !== undefined) {
+    tree.rock = { ...overRock.rock };
+    tree.roots = overRock.roots.map(([angleDeg, exposedCm, girthMm]) => ({
+      angleDeg,
+      lengthCm: Math.max(exposedCm, rootPathLengthCm(overRock.rock)),
+      girthMm,
+      exposedCm,
+    }));
+  }
   return tree;
 }
 
@@ -281,6 +299,13 @@ const CLUMP_BRANCHES: Build['branches'] = [
   [20, 180, 8],
   [25, 300, 6],
 ];
+
+/** The rock the root-over-rock examples stand on: 8 cm high, 12 cm wide, so a root's path down its face is 14 cm. */
+const EXAMPLE_ROCK: Rock = { heightCm: 8, widthCm: 12, seed: 1 };
+
+/** Four roots round the example rock, each `exposedCm` bare and `girthMm` thick. */
+const rootsAround = (exposedCm: number, girthMm: number) =>
+  [0, 90, 180, 270].map((angle): readonly [number, number, number] => [angle, exposedCm, girthMm]);
 
 /** Three secondary trunks from the foot, at `headings`, each `extraCm` taller than the good clump's. */
 const clumpTrunks = (headings: readonly number[], extraCm = 0) =>
@@ -550,6 +575,46 @@ export function styleNote(key: StyleKey): StyleNote {
             'Taller than the parent',
             'The side trunks have outgrown the main one, so there is no leader. Keep them shorter.',
             build(key, { branches: CLUMP_BRANCHES, trunks: clumpTrunks([0, 120, 240], 14) }),
+          ),
+        ],
+      };
+    case 'root_over_rock':
+      return {
+        key,
+        note: `Root over rock is a tree standing on a rock with its roots clasping the stone on their way down to the soil. The score wants ${String(ROOT_OVER_ROCK_ROOT_BAND.lo)} to ${String(ROOT_OVER_ROCK_ROOT_BAND.hi)} roots, each bare down the rock's face to the soil, and each between ${pct(ROOT_OVER_ROCK_GIRTH_BAND.lo)} and ${pct(ROOT_OVER_ROCK_GIRTH_BAND.hi)} of the trunk's girth. To start one, plant the tree over a rock at a spring repot, then uncover the roots a step at a time at a spring repot as they grow.`,
+        examples: [
+          example(
+            'good',
+            'Clasping the rock',
+            'Four roots run bare from the trunk down the whole face of the rock, each about half as thick as the trunk. That is the look.',
+            build(key, {
+              branches: b([0, 180, 0, 180, 0, 180]),
+              overRock: {
+                rock: EXAMPLE_ROCK,
+                roots: rootsAround(rootPathLengthCm(EXAMPLE_ROCK), 20),
+              },
+            }),
+          ),
+          example(
+            'bad',
+            'Still buried',
+            'The roots are there, but the soil still covers them, so the rock shows no roots at all. Uncover them at a spring repot.',
+            build(key, {
+              branches: b([0, 180, 0, 180, 0, 180]),
+              overRock: { rock: EXAMPLE_ROCK, roots: rootsAround(0, 20) },
+            }),
+          ),
+          example(
+            'bad',
+            'Thin as string',
+            'The roots run bare down the rock, but they are hair-thin beside the trunk. Give them time to thicken.',
+            build(key, {
+              branches: b([0, 180, 0, 180, 0, 180]),
+              overRock: {
+                rock: EXAMPLE_ROCK,
+                roots: rootsAround(rootPathLengthCm(EXAMPLE_ROCK), 1),
+              },
+            }),
           ),
         ],
       };

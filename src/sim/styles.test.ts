@@ -5,6 +5,8 @@ import {
   BROOM_BRANCH_SHARE,
   BROOM_UPPER_FRACTION,
   CLUMP_TRUNK_BAND,
+  ROOT_OVER_ROCK_GIRTH_BAND,
+  ROOT_OVER_ROCK_ROOT_BAND,
   STYLES,
   SECONDARY_UPRIGHT_DEG,
   STYLE_KEYS,
@@ -96,6 +98,7 @@ describe('style table', () => {
       'windswept',
       'twin_trunk',
       'clump',
+      'root_over_rock',
     ]);
     for (const key of STYLE_KEYS) {
       expect(STYLES[key].key).toBe(key);
@@ -516,6 +519,72 @@ describe('clump', () => {
 
   it('scores tops all to one side near 0', () => {
     expect(score('clump', around([80, 90, 100]))).toBeLessThan(0.05);
+  });
+});
+
+describe('root over rock', () => {
+  const path = 14;
+  const over = (count: number, exposedCm: number, girthMm: number) => {
+    const tree = makeTree({});
+    tree.trunk.girthMm = 40;
+    tree.rock = { heightCm: 8, widthCm: 12, seed: 1 };
+    tree.roots = Array.from({ length: count }, (_, i) => ({
+      angleDeg: (i * 360) / count,
+      lengthCm: path + 3,
+      girthMm,
+      exposedCm,
+    }));
+    return tree;
+  };
+
+  it('pins its constants', () => {
+    expect(ROOT_OVER_ROCK_ROOT_BAND).toEqual({ lo: 3, hi: 5, falloff: 2 });
+    expect(ROOT_OVER_ROCK_GIRTH_BAND).toEqual({ lo: 0.3, hi: 0.7, falloff: 0.3 });
+  });
+
+  it('scores a tree with no rock or no roots 0', () => {
+    const noRock = over(4, path, 20);
+    noRock.rock = null;
+    expect(score('root_over_rock', noRock)).toBe(0);
+    expect(score('root_over_rock', over(0, path, 20))).toBe(0);
+  });
+
+  it('scores buried roots 0', () => {
+    expect(score('root_over_rock', over(4, 0, 20))).toBe(0);
+  });
+
+  it('scores 3 to 5 roots, bare to the soil and half the trunk girth, 1', () => {
+    for (const n of [3, 4, 5]) expect(score('root_over_rock', over(n, path, 20))).toBeCloseTo(1, 9);
+  });
+
+  it('scores two roots half, and one or seven roots 0', () => {
+    expect(score('root_over_rock', over(2, path, 20))).toBeCloseTo(0.5, 9);
+    expect(score('root_over_rock', over(1, path, 20))).toBe(0);
+    expect(score('root_over_rock', over(7, path, 20))).toBe(0);
+  });
+
+  it('scales by the share of the rock the roots bare', () => {
+    expect(score('root_over_rock', over(4, path / 2, 20))).toBeCloseTo(0.5, 9);
+  });
+
+  it('clamps a root bare beyond the rock at 1', () => {
+    expect(score('root_over_rock', over(4, path + 3, 20))).toBeCloseTo(1, 9);
+    const mixed = over(4, path * 10, 20);
+    const [first] = mixed.roots;
+    if (first !== undefined) first.exposedCm = 0;
+    expect(score('root_over_rock', mixed)).toBeCloseTo(0.75, 9);
+  });
+
+  it('scores roots thinner than the girth band by how far below it they are', () => {
+    expect(score('root_over_rock', over(4, path, 6))).toBeCloseTo(0.5, 9);
+    expect(score('root_over_rock', over(4, path, 12))).toBeCloseTo(1, 9);
+    expect(score('root_over_rock', over(4, path, 0))).toBe(0);
+  });
+
+  it('scores a trunk with no girth 0', () => {
+    const tree = over(4, path, 20);
+    tree.trunk.girthMm = 0;
+    expect(score('root_over_rock', tree)).toBe(0);
   });
 });
 

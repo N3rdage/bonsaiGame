@@ -146,6 +146,8 @@ Wire mode's **Raise** action turns a low branch into a second trunk, for one wir
 
 Two styles are built from raised trunks. **Twin Trunk (Sokan)** wants exactly one second trunk that splits off in the lowest fifth of the main trunk, grows to 0.6 to 0.85 of its height, stays thinner, and keeps its top on its own side rather than crossing the main trunk. **Clump (Kabudachi)** wants two to four second trunks, each shorter than the main one, with their tops spread all round it. Every species suits both. On any tree the branch count and the angular and vertical spreads read the branches of every trunk, each branch's height measured up its own trunk, and a second trunk leaning with a windswept tree's growth adds to its sweep while one leaning against it takes away.
 
+**Root over Rock (Sekijoju)** is built from a rock: plant a tree over one at a spring repot, let its roots grow down the rock, and uncover them at later spring repots. The style wants three to five roots, each bare all the way down the rock's face to the soil, with the roots on average between 0.3 and 0.7 of the trunk's girth; a tree whose roots are still buried scores nothing.
+
 **Important:** wiring a branch that's too thick for the bend angle causes damage. The thicker the branch, the gentler the bend has to be. This is realistic — in real bonsai, a thick branch bent too hard will snap or split.
 
 ### Pots and resources

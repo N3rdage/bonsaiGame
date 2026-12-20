@@ -1422,7 +1422,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** obj_ui_tree_style_picker, one tap per pick. */
   private openStyle(tree: BonsaiTree): void {
-    const model = stylePanel(tree, this.ui);
+    const model = stylePanel(tree);
     this.openPanel(model, (i) => {
       const key = model.rows[i]?.id.replace('panel-style-', '') ?? '';
       const style = STYLE_KEYS.find((k) => k === key);
