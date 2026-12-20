@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { repotCheck } from './growth';
-import { SCENARIOS, isScenarioKey, type ScenarioKey } from './scenarios';
+import { ROOT_START_LENGTH_CM } from './rock';
+import {
+  SCENARIOS,
+  SCENARIO_ROCK,
+  SCENARIO_ROOT_GROWN_CM,
+  isScenarioKey,
+  type ScenarioKey,
+} from './scenarios';
 import { SAVE_VERSION, deserializeSave, serializeState } from './save';
 import { seasonForDay } from './seasons';
 import { START_ROOM } from './state';
@@ -27,7 +34,28 @@ describe('scenarios', () => {
     expect(state.room).toBe(START_ROOM);
   });
 
+  it('root-over-rock plants the starter over a rock with grown, partly bare roots', () => {
+    const state = SCENARIOS['root-over-rock'].build();
+    const tree = state.trees[0];
+    expect(tree?.rock).toEqual(SCENARIO_ROCK);
+    expect(tree?.roots).toHaveLength(SCENARIO_ROOT_GROWN_CM.length);
+    for (const root of tree?.roots ?? []) {
+      expect(root.lengthCm).toBeGreaterThan(ROOT_START_LENGTH_CM);
+      expect(root.exposedCm).toBeGreaterThan(0);
+      expect(root.exposedCm).toBeLessThanOrEqual(root.lengthCm);
+      expect(root.girthMm).toBeLessThanOrEqual(tree?.trunk.girthMm ?? 0);
+    }
+    expect(state.tutorialStep).toBe(TUTORIAL_DONE);
+  });
+
+  it('root-over-rock is the same game each time', () => {
+    expect(SCENARIOS['root-over-rock'].build().trees).toEqual(
+      SCENARIOS['root-over-rock'].build().trees,
+    );
+  });
+
   it('accepts a scenario key and nothing else', () => {
+    expect(isScenarioKey('root-over-rock')).toBe(true);
     expect(isScenarioKey('juniper-repot-cutting')).toBe(true);
     expect(isScenarioKey('nope')).toBe(false);
     expect(isScenarioKey('toString')).toBe(false);

@@ -14,6 +14,7 @@ import { buildFoliageMesh } from '../viewer/foliageMesh';
 import { forestMesh } from '../viewer/forest';
 import type { MeshArrays } from '../viewer/meshArrays';
 import { buildPotGeometry } from '../viewer/potGeometry';
+import { buildRockMesh } from '../viewer/rockMesh';
 import { bothWindings } from '../viewer/toon';
 import { buildDeadWoodMesh, buildTreeMesh } from '../viewer/treeMesh';
 
@@ -67,7 +68,7 @@ export function worldMeshData(
   };
 }
 
-export type TreePart = 'pot' | 'trunk' | 'deadwood' | 'foliage';
+export type TreePart = 'pot' | 'rock' | 'trunk' | 'deadwood' | 'foliage';
 
 /** The lowest z of a mesh, display units; 0 for an empty one. */
 function lowestZ({ positions }: MeshArrays): number {
@@ -77,7 +78,9 @@ function lowestZ({ positions }: MeshArrays): number {
 }
 
 /**
- * The parts a tree is drawn in, each its viewer mesh; dead wood is left out
+ * The parts a tree is drawn in, each its viewer mesh; the rock is its own
+ * part (grey, not bark, and absent from a tree in the soil) while the roots
+ * are in the trunk's mesh, so a rock adds one mesh; dead wood is left out
  * when there is none, and foliage when the species is bare in `season`. The viewer puts the soil at z 0 with the pot
  * below it, so every part is lifted by the depth of the pot (feet included):
  * the lowest point of the pot is y 0, the surface it stands on, and the tree
@@ -96,6 +99,7 @@ export function treeMeshData(
   const lift = -lowestZ(pot);
   const parts: [TreePart, MeshArrays][] = [
     ['pot', pot],
+    ['rock', forestMesh(tree, mates, buildRockMesh)],
     ['trunk', forestMesh(tree, mates, (t) => buildTreeMesh(t))],
     ['deadwood', forestMesh(tree, mates, buildDeadWoodMesh)],
     ['foliage', forestMesh(tree, mates, (t) => buildFoliageMesh(t, season))],

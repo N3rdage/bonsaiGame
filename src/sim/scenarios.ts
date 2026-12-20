@@ -9,17 +9,55 @@
 import { repotCheck } from './growth';
 import { markRepotted } from './pots';
 import { inventoryAdd } from './inventory';
+import { plantOverRock } from './rock';
 import { YEAR_LENGTH } from './seasons';
 import { createNewGameState } from './state';
+import { markDirty } from './tree';
 import { TUTORIAL_DONE } from './tutorial';
-import type { GameState } from './types';
+import type { GameState, Rock } from './types';
 
 export interface Scenario {
   readonly summary: string;
   readonly build: () => GameState;
 }
 
+/** The rock of the root-over-rock start: 7 cm tall, 14 cm across, so it fits the 20 cm starter pot. */
+export const SCENARIO_ROCK: Rock = { heightCm: 7, widthCm: 14, seed: 11 };
+/** The draws of the root-over-rock start's planting: four roots, from a heading of 36 degrees. */
+const SCENARIO_ROOT_DRAWS = [0.5, 0.1, 0.3, 0.7, 0.4, 0.8];
+/** [lengthCm, exposedCm] of each of its roots: grown down the rock's face, most of it showing. */
+export const SCENARIO_ROOT_GROWN_CM: readonly (readonly [number, number])[] = [
+  [13, 9],
+  [14, 11],
+  [12, 8],
+  [14, 6],
+];
+export const SCENARIO_ROOT_GIRTH_MM = 6;
+
 export const SCENARIOS = {
+  'root-over-rock': {
+    summary: "Granny's juniper planted over a rock, its roots grown down the rock and partly bare.",
+    build: () => {
+      const state = createNewGameState();
+      state.tutorialStep = TUTORIAL_DONE;
+      const tree = state.trees[0];
+      if (tree === undefined) throw new Error('a new game has no starter tree');
+      let draw = 0;
+      plantOverRock(
+        tree,
+        SCENARIO_ROCK,
+        () => SCENARIO_ROOT_DRAWS[draw++ % SCENARIO_ROOT_DRAWS.length] ?? 0,
+      );
+      tree.roots.forEach((root, i) => {
+        const [lengthCm, exposedCm] = SCENARIO_ROOT_GROWN_CM[i] ?? [root.lengthCm, 0];
+        root.lengthCm = lengthCm;
+        root.exposedCm = exposedCm;
+        root.girthMm = Math.min(SCENARIO_ROOT_GIRTH_MM, tree.trunk.girthMm);
+      });
+      markDirty(tree);
+      return state;
+    },
+  },
   'juniper-repot-cutting': {
     summary: "Granny's juniper a year old and ready to repot, in spring, with cuttings and pots.",
     build: () => {

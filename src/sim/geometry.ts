@@ -74,13 +74,22 @@ function movementSignature(trunk: TrunkShape): string {
 function trunkSignature(tree: BonsaiTree): string {
   const { trunk } = tree;
   const lean = `${String(trunk.baseLeanDeg)}:${String(trunk.baseAngleDeg)}`;
-  return `${String(tree.revision)}|${String(trunk.heightCm)}|${lean}|${movementSignature(trunk)}`;
+  const rock = String(tree.rock?.heightCm ?? 0);
+  return `${String(tree.revision)}|${String(trunk.heightCm)}|${lean}|${rock}|${movementSignature(trunk)}`;
 }
 
 function secondarySignature(tree: BonsaiTree, secondary: SecondaryTrunk): string {
   const { originCm, angleDeg, heightCm } = secondary;
   const own = `${String(originCm)}:${String(angleDeg)}:${String(heightCm)}`;
   return `${trunkSignature(tree)}#${own}|${movementSignature(secondary)}`;
+}
+
+/**
+ * Height of the main trunk's base above the soil, display units: 0 in the
+ * soil, the rock's top (its height) on a tree planted over a rock.
+ */
+export function trunkBaseZ(tree: Pick<BonsaiTree, 'rock'>): number {
+  return tree.rock === null ? 0 : (tree.rock.heightCm / 100) * DISPLAY_SCALE;
 }
 
 /** Frames along the main trunk; see `trunkFramesOf`. */
@@ -94,7 +103,8 @@ export function trunkFrames(tree: BonsaiTree): Frame[] {
  * has { pos, tangent, normal, binormal }, an orthonormal right-handed basis
  * where tangent is the trunk's local "up" direction.
  *
- * The main trunk starts at the origin with world +z tilted `trunk.baseLeanDeg`
+ * The main trunk starts at the origin (raised to the rock's top on a tree
+ * planted over a rock, `trunkBaseZ`) with world +z tilted `trunk.baseLeanDeg`
  * toward (cos baseAngleDeg, sin baseAngleDeg, 0), the angle the tree was
  * planted at. A secondary starts at the main trunk's frame `originCm` up it,
  * turned SECONDARY_DIVERGENCE_DEG toward (cos angleDeg, sin angleDeg, 0), so the
@@ -115,7 +125,7 @@ export function trunkFramesOf(tree: BonsaiTree, trunkId: number): Frame[] {
     const { trunk } = tree;
     const leanAxis = vec3(-dsin(trunk.baseAngleDeg), dcos(trunk.baseAngleDeg), 0);
     const upright: Frame = {
-      pos: vec3(0, 0, 0),
+      pos: vec3(0, 0, trunkBaseZ(tree)),
       tangent: vec3(0, 0, 1),
       normal: vec3(1, 0, 0),
       binormal: vec3(0, 1, 0),

@@ -15,6 +15,7 @@ import {
 import { potPalette } from '../viewer/potPalette';
 import { DEAD_WOOD_RGB, buildDeadWoodMesh, buildTreeMesh } from '../viewer/treeMesh';
 import { readFileSync } from 'node:fs';
+import { VIEWER_FIXTURES } from '../viewer/viewerFixtures';
 import { buildFoliageMesh } from '../viewer/foliageMesh';
 import { BONSAI_SCALE, treeMeshData, worldMeshData } from './treeMeshes';
 
@@ -94,6 +95,27 @@ describe('worldMeshData', () => {
     );
     expect(Array.from(data.positions.subarray(0, 3))).toEqual([2, 6, 4]);
     expect(Array.from(data.normals.subarray(0, 3))).toEqual([0, 0, 1]);
+  });
+});
+
+describe('treeMeshData on a rock', () => {
+  const { tree: rocky, pot } = VIEWER_FIXTURES.rock();
+  const parts = treeMeshData(rocky, pot, 'summer');
+  const names = (t: BonsaiTree): string[] =>
+    treeMeshData(t, potIn(t), 'summer').map(({ part }) => part);
+
+  it('draws the rock as one part more than the same tree in the soil, and only then', () => {
+    const inSoil = { ...rocky, rock: null, roots: [] };
+    expect(parts.map(({ part }) => part)).toContain('rock');
+    expect(parts).toHaveLength(treeMeshData(inSoil, pot, 'summer').length + 1);
+    expect(names(tree)).not.toContain('rock');
+  });
+
+  it('has the rock as the viewer builds it, at its real height in metres', () => {
+    const data = parts.find(({ part }) => part === 'rock')?.data;
+    const top = Math.max(...Array.from(data?.positions ?? []).filter((_, i) => i % 3 === 1));
+    const soil = Math.min(...Array.from(data?.positions ?? []).filter((_, i) => i % 3 === 1));
+    expect((top - soil) / BONSAI_SCALE).toBeCloseTo((rocky.rock?.heightCm ?? 0) / 100, 5);
   });
 });
 

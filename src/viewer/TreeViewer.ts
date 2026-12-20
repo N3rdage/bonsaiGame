@@ -100,6 +100,7 @@ import {
 import type { MeshArrays } from './meshArrays';
 import { wireRemovalModel } from './modal';
 import { buildPotGeometry } from './potGeometry';
+import { buildRockMesh } from './rockMesh';
 import type { Rgb } from './potPalette';
 import { projectToScreen } from './projection';
 import {
@@ -272,8 +273,8 @@ export class TreeViewer {
     vertexColors: true,
     gradientMap: this.gradient,
   });
-  // Jin (dead wood): the vertex colour alone, no bark grain.
-  private readonly deadWoodMaterial = new MeshToonMaterial({
+  // Jin (dead wood) and the rock: the vertex colour alone, no bark grain.
+  private readonly bareMaterial = new MeshToonMaterial({
     vertexColors: true,
     gradientMap: this.gradient,
   });
@@ -332,6 +333,7 @@ export class TreeViewer {
   private potAt = { x: 0, y: 0 };
   private treeMesh: Mesh | undefined;
   private deadWoodMesh: Mesh | undefined;
+  private rockMesh: Mesh | undefined;
   private foliageMesh: Mesh | undefined;
   /** `tree.revision` the current tree mesh was built from, -1 when none. */
   private builtRevision = -1;
@@ -712,7 +714,7 @@ export class TreeViewer {
     if (this.frame !== undefined) cancelAnimationFrame(this.frame);
     this.renderer?.dispose();
     this.potMaterial.dispose();
-    this.deadWoodMaterial.dispose();
+    this.bareMaterial.dispose();
     this.barkMaterial.dispose();
     this.foliageMaterial.dispose();
     this.outlineMaterial.dispose();
@@ -808,10 +810,12 @@ export class TreeViewer {
     this.disposeMesh(this.pot);
     this.disposeMesh(this.treeMesh);
     this.disposeMesh(this.deadWoodMesh);
+    this.disposeMesh(this.rockMesh);
     this.disposeMesh(this.foliageMesh);
     this.pot = undefined;
     this.treeMesh = undefined;
     this.deadWoodMesh = undefined;
+    this.rockMesh = undefined;
     this.foliageMesh = undefined;
     this.tree = undefined;
     this.season = undefined;
@@ -832,9 +836,16 @@ export class TreeViewer {
     this.disposeMesh(this.deadWoodMesh);
     this.deadWoodMesh = this.inked(
       toGeometry(forestMesh(tree, this.mates, buildDeadWoodMesh, tree)),
-      this.deadWoodMaterial,
+      this.bareMaterial,
     );
     this.world.add(this.deadWoodMesh);
+    // The rock under each tree planted over one, bare grey like dead wood.
+    this.disposeMesh(this.rockMesh);
+    this.rockMesh = this.inked(
+      toGeometry(forestMesh(tree, this.mates, buildRockMesh, tree)),
+      this.bareMaterial,
+    );
+    this.world.add(this.rockMesh);
     this.builtRevision = tree.revision;
     this.builtKey = this.drawnKey(tree);
   }
