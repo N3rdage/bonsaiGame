@@ -32,6 +32,7 @@ import {
 } from './seasons';
 import { rootPathLengthCm } from './rock';
 import { getSpecies } from './species';
+import { overRockCheck, plantOverNewRock } from './rock';
 import { cuttingTrunkCheck, plantCuttingAsTrunk } from './training';
 import {
   CARRIED,
@@ -317,7 +318,8 @@ export function repotCheck(tree: BonsaiTree, state: GameState): RepotStatus {
  * site for the pot and the base lean.
  * With `cuttingAsTrunk`, a juniper cutting is planted as a second trunk
  * (`plantCuttingAsTrunk`); its check is made first and a refusal refuses the
- * whole repot. A tree in a forest keeps to FOREST_POT_SHAPES: any other shape
+ * whole repot. With `overRock`, the tree is planted over a rock from the
+ * inventory (`plantOverNewRock`), checked and refused the same way. A tree in a forest keeps to FOREST_POT_SHAPES: any other shape
  * refuses. Premium soil silently downgrades to basic if none is in stock; the pot is
  * checked before anything is consumed.
  */
@@ -330,10 +332,13 @@ export function repotTree(
   lean: number = tree.trunk.baseLeanDeg,
   heading: number = tree.trunk.baseAngleDeg,
   cuttingAsTrunk = false,
+  overRock = false,
+  rng: Rng = Math.random,
 ): boolean {
   if (repotCheck(tree, state) !== 'ok') return false;
   if (inForest(state, tree) && !isForestShape(shape)) return false;
   if (cuttingAsTrunk && cuttingTrunkCheck(tree, state) !== 'ok') return false;
+  if (overRock && overRockCheck(tree, state) !== 'ok') return false;
   const potKey: InventoryKey = newTier === 1 ? 'fancy_pot' : 'pot';
   let soil: SoilTier = soilTier;
   if (soil === 1 && !inventoryHas(state.inventory, 'soil_premium', 1)) soil = 0;
@@ -345,6 +350,7 @@ export function repotTree(
   tree.trunk.baseLeanDeg = baseLean(lean);
   tree.trunk.baseAngleDeg = baseHeading(heading);
   if (cuttingAsTrunk) plantCuttingAsTrunk(tree, state);
+  if (overRock) plantOverNewRock(tree, state, rng);
   tree.vigor = REPOT_VIGOR;
   markRepotted(state, tree);
   appendToLog(tree.repotsHistory, {
