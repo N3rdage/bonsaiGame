@@ -34,7 +34,14 @@ import { plantOverRock } from './rock';
 import { scoreTree } from './scoring';
 import { START_ROOM, createNewGameState } from './state';
 import { addTree, markRepotted, ownPot, potOf, setPot } from './pots';
-import { MAX_TREE_NAME_LENGTH, addBranch, branchOrder, createTree, setLocation } from './tree';
+import {
+  MAX_TREE_NAME_LENGTH,
+  addBranch,
+  branchOrder,
+  createTree,
+  foliageDensity,
+  setLocation,
+} from './tree';
 import { MAX_DEAD_BRANCHES, MAX_SECONDARY_TRUNKS } from './training';
 import type { BonsaiTree, Branch, GameState, SecondaryTrunk } from './types';
 
@@ -1537,5 +1544,51 @@ describe('the garden rock', () => {
     for (const text of [DAY14, DAY730]) {
       expect(deserializeSave(text).gardenRockFound).toBe(false);
     }
+  });
+});
+
+describe('v16 -> v17 migration', () => {
+  /** A version-16 file of a new game: Granny's juniper at one tree-wide `density`, no pad foliage. */
+  function v16File(density: number): string {
+    const file = JSON.parse(serializeState(createNewGameState(), NOW)) as {
+      trees: { trunk: Record<string, unknown>; branches: Record<string, unknown>[] }[];
+    };
+    for (const tree of file.trees) {
+      Reflect.deleteProperty(tree.trunk, 'foliage');
+      for (const branch of tree.branches) Reflect.deleteProperty(branch, 'foliage');
+      Object.assign(tree, { foliageDensity: density });
+    }
+    return JSON.stringify({ ...file, version: 16 });
+  }
+
+  it("seeds every pad and the trunk tip from the tree's old density", () => {
+    const tree = must(deserializeSave(v16File(0.37)).trees[0]);
+    expect(tree.trunk.foliage).toBe(0.37);
+    expect(tree.branches.map((b) => b.foliage)).toEqual([0.37, 0.37, 0.37, 0.37]);
+    expect(foliageDensity(tree)).toBe(0.37);
+  });
+
+  it('seeds over any stray pad foliage an older save carries', () => {
+    const file = JSON.parse(v16File(0.6)) as { trees: { branches: { foliage: number }[] }[] };
+    for (const b of must(file.trees[0]).branches) b.foliage = 0.9;
+    const tree = must(deserializeSave(JSON.stringify(file)).trees[0]);
+    expect(tree.branches.map((b) => b.foliage)).toEqual([0.6, 0.6, 0.6, 0.6]);
+  });
+
+  it('loads a version-5 save and a prototype save at the density they were saved at', () => {
+    const v5 = deserializeSave(fixture('save-v5-greenhouse-22x10.json'));
+    expect(v5.trees.map(foliageDensity)).toEqual([0.52, 0.28, 0.12, 0.11]);
+    const raw = JSON.parse(DAY730) as { trees: { foliage_density: number }[] };
+    expect(deserializeSave(DAY730).trees.map(foliageDensity)).toEqual(
+      raw.trees.map((t) => t.foliage_density),
+    );
+  });
+
+  it('keeps unequal pads through a version-17 round trip, with no stored density', () => {
+    const state = createNewGameState();
+    must(state.trees[0]).branches.forEach((b, i) => (b.foliage = 0.2 * i));
+    const text = serializeState(state, NOW);
+    expect(JSON.parse(text)).not.toHaveProperty('trees.0.foliageDensity');
+    expect(deserializeSave(text)).toEqual(state);
   });
 });

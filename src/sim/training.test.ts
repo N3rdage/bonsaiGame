@@ -927,3 +927,36 @@ describe('pinchBranch', () => {
     ]);
   });
 });
+
+describe('training on foliage pads', () => {
+  it("removes a pruned branch's pads with it before thinning the rest 0.1", () => {
+    const { state, tree } = fixture();
+    state.day = WINTER_DAY;
+    setFoliage(tree, 0.5);
+    const pruned = tree.branches[1];
+    if (!pruned) throw new Error('fixture has branch 1');
+    pruned.foliage = 0.875;
+    expect(foliageDensity(tree)).toBe(0.625);
+    expect(pruneBranch(tree, state, 1)).toBe(true);
+    expect(tree.branches).not.toContain(pruned);
+    expect(tree.branches.map((b) => b.foliage)).toEqual([0.4, 0.4]);
+    expect(foliageDensity(tree)).toBe(0.4);
+  });
+
+  it("thins a clipped branch's twigs with it and leaves the other pads alone", () => {
+    const { state, tree } = fixture();
+    setFoliage(tree, 0.5);
+    addBranch(tree, 0, 2, 30, 2);
+    clipBranch(tree, state, 0, 1);
+    expect(tree.branches.map((b) => b.foliage)).toEqual([0.45, 0.5, 0.5, 0.45]);
+  });
+
+  it('thins the same 0.05 a clip took from the whole tree when it has one pad', () => {
+    const state = createNewGameState();
+    const tree = createTree('juniper', 'seed', 99);
+    addBranch(tree, -1, 1, 0, 5);
+    setFoliage(tree, 0.5);
+    clipBranch(tree, state, 0, 1);
+    expect(foliageDensity(tree)).toBe(0.45);
+  });
+});
