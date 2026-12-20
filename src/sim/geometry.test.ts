@@ -45,6 +45,8 @@ function makeTree(trunk: Partial<BonsaiTree['trunk']> = {}, branches: Branch[] =
     },
     secondaryTrunks: [],
     branches,
+    rock: null,
+    roots: [],
     foliageDensity: 0.5,
     wiresApplied: [],
     clipsHistory: [],
