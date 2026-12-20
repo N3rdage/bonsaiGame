@@ -210,8 +210,18 @@ describe('repotTree over a rock', () => {
 
   const refusals: [string, (s: GameState, t: BonsaiTree) => void][] = [
     ['with no rock', (s) => void (s.inventory.rock = 0)],
-    ['in a forest', (s, t) => addTreeToPot(s, createTree('juniper', 'seed', 5), t)],
-    ['on a rock already', (_, t) => plantOverRock(t, ROCK)],
+    [
+      'in a forest',
+      (s, t) => {
+        addTreeToPot(s, createTree('juniper', 'seed', 5), t);
+      },
+    ],
+    [
+      'on a rock already',
+      (_, t) => {
+        plantOverRock(t, ROCK);
+      },
+    ],
     ['out of season', (s) => void (s.day = 150)],
   ];
   it.each(refusals)('refuses %s, changing and consuming nothing', (_name, spoil) => {
