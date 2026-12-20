@@ -10,7 +10,7 @@ import { DAYS_PER_SEASON, SEASONS } from '../sim/seasons';
 import { SHOP_CATALOGUE, shopBuy } from '../sim/shop';
 import { createNewGameState } from '../sim/state';
 import { applyWire, wireTrunk } from '../sim/training';
-import { addBranch, createTree, markDirty } from '../sim/tree';
+import { addBranch, createTree, markDirty, setFoliage } from '../sim/tree';
 import type { BonsaiTree, GameState, Rock } from '../sim/types';
 import { seededRandom } from './seededRandom';
 
@@ -189,7 +189,7 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => ViewerFixture> = {
     const tree = createTree('maple', 'seed', 1);
     tree.trunk.heightCm = MAPLE_HEIGHT_CM;
     tree.trunk.girthMm = MAPLE_GIRTH_MM;
-    tree.foliageDensity = MAPLE_FOLIAGE_DENSITY;
+    setFoliage(tree, MAPLE_FOLIAGE_DENSITY);
     markDirty(tree);
     for (const [y, angle, length] of MAPLE_BRANCHES) addBranch(tree, -1, y, angle, length);
     return unpotted(tree);
@@ -209,7 +209,7 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => ViewerFixture> = {
     const tree = createTree('pine', 'seed', 1);
     tree.trunk.heightCm = PINE_HEIGHT_CM;
     tree.trunk.girthMm = PINE_GIRTH_MM;
-    tree.foliageDensity = PINE_FOLIAGE_DENSITY;
+    setFoliage(tree, PINE_FOLIAGE_DENSITY);
     markDirty(tree);
     for (const [y, angle, length] of PINE_BRANCHES) addBranch(tree, -1, y, angle, length);
     return unpotted(tree);
@@ -231,7 +231,7 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => ViewerFixture> = {
     const tree = createTree('juniper', 'cutting', 1);
     tree.trunk.heightCm = TWIN_MAIN_HEIGHT_CM;
     tree.trunk.girthMm = TWIN_MAIN_GIRTH_MM;
-    tree.foliageDensity = TWIN_FOLIAGE_DENSITY;
+    setFoliage(tree, TWIN_FOLIAGE_DENSITY);
     tree.secondaryTrunks.push({
       heightCm: TWIN_MAIN_HEIGHT_CM * TWIN_SECONDARY_FRACTION,
       girthMm: tree.trunk.girthMm * TWIN_GIRTH_FRACTION,
@@ -260,7 +260,7 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => ViewerFixture> = {
       const tree = createTree('juniper', 'seed', i + 1);
       tree.trunk.heightCm = heightCm;
       tree.trunk.girthMm = heightCm * 0.6;
-      tree.foliageDensity = 0.5;
+      setFoliage(tree, 0.5);
       tree.potId = FOREST_POT_ID;
       tree.potPosCm = { x, y };
       markDirty(tree);
@@ -281,7 +281,7 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => ViewerFixture> = {
     const tree = createTree('juniper', 'cutting', 1);
     tree.trunk.heightCm = ROCK_TREE_HEIGHT_CM;
     tree.trunk.girthMm = ROCK_TREE_GIRTH_MM;
-    tree.foliageDensity = ROCK_FOLIAGE_DENSITY;
+    setFoliage(tree, ROCK_FOLIAGE_DENSITY);
     markDirty(tree);
     for (const [y, angle, length] of ROCK_BRANCHES) addBranch(tree, -1, y, angle, length);
     const rnd = seededRandom(ROCK_FIXTURE_ROCK.seed);

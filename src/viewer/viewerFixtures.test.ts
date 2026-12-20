@@ -3,7 +3,7 @@ import { trunkFrames } from '../sim/geometry';
 import { REPOT_COOLDOWN_DAYS } from '../sim/growth';
 import { SEASONS, seasonForDay, type Season } from '../sim/seasons';
 import { createNewGameState } from '../sim/state';
-import { branchCarriesFoliage, markDirty } from '../sim/tree';
+import { branchCarriesFoliage, foliageDensity, markDirty } from '../sim/tree';
 import type { BonsaiTree } from '../sim/types';
 import { darccos } from '../sim/vec3';
 import { buildFoliageMesh } from './foliageMesh';
@@ -99,7 +99,7 @@ describe('viewer fixtures', () => {
     expect(tree.speciesKey).toBe('maple');
     expect(tree.origin).toBe('seed');
     expect(tree.trunk.heightCm).toBe(MAPLE_HEIGHT_CM);
-    expect(tree.foliageDensity).toBe(0.5);
+    expect(foliageDensity(tree)).toBe(0.5);
     expect(tree.branches.map((b) => b.originY)).toEqual(MAPLE_BRANCHES.map(([y]) => y));
     expect(tree.branches.every((b) => branchCarriesFoliage(tree, b))).toBe(true);
     // 20 cm -> arc 0.8 -> 16 segments: 16 x 10 x 2 + 3 x 72 = 536 triangles.
@@ -124,7 +124,7 @@ describe('viewer fixtures', () => {
     expect(tree.origin).toBe('seed');
     expect(tree.trunk.heightCm).toBe(PINE_HEIGHT_CM);
     expect(tree.trunk.girthMm).toBe(10);
-    expect(tree.foliageDensity).toBe(0.5);
+    expect(foliageDensity(tree)).toBe(0.5);
     expect(tree.branches.map((b) => [b.originY, b.angle])).toEqual(
       PINE_BRANCHES.map(([y, angle]) => [y, angle]),
     );
@@ -171,7 +171,7 @@ describe('viewer fixture foliage', () => {
   it('the starter juniper (four branches above the gate, density 0.5) leafs out in every season', () => {
     const tree = createNewGameState().trees[0];
     if (!tree) throw new Error('no starter');
-    expect(tree.foliageDensity).toBe(0.5);
+    expect(foliageDensity(tree)).toBe(0.5);
     // 4 branches of 12, 11, 10 and 9 cm at 5 leaves per cm, 12 vertices a leaf.
     for (const season of SEASONS) expect(foliage(tree, season)).toBe(2520);
   });

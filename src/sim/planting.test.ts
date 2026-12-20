@@ -142,8 +142,7 @@ describe('plantSeed', () => {
       name: 'New Japanese Maple',
       potId: 1,
       vitality: 100,
-      foliageDensity: 0.1,
-      trunk: { heightCm: 2, girthMm: 1.5 },
+      trunk: { heightCm: 2, girthMm: 1.5, foliage: 0.1 },
       branches: [],
     });
     expect(state.nextTreeId).toBe(2);

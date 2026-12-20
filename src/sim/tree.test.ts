@@ -13,6 +13,8 @@ import {
   carriedTree,
   createTree,
   displayedPedestalKey,
+  foliageDensity,
+  foliagePads,
   isDisplayed,
   isSold,
   markDirty,
@@ -21,9 +23,11 @@ import {
   placeTree,
   putDownTree,
   renameTree,
+  setFoliage,
   setLocation,
   setTargetStyle,
   spawnTree,
+  thinFoliage,
   treeOnPedestal,
   treesInRoom,
   trunkAttachFraction,
@@ -70,7 +74,7 @@ describe('createTree', () => {
     const t = createTree('juniper', 'cutting', 0);
     expect(t.trunk.heightCm).toBe(8);
     expect(t.trunk.girthMm).toBe(4);
-    expect(t.foliageDensity).toBe(0.25);
+    expect(foliageDensity(t)).toBe(0.25);
     expect(t.branches).toEqual([
       {
         id: 0,
@@ -84,6 +88,7 @@ describe('createTree', () => {
         bend: 0,
         bendV: 0,
         dead: false,
+        foliage: 0.25,
       },
       {
         id: 1,
@@ -97,6 +102,7 @@ describe('createTree', () => {
         bend: 0,
         bendV: 0,
         dead: false,
+        foliage: 0.25,
       },
     ]);
     // The constructor's own addBranch calls bump the counter, as they set mesh_dirty in GML.
@@ -107,7 +113,7 @@ describe('createTree', () => {
     const t = createTree('maple', 'seed', 0);
     expect(t.trunk.heightCm).toBe(2);
     expect(t.trunk.girthMm).toBe(1.5);
-    expect(t.foliageDensity).toBe(0.1);
+    expect(foliageDensity(t)).toBe(0.1);
     expect(t.branches).toEqual([]);
   });
 });

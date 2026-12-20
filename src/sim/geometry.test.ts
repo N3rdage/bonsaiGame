@@ -41,13 +41,13 @@ function makeTree(trunk: Partial<BonsaiTree['trunk']> = {}, branches: Branch[] =
       movement: [],
       baseLeanDeg: 0,
       baseAngleDeg: 0,
+      foliage: 0.5,
       ...trunk,
     },
     secondaryTrunks: [],
     branches,
     rock: null,
     roots: [],
-    foliageDensity: 0.5,
     wiresApplied: [],
     clipsHistory: [],
     prunesHistory: [],
@@ -72,6 +72,7 @@ function makeBranch(over: Partial<Branch> = {}): Branch {
     bend: 0,
     bendV: 0,
     dead: false,
+    foliage: 0.5,
     ...over,
   };
 }

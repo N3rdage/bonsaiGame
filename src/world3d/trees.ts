@@ -8,7 +8,7 @@
 
 import type { Season } from '../sim/seasons';
 import { potOf, type PotView } from '../sim/pots';
-import { treeOnPedestal } from '../sim/tree';
+import { foliageDensity, treeOnPedestal } from '../sim/tree';
 import type { BonsaiTree, GameState } from '../sim/types';
 import { matesOf } from '../viewer/forest';
 import { treeSprites } from '../world/treeSprites';
@@ -41,8 +41,8 @@ export function treeKey(
   season: Season,
   mates: readonly BonsaiTree[] = [],
 ): string {
-  const one = ({ id, revision, trunk, foliageDensity, potPosCm }: BonsaiTree): string =>
-    [id, revision, trunk.heightCm, foliageDensity, potPosCm.x, potPosCm.y].join(',');
+  const one = (t: BonsaiTree): string =>
+    [t.id, t.revision, t.trunk.heightCm, foliageDensity(t), t.potPosCm.x, t.potPosCm.y].join(',');
   return [one(tree), pot.tier, pot.shape, season, ...mates.map(one)].join('|');
 }
 

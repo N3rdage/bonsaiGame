@@ -86,7 +86,7 @@ function expectIntegerIds(state: GameState): void {
 
 describe('constants', () => {
   it('match the spec', () => {
-    expect(SAVE_VERSION).toBe(16);
+    expect(SAVE_VERSION).toBe(17);
     expect(SAVE_SLOT_COUNT).toBe(3);
   });
 });
@@ -98,13 +98,13 @@ describe('formatSaveTimestamp', () => {
   });
 });
 
-describe('v16 round trip', () => {
+describe('v17 round trip', () => {
   it('is deep-equal and does not alias the original', () => {
     const state = createNewGameState();
     must(state.trees[0]).trunk.movement.push({ y: 5, angleDeg: 90 });
     const text = serializeState(state, NOW, 7);
     expect(JSON.parse(text)).toMatchObject({
-      version: 16,
+      version: 17,
       savedAt: '2026-01-02 03:04',
       savedAtUtc: NOW.toISOString(),
       revision: 7,
@@ -269,10 +269,10 @@ describe('v5 -> v6 migration', () => {
     ]);
   });
 
-  it('writes version 16 and then round-trips unchanged', () => {
+  it('writes version 17 and then round-trips unchanged', () => {
     const loaded = deserializeSave(V5);
     const text = serializeState(loaded, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 16 });
+    expect(JSON.parse(text)).toMatchObject({ version: 17 });
     expect(deserializeSave(text)).toEqual(loaded);
   });
 
@@ -489,7 +489,7 @@ describe('v7 -> v8 migration', () => {
     const state = createNewGameState();
     state.room = 'bedroom';
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 16, room: 'bedroom' });
+    expect(JSON.parse(text)).toMatchObject({ version: 17, room: 'bedroom' });
     expect(deserializeSave(text)).toEqual(state);
   });
 
@@ -632,7 +632,7 @@ describe('v10 -> v11 migration', () => {
     const state = createNewGameState();
     must(must(state.trees[0]).branches[1]).dead = true;
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 16 });
+    expect(JSON.parse(text)).toMatchObject({ version: 17 });
     const loaded = deserializeSave(text);
     expect(deadOf(loaded)).toEqual([false, true, false, false]);
     expect(loaded).toEqual(state);
@@ -693,7 +693,7 @@ describe('v11 -> v12 migration', () => {
     must(tree.branches[2]).trunkId = 1;
     addBranch(tree, 2, 3, 90, 1.5);
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 16 });
+    expect(JSON.parse(text)).toMatchObject({ version: 17 });
     const loaded = deserializeSave(text);
     expect(loaded).toEqual(state);
     expect(trunkIdsOf(loaded)).toEqual([-1, -1, 1, -1, 1]);
@@ -980,15 +980,15 @@ describe('pots', () => {
       return deserializeSave(JSON.stringify(file));
     };
     expect(load((f) => Reflect.deleteProperty(f, 'pots'))).toThrow(
-      'Save v16: pots is not an array',
+      'Save v17: pots is not an array',
     );
     expect(load((f) => f.pots.push({ ...f.pots[0] }))).toThrow('duplicate pot id 0');
     expect(load((f) => (must(f.pots[0]).id = -1))).toThrow('bad or duplicate pot id -1');
     expect(load((f) => (must(f.trees[1]).potId = 4))).toThrow(
-      'Save v16 tree 1: potId 4 names no pot',
+      'Save v17 tree 1: potId 4 names no pot',
     );
     expect(load((f) => (f.pots = Array.from({ length: MAX_SAVE_POTS + 1 }, () => ({}))))).toThrow(
-      `Save v16 pots: ${String(MAX_SAVE_POTS + 1)} entries exceed the cap`,
+      `Save v17 pots: ${String(MAX_SAVE_POTS + 1)} entries exceed the cap`,
     );
   });
 
@@ -1291,7 +1291,7 @@ describe('slot metadata', () => {
       savedAt: '2026-01-02 03:04',
       savedAtUtc: NOW.toISOString(),
       revision: 1,
-      version: 16,
+      version: 17,
     });
     expect(saveSlotMetadata(storage, 3)).toBeUndefined();
   });
@@ -1431,7 +1431,7 @@ describe('rock and roots', () => {
   it('refuses more than MAX_SAVE_ROOTS roots', () => {
     const roots = Array.from({ length: MAX_SAVE_ROOTS + 1 }, () => ({}));
     expect(() => deserializeSave(fileWith({ roots }))).toThrow(
-      `Save v16 tree 0 roots: ${String(MAX_SAVE_ROOTS + 1)} entries exceed the cap`,
+      `Save v17 tree 0 roots: ${String(MAX_SAVE_ROOTS + 1)} entries exceed the cap`,
     );
   });
 });

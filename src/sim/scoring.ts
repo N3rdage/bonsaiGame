@@ -9,7 +9,7 @@
  */
 
 import { findStyle } from './styles';
-import { trunkBranches, trunkShapeOf } from './tree';
+import { foliageDensity, trunkBranches, trunkShapeOf } from './tree';
 import type { BonsaiTree, GameState, ScoreCriterion, TreeScore } from './types';
 import { degToRad } from './vec3';
 
@@ -128,7 +128,7 @@ export function scoreTree(tree: BonsaiTree, state: GameState): TreeScore {
   // 6. Foliage band: healthy density 0.3-0.7.
   crits.push({
     label: 'Foliage',
-    value: scoreBand(tree.foliageDensity, FOLIAGE_BAND.lo, FOLIAGE_BAND.hi, FOLIAGE_BAND.falloff),
+    value: scoreBand(foliageDensity(tree), FOLIAGE_BAND.lo, FOLIAGE_BAND.hi, FOLIAGE_BAND.falloff),
     weight: BASE_WEIGHT,
   });
 

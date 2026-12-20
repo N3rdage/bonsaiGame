@@ -47,6 +47,7 @@ import {
   addBranch,
   branchOrder,
   createTree,
+  foliageDensity,
   needsWater,
   trunkBranches,
   twigsOf,
@@ -92,7 +93,7 @@ describe('treeDailyTick', () => {
       expect(b.length - (old?.length ?? 0)).toBeCloseTo(0.1, 10);
       expect(b.girth - (old?.girth ?? 0)).toBeCloseTo(0.01, 10);
     });
-    expect(tree.foliageDensity - before.foliageDensity).toBeCloseTo(0.01, 10);
+    expect(foliageDensity(tree) - foliageDensity(before)).toBeCloseTo(0.01, 10);
     expect(tree.branches).toHaveLength(2);
     expect(tree.ageDays).toBe(1);
     expect(tree.revision).toBe(before.revision + 1);
@@ -126,7 +127,7 @@ describe('treeDailyTick', () => {
 
     expect(tree.trunk).toEqual(before.trunk);
     expect(tree.branches).toEqual(before.branches);
-    expect(tree.foliageDensity).toBe(before.foliageDensity);
+    expect(foliageDensity(tree)).toBe(foliageDensity(before));
     expect(tree.ageDays).toBe(1);
     expect(tree.vigor).toBeCloseTo(49.8, 10);
     expect(tree.waterLevel).toBeCloseTo(50 - 0.8 * 5 * 0.3, 10);

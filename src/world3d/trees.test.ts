@@ -159,7 +159,7 @@ describe('treeKey', () => {
   it.each([
     ['a morphology change (revision)', { revision: tree.revision + 1 }],
     ['growth in height', { trunk: { ...tree.trunk, heightCm: tree.trunk.heightCm + 1 } }],
-    ['a new foliage density', { foliageDensity: tree.foliageDensity + 0.1 }],
+    ['a new foliage density', { branches: tree.branches.map((b) => ({ ...b, foliage: 0.5 })) }],
   ])('changes with %s', (_name, change) => {
     expect(treeKey({ ...tree, ...change }, pot({ ...tree, ...change }), 'spring')).not.toBe(
       treeKey(tree, pot(tree), 'spring'),
