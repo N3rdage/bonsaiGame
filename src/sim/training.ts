@@ -167,7 +167,7 @@ export function pinchCheck(tree: BonsaiTree, branchId: number, state: GameState)
  * Pinch a branch's or twig's soft tip: shortens it by PINCH_REMOVES_CM and,
  * on a branch or twig that can still sprout (`sproutRule`: below
  * MAX_TWIG_ORDER, long enough for its order and short of
- * MAX_TWIGS_PER_BRANCH), may start a twig on it, one order deeper
+ * its order's `maxTwigs`), may start a twig on it, one order deeper
  * (PINCH_TWIG_CHANCE times the season's growth multiplier, so never while the
  * species is dormant). Needs no consumable and leaves foliage density alone.
  * Returns 'twig' when a twig started, 'ok' when only the tip came off, and
@@ -243,7 +243,7 @@ export function pruneBranch(tree: BonsaiTree, state: GameState, branchId: number
  * jins, not dozens, and the cap keeps a tree's branch count far below
  * `MAX_SAVE_BRANCHES`: live trunk branches top out at `MAX_NATURAL_BRANCHES`
  * (or a starter's count), each branch and twig below `MAX_TWIG_ORDER` with up
- * to `MAX_TWIGS_PER_BRANCH` twigs, plus this many dead. Dead wood is left out of `trunkBranches`, so without a cap
+ * to its order's `maxTwigs` twigs, plus this many dead. Dead wood is left out of `trunkBranches`, so without a cap
  * every jin would free a slot for a new live branch.
  */
 export const MAX_DEAD_BRANCHES = 5;

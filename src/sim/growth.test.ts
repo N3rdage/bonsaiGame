@@ -272,9 +272,9 @@ describe('treeDailyTick', () => {
   it('pins the twig order rules, each order shorter and slower than the one before', () => {
     expect(MAX_TWIG_ORDER).toBe(3);
     expect(TWIG_ORDER_RULES).toEqual([
-      { minParentCm: 4, spawnChance: 0.05, minCm: 1, maxCm: 2 },
-      { minParentCm: 3, spawnChance: 0.03, minCm: 0.6, maxCm: 1.2 },
-      { minParentCm: 2, spawnChance: 0.02, minCm: 0.4, maxCm: 0.8 },
+      { minParentCm: 4, spawnChance: 0.05, minCm: 1, maxCm: 2, maxTwigs: 4 },
+      { minParentCm: 3, spawnChance: 0.03, minCm: 0.6, maxCm: 1.2, maxTwigs: 2 },
+      { minParentCm: 2, spawnChance: 0.02, minCm: 0.4, maxCm: 0.8, maxTwigs: 2 },
     ]);
   });
 
@@ -302,6 +302,15 @@ describe('treeDailyTick', () => {
     expect(branchOrder(tree, added)).toBe(2);
     expect(added.length).toBeCloseTo(0.9, 12);
     expect(tree.branches).toHaveLength(deepest + 2);
+  });
+
+  it('stops a twig sprouting once it carries two twigs, where a trunk branch takes four', () => {
+    const { tree } = fixture(SUMMER);
+    const twig = addBranch(tree, 0, 2, 0, 5);
+    addBranch(tree, twig, 1, 0, 1);
+    expect(sproutRule(tree, must(tree.branches[twig]))).toBeDefined();
+    addBranch(tree, twig, 2, 0, 1);
+    expect(sproutRule(tree, must(tree.branches[twig]))).toBeUndefined();
   });
 
   it('never sprouts a twig on dead wood', () => {

@@ -23,7 +23,13 @@ import {
   saveSlotMetadata,
   serializeState,
 } from './save';
-import { MAX_NATURAL_BRANCHES, MAX_TWIGS_PER_BRANCH, MAX_TWIG_ORDER, spawnTwig } from './growth';
+import {
+  MAX_NATURAL_BRANCHES,
+  MAX_TWIGS_PER_BRANCH,
+  MAX_TWIG_ORDER,
+  TWIG_ORDER_RULES,
+  spawnTwig,
+} from './growth';
 import { plantOverRock } from './rock';
 import { scoreTree } from './scoring';
 import { START_ROOM, createNewGameState } from './state';
@@ -1051,7 +1057,7 @@ describe('untrusted save text', () => {
       MAX_SAVE_STYLE_TAGS,
       MAX_SAVE_KEY_LENGTH,
       MAX_TREE_NAME_LENGTH,
-    ]).toEqual([500, 1500, 256, 2000, 500, 32, 64, 20]);
+    ]).toEqual([500, 500, 256, 2000, 500, 32, 64, 20]);
   });
 
   /** `n` copies of `item`, as a save's array. */
@@ -1210,12 +1216,14 @@ describe('untrusted save text', () => {
       let tips = [id];
       for (let order = 1; order <= MAX_TWIG_ORDER; order++) {
         tips = tips.flatMap((p) =>
-          Array.from({ length: MAX_TWIGS_PER_BRANCH }, () => addBranch(tree, p, 0.5, 90, 1)),
+          Array.from({ length: must(TWIG_ORDER_RULES[order - 1]).maxTwigs }, () =>
+            addBranch(tree, p, 0.5, 90, 1),
+          ),
         );
       }
     }
-    const worst = MAX_NATURAL_BRANCHES * (1 + 4 + 16 + 64) + MAX_DEAD_BRANCHES;
-    expect(worst).toBe(1280);
+    const worst = MAX_NATURAL_BRANCHES * (1 + 4 + 8 + 16) + MAX_DEAD_BRANCHES;
+    expect(worst).toBe(440);
     expect(tree.branches).toHaveLength(worst);
     expect(worst).toBeLessThanOrEqual(MAX_SAVE_BRANCHES);
     expect(deserializeSave(serializeState(state, NOW))).toEqual(state);

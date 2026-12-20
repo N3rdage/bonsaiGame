@@ -110,7 +110,7 @@ Time passes in **game days**. One game day passes every fifteen real minutes (Se
 ### The growth loop
 
 1. **Water** trees regularly. Dry trees lose vitality. Overwatered trees (water over 90) lose less but still suffer mild damage.
-2. A healthy, well-watered tree will slowly sprout new branches (and, once a branch is 4 cm long, up to four twigs along it, where its leaves move; a twig grows shorter, slower twigs of its own, three orders deep, and the leaves always sit at the tips) and gain height and trunk girth over time.
+2. A healthy, well-watered tree will slowly sprout new branches (and, once a branch is 4 cm long, up to four twigs along it, where its leaves move; a twig grows up to two shorter, slower twigs of its own, three orders deep, and the leaves always sit at the tips) and gain height and trunk girth over time.
 3. **Vigor** accelerates growth. It starts at 50 and slowly falls as the pot ages (more slowly in premium soil); repotting resets it to 50.
 4. **Vitality** governs everything — a weak tree grows slower and is more fragile to aggressive training.
 

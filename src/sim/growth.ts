@@ -131,6 +131,8 @@ export interface TwigOrderRule {
   readonly spawnChance: number;
   readonly minCm: number;
   readonly maxCm: number;
+  /** The parent stops sprouting twigs of this order once it carries this many. */
+  readonly maxTwigs: number;
 }
 
 /**
@@ -138,7 +140,9 @@ export interface TwigOrderRule {
  * it grows from. Entry `i` is the rule for twigs of order `i + 1`, sprouted by
  * a branch of order `i`: a trunk branch (order 0) grows order-1 twigs by the
  * TWIG_* numbers above, an order-1 twig order-2 ones, an order-2 twig order-3
- * ones, and an order-3 twig none.
+ * ones, and an order-3 twig none. A twig carries at most 2 twigs, so a fully
+ * ramified trunk branch ends in 16 tips (pads), which keeps the leaves a tree
+ * draws within a few times what a tree with order-1 twigs only draws.
  */
 export const TWIG_ORDER_RULES: readonly TwigOrderRule[] = [
   {
@@ -146,9 +150,10 @@ export const TWIG_ORDER_RULES: readonly TwigOrderRule[] = [
     spawnChance: TWIG_SPAWN_CHANCE,
     minCm: TWIG_MIN_CM,
     maxCm: TWIG_MAX_CM,
+    maxTwigs: MAX_TWIGS_PER_BRANCH,
   },
-  { minParentCm: 3, spawnChance: 0.03, minCm: 0.6, maxCm: 1.2 },
-  { minParentCm: 2, spawnChance: 0.02, minCm: 0.4, maxCm: 0.8 },
+  { minParentCm: 3, spawnChance: 0.03, minCm: 0.6, maxCm: 1.2, maxTwigs: 2 },
+  { minParentCm: 2, spawnChance: 0.02, minCm: 0.4, maxCm: 0.8, maxTwigs: 2 },
 ];
 /** The deepest twig order; a twig of this order never sprouts. */
 export const MAX_TWIG_ORDER = TWIG_ORDER_RULES.length;
@@ -156,12 +161,12 @@ export const MAX_TWIG_ORDER = TWIG_ORDER_RULES.length;
 /**
  * The rule for the twigs `branch` would sprout now, or undefined when it
  * cannot: dead wood, a twig of MAX_TWIG_ORDER, a branch shorter than the
- * rule's `minParentCm`, or one already carrying MAX_TWIGS_PER_BRANCH twigs.
+ * rule's `minParentCm`, or one already carrying the rule's `maxTwigs`.
  */
 export function sproutRule(tree: BonsaiTree, branch: Branch): TwigOrderRule | undefined {
   const rule = TWIG_ORDER_RULES[branchOrder(tree, branch)];
   if (rule === undefined || branch.dead || branch.length < rule.minParentCm) return undefined;
-  return twigsOf(tree, branch.id).length < MAX_TWIGS_PER_BRANCH ? rule : undefined;
+  return twigsOf(tree, branch.id).length < rule.maxTwigs ? rule : undefined;
 }
 
 /**
