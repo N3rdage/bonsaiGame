@@ -174,7 +174,7 @@ function everyPanel(ui: UiMetrics): PanelModel[] {
     repotPanel(tree, stocked, true, ui),
     repotPanel(tree, state, false, ui),
     sellPanel(tree, state),
-    stylePanel(tree, ui),
+    stylePanel(tree),
     renamePanel(tree, 'x'.repeat(20), false),
   ];
 }
