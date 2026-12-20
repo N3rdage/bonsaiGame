@@ -25,6 +25,7 @@ import {
   ROOF_RISE_MAX,
   ROOF_STRIP_LOW,
   WALL_HEIGHT,
+  KITCHEN_WINDOW_SILL,
   WINDOW_HEAD,
   WINDOW_SILL,
   drawnRect,
@@ -213,7 +214,7 @@ describe('roomPlan3d walls', () => {
     expect(band('furniture.1.spr_house_face')).toEqual([
       '.0 9..9.125 z 0..2.4',
       '.sill.window.312 9.125..10.375 z 0..0.9',
-      '.lintel.window.312 9.125..10.375 z 2..2.4',
+      '.lintel.window.312 9.125..10.375 z 2.2..2.4',
       '.3 10.375..12.25 z 0..2.4',
       '.lintel.door.408 12.25..13.25 z 1.6..2.4',
       '.5 13.25..14.75 z 0..2.4',
@@ -221,7 +222,7 @@ describe('roomPlan3d walls', () => {
     expect(band('wall.4')).toEqual([
       '.0 0..9.125 z 0..2.4',
       '.sill.window.312 9.125..10.375 z 0..0.9',
-      '.lintel.window.312 9.125..10.375 z 2..2.4',
+      '.lintel.window.312 9.125..10.375 z 2.2..2.4',
       '.3 10.375..12.25 z 0..2.4',
       '.lintel.door.408 12.25..13.25 z 1.6..2.4',
       '.5 13.25..15 z 0..2.4',
@@ -356,6 +357,20 @@ describe('roomPlan3d openings', () => {
     expect(plan.walls.some((w) => w.name.includes('lintel'))).toBe(false);
     const south = plan.walls.filter((w) => w.name.startsWith('wall.1'));
     expect(south.some((w) => w.x0 < 12.5 && w.x1 > 12.5)).toBe(false);
+  });
+
+  it('sets every window 0.6 m to 2.2 m, but the kitchen window, which is 0.9 m to 2.2 m on both sides of the linked pair', () => {
+    expect([WINDOW_SILL, WINDOW_HEAD, KITCHEN_WINDOW_SILL]).toEqual([0.6, 2.2, 0.9]);
+    const sills = (key: RoomKey): number[] =>
+      roomPlan3d(ROOMS[key])
+        .openings.filter((o) => o.kind === 'window')
+        .map((o) => o.z0);
+    expect(sills('lounge')).toEqual([0.6, 0.6, 0.9, 0.6]);
+    expect(sills('shed')).toEqual([0.6, 0.6, 0.6]);
+    const kitchen = roomPlan3d(ROOMS.garden).furniture.find(
+      (b) => b.name === 'furniture.1.spr_house_face.sill.window.312',
+    );
+    expect(kitchen).toMatchObject({ z0: 0, z1: KITCHEN_WINDOW_SILL });
   });
 
   it('cuts a window in the top wall from its sill to its head', () => {

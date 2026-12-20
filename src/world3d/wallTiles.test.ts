@@ -85,10 +85,10 @@ describe('wallLayout, the shed', () => {
     const sill = pieces.find((p) => p.piece.includes('.sill.window'));
     const lintel = pieces.find((p) => p.piece.includes('.lintel.window'));
     const top = (q: WallQuad): number => q.corners[2].z;
-    expect(sill && Math.max(...sill.quads.map(top))).toBeCloseTo(0.9);
-    expect(lintel && Math.min(...lintel.quads.map((q) => q.corners[0].z))).toBeCloseTo(2);
+    expect(sill && Math.max(...sill.quads.map(top))).toBeCloseTo(0.6);
+    expect(lintel && Math.min(...lintel.quads.map((q) => q.corners[0].z))).toBeCloseTo(2.2);
     const { h } = sizeOf(SHEETS.shedWall);
-    expect(sill?.quads[0]?.v1).toBeCloseTo(0.9 / 2.4 - 0.5 / h);
+    expect(sill?.quads[0]?.v1).toBeCloseTo(0.6 / 2.4 - 0.5 / h);
   });
 
   it("lays the side caps on the side walls' tops, a cap deep, and the south cap on the south wall's", () => {

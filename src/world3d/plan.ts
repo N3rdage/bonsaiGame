@@ -13,6 +13,7 @@
 
 import { linkedFaceCentres } from './windowLinkTable';
 import { SHEETS, sheetPxPerLogical, type Sheet } from '../world/assets';
+import { KITCHEN_WINDOW_CX } from '../world/gardenRoom';
 import { GLASS_PANE } from '../world/greenhouseRoom';
 import type { PALETTE } from '../world/palette';
 import { BACK_WALL_FACE, FENCE_HEIGHT, LOW_FENCE_HEIGHT, ROOM_STYLES } from '../world/roomArt';
@@ -80,9 +81,25 @@ export const FLAT_THICKNESS = 0.01;
  */
 export const DOOR_WIDTH = 1;
 export const DOOR_HEIGHT = 1.6;
-/** A window's sill and head above the floor: roomArt's 20 px (0.94 m) sill and 44 px (2.06 m) top, to the nearest 0.1 m. */
-export const WINDOW_SILL = 0.9;
-export const WINDOW_HEAD = 2;
+/** A window's sill and head above the floor, metres: low and tall enough that the camera's downward view sees furniture through it. The wall is 2.4 m, so the head leaves a lintel. */
+export const WINDOW_SILL = 0.6;
+export const WINDOW_HEAD = 2.2;
+/** The kitchen window's sill: the lounge's counter, 0.9 m high, stands under it, and the house's back face carries the matching window in the back garden. */
+export const KITCHEN_WINDOW_SILL = 0.9;
+
+/** The kitchen window's index in the lounge's `windows`. */
+const LOUNGE_KITCHEN_WINDOW = 2;
+
+/** The sill of a window: `KITCHEN_WINDOW_SILL` for the kitchen window (the lounge's `window.2`, or the house's back-face window piece in the garden), else `WINDOW_SILL`. */
+export function windowSill(room: RoomKey, window: { readonly index: number } | Furniture): number {
+  const kitchen =
+    'index' in window
+      ? room === 'lounge' && window.index === LOUNGE_KITCHEN_WINDOW
+      : room === 'garden' &&
+        window.side === undefined &&
+        window.x + window.w / 2 === KITCHEN_WINDOW_CX;
+  return kitchen ? KITCHEN_WINDOW_SILL : WINDOW_SILL;
+}
 /** How far a window's frame or the roller door stands proud of the building's face, on each side of it, metres. */
 export const FACE_RELIEF = 0.04;
 /**
@@ -356,6 +373,10 @@ const sameRect = (a: Rect, b: Rect): boolean =>
 const contains = (r: Rect, x: number, y: number): boolean =>
   x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
+/** Whether rects `a` and `b` share any area. */
+const overlaps = (a: Rect, b: Rect): boolean =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
 /** Whether `outer` holds `inner` whole. */
 const holdsRect = (outer: Rect, inner: Rect): boolean =>
   inner.x >= outer.x &&
@@ -611,7 +632,7 @@ function linkedWindowCuts(room: Room): { window: Furniture; cut: Cut }[] {
   const sideCentres = linkedFaceCentres(room.key, 'y');
   return room.furniture.flatMap((f) => {
     if (f.sheet.key !== WINDOW_SHEET) return [];
-    const span = { z0: WINDOW_SILL, z1: WINDOW_HEAD };
+    const span = { z0: windowSill(room.key, f), z1: WINDOW_HEAD };
     if (f.side !== undefined) {
       const centre = f.y + f.h / 2;
       if (!sideCentres.includes(centre)) return [];
@@ -857,8 +878,15 @@ export function roomPlan3d(room: Room): RoomPlan3d {
   // A building whose face window another room looks through is cut at that window, sill to head, as its face is
   // (`faceOpenings`), and is hollow behind its face (`hollowOf`); a window in its side is cut clean across it.
   for (const { window, cut } of linkedWindowCuts(room)) {
+    const hosts = walls.filter(({ rect }) => holdsRect(rect, window));
     for (const { rect, index } of walls) {
-      if (!holdsRect(rect, window)) continue;
+      // A window in a building's side is cut clean across the block, so a band of the ring that runs along the block's far side (the low fence on its west edge) is cut at the same span.
+      const flush =
+        window.side !== undefined &&
+        hosts.some((h) => overlaps(h.rect, rect)) &&
+        rect.y <= window.y &&
+        rect.y + rect.h >= window.y + window.h;
+      if (!hosts.some((h) => h.index === index) && !flush) continue;
       cuts.set(index, [...(cuts.get(index) ?? []), cut]);
       throughWalls.add(index);
     }
@@ -880,7 +908,7 @@ export function roomPlan3d(room: Room): RoomPlan3d {
     const cut: Cut = {
       a0: Math.max(metres(window.x), alongX ? f.x0 : f.y0),
       a1: Math.min(metres(window.x + window.w), alongX ? f.x1 : f.y1),
-      z0: WINDOW_SILL,
+      z0: windowSill(room.key, { index: n }),
       z1: WINDOW_HEAD,
       key: name,
     };
