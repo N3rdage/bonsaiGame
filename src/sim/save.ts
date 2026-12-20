@@ -39,6 +39,13 @@
  * prototype saves give each tree a pot of its own, at the pot's centre
  * (`legacyTrees`). In a version-13 save a duplicate pot id, and a tree whose
  * `potId` names no pot, are refused, and `nextPotId` is raised above every pot id.
+ * Version 14 (`SaveFileV14`) adds the rock each tree is planted over (`rock`)
+ * and its exposed roots (`roots`), read as no rock and no roots from older
+ * saves and prototype saves (`migrateRockRoots`); in a version-14 save more
+ * than MAX_SAVE_ROOTS roots are refused, a tree with no rock has no roots, a
+ * rock's size and a root's length that are not finite or are negative read
+ * as 0, a root's heading is normalised to [0, 360), its girth clamped to
+ * [0, the main trunk's girth] and its exposed length to [0, its length].
  * Storage is injected (MemorySaveStorage here, localStorage in src/platform)
  * so this module stays free of DOM APIs.
  */
@@ -68,6 +75,7 @@ import type {
   Pot,
   PruneRecord,
   RepotRecord,
+  Root,
   SecondaryTrunk,
   SpeciesKey,
   StyleKey,
@@ -75,7 +83,7 @@ import type {
   WireRecord,
 } from './types';
 
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 export const SAVE_SLOT_COUNT = 3;
 
 // Size caps on untrusted save text. A save over a count cap or the key cap is
@@ -90,6 +98,8 @@ export const MAX_SAVE_POTS = MAX_SAVE_TREES;
 export const MAX_SAVE_BRANCHES = 400;
 /** Trunk bend events per tree. The game has no limit (one wire each), so a generous 256. */
 export const MAX_SAVE_TRUNK_MOVEMENTS = 256;
+/** Roots per tree. Planting over a rock gives at most ROCK_ROOTS_MAX (5) and nothing adds more, so 64 is far past any. */
+export const MAX_SAVE_ROOTS = 64;
 /** Records in each training history. The clip, prune and repot logs keep at most TRAINING_LOG_KEEP, wires hold one record per branch and pinches only those inside the cooldown, so a played game stays far below this. */
 export const MAX_SAVE_HISTORY = 2000;
 /** Placed furniture. Items cannot overlap and each covers floor tiles, so the rooms' floors bound them far below this. */
@@ -100,7 +110,8 @@ export const MAX_SAVE_STYLE_TAGS = 32;
 export const MAX_SAVE_KEY_LENGTH = 64;
 
 /**
- * The shape `serializeState` writes. Version 12 was this shape without `pots`
+ * The shape `serializeState` writes. Version 13 was this shape without the
+ * trees' `rock` and `roots`; version 12 was version 13 without `pots`
  * and `nextPotId`, each tree carrying its pot's fields itself (`potTier`,
  * `potShape`, `soilTier`, `lastRepotDay`, `location`) in place of `potId` and
  * `potPosCm`; version 11 was version 12 without the
@@ -113,8 +124,8 @@ export const MAX_SAVE_KEY_LENGTH = 64;
  * `nextPlacedId`; version 3 was version 4 with the old display keys; version 2
  * was version 3 without `seasonTipShown`.
  */
-export interface SaveFileV13 {
-  version: 13;
+export interface SaveFileV14 {
+  version: 14;
   savedAt: string;
   day: number;
   /** Game seconds into the day, in [0, SECONDS_PER_DAY). */
@@ -181,14 +192,14 @@ export function formatSaveTimestamp(date: Date): string {
   );
 }
 
-/** Writes a version-13 save. `state.paused` is transient and never written; loads start unpaused. */
+/** Writes a version-14 save. `state.paused` is transient and never written; loads start unpaused. */
 export function serializeState(state: GameState, now: Date): string {
   return serializeStateAt(state, formatSaveTimestamp(now));
 }
 
 /** `serializeState` with the saved time given as text, for a save that keeps the time it was written. */
 export function serializeStateAt(state: GameState, savedAt: string): string {
-  const file: SaveFileV13 = {
+  const file: SaveFileV14 = {
     version: SAVE_VERSION,
     savedAt,
     day: state.day,
@@ -226,7 +237,12 @@ export function deserializeSave(text: string): GameState {
   const raw = parseSaveText(text);
   // GameMaker writes the prototype's version as 1.0; Number() compares it as 1.
   const version = Number(raw.version);
-  if (version === 13) return readV13Save(raw);
+  if (version === 14) return readPotsSave(raw, 'Save v14');
+  return migrateRockRoots(readBeforeV14(raw, version));
+}
+
+function readBeforeV14(raw: Record<string, unknown>, version: number): GameState {
+  if (version === 13) return readPotsSave(raw, 'Save v13');
   return readBeforeV13(raw, version);
 }
 
@@ -300,6 +316,19 @@ function migrateSecondaryTrunks(state: GameState): GameState {
   for (const tree of state.trees) {
     tree.secondaryTrunks = [];
     for (const branch of tree.branches) branch.trunkId = -1;
+  }
+  return state;
+}
+
+/**
+ * Every save from before version 14, and every prototype save, passes through
+ * here: no tree had been planted over a rock yet, so none has a rock or roots,
+ * whatever stray value the save carries.
+ */
+function migrateRockRoots(state: GameState): GameState {
+  for (const tree of state.trees) {
+    tree.rock = null;
+    tree.roots = [];
   }
   return state;
 }
@@ -534,6 +563,24 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
     }),
   );
   for (const branch of t.branches) branch.trunkId = rootBranch(t.branches, branch).trunkId;
+  t.rock = isRecord(data.rock)
+    ? {
+        heightCm: Math.max(0, num(data.rock.heightCm, 0)),
+        widthCm: Math.max(0, num(data.rock.widthCm, 0)),
+        seed: int(data.rock.seed, 0),
+      }
+    : null;
+  const roots = mapArray(data.roots, t.roots, MAX_SAVE_ROOTS, `${where} roots`, (r): Root => {
+    const lengthCm = Math.max(0, num(r.lengthCm, 0));
+    return {
+      angleDeg: baseHeading(r.angleDeg),
+      lengthCm,
+      girthMm: clamp(num(r.girthMm, 0), 0, t.trunk.girthMm),
+      exposedCm: clamp(num(r.exposedCm, 0), 0, lengthCm),
+    };
+  });
+  // Roots run down a rock; a tree with none has none.
+  t.roots = t.rock === null ? [] : roots;
   t.wiresApplied = mapArray(
     data.wiresApplied,
     t.wiresApplied,
@@ -673,7 +720,7 @@ export function importPrototypeSave(raw: unknown): GameState {
     nextPlacedId: 0,
     paused: false,
   });
-  return migrateSecondaryTrunks(state);
+  return migrateRockRoots(migrateSecondaryTrunks(state));
 }
 
 // ---------------------------------------------------------------------------
@@ -782,11 +829,12 @@ function readV8Save(raw: Record<string, unknown>, where: string): GameState {
 }
 
 /**
- * A version-13 save: version 12's other fields, read as version 8's, plus the
- * pots the trees name. A negative or duplicate pot id, and a tree whose
- * `potId` names no pot, are refused; `nextPotId` is raised above every pot id.
+ * A version-13 or version-14 save: version 12's other fields, read as version
+ * 8's, plus the pots the trees name. A negative or duplicate pot id, and a
+ * tree whose `potId` names no pot, are refused; `nextPotId` is raised above
+ * every pot id. Version 14's rock and roots are coerced per tree by `coerceTree`.
  */
-function readV13Save(raw: Record<string, unknown>, where = 'Save v13'): GameState {
+function readPotsSave(raw: Record<string, unknown>, where: string): GameState {
   if (!Array.isArray(raw.pots)) throw new Error(`${where}: pots is not an array`);
   const pots = capped(raw.pots, MAX_SAVE_POTS, `${where} pots`).map((item, i) => {
     const r = asRecord(item);
