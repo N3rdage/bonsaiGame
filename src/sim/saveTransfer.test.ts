@@ -7,6 +7,7 @@ import {
   SAVE_VERSION,
   loadGame,
   saveGame,
+  saveSlotMetadata,
   type SaveStorage,
 } from './save';
 import { MAX_IMPORT_CHARS, checkImport, exportSave, importSave } from './saveTransfer';
@@ -107,6 +108,38 @@ describe('importSave', () => {
         savedAt: '2031-02-03 04:05',
       });
       expect(JSON.parse(storage.read(1) ?? '')).toMatchObject({ savedAt: '2031-02-03 04:05' });
+    }
+  });
+
+  it('writes the target slot next revision and keeps a valid UTC saved time', () => {
+    const storage = savedStorage();
+    saveGame(storage, createNewGameState(), 1, NOW);
+    const text = newGameFile((f) => {
+      f.savedAtUtc = '2025-12-31T23:00:00.000Z';
+      f.revision = 40;
+    });
+    expect(importSave(storage, 1, text, NOW).ok).toBe(true);
+    expect(saveSlotMetadata(storage, 1)).toMatchObject({
+      savedAtUtc: '2025-12-31T23:00:00.000Z',
+      revision: 3,
+    });
+    expect(importSave(storage, 3, text, NOW).ok).toBe(true);
+    expect(saveSlotMetadata(storage, 3)?.revision).toBe(1);
+  });
+
+  it('stamps the UTC time of now when the file has no valid one', () => {
+    for (const savedAtUtc of [undefined, '', 'yesterday', 7]) {
+      const storage = new SpyStorage();
+      storage.write(1, 'corrupt');
+      const text = newGameFile((f) => {
+        f.savedAtUtc = savedAtUtc;
+      });
+      expect(importSave(storage, 1, text, NOW).ok).toBe(true);
+      expect(saveSlotMetadata(storage, 1)).toMatchObject({
+        savedAt: '2026-01-02 03:04',
+        savedAtUtc: NOW.toISOString(),
+        revision: 1,
+      });
     }
   });
 

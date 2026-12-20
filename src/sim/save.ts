@@ -49,6 +49,12 @@
  * Version 15 (`SaveFileV15`) adds whether the back garden's rock has been
  * taken (`gardenRockFound`), read as not found from older saves and prototype
  * saves (`migrateGardenRock`) and from a value that is not `true`.
+ * Version 16 (`SaveFileV16`) adds two fields about the file rather than the
+ * game: the UTC time it was written (`savedAtUtc`), which orders saves made
+ * on different devices, and how many times its slot has been written
+ * (`revision`). A game reads the same from version 15 and version 16;
+ * `saveHeader` reads the new fields as '' and 0 from older saves and from a
+ * value that is not one.
  * Storage is injected (MemorySaveStorage here, localStorage in src/platform)
  * so this module stays free of DOM APIs.
  */
@@ -86,7 +92,7 @@ import type {
   WireRecord,
 } from './types';
 
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 export const SAVE_SLOT_COUNT = 3;
 
 // Size caps on untrusted save text. A save over a count cap or the key cap is
@@ -112,8 +118,19 @@ export const MAX_SAVE_STYLE_TAGS = 32;
 /** Location and room keys (`displayed:placed_12_3`, `greenhouse`). Longer is not a key, and truncating would corrupt one. */
 export const MAX_SAVE_KEY_LENGTH = 64;
 
+/** A save file's fields about the file itself rather than the game. */
+export interface SaveFileHeader {
+  /** Local time, "YYYY-MM-DD HH:MM", shown in the slot picker. */
+  savedAt: string;
+  /** UTC time, ISO 8601 as `Date.toISOString` writes it, ordering saves across devices. */
+  savedAtUtc: string;
+  /** How many times the slot has been written, this write included. */
+  revision: number;
+}
+
 /**
- * The shape `serializeState` writes. Version 14 was this shape without
+ * The shape `serializeState` writes. Version 15 was this shape without
+ * `savedAtUtc` and `revision`; version 14 was version 15 without
  * `gardenRockFound`; version 13 was version 14 without the trees' `rock` and
  * `roots`; version 12 was version 13 without `pots`
  * and `nextPotId`, each tree carrying its pot's fields itself (`potTier`,
@@ -128,9 +145,8 @@ export const MAX_SAVE_KEY_LENGTH = 64;
  * `nextPlacedId`; version 3 was version 4 with the old display keys; version 2
  * was version 3 without `seasonTipShown`.
  */
-export interface SaveFileV15 {
-  version: 15;
-  savedAt: string;
+export interface SaveFileV16 extends SaveFileHeader {
+  version: 16;
   day: number;
   /** Game seconds into the day, in [0, SECONDS_PER_DAY). */
   timeOfDayS: number;
@@ -179,6 +195,10 @@ export interface SaveSlotMetadata {
   day: number;
   money: number;
   savedAt: string;
+  /** '' when the save has none or it is not an ISO 8601 UTC time. */
+  savedAtUtc: string;
+  /** 0 when the save has none or it is not a non-negative safe integer. */
+  revision: number;
   version: number;
 }
 
@@ -197,16 +217,25 @@ export function formatSaveTimestamp(date: Date): string {
   );
 }
 
-/** Writes a version-15 save. `state.paused` is transient and never written; loads start unpaused. */
-export function serializeState(state: GameState, now: Date): string {
-  return serializeStateAt(state, formatSaveTimestamp(now));
+/**
+ * Writes a version-16 save made at `now` as its slot's `revision`th write.
+ * `state.paused` is transient and never written; loads start unpaused.
+ */
+export function serializeState(state: GameState, now: Date, revision = 0): string {
+  return serializeStateAt(state, {
+    savedAt: formatSaveTimestamp(now),
+    savedAtUtc: now.toISOString(),
+    revision,
+  });
 }
 
-/** `serializeState` with the saved time given as text, for a save that keeps the time it was written. */
-export function serializeStateAt(state: GameState, savedAt: string): string {
-  const file: SaveFileV15 = {
+/** `serializeState` with the header given whole, for a save that keeps the time it was written. */
+export function serializeStateAt(state: GameState, header: SaveFileHeader): string {
+  const file: SaveFileV16 = {
     version: SAVE_VERSION,
-    savedAt,
+    savedAt: header.savedAt,
+    savedAtUtc: header.savedAtUtc,
+    revision: header.revision,
     day: state.day,
     timeOfDayS: state.timeOfDayS,
     room: state.room,
@@ -243,10 +272,22 @@ export function deserializeSave(text: string): GameState {
   const raw = parseSaveText(text);
   // GameMaker writes the prototype's version as 1.0; Number() compares it as 1.
   const version = Number(raw.version);
-  if (version === 15) {
-    return { ...readPotsSave(raw, 'Save v15'), gardenRockFound: raw.gardenRockFound === true };
-  }
+  if (version === 16) return readGardenRockSave(raw, 'Save v16');
+  return readBeforeV16(raw, version);
+}
+
+function readBeforeV16(raw: Record<string, unknown>, version: number): GameState {
+  if (version === 15) return readGardenRockSave(raw, 'Save v15');
   return migrateGardenRock(readBeforeV15(raw, version));
+}
+
+/**
+ * A version-15 or version-16 save: version 14 plus `gardenRockFound`. Version
+ * 16's `savedAtUtc` and `revision` describe the file, not the game, and are
+ * read only by `saveHeader`.
+ */
+function readGardenRockSave(raw: Record<string, unknown>, where: string): GameState {
+  return { ...readPotsSave(raw, where), gardenRockFound: raw.gardenRockFound === true };
 }
 
 function readBeforeV15(raw: Record<string, unknown>, version: number): GameState {
@@ -856,7 +897,7 @@ function readV8Save(raw: Record<string, unknown>, where: string): GameState {
 }
 
 /**
- * A version-13 to version-15 save: version 12's other fields, read as version
+ * A version-13 to version-16 save: version 12's other fields, read as version
  * 8's, plus the pots the trees name. A negative or duplicate pot id, and a
  * tree whose `potId` names no pot, are refused; `nextPotId` is raised above
  * every pot id. Version 14's rock and roots are coerced per tree by `coerceTree`.
@@ -950,7 +991,16 @@ export function saveGame(
   slot = 1,
   now: Date = new Date(),
 ): void {
-  storage.write(slot, serializeState(state, now));
+  storage.write(slot, serializeState(state, now, slotRevision(storage, slot) + 1));
+}
+
+/** The revision of the save in `slot`: 0 when the slot is empty or corrupt or its save has none. */
+export function slotRevision(storage: SaveStorage, slot: number): number {
+  try {
+    return saveSlotMetadata(storage, slot)?.revision ?? 0;
+  } catch {
+    return 0;
+  }
 }
 
 /** Undefined when the slot is empty. Throws on a corrupt or unknown-version save. */
@@ -972,22 +1022,52 @@ export function saveHeader(text: string): Omit<SaveSlotMetadata, 'slot'> {
   const raw = parseSaveText(text);
   const version = num(raw.version, 0);
   const v1 = version === 1;
+  // Saves from before version 16 had neither field, whatever stray value they carry.
+  const sync = version >= 16;
   return {
     day: int(v1 ? raw.game_day : raw.day, 0),
     money: num(raw.money, 0),
     savedAt: str(v1 ? raw.saved_at : raw.savedAt, ''),
+    savedAtUtc: sync ? utcTime(raw.savedAtUtc) : '',
+    revision: sync ? saveRevision(raw.revision) : 0,
     version,
   };
 }
 
+/** "YYYY-MM-DDTHH:MM:SS.sssZ", the shape `Date.toISOString` writes for years 0 to 9999. */
+const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
+/** `v` when it is an ISO 8601 UTC time naming a real instant, else ''. */
+function utcTime(v: unknown): string {
+  if (typeof v !== 'string' || v.length > MAX_SAVE_KEY_LENGTH || !ISO_UTC.test(v)) return '';
+  const ms = Date.parse(v);
+  // A round trip refuses a date the pattern allows but the calendar has not (2026-02-30).
+  return Number.isFinite(ms) && new Date(ms).toISOString() === v ? v : '';
+}
+
+/** `v` when it is a non-negative safe integer, else 0. */
+function saveRevision(v: unknown): number {
+  return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : 0;
+}
+
 /**
- * The slot with the most recent savedAt, or -1 if none. The first existing
- * slot always counts (so a save with an empty savedAt is still found); a later
- * slot wins only with a strictly greater timestamp.
+ * Whether `a` was saved strictly after `b`: by `savedAtUtc` when both have
+ * one, otherwise by the local `savedAt`, which sorts as text.
+ */
+function savedAfter(a: SaveSlotMetadata, b: SaveSlotMetadata): boolean {
+  if (a.savedAtUtc !== '' && b.savedAtUtc !== '') {
+    return Date.parse(a.savedAtUtc) > Date.parse(b.savedAtUtc);
+  }
+  return a.savedAt > b.savedAt;
+}
+
+/**
+ * The slot saved most recently (`savedAfter`), or -1 if none. The first
+ * existing slot always counts (so a save with an empty savedAt is still found);
+ * a later slot wins only when saved strictly after it.
  */
 export function mostRecentSaveSlot(storage: SaveStorage): number {
-  let best = -1;
-  let bestAt = '';
+  let best: SaveSlotMetadata | undefined;
   for (let i = 1; i <= SAVE_SLOT_COUNT; i++) {
     let meta: SaveSlotMetadata | undefined;
     try {
@@ -996,10 +1076,7 @@ export function mostRecentSaveSlot(storage: SaveStorage): number {
       continue; // one corrupt slot must not hide the intact ones
     }
     if (meta === undefined) continue;
-    if (best === -1 || meta.savedAt > bestAt) {
-      bestAt = meta.savedAt;
-      best = i;
-    }
+    if (best === undefined || savedAfter(meta, best)) best = meta;
   }
-  return best;
+  return best?.slot ?? -1;
 }

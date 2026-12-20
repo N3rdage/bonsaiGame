@@ -10,6 +10,7 @@ import {
   formatSaveTimestamp,
   saveHeader,
   serializeStateAt,
+  slotRevision,
   type SaveStorage,
 } from './save';
 import type { GameState } from './types';
@@ -44,26 +45,21 @@ export function exportSave(storage: SaveStorage, slot: number): SaveExport | und
   return { fileName: `bonsai-slot${String(slot)}-day${String(day)}.txt`, text };
 }
 
-/** The file's version and its saved time ('' when it has none in the game's format). */
-function readHeader(text: string): { savedAt: string; version: number } | undefined {
+interface Inspected {
+  check: Acceptance;
+  state: GameState;
+  /** The file's UTC saved time, '' when it has none (`saveHeader`). */
+  savedAtUtc: string;
+}
+
+function inspect(text: string): Inspected | Refusal {
+  if (text.length > MAX_IMPORT_CHARS) {
+    return { ok: false, reason: 'That file is too large to be a save.' };
+  }
   let header: ReturnType<typeof saveHeader>;
   try {
     header = saveHeader(text);
   } catch {
-    return undefined;
-  }
-  return {
-    version: header.version,
-    savedAt: SAVED_AT.test(header.savedAt) ? header.savedAt : '',
-  };
-}
-
-function inspect(text: string): { check: Acceptance; state: GameState } | Refusal {
-  if (text.length > MAX_IMPORT_CHARS) {
-    return { ok: false, reason: 'That file is too large to be a save.' };
-  }
-  const header = readHeader(text);
-  if (header === undefined) {
     return { ok: false, reason: 'That file is not a Bonsai Greenhouse save.' };
   }
   let state: GameState;
@@ -73,8 +69,16 @@ function inspect(text: string): { check: Acceptance; state: GameState } | Refusa
     return { ok: false, reason: 'That save is damaged or from a version this game cannot read.' };
   }
   return {
-    check: { ok: true, day: state.day, money: state.money, ...header },
+    check: {
+      ok: true,
+      day: state.day,
+      money: state.money,
+      // The file's saved time, '' when it has none in the game's format.
+      savedAt: SAVED_AT.test(header.savedAt) ? header.savedAt : '',
+      version: header.version,
+    },
     state,
+    savedAtUtc: header.savedAtUtc,
   };
 }
 
@@ -86,8 +90,9 @@ export function checkImport(text: string): ImportCheck {
 
 /**
  * Checks `text` and, if accepted, writes it to `slot` as a current-version save
- * keeping its saved time (the time of `now` when it has none). Throws when the
- * write does; a refused file leaves the slot as it was.
+ * keeping its saved times (each the time of `now` when it has none) as the
+ * slot's next revision (`slotRevision` + 1). Throws when the write does; a
+ * refused file leaves the slot as it was.
  */
 export function importSave(
   storage: SaveStorage,
@@ -101,6 +106,13 @@ export function importSave(
   const result = inspect(text);
   if (!('check' in result)) return result;
   const savedAt = result.check.savedAt === '' ? formatSaveTimestamp(now) : result.check.savedAt;
-  storage.write(slot, serializeStateAt(result.state, savedAt));
+  storage.write(
+    slot,
+    serializeStateAt(result.state, {
+      savedAt,
+      savedAtUtc: result.savedAtUtc === '' ? now.toISOString() : result.savedAtUtc,
+      revision: slotRevision(storage, slot) + 1,
+    }),
+  );
   return { ...result.check, savedAt };
 }
