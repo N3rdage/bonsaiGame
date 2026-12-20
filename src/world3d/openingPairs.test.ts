@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { FACE_WINDOWS } from '../world/frontGardenRoom';
 import {
   KITCHEN_WINDOW_CX,
@@ -10,8 +10,16 @@ import {
   SHED_WINDOW_CX,
 } from '../world/gardenRoom';
 import { LOUNGE_BOUNDS } from '../world/loungeRoom';
-import { WALL_BAND } from '../world/shedRoom';
-import { WINDOW_HEAD, WINDOW_SHEET, WINDOW_SILL, roomPlan3d, standHeight } from './plan';
+import { WALL_BAND, type Furniture } from '../world/shedRoom';
+import {
+  WINDOW_HEAD,
+  WINDOW_SHEET,
+  WINDOW_SILL,
+  isPapered,
+  roomPlan3d,
+  standHeight,
+  windowSill,
+} from './plan';
 import { WINDOW_LINKS, alongOf, linkedFaceCentres, type WindowLink } from './windowLinkTable';
 
 const METRE = 32;
@@ -255,5 +263,97 @@ describe("the shed's east window", () => {
       (b) => b.y0 < 7.375 && b.y1 > 6.125 && b.z0 < WINDOW_HEAD && b.z1 > WINDOW_SILL,
     );
     expect(open).toEqual([]);
+  });
+});
+
+describe('every window stands above what is under it', () => {
+  /** Furniture that stands taller than the sill of the window it is against, as `<window id>:<sheet key>`, and why. An entry fails the test once the piece is lower or moved away. */
+  const TALL_BY_DESIGN: Record<string, string> = {
+    'lounge:window.1:spr_potted_plant':
+      'the 1.125 m plant on the top wall in front of the east window',
+    'study:window.0:spr_desk_chair':
+      "the desk chair's 0.89 m back, pulled out beside the desk under the window",
+    'frontGarden:S@512,192:spr_front_planter':
+      "the 0.75 m flowering shrub in the planter under the study's window",
+  };
+  const seen = new Set<string>();
+  afterAll(() => {
+    expect([...seen].sort()).toEqual(Object.keys(TALL_BY_DESIGN).sort());
+  });
+  const check = (id: string, piece: Furniture, sill: number): void => {
+    const key = `${id}:${piece.sheet.key}`;
+    if (standHeight(piece) < sill) return;
+    expect(TALL_BY_DESIGN, key).toHaveProperty([key]);
+    seen.add(key);
+  };
+  /** How far from a window's wall furniture still counts as under it, logical px (0.5 m). */
+  const NEAR = METRE / 2;
+  const overlap = (a0: number, a1: number, b0: number, b1: number): boolean => a0 < b1 && b0 < a1;
+  const rooms = Object.values(ROOMS);
+
+  const inWall = rooms.flatMap((room) => room.windows.map((window, n) => ({ room, window, n })));
+  const onFace = rooms.flatMap((room) =>
+    room.furniture.filter((f) => f.sheet.key === WINDOW_SHEET).map((face) => ({ room, face })),
+  );
+
+  it('checks the windows there are', () => {
+    expect(inWall.length).toBeGreaterThan(0);
+    expect(onFace.length).toBeGreaterThan(0);
+  });
+
+  it.each(inWall.map((w) => [`${w.room.key}:window.${String(w.n)}`, w] as const))(
+    '%s stands above the furniture against it',
+    (_, { room, window, n }) => {
+      const { bounds } = room;
+      const wall = window.wall ?? 'N';
+      const alongX = wall === 'N' || wall === 'S';
+      const [a0, a1] = [window.x, window.x + window.w];
+      const inner = {
+        N: bounds.y + WALL_BAND,
+        S: bounds.y + bounds.h - WALL_BAND,
+        W: bounds.x + WALL_BAND,
+        E: bounds.x + bounds.w - WALL_BAND,
+      }[wall];
+      const [lo, hi] =
+        wall === 'N' || wall === 'W' ? [inner - WALL_BAND, inner + NEAR] : [inner - NEAR, inner + WALL_BAND];
+      const sill = windowSill(room.key, { index: n });
+      for (const piece of room.furniture) {
+        if (piece.sheet.key === WINDOW_SHEET || isPapered(piece)) continue;
+        const [p0, p1] = alongX ? [piece.x, piece.x + piece.w] : [piece.y, piece.y + piece.h];
+        const [q0, q1] = alongX ? [piece.y, piece.y + piece.h] : [piece.x, piece.x + piece.w];
+        if (!overlap(p0, p1, a0, a1) || !overlap(q0, q1, lo, hi)) continue;
+        check(`${room.key}:window.${String(n)}`, piece, sill);
+      }
+    },
+  );
+
+  it.each(
+    onFace.map(
+      (w) =>
+        [
+          `${w.room.key}:${w.face.side ?? 'S'}@${String(w.face.x + w.face.w / 2)},${String(w.face.y + w.face.h / 2)}`,
+          w,
+        ] as const,
+    ),
+  )('%s stands above the furniture against it', (id, { room, face }) => {
+    const sill = windowSill(room.key, face);
+    const [fx0, fx1, fy0, fy1] = [face.x, face.x + face.w, face.y, face.y + face.h];
+    for (const piece of room.furniture) {
+      // A piece that does not stand is a building's face, a roof or flat ground.
+      if (piece === face || piece.stands === undefined) continue;
+      // The building the window is set in (its roof or block) holds it whole.
+      if (piece.x <= fx0 && piece.x + piece.w >= fx1 && piece.y <= fy0 && piece.y + piece.h >= fy1)
+        continue;
+      const [px0, px1, py0, py1] = [piece.x, piece.x + piece.w, piece.y, piece.y + piece.h];
+      const against =
+        face.side === undefined
+          ? overlap(px0, px1, fx0, fx1) && overlap(py0, py1, fy1 - NEAR, fy1 + NEAR)
+          : overlap(py0, py1, fy0, fy1) &&
+            (face.side === 'E'
+              ? overlap(px0, px1, fx1 - NEAR, fx1 + NEAR)
+              : overlap(px0, px1, fx0 - NEAR, fx0 + NEAR));
+      if (!against) continue;
+      check(id, piece, sill);
+    }
   });
 });
