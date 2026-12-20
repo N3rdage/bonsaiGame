@@ -13,7 +13,7 @@
  */
 
 import type { BonsaiTree, Branch, Frame, SecondaryTrunk, TrunkMovement, Vec3 } from './types';
-import { isTwig, parentBranch, trunkShapeOf, type TrunkShape } from './tree';
+import { parentBranch, trunkShapeOf, type TrunkShape } from './tree';
 import { clamp, dcos, dsin, vec3, vec3Normalize, vec3Rotate } from './vec3';
 
 /**
@@ -265,12 +265,12 @@ export function trunkFrameAt(tree: BonsaiTree, t: number): Frame {
  * Where a branch starts. A trunk branch attaches to the surface of its own
  * trunk (`branch.trunkId`) at `originY` cm up that trunk's arc, in a direction
  * expressed in the trunk's LOCAL basis: cos(angle) along normal, sin(angle)
- * along binormal. A twig starts on its
- * parent's centreline, `originY` cm along the parent's (bent) curve.
+ * along binormal. A twig, at any order, starts on its parent's centreline,
+ * `originY` cm along the parent's (bent) curve.
  */
 export function branchBase(tree: BonsaiTree, branch: Branch): Vec3 {
   const parent = parentBranch(tree, branch);
-  if (parent !== undefined && !isTwig(parent)) {
+  if (parent !== undefined) {
     const along = parent.length > 0 ? branch.originY / parent.length : 0;
     return branchPoint(tree, parent, clamp(along, 0, 1));
   }
@@ -290,17 +290,22 @@ export function branchBase(tree: BonsaiTree, branch: Branch): Vec3 {
 /**
  * The turn a twig inherits from its parent's wire bend at the twig's base: the
  * parent's vertical bend about its vAxis, then its horizontal bend about world
- * z, both scaled by how far along the parent the twig sits. Undefined for trunk
- * branches and for an unbent parent, which leave the heading as stored.
+ * z, both scaled by how far along the parent the twig sits, then the turn the
+ * parent itself inherits, so a twig at any order follows every wired branch
+ * it grows from. Undefined for trunk branches and for a twig with no bent
+ * branch below it, which leave the heading as stored.
  */
 function parentTurn(tree: BonsaiTree, branch: Branch): ((v: Vec3) => Vec3) | undefined {
   const parent = parentBranch(tree, branch);
-  if (parent === undefined || isTwig(parent)) return undefined;
-  if (Math.abs(parent.bend) < 0.001 && Math.abs(parent.bendV) < 0.001) return undefined;
+  if (parent === undefined) return undefined;
+  const outer = parentTurn(tree, parent);
+  if (Math.abs(parent.bend) < 0.001 && Math.abs(parent.bendV) < 0.001) return outer;
   const along = parent.length > 0 ? clamp(branch.originY / parent.length, 0, 1) : 0;
   const vAxis = vec3(dsin(parent.angle), -dcos(parent.angle), 0);
   const zAxis = vec3(0, 0, 1);
-  return (v) => vec3Rotate(vec3Rotate(v, vAxis, parent.bendV * along), zAxis, parent.bend * along);
+  const own = (v: Vec3): Vec3 =>
+    vec3Rotate(vec3Rotate(v, vAxis, parent.bendV * along), zAxis, parent.bend * along);
+  return outer === undefined ? own : (v) => outer(own(v));
 }
 
 /**

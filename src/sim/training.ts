@@ -5,7 +5,7 @@
  * Ported from archive/gamemaker/scripts/scr_training/scr_training.gml.
  */
 
-import { MAX_TWIGS_PER_BRANCH, TWIG_MIN_PARENT_CM, spawnTwig } from './growth';
+import { spawnTwig, sproutRule } from './growth';
 import { inventoryHas, inventoryRemove } from './inventory';
 import { trunkBendRefusal } from './pots';
 import { seasonForDay, seasonGrowthMultiplier, type Season } from './seasons';
@@ -15,8 +15,8 @@ import {
   CUTTING_TRUNK_HEIGHT_CM,
   appendToLog,
   deadBranchCount,
+  inSubtreeOf,
   markDirty,
-  twigsOf,
 } from './tree';
 import { TUTORIAL_TRAIN, tutorialAdvanceIf } from './tutorial';
 import type { BonsaiTree, Branch, GameState, Rng, WireRecord } from './types';
@@ -147,7 +147,7 @@ export function clipBranch(
 
 /** Centimetres a pinch takes off a branch's or twig's soft tip (minimum length 1 cm, like a clip). */
 export const PINCH_REMOVES_CM = 0.3;
-/** Chance a pinch on an eligible trunk branch starts a twig, times the season's growth multiplier. */
+/** Chance a pinch on an eligible branch or twig starts a twig on it, times the season's growth multiplier. */
 export const PINCH_TWIG_CHANCE = 0.3;
 /** Days before the same branch can be pinched again. */
 export const PINCH_COOLDOWN_DAYS = 7;
@@ -165,10 +165,11 @@ export function pinchCheck(tree: BonsaiTree, branchId: number, state: GameState)
 
 /**
  * Pinch a branch's or twig's soft tip: shortens it by PINCH_REMOVES_CM and,
- * on a trunk branch long enough to carry twigs and short of
- * MAX_TWIGS_PER_BRANCH, may start a twig (PINCH_TWIG_CHANCE times the
- * season's growth multiplier, so never while the species is dormant). Twigs
- * never grow twigs. Needs no consumable and leaves foliage density alone.
+ * on a branch or twig that can still sprout (`sproutRule`: below
+ * MAX_TWIG_ORDER, long enough for its order and short of
+ * MAX_TWIGS_PER_BRANCH), may start a twig on it, one order deeper
+ * (PINCH_TWIG_CHANCE times the season's growth multiplier, so never while the
+ * species is dormant). Needs no consumable and leaves foliage density alone.
  * Returns 'twig' when a twig started, 'ok' when only the tip came off, and
  * changes nothing when `pinchCheck` refuses.
  */
@@ -189,11 +190,7 @@ export function pinchBranch(
   tree.pinchesHistory.push({ branchId, day: state.day });
 
   let result: PinchStatus = 'ok';
-  const eligible =
-    branch.parentId === -1 &&
-    branch.length >= TWIG_MIN_PARENT_CM &&
-    twigsOf(tree, branchId).length < MAX_TWIGS_PER_BRANCH;
-  if (eligible) {
+  if (sproutRule(tree, branch) !== undefined) {
     const species = getSpecies(tree.speciesKey);
     const seasonMult = seasonGrowthMultiplier(species.seasonsActive, seasonForDay(state.day));
     if (rng() < PINCH_TWIG_CHANCE * seasonMult) {
@@ -225,13 +222,13 @@ export function pruneCheck(tree: BonsaiTree, branchId: number, state: GameState)
 }
 
 /**
- * Remove a branch and its twigs and renumber the survivors; thins foliage by 0.1.
- * Dead wood (jin) is removed like any branch.
+ * Remove a branch and its twigs, at every order, and renumber the survivors;
+ * thins foliage by 0.1. Dead wood (jin) is removed like any branch.
  * Refuses, changing nothing, unless `pruneCheck` is `ok`.
  */
 export function pruneBranch(tree: BonsaiTree, state: GameState, branchId: number): boolean {
   if (pruneCheck(tree, branchId, state) !== 'ok') return false;
-  removeBranches(tree, state, (b) => b.id === branchId || b.parentId === branchId);
+  removeBranches(tree, state, (b) => inSubtreeOf(tree, b, branchId));
   tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.1);
 
   appendToLog(tree.prunesHistory, { branchId, day: state.day });
@@ -245,8 +242,8 @@ export function pruneBranch(tree: BonsaiTree, state: GameState, branchId: number
  * The most jin (dead trunk branches) a tree carries. Real bonsai have a few
  * jins, not dozens, and the cap keeps a tree's branch count far below
  * `MAX_SAVE_BRANCHES`: live trunk branches top out at `MAX_NATURAL_BRANCHES`
- * (or a starter's count), each with up to `MAX_TWIGS_PER_BRANCH` twigs, plus
- * this many dead. Dead wood is left out of `trunkBranches`, so without a cap
+ * (or a starter's count), each branch and twig below `MAX_TWIG_ORDER` with up
+ * to `MAX_TWIGS_PER_BRANCH` twigs, plus this many dead. Dead wood is left out of `trunkBranches`, so without a cap
  * every jin would free a slot for a new live branch.
  */
 export const MAX_DEAD_BRANCHES = 5;
@@ -256,8 +253,8 @@ export const MAX_SECONDARY_TRUNKS = 4;
 
 /**
  * Make a branch jin: it stays on the tree as dead wood, bare and bleached
- * (`dead`), and never grows, twigs or leafs out again. Its twigs are cut away
- * as a prune cuts them, its wire comes off holding the bend (dead wood keeps
+ * (`dead`), and never grows, twigs or leafs out again. Its twigs, at every
+ * order, are cut away as a prune cuts them, its wire comes off holding the bend (dead wood keeps
  * its shape), and foliage thins by 0.1 as for a prune. Pruning's season gate
  * applies. Refuses, changing nothing, unless `pruneCheck` is `ok`, the tree
  * carries fewer than `MAX_DEAD_BRANCHES` jins (pruning one away frees a
@@ -275,7 +272,7 @@ export function jinBranch(tree: BonsaiTree, state: GameState, branchId: number):
   }
   branch.wired = false;
   branch.dead = true;
-  removeBranches(tree, state, (b) => b.parentId === branchId);
+  removeBranches(tree, state, (b) => b.id !== branchId && inSubtreeOf(tree, b, branchId));
   tree.foliageDensity = Math.max(0, tree.foliageDensity - 0.1);
 
   markDirty(tree);
@@ -338,7 +335,7 @@ export function raiseTrunkCheck(tree: BonsaiTree, branchId: number, state: GameS
  * the main one where the branch did, toward the branch's heading, as long and
  * as thick as the branch, with the main trunk's taper and no movement. The
  * branch's twigs become the new trunk's branches at the same distance along
- * it; the branch itself leaves `tree.branches` (its wire comes off with it)
+ * it, each keeping its own twigs one order shallower; the branch itself leaves `tree.branches` (its wire comes off with it)
  * and the survivors are renumbered. Refuses, changing nothing and using no
  * wire, unless `raiseTrunkCheck` is `ok`.
  */
@@ -357,9 +354,10 @@ export function raiseAsTrunk(tree: BonsaiTree, state: GameState, branchId: numbe
     originCm: branch.originY,
     angleDeg: ((branch.angle % 360) + 360) % 360,
   });
-  for (const twig of twigsOf(tree, branchId)) {
-    twig.parentId = -1;
-    twig.trunkId = trunkId;
+  const carried = tree.branches.filter((b) => b !== branch && inSubtreeOf(tree, b, branchId));
+  for (const b of carried) {
+    b.trunkId = trunkId;
+    if (b.parentId === branchId) b.parentId = -1;
   }
   removeBranches(tree, state, (b) => b.id === branchId);
 
