@@ -128,7 +128,7 @@ export class SyncedSaveStorage implements SaveStorage {
     const cloudMoved =
       record === undefined ? cloud !== undefined : (cloud?.revision ?? 0) !== record.cloudRevision;
 
-    if (localMoved && cloudMoved) return this.conflict(slot, localText, cloud);
+    if (localMoved && cloudMoved) return this.conflict(localText, cloud);
     if (localMoved) return this.push(slot, localText, record?.cloudRevision ?? 0);
     if (cloudMoved && cloud !== undefined) return this.pull(slot, cloud);
     return { kind: 'in-sync' };
@@ -163,17 +163,17 @@ export class SyncedSaveStorage implements SaveStorage {
     // A damaged local save must never overwrite the cloud copy.
     const check = checkImport(text);
     if (!check.ok) return { kind: 'refused', reason: check.reason };
+    // The pushed text's own revision: a save made while the put is in flight
+    // has a newer one and still counts as moved at the next sync.
+    const localRevision = saveHeader(text).revision;
     try {
       const result = await this.api.put(slot, text, baseRevision);
       if (result.ok) {
-        this.records.write(slot, {
-          localRevision: slotRevision(this.local, slot),
-          cloudRevision: result.revision,
-        });
+        this.records.write(slot, { localRevision, cloudRevision: result.revision });
         return { kind: 'pushed' };
       }
       // Someone pushed in between: look once more and let the player choose.
-      return this.conflict(slot, text, await this.api.get(slot));
+      return this.conflict(text, await this.api.get(slot));
     } catch {
       return { kind: 'offline' };
     }
@@ -190,13 +190,16 @@ export class SyncedSaveStorage implements SaveStorage {
     return { kind: 'pulled' };
   }
 
-  private conflict(slot: number, localText: string, cloud: CloudSave | undefined): SyncOutcome {
+  private conflict(localText: string, cloud: CloudSave | undefined): SyncOutcome {
     if (cloud === undefined) return { kind: 'offline' };
-    const check = checkImport(cloud.text);
-    if (!check.ok) return { kind: 'refused', reason: check.reason };
+    // Either side damaged: nothing to choose between, and nothing is written.
+    for (const text of [localText, cloud.text]) {
+      const check = checkImport(text);
+      if (!check.ok) return { kind: 'refused', reason: check.reason };
+    }
     return {
       kind: 'conflict',
-      local: side(localText, slotRevision(this.local, slot)),
+      local: side(localText, saveHeader(localText).revision),
       cloud: side(cloud.text, cloud.revision),
     };
   }

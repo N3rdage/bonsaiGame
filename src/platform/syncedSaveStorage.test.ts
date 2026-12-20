@@ -213,6 +213,32 @@ describe('SyncedSaveStorage.sync', () => {
     expect(server.saves.size).toBe(0);
   });
 
+  it('refuses a damaged local save when both moved, writing nothing', async () => {
+    const { local, server, records, synced } = setup();
+    saveAt(local, 3);
+    await synced.sync(1);
+    local.write(1, 'garbage');
+    server.saves.set(1, { text: otherDevice(9), revision: 2 });
+    const recordBefore = records.read(1);
+    expect((await synced.sync(1)).kind).toBe('refused');
+    expect(local.read(1)).toBe('garbage');
+    expect(server.saves.get(1)?.revision).toBe(2);
+    expect(records.read(1)).toEqual(recordBefore);
+  });
+
+  it('still counts a save made while a push is in flight as moved', async () => {
+    const { local, server, records, synced } = setup();
+    saveAt(local, 3);
+    server.beforePut = () => {
+      saveAt(local, 4);
+    };
+    expect(await synced.sync(1)).toEqual({ kind: 'pushed' });
+    expect(records.read(1)).toEqual({ localRevision: 1, cloudRevision: 1 });
+    const newer = local.read(1);
+    expect(await synced.sync(1)).toEqual({ kind: 'pushed' });
+    expect(server.saves.get(1)).toEqual({ text: newer, revision: 2 });
+  });
+
   it('turns a put conflict into a conflict outcome after one more get', async () => {
     const { local, server, records, synced } = setup();
     saveAt(local, 3);
