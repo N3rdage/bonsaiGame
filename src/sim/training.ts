@@ -126,7 +126,10 @@ export function activeWireForBranch(tree: BonsaiTree, branchId: number): WireRec
   return tree.wiresApplied.find((w) => w.branchId === branchId && w.removedDay === -1);
 }
 
-/** Shorten a branch by `amountCm` (minimum length 1 cm); thins foliage by 0.05 unless it is dead wood. */
+/**
+ * Shorten a branch by `amountCm` (minimum length 1 cm); thins the pads it carries
+ * (`thinFoliage`) by 0.05 unless it is dead wood.
+ */
 export function clipBranch(
   tree: BonsaiTree,
   state: GameState,
