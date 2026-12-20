@@ -30,6 +30,7 @@ import {
   seasonWaterMultiplier,
   type Season,
 } from './seasons';
+import { rootPathLengthCm } from './rock';
 import { getSpecies } from './species';
 import { cuttingTrunkCheck, plantCuttingAsTrunk } from './training';
 import {
@@ -110,6 +111,18 @@ export const TWIG_ANGLE_MAX_DEG = 60;
 export const TWIG_FIRST_AT = 0.4;
 export const TWIG_STEP = 0.15;
 
+/**
+ * A root on a rock grows this many cm a day, times the growth multiplier, the
+ * rate a branch lengthens. A juniper kept watered and repotted each spring
+ * runs a root down an 8 cm high, 10 cm wide rock (`rootPathLengthCm` 13 cm)
+ * to the soil in its second year.
+ */
+export const ROOT_GROWTH_CM_PER_DAY = 0.1;
+/** A root keeps growing this far past the rock's foot into the soil, cm, and stops. */
+export const ROOT_SOIL_REACH_CM = 3;
+/** A root on a rock thickens this many mm a day, times the growth multiplier, up to the main trunk's girth. */
+export const ROOT_GIRTH_MM_PER_DAY = 0.02;
+
 /** A fertiliser dose lasts this many days and multiplies growth by FERTILIZER_MULT. */
 export const FERTILIZER_DAYS = 7;
 export const FERTILIZER_MULT = 1.5;
@@ -170,6 +183,8 @@ export function treeDailyTick(
     secondary.girthMm += 0.05 * growthMult;
   }
 
+  growRoots(tree, growthMult);
+
   for (const branch of tree.branches) {
     if (branch.dead) continue;
     branch.length += 0.1 * growthMult;
@@ -191,6 +206,24 @@ export function treeDailyTick(
 
   tree.foliageDensity = clamp(tree.foliageDensity + 0.01 * growthMult, 0, 1);
   markDirty(tree);
+}
+
+/**
+ * Lengthen each root of a tree on a rock toward ROOT_SOIL_REACH_CM past the
+ * rock's foot and thicken it toward the main trunk's girth, both scaled by
+ * `growthMult`, the trunk's. How much of a root shows (`exposedCm`) is left
+ * as it is. A tree with no rock draws nothing and changes nothing.
+ */
+function growRoots(tree: BonsaiTree, growthMult: number): void {
+  if (tree.rock === null) return;
+  const reach = rootPathLengthCm(tree.rock) + ROOT_SOIL_REACH_CM;
+  for (const root of tree.roots) {
+    root.lengthCm = Math.max(
+      root.lengthCm,
+      Math.min(reach, root.lengthCm + ROOT_GROWTH_CM_PER_DAY * growthMult),
+    );
+    root.girthMm = Math.min(tree.trunk.girthMm, root.girthMm + ROOT_GIRTH_MM_PER_DAY * growthMult);
+  }
 }
 
 /**

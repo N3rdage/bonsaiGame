@@ -62,6 +62,8 @@ export function createTree(speciesKey: SpeciesKey, origin: Origin, id: number): 
     },
     secondaryTrunks: [],
     branches: [],
+    rock: null,
+    roots: [],
     foliageDensity: cutting ? 0.25 : 0.1,
 
     wiresApplied: [],

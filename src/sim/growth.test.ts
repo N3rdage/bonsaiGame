@@ -14,6 +14,9 @@ import {
   TWIG_STEP,
   REPOT_SEASONS,
   REPOT_VIGOR,
+  ROOT_GIRTH_MM_PER_DAY,
+  ROOT_GROWTH_CM_PER_DAY,
+  ROOT_SOIL_REACH_CM,
   SECONDARY_TRUNK_MAX_HEIGHT_FRACTION,
   VITALITY_LOSS_DRY,
   VITALITY_LOSS_WET,
@@ -33,7 +36,8 @@ import {
 } from './growth';
 import { ownPot, potOf } from './pots';
 import { createNewGameState } from './state';
-import { SEASONS } from './seasons';
+import { plantOverRock, rootPathLengthCm } from './rock';
+import { SEASONS, YEAR_LENGTH } from './seasons';
 import { SPECIES_KEYS } from './species';
 import {
   WATER_NEEDS_BELOW,
@@ -616,5 +620,85 @@ describe('the water and vigor numbers the notebook prints', () => {
     expect([WATER_DRY_BELOW, WATER_WET_ABOVE]).toEqual([10, 90]);
     expect([VITALITY_LOSS_DRY, VITALITY_LOSS_WET, VITALITY_RECOVERY_PER_DAY]).toEqual([2, 1, 0.3]);
     expect(REPOT_VIGOR).toBe(50);
+  });
+});
+
+describe('roots over a rock', () => {
+  const ROCK = { heightCm: 8, widthCm: 10, seed: 3 };
+
+  function onRock(day: number): { state: GameState; tree: BonsaiTree } {
+    const f = fixture(day);
+    plantOverRock(f.tree, ROCK, () => 0.5);
+    return f;
+  }
+
+  it('pins the root growth numbers', () => {
+    expect(ROOT_GROWTH_CM_PER_DAY).toBe(0.1);
+    expect(ROOT_SOIL_REACH_CM).toBe(3);
+    expect(ROOT_GIRTH_MM_PER_DAY).toBe(0.02);
+  });
+
+  it('grows each root by the trunk growth multiplier', () => {
+    const { state, tree } = onRock(SUMMER);
+    tree.vigor = 50.2; // growth mult 1, as the base-rate test
+    tree.fertilizedUntilDay = SUMMER + 1;
+    const before = structuredClone(tree.roots);
+    const rev = tree.revision;
+    treeDailyTick(tree, state, false, NEVER);
+    tree.roots.forEach((r, i) => {
+      const old = before[i];
+      expect(r.lengthCm - (old?.lengthCm ?? 0)).toBeCloseTo(ROOT_GROWTH_CM_PER_DAY * 1.5, 10);
+      expect(r.girthMm - (old?.girthMm ?? 0)).toBeCloseTo(ROOT_GIRTH_MM_PER_DAY * 1.5, 10);
+      expect(r.exposedCm).toBe(0);
+    });
+    expect(tree.revision).toBeGreaterThan(rev);
+  });
+
+  it('does not grow roots while the species is dormant', () => {
+    const { state, tree } = onRock(WINTER);
+    const before = structuredClone(tree.roots);
+    treeDailyTick(tree, state, false, NEVER);
+    expect(tree.roots).toEqual(before);
+  });
+
+  it('stops a root ROOT_SOIL_REACH_CM past the rock and keeps it no thicker than the trunk', () => {
+    const { state, tree } = onRock(SUMMER);
+    for (const root of tree.roots) {
+      root.lengthCm = rootPathLengthCm(ROCK) + ROOT_SOIL_REACH_CM - 0.01;
+      root.girthMm = tree.trunk.girthMm;
+    }
+    treeDailyTick(tree, state, false, NEVER);
+    for (const root of tree.roots) {
+      expect(root.lengthCm).toBe(rootPathLengthCm(ROCK) + ROOT_SOIL_REACH_CM);
+      expect(root.girthMm).toBeLessThanOrEqual(tree.trunk.girthMm);
+    }
+  });
+
+  it('reaches the soil in the second year with normal care', () => {
+    const { state, tree } = onRock(0);
+    let reachedDay = -1;
+    for (let day = 0; day < 3 * YEAR_LENGTH && reachedDay < 0; day++) {
+      state.day = day;
+      if (day % YEAR_LENGTH === 0) tree.vigor = REPOT_VIGOR; // repotted each spring
+      if (needsWater(tree)) tree.waterLevel += WATER_POUR;
+      treeDailyTick(tree, state, false, NEVER);
+      if (tree.roots.every((r) => r.lengthCm >= rootPathLengthCm(ROCK))) reachedDay = day;
+    }
+    expect(reachedDay).toBeGreaterThanOrEqual(YEAR_LENGTH);
+    expect(reachedDay).toBeLessThan(2 * YEAR_LENGTH);
+  });
+
+  it('draws the same rng sequence with or without a rock', () => {
+    const draws = (rock: boolean): number => {
+      const { state, tree } = fixture(SUMMER);
+      if (rock) plantOverRock(tree, ROCK, () => 0.5);
+      let n = 0;
+      treeDailyTick(tree, state, false, () => {
+        n++;
+        return 0.99;
+      });
+      return n;
+    };
+    expect(draws(true)).toBe(draws(false));
   });
 });

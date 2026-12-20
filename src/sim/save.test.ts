@@ -6,6 +6,7 @@ import {
   MAX_SAVE_KEY_LENGTH,
   MAX_SAVE_PLACED,
   MAX_SAVE_POTS,
+  MAX_SAVE_ROOTS,
   MAX_SAVE_STYLE_TAGS,
   MAX_SAVE_TREES,
   MAX_SAVE_TRUNK_MOVEMENTS,
@@ -23,6 +24,7 @@ import {
   serializeState,
 } from './save';
 import { MAX_NATURAL_BRANCHES, MAX_TWIGS_PER_BRANCH } from './growth';
+import { plantOverRock } from './rock';
 import { scoreTree } from './scoring';
 import { START_ROOM, createNewGameState } from './state';
 import { addTree, markRepotted, ownPot, potOf, setPot } from './pots';
@@ -78,7 +80,7 @@ function expectIntegerIds(state: GameState): void {
 
 describe('constants', () => {
   it('match the spec', () => {
-    expect(SAVE_VERSION).toBe(13);
+    expect(SAVE_VERSION).toBe(14);
     expect(SAVE_SLOT_COUNT).toBe(3);
   });
 });
@@ -90,13 +92,13 @@ describe('formatSaveTimestamp', () => {
   });
 });
 
-describe('v13 round trip', () => {
+describe('v14 round trip', () => {
   it('is deep-equal and does not alias the original', () => {
     const state = createNewGameState();
     must(state.trees[0]).trunk.movement.push({ y: 5, angleDeg: 90 });
     const text = serializeState(state, NOW);
     expect(JSON.parse(text)).toMatchObject({
-      version: 13,
+      version: 14,
       savedAt: '2026-01-02 03:04',
       timeOfDayS: 0,
       room: 'shed',
@@ -258,10 +260,10 @@ describe('v5 -> v6 migration', () => {
     ]);
   });
 
-  it('writes version 13 and then round-trips unchanged', () => {
+  it('writes version 14 and then round-trips unchanged', () => {
     const loaded = deserializeSave(V5);
     const text = serializeState(loaded, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 13 });
+    expect(JSON.parse(text)).toMatchObject({ version: 14 });
     expect(deserializeSave(text)).toEqual(loaded);
   });
 
@@ -478,7 +480,7 @@ describe('v7 -> v8 migration', () => {
     const state = createNewGameState();
     state.room = 'bedroom';
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 13, room: 'bedroom' });
+    expect(JSON.parse(text)).toMatchObject({ version: 14, room: 'bedroom' });
     expect(deserializeSave(text)).toEqual(state);
   });
 
@@ -621,7 +623,7 @@ describe('v10 -> v11 migration', () => {
     const state = createNewGameState();
     must(must(state.trees[0]).branches[1]).dead = true;
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 13 });
+    expect(JSON.parse(text)).toMatchObject({ version: 14 });
     const loaded = deserializeSave(text);
     expect(deadOf(loaded)).toEqual([false, true, false, false]);
     expect(loaded).toEqual(state);
@@ -682,7 +684,7 @@ describe('v11 -> v12 migration', () => {
     must(tree.branches[2]).trunkId = 1;
     addBranch(tree, 2, 3, 90, 1.5);
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 13 });
+    expect(JSON.parse(text)).toMatchObject({ version: 14 });
     const loaded = deserializeSave(text);
     expect(loaded).toEqual(state);
     expect(trunkIdsOf(loaded)).toEqual([-1, -1, 1, -1, 1]);
@@ -931,8 +933,8 @@ describe('v12 -> v13 migration', () => {
   });
 });
 
-describe('v13 pots', () => {
-  /** A new game's version-13 file with a second tree sharing the starter's pot. */
+describe('pots', () => {
+  /** A new game's current-version file with a second tree sharing the starter's pot. */
   function sharedPotFile(): Record<string, unknown> & {
     pots: Record<string, unknown>[];
     trees: Record<string, unknown>[];
@@ -969,15 +971,15 @@ describe('v13 pots', () => {
       return deserializeSave(JSON.stringify(file));
     };
     expect(load((f) => Reflect.deleteProperty(f, 'pots'))).toThrow(
-      'Save v13: pots is not an array',
+      'Save v14: pots is not an array',
     );
     expect(load((f) => f.pots.push({ ...f.pots[0] }))).toThrow('duplicate pot id 0');
     expect(load((f) => (must(f.pots[0]).id = -1))).toThrow('bad or duplicate pot id -1');
     expect(load((f) => (must(f.trees[1]).potId = 4))).toThrow(
-      'Save v13 tree 1: potId 4 names no pot',
+      'Save v14 tree 1: potId 4 names no pot',
     );
     expect(load((f) => (f.pots = Array.from({ length: MAX_SAVE_POTS + 1 }, () => ({}))))).toThrow(
-      `Save v13 pots: ${String(MAX_SAVE_POTS + 1)} entries exceed the cap`,
+      `Save v14 pots: ${String(MAX_SAVE_POTS + 1)} entries exceed the cap`,
     );
   });
 
@@ -1234,7 +1236,7 @@ describe('slot metadata', () => {
       day: 0,
       money: 100,
       savedAt: '2026-01-02 03:04',
-      version: 13,
+      version: 14,
     });
     expect(saveSlotMetadata(storage, 3)).toBeUndefined();
   });
@@ -1279,5 +1281,79 @@ describe('mostRecentSaveSlot', () => {
     t.write(2, at('2026-01-01 00:00'));
     t.write(3, at('2026-01-01 00:00'));
     expect(mostRecentSaveSlot(t)).toBe(2);
+  });
+});
+
+describe('rock and roots', () => {
+  const ROCK = { heightCm: 8, widthCm: 10, seed: 5 };
+
+  /** A new game whose starter tree is planted over ROCK. */
+  function onRock(): GameState {
+    const state = createNewGameState();
+    plantOverRock(must(state.trees[0]), ROCK, () => 0.5);
+    return state;
+  }
+
+  /** `onRock`'s current-version file with the starter tree's fields patched. */
+  function fileWith(patch: Record<string, unknown>): string {
+    const file = JSON.parse(serializeState(onRock(), NOW)) as { trees: object[] };
+    file.trees[0] = { ...must(file.trees[0]), ...patch };
+    return JSON.stringify(file);
+  }
+
+  it('round-trips a tree on a rock with its roots', () => {
+    const state = onRock();
+    must(must(state.trees[0]).roots[0]).exposedCm = 0.5;
+    const loaded = deserializeSave(serializeState(state, NOW));
+    expect(must(loaded.trees[0]).rock).toEqual(ROCK);
+    expect(must(loaded.trees[0]).roots).toHaveLength(4);
+    expect(loaded).toEqual(state);
+  });
+
+  it('loads a version-13 save, and a prototype save, with no rock and no roots', () => {
+    const v13 = JSON.parse(serializeState(onRock(), NOW)) as Record<string, unknown>;
+    v13.version = 13;
+    const loaded = deserializeSave(JSON.stringify(v13));
+    expect(must(loaded.trees[0]).rock).toBeNull();
+    expect(must(loaded.trees[0]).roots).toEqual([]);
+    for (const text of [DAY14, DAY730]) {
+      for (const t of deserializeSave(text).trees) {
+        expect(t.rock).toBeNull();
+        expect(t.roots).toEqual([]);
+      }
+    }
+  });
+
+  it('drops the roots of a tree with no rock', () => {
+    const loaded = deserializeSave(fileWith({ rock: null }));
+    expect(must(loaded.trees[0]).roots).toEqual([]);
+  });
+
+  it('coerces a rock and its roots read from untrusted text', () => {
+    const girth = must(createNewGameState().trees[0]).trunk.girthMm;
+    const loaded = deserializeSave(
+      fileWith({
+        rock: { heightCm: -3, widthCm: 'x', seed: 2.6 },
+        roots: [
+          { angleDeg: -90, lengthCm: 4, girthMm: 999, exposedCm: 9 },
+          { angleDeg: 'x', lengthCm: -1, girthMm: -2, exposedCm: -1 },
+          'junk',
+        ],
+      }),
+    );
+    const tree = must(loaded.trees[0]);
+    expect(tree.rock).toEqual({ heightCm: 0, widthCm: 0, seed: 3 });
+    expect(tree.roots).toEqual([
+      { angleDeg: 270, lengthCm: 4, girthMm: girth, exposedCm: 4 },
+      { angleDeg: 0, lengthCm: 0, girthMm: 0, exposedCm: 0 },
+      { angleDeg: 0, lengthCm: 0, girthMm: 0, exposedCm: 0 },
+    ]);
+  });
+
+  it('refuses more than MAX_SAVE_ROOTS roots', () => {
+    const roots = Array.from({ length: MAX_SAVE_ROOTS + 1 }, () => ({}));
+    expect(() => deserializeSave(fileWith({ roots }))).toThrow(
+      `Save v14 tree 0 roots: ${String(MAX_SAVE_ROOTS + 1)} entries exceed the cap`,
+    );
   });
 });

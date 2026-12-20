@@ -85,6 +85,34 @@ export interface SecondaryTrunk {
   angleDeg: number;
 }
 
+/**
+ * The rock a root-over-rock tree is planted over (rock.ts): the trunk base
+ * stands on its top and the tree's roots run down its face to the soil.
+ */
+export interface Rock {
+  /** cm from the soil to the rock's top. */
+  heightCm: number;
+  /** cm across. */
+  widthCm: number;
+  /** Seeds the rock's drawn shape, so one rock looks the same each time. */
+  seed: number;
+}
+
+/**
+ * An exposed root of a tree on a rock, running from the trunk base down the
+ * rock's face. Its length grows toward the soil and past it (growth.ts).
+ */
+export interface Root {
+  /** Its heading around world +z from the trunk base, degrees in [0, 360), as `TrunkMovement.angleDeg`. */
+  angleDeg: number;
+  /** cm along the rock from the trunk base. */
+  lengthCm: number;
+  /** mm, never above the main trunk's girth. */
+  girthMm: number;
+  /** cm of it showing above the soil, in [0, lengthCm]. */
+  exposedCm: number;
+}
+
 export interface Branch {
   /** Index in `tree.branches`; renumbered on prune. */
   id: number;
@@ -194,6 +222,10 @@ export interface BonsaiTree {
   /** The trunks beside the main one, at most MAX_SECONDARY_TRUNKS (training.ts); `allTrunks` (tree.ts) lists every trunk. */
   secondaryTrunks: SecondaryTrunk[];
   branches: Branch[];
+  /** The rock it is planted over (rock.ts `plantOverRock`); null when it stands in the soil. */
+  rock: Rock | null;
+  /** Its exposed roots over `rock`; empty when it has none. */
+  roots: Root[];
   /** 0..1 */
   foliageDensity: number;
 
