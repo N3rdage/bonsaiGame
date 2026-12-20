@@ -1081,18 +1081,29 @@ export class WorldScene extends Phaser.Scene {
     lean = tree.trunk.baseLeanDeg,
     heading = tree.trunk.baseAngleDeg,
     cutting = false,
+    overRock = false,
   ): void {
     const { state } = this.ctx;
-    const model = repotPanel(tree, state, premiumSoil, this.ui, shape, lean, heading, cutting);
+    const model = repotPanel(
+      tree,
+      state,
+      premiumSoil,
+      this.ui,
+      shape,
+      lean,
+      heading,
+      cutting,
+      overRock,
+    );
     this.openPanel(model, (i) => {
       const id = model.rows[i]?.id;
       if (id === 'panel-soil') {
-        this.openRepot(tree, !premiumSoil, shape, lean, heading, cutting);
+        this.openRepot(tree, !premiumSoil, shape, lean, heading, cutting, overRock);
         return;
       }
       if (id === 'panel-pot-shape') {
         const next = inForest(state, tree) ? nextForestShape(shape) : nextPotShape(shape);
-        this.openRepot(tree, premiumSoil, next, lean, heading, cutting);
+        this.openRepot(tree, premiumSoil, next, lean, heading, cutting, overRock);
         return;
       }
       if (id === 'panel-plant-with') {
@@ -1111,21 +1122,26 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
       if (id === 'panel-base-lean') {
-        this.openRepot(tree, premiumSoil, shape, nextBaseLean(lean), heading, cutting);
+        this.openRepot(tree, premiumSoil, shape, nextBaseLean(lean), heading, cutting, overRock);
         return;
       }
       if (id === 'panel-base-heading') {
-        this.openRepot(tree, premiumSoil, shape, lean, nextBaseHeading(heading), cutting);
+        this.openRepot(tree, premiumSoil, shape, lean, nextBaseHeading(heading), cutting, overRock);
         return;
       }
       if (id === 'panel-repot-cutting') {
-        this.openRepot(tree, premiumSoil, shape, lean, heading, !cutting);
+        this.openRepot(tree, premiumSoil, shape, lean, heading, !cutting, overRock);
+        return;
+      }
+      if (id === 'panel-repot-rock') {
+        this.openRepot(tree, premiumSoil, shape, lean, heading, cutting, !overRock);
         return;
       }
       const tier = id === 'panel-repot-fancy' ? 1 : 0;
       const soil = premiumSoil && inventoryHas(state.inventory, 'soil_premium', 1) ? 1 : 0;
       const trunks = tree.secondaryTrunks.length;
-      const done = repotTree(tree, state, tier, soil, shape, lean, heading, cutting);
+      const hadRock = tree.rock !== null;
+      const done = repotTree(tree, state, tier, soil, shape, lean, heading, cutting, overRock);
       this.closePanel();
       this.relocated();
       this.showToast(
@@ -1134,7 +1150,8 @@ export class WorldScene extends Phaser.Scene {
               (tree.trunk.baseLeanDeg > 0 ? `, leaning ${String(tree.trunk.baseLeanDeg)}°` : '') +
               (tree.secondaryTrunks.length > trunks
                 ? ', with a cutting planted as a new trunk'
-                : '')
+                : '') +
+              (!hadRock && tree.rock !== null ? ', planted over a rock' : '')
           : 'Could not repot',
       );
     });

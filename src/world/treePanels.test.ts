@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scorePot } from '../sim/forestScore';
 import { joinForest } from '../sim/growth';
-import { addTree, ownPot, potOf } from '../sim/pots';
+import { addTree, addTreeToPot, ownPot, potOf } from '../sim/pots';
 import { sellPrice } from '../sim/shop';
 import { createNewGameState } from '../sim/state';
 import { CARRIED, setLocation, spawnTree } from '../sim/tree';
@@ -71,6 +71,7 @@ describe('repot panel', () => {
       ['Current pot: Standard, round', ''],
       ['Vigor: 31 / 100 (resets to 50)', ''],
       ['Days since last repot: 120', ''],
+      ['No rock in stock', ''],
       ['Akadama mix: 0', ''],
       ['No juniper cutting', ''],
       ['Shape: Round (tap to change)', 'panel-pot-shape'],
@@ -98,8 +99,9 @@ describe('repot panel', () => {
     const off = repotPanel(tree, state, false);
     expect(off.rows[0]?.text).toBe('Repot (unnamed)?');
     expect(off.rows[2]?.text).toBe('Current pot: Fancy, round');
-    expect(lines(off).slice(-10)).toEqual([
+    expect(lines(off).slice(-11)).toEqual([
       ['Akadama mix: 3', ''],
+      ['No rock in stock', ''],
       ['[ ] Use premium soil (slower vigor loss)', 'panel-soil'],
       ['No juniper cutting', ''],
       ['Shape: Round (tap to change)', 'panel-pot-shape'],
@@ -153,6 +155,42 @@ describe('repot panel', () => {
     const maple = repotPanel(tree, state, false);
     expect(maple.rows.map((r) => r.text)).toContain('Juniper cuttings only');
     expect(fits(maple)).toBe(true);
+  });
+
+  it('offers the over a rock toggle with a rock in stock, on every layout', () => {
+    const { state, tree } = starter();
+    state.inventory.rock = 1;
+    const row = (m: PanelModel) => m.rows.find((r) => r.id === 'panel-repot-rock')?.text;
+    for (const ui of [DESKTOP_UI, PHONE_UI]) {
+      for (const soil of [0, 3]) {
+        state.inventory.soil_premium = soil;
+        const no = fitRows(repotPanel(tree, state, false, ui), ui);
+        expect(row(no)).toBe('Over a rock: No');
+        expect(fits(no)).toBe(true);
+        const yes = fitRows(repotPanel(tree, state, false, ui, 'round', 0, 0, true, true), ui);
+        expect(row(yes)).toBe('Over a rock: Yes');
+        expect(fits(yes)).toBe(true);
+      }
+    }
+  });
+
+  it('shows why a tree cannot go over a rock instead of offering it', () => {
+    const { state, tree } = starter();
+    for (const ui of [DESKTOP_UI, PHONE_UI]) {
+      const none = fitRows(repotPanel(tree, state, false, ui, 'round', 0, 0, false, true), ui);
+      expect(none.rows.map((r) => r.text)).toContain('No rock in stock');
+      expect(none.rows.some((r) => r.id === 'panel-repot-rock')).toBe(false);
+      expect(fits(none)).toBe(true);
+    }
+    state.inventory.rock = 1;
+    tree.rock = { heightCm: 8, widthCm: 12, seed: 1 };
+    const on = repotPanel(tree, state, false);
+    expect(on.rows.map((r) => r.text)).toContain('Already on a rock');
+    tree.rock = null;
+    addTreeToPot(state, spawnTree(state, 'juniper', 'seed'), tree);
+    const forest = repotPanel(tree, state, false);
+    expect(forest.rows.map((r) => r.text)).toContain('Forest trees cannot');
+    expect(fits(forest)).toBe(true);
   });
 
   it('offers the tree current shape by default and shows the one chosen', () => {

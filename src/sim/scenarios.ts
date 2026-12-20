@@ -59,7 +59,8 @@ export const SCENARIOS = {
     },
   },
   'juniper-repot-cutting': {
-    summary: "Granny's juniper a year old and ready to repot, in spring, with cuttings and pots.",
+    summary:
+      "Granny's juniper a year old and ready to repot, in spring, with cuttings, pots and a rock.",
     build: () => {
       const state = createNewGameState();
       state.day = YEAR_LENGTH + 1; // the first day of spring, year 2
@@ -71,6 +72,7 @@ export const SCENARIOS = {
       if (repotCheck(tree, state) !== 'ok') throw new Error('the starter tree cannot be repotted');
       inventoryAdd(state.inventory, 'cutting_juniper', 2);
       inventoryAdd(state.inventory, 'pot', 2);
+      inventoryAdd(state.inventory, 'rock', 1);
       return state;
     },
   },

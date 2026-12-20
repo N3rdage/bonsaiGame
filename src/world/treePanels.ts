@@ -20,6 +20,7 @@ import { sellPrice } from '../sim/shop';
 import { getSpecies } from '../sim/species';
 import { STYLE_KEYS, getStyle } from '../sim/styles';
 import { MAX_TREE_NAME_LENGTH } from '../sim/tree';
+import { overRockCheck, type OverRockStatus } from '../sim/rock';
 import { cuttingTrunkCheck, type CuttingTrunkStatus } from '../sim/training';
 import { MAX_FOREST_TREES, inForest, potOf, potShapeLabel } from '../sim/pots';
 import type { BonsaiTree, GameState, PotShape } from '../sim/types';
@@ -58,6 +59,13 @@ const CUTTING_HELP: Record<Exclude<CuttingTrunkStatus, 'ok'>, string> = {
   not_juniper: 'Juniper cuttings only',
   full: 'Trunks full',
   no_cutting: 'No juniper cutting',
+};
+
+/** The repot panel's help line where a tree cannot be planted over a rock, by the check's refusal. */
+const OVER_ROCK_HELP: Record<Exclude<OverRockStatus, 'ok'>, string> = {
+  in_forest: 'Forest trees cannot',
+  on_rock: 'Already on a rock',
+  no_rock: 'No rock in stock',
 };
 
 /** Why a tree cannot join a forest, in the order the check makes them: later ones are nearer to joining. */
@@ -156,7 +164,9 @@ export function plantWithPanel(tree: BonsaiTree, state: GameState): PanelModel {
  * BASE_LEAN_STEP_DEG up to MAX_BASE_LEAN_DEG) and the heading it leans
  * toward (by BASE_HEADING_STEP_DEG), each the tree's own until changed; the
  * cutting-as-trunk toggle at the right of the last of those lines, or in its
- * place the help line saying why a cutting cannot be planted as a trunk; and
+ * place the help line saying why a cutting cannot be planted as a trunk; the
+ * over-a-rock toggle (or the help line saying why not) two lines above that
+ * row, at the same left edge, beside the tree's days or vigor line; and
  * one row per pot tier, greyed at 0. Where the rows need a taller pitch
  * (`needsFit`), the species and the current pot share a line, as do the vigor
  * and the days, and the two pot rows share a line, so the box still fits the
@@ -173,6 +183,7 @@ export function repotPanel(
   lean: number = tree.trunk.baseLeanDeg,
   heading: number = tree.trunk.baseAngleDeg,
   cuttingAsTrunk = false,
+  overRock = false,
 ): PanelModel {
   const pot = potOf(state, tree);
   const open = repotCheck(tree, state) === 'ok';
@@ -215,6 +226,19 @@ export function repotPanel(
           y: cuttingY,
         }
       : { text: CUTTING_HELP[cuttingStatus], id: '', x: CUTTING_X, y: cuttingY };
+  const rockY = rowY(TALL_PANEL, items.length - 2);
+  const rockStatus = overRockCheck(tree, state);
+  const rock: PanelRow =
+    rockStatus === 'ok'
+      ? {
+          text: `Over a rock: ${overRock ? 'Yes' : 'No'}`,
+          id: 'panel-repot-rock',
+          x: CUTTING_X,
+          y: rockY,
+        }
+      : { text: OVER_ROCK_HELP[rockStatus], id: '', x: CUTTING_X, y: rockY };
+  const itemRows = rows(items, TALL_PANEL).slice(1);
+  itemRows.splice(items.length - 2, 0, rock);
   const plantingY = rowY(TALL_PANEL, items.length);
   const planting: PanelRow[] = [
     {
@@ -257,7 +281,7 @@ export function repotPanel(
     rows: [
       ...rows(items.slice(0, 1), TALL_PANEL),
       ...speciesBesideQuestion,
-      ...rows(items, TALL_PANEL).slice(1),
+      ...itemRows,
       cutting,
       ...planting,
       ...(fit

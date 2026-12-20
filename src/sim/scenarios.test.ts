@@ -30,6 +30,7 @@ describe('scenarios', () => {
     expect(tree && repotCheck(tree, state)).toBe('ok');
     expect(state.inventory.cutting_juniper).toBeGreaterThanOrEqual(1);
     expect(state.inventory.pot).toBeGreaterThanOrEqual(1);
+    expect(state.inventory.rock).toBeGreaterThanOrEqual(1);
     expect(state.tutorialStep).toBe(TUTORIAL_DONE);
     expect(state.room).toBe(START_ROOM);
   });
