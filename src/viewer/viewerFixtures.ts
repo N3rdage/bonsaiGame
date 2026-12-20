@@ -4,13 +4,15 @@
  */
 
 import { repotTree, spawnTwig } from '../sim/growth';
+import { plantOverRock } from '../sim/rock';
 import { potOf, type PotView } from '../sim/pots';
 import { DAYS_PER_SEASON, SEASONS } from '../sim/seasons';
 import { SHOP_CATALOGUE, shopBuy } from '../sim/shop';
 import { createNewGameState } from '../sim/state';
 import { applyWire, wireTrunk } from '../sim/training';
 import { addBranch, createTree, markDirty } from '../sim/tree';
-import type { BonsaiTree, GameState } from '../sim/types';
+import type { BonsaiTree, GameState, Rock } from '../sim/types';
+import { seededRandom } from './seededRandom';
 
 export type ViewerFixtureKey =
   | 'cutting'
@@ -22,7 +24,8 @@ export type ViewerFixtureKey =
   | 'wired'
   | 'fancy'
   | 'twin'
-  | 'forest';
+  | 'forest'
+  | 'rock';
 
 /** Screen-right at the default yaw of 45 (world (-1,-1,0)), as the prototype's trunk wiring UI used. */
 export const SCREEN_RIGHT_ANGLE = -135;
@@ -101,6 +104,30 @@ export const TWIN_BRANCHES: readonly (readonly [number, number, number, number])
   [-1, 12, 270, 7],
   [0, 8, 90, 6],
   [0, 11, 200, 5],
+];
+
+/**
+ * The rock fixture: a juniper planted over a rock that fits the round pot (20
+ * cm across at its rim) with four roots, each grown to a ROCK_ROOT_GROWN_CM
+ * [lengthCm, exposedCm] pair, ROCK_ROOT_GIRTH_MM thick, over half of each
+ * showing.
+ */
+export const ROCK_FIXTURE_ROCK: Rock = { heightCm: 8, widthCm: 15, seed: 5 };
+export const ROCK_ROOT_GROWN_CM: readonly (readonly [number, number])[] = [
+  [14, 10],
+  [15.5, 12],
+  [13, 8],
+  [15.5, 7],
+];
+export const ROCK_ROOT_GIRTH_MM = 5;
+export const ROCK_TREE_HEIGHT_CM = 20;
+export const ROCK_TREE_GIRTH_MM = 12;
+export const ROCK_FOLIAGE_DENSITY = 0.5;
+/** [originY cm, angle deg, length cm] per branch. */
+export const ROCK_BRANCHES: readonly (readonly [number, number, number])[] = [
+  [8, 40, 8],
+  [12, 200, 7],
+  [16, 120, 5],
 ];
 
 /** The forest fixture's pot id: its five trees share it. */
@@ -244,6 +271,29 @@ export const VIEWER_FIXTURES: Record<ViewerFixtureKey, () => ViewerFixture> = {
     const [tree, ...mates] = trees;
     if (!tree) throw new Error('forest fixture: no trees');
     return { tree, mates, pot: { ...potOf(createNewGameState(), tree), shape: 'oval' } };
+  },
+
+  /**
+   * Planted with the sim's `plantOverRock` on a seeded rng that deals four
+   * roots, then each root grown by hand to a length and exposure.
+   */
+  rock: () => {
+    const tree = createTree('juniper', 'cutting', 1);
+    tree.trunk.heightCm = ROCK_TREE_HEIGHT_CM;
+    tree.trunk.girthMm = ROCK_TREE_GIRTH_MM;
+    tree.foliageDensity = ROCK_FOLIAGE_DENSITY;
+    markDirty(tree);
+    for (const [y, angle, length] of ROCK_BRANCHES) addBranch(tree, -1, y, angle, length);
+    const rnd = seededRandom(ROCK_FIXTURE_ROCK.seed);
+    plantOverRock(tree, ROCK_FIXTURE_ROCK, () => 0.5 + (rnd.next() - 0.5) / 4);
+    tree.roots.forEach((root, i) => {
+      const [lengthCm, exposedCm] = ROCK_ROOT_GROWN_CM[i] ?? [root.lengthCm, 0];
+      root.lengthCm = lengthCm;
+      root.exposedCm = exposedCm;
+      root.girthMm = ROCK_ROOT_GIRTH_MM;
+    });
+    markDirty(tree);
+    return unpotted(tree);
   },
 
   fancy: () => {

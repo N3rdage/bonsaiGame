@@ -13,6 +13,7 @@ import {
   MAPLE_BRANCHES,
   MAPLE_HEIGHT_CM,
   PINE_BRANCHES,
+  ROCK_FIXTURE_ROCK,
   PINE_HEIGHT_CM,
   TWIGS_PER_BRANCH,
   TWIG_GROWN_CM,
@@ -37,6 +38,7 @@ describe('viewer fixtures', () => {
     expect(isViewerFixtureKey('fancy')).toBe(true);
     expect(isViewerFixtureKey('twin')).toBe(true);
     expect(isViewerFixtureKey('forest')).toBe(true);
+    expect(isViewerFixtureKey('rock')).toBe(true);
     expect(isViewerFixtureKey('starter')).toBe(false);
     expect(isViewerFixtureKey('toString')).toBe(false);
     expect(isViewerFixtureKey(null)).toBe(false);
@@ -217,6 +219,19 @@ describe('viewer fixture foliage', () => {
     markDirty(single);
     const count = (t: BonsaiTree): number => buildTreeMesh(t).positions.length / 3;
     expect(count(tree)).toBeGreaterThan(count(single));
+  });
+
+  it('rock is a juniper over a rock with three to five roots, a fair part exposed', () => {
+    const tree = VIEWER_FIXTURES.rock().tree;
+    expect(tree.speciesKey).toBe('juniper');
+    expect(tree.rock).toEqual(ROCK_FIXTURE_ROCK);
+    expect(tree.roots.length).toBeGreaterThanOrEqual(3);
+    expect(tree.roots.length).toBeLessThanOrEqual(5);
+    const exposed = tree.roots.reduce((n, r) => n + r.exposedCm, 0);
+    const length = tree.roots.reduce((n, r) => n + r.lengthCm, 0);
+    expect(exposed / length).toBeGreaterThan(0.4);
+    expect(exposed / length).toBeLessThan(1);
+    for (const r of tree.roots) expect(r.exposedCm).toBeLessThanOrEqual(r.lengthCm);
   });
 
   it('draws a tree with no secondaries exactly as its main trunk alone', () => {

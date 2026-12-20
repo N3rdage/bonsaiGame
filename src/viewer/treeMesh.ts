@@ -29,8 +29,10 @@ import { clamp, dcos, dsin } from '../sim/vec3';
 import { hexToRgb } from './foliageMesh';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
+import { rootPath } from './rockMesh';
 
 export const TRUNK_RING_SEGMENTS = 10;
+export const ROOT_RING_SEGMENTS = 8;
 
 /** Rings along a branch, base to tip, minus one. */
 export const BRANCH_SEGMENTS = 6;
@@ -295,6 +297,31 @@ function buildTrunk(list: TriangleList, tree: BonsaiTree, bark: Rgb): void {
 }
 
 /**
+ * Each root of a tree on a rock as a tapered bark tube running down the rock
+ * from the trunk base (`rootPath`). A root's `exposedCm` is how much of it
+ * shows above the soil, counted from the trunk base: the first `exposedCm` of
+ * its path is drawn, down to where the soil covers it, and the rest, buried
+ * (past `lengthCm`, or past the rock's foot), is not. A tree with no rock
+ * draws none.
+ */
+function buildRoots(list: TriangleList, tree: BonsaiTree, bark: Rgb): void {
+  for (const root of tree.roots) {
+    const tube = new Tube(list, bark);
+    let basis: RingBasis | undefined;
+    const path = rootPath(
+      tree.rock,
+      root.angleDeg,
+      root.girthMm,
+      Math.min(root.exposedCm, root.lengthCm),
+    );
+    for (const { centre, tangent, radius } of path) {
+      basis = basis ? transportBasis(basis.u, tangent) : referenceBasis(tangent);
+      tube.ring(centre, buildRingWithBasis(centre, radius, ROOT_RING_SEGMENTS, basis.u, basis.v));
+    }
+  }
+}
+
+/**
  * Branch bark radius at `t` (0 at the base, 1 at the tip) in display units:
  * the girth (mm) as the base radius, tapering to `BRANCH_TIP_FRACTION` of it
  * at the tip, never under `BRANCH_MIN_RADIUS`.
@@ -533,7 +560,7 @@ export function addTrunkWireCoil(list: TriangleList, tree: BonsaiTree): void {
 }
 
 /**
- * The trunk, then each live branch in order (bark, then its wire if wired), as
+ * The trunk, its roots over a rock, then each live branch in order (bark, then its wire if wired), as
  * one triangle list, in the species' bark colours; with `trunkWire`, the
  * trunk's coil last. Dead wood is `buildDeadWoodMesh`'s.
  */
@@ -541,6 +568,7 @@ export function buildTreeMesh(tree: BonsaiTree, options: TreeMeshOptions = {}): 
   const list = new TriangleList();
   const bark = speciesBark(tree.speciesKey);
   buildTrunk(list, tree, bark.trunk);
+  buildRoots(list, tree, bark.trunk);
   for (const branch of tree.branches) {
     if (branch.dead) continue;
     buildBranchBark(list, tree, branch, bark.branch);
