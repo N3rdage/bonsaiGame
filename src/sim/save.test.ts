@@ -1191,7 +1191,9 @@ describe('untrusted save text', () => {
     must(branches[0]).parentId = 0;
     must(branches[1]).parentId = branches.length - 1;
     const loaded = must(deserializeSave(JSON.stringify(file)).trees[0]).branches;
-    expect([loaded[0]?.parentId, loaded[1]?.parentId, loaded.at(-1)?.parentId]).toEqual([-1, -1, 0]);
+    expect([loaded[0]?.parentId, loaded[1]?.parentId, loaded.at(-1)?.parentId]).toEqual([
+      -1, -1, 0,
+    ]);
   });
 
   it('loads a tree at the worst-case branch bound, below the cap', () => {
