@@ -39,6 +39,7 @@ describe('SHOP_CATALOGUE', () => {
       ['fertilizer', 'Fertilizer', 10, 'supplies'],
       ['fancy_pot', 'Fancy Pot', 80, 'supplies'],
       ['soil_premium', 'Akadama Mix', 18, 'supplies'],
+      ['rock', 'Rock', 20, 'supplies'],
       ['seed_juniper', 'Juniper Seed', 9, 'seeds'],
       ['seed_maple', 'Maple Seed', 9, 'seeds'],
       ['seed_pine', 'Pine Seed', 9, 'seeds'],
@@ -103,6 +104,13 @@ describe('shopBuy', () => {
     expect(shopBuy(state, 'pot', 3, 12)).toBe(true);
     expect(state.money).toBe(64);
     expect(state.inventory.pot).toBe(5);
+  });
+
+  it('sells a rock at $20, crediting one rock', () => {
+    const state = makeState(100);
+    expect(shopBuy(state, 'rock', 1, 20)).toBe(true);
+    expect(state.money).toBe(80);
+    expect(state.inventory.rock).toBe(1);
   });
 
   it('allows spending exactly all the money', () => {

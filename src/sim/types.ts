@@ -292,6 +292,7 @@ export type InventoryKey =
   | 'pot'
   | 'fancy_pot'
   | 'soil_premium'
+  | 'rock'
   | 'wire'
   | 'fertilizer'
   | 'seed_juniper'

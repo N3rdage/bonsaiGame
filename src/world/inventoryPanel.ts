@@ -47,6 +47,7 @@ const RESOURCE_LABELS: readonly (readonly [InventoryKey, string])[] = [
   ['pot', 'Pots'],
   ['fancy_pot', 'Fancy Pots'],
   ['soil_premium', 'Akadama Mix'],
+  ['rock', 'Rocks'],
   ['wire', 'Wire'],
   ['fertilizer', 'Fertilizer'],
 ];

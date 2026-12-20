@@ -34,6 +34,7 @@ test.describe('shop', () => {
       'panel-buy-fertilizer',
       'panel-buy-fancy_pot',
       'panel-buy-soil_premium',
+      'panel-buy-rock',
       ...SEEDS,
       ...FURNITURE,
     ]);
@@ -44,7 +45,7 @@ test.describe('shop', () => {
     expect([h.money, h.inventory.clay]).toEqual([96, clay + 1]);
     expect(h.hud).toContain('$96');
 
-    // $96 - $80 leaves $16: the Fancy Pot, the Akadama Mix and the furniture are out of reach.
+    // $96 - $80 leaves $16: the Fancy Pot, the Akadama Mix, the Rock and the furniture are out of reach.
     h = await buy(page, 'fancy_pot');
     expect([h.money, h.inventory.fancy_pot]).toEqual([16, 1]);
     expect(buys(h)).toEqual([
