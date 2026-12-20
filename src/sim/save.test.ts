@@ -80,7 +80,7 @@ function expectIntegerIds(state: GameState): void {
 
 describe('constants', () => {
   it('match the spec', () => {
-    expect(SAVE_VERSION).toBe(15);
+    expect(SAVE_VERSION).toBe(16);
     expect(SAVE_SLOT_COUNT).toBe(3);
   });
 });
@@ -92,14 +92,16 @@ describe('formatSaveTimestamp', () => {
   });
 });
 
-describe('v15 round trip', () => {
+describe('v16 round trip', () => {
   it('is deep-equal and does not alias the original', () => {
     const state = createNewGameState();
     must(state.trees[0]).trunk.movement.push({ y: 5, angleDeg: 90 });
-    const text = serializeState(state, NOW);
+    const text = serializeState(state, NOW, 7);
     expect(JSON.parse(text)).toMatchObject({
-      version: 15,
+      version: 16,
       savedAt: '2026-01-02 03:04',
+      savedAtUtc: NOW.toISOString(),
+      revision: 7,
       timeOfDayS: 0,
       room: 'shed',
       seasonTipShown: false,
@@ -261,10 +263,10 @@ describe('v5 -> v6 migration', () => {
     ]);
   });
 
-  it('writes version 15 and then round-trips unchanged', () => {
+  it('writes version 16 and then round-trips unchanged', () => {
     const loaded = deserializeSave(V5);
     const text = serializeState(loaded, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 15 });
+    expect(JSON.parse(text)).toMatchObject({ version: 16 });
     expect(deserializeSave(text)).toEqual(loaded);
   });
 
@@ -481,7 +483,7 @@ describe('v7 -> v8 migration', () => {
     const state = createNewGameState();
     state.room = 'bedroom';
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 15, room: 'bedroom' });
+    expect(JSON.parse(text)).toMatchObject({ version: 16, room: 'bedroom' });
     expect(deserializeSave(text)).toEqual(state);
   });
 
@@ -624,7 +626,7 @@ describe('v10 -> v11 migration', () => {
     const state = createNewGameState();
     must(must(state.trees[0]).branches[1]).dead = true;
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 15 });
+    expect(JSON.parse(text)).toMatchObject({ version: 16 });
     const loaded = deserializeSave(text);
     expect(deadOf(loaded)).toEqual([false, true, false, false]);
     expect(loaded).toEqual(state);
@@ -685,7 +687,7 @@ describe('v11 -> v12 migration', () => {
     must(tree.branches[2]).trunkId = 1;
     addBranch(tree, 2, 3, 90, 1.5);
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 15 });
+    expect(JSON.parse(text)).toMatchObject({ version: 16 });
     const loaded = deserializeSave(text);
     expect(loaded).toEqual(state);
     expect(trunkIdsOf(loaded)).toEqual([-1, -1, 1, -1, 1]);
@@ -972,15 +974,15 @@ describe('pots', () => {
       return deserializeSave(JSON.stringify(file));
     };
     expect(load((f) => Reflect.deleteProperty(f, 'pots'))).toThrow(
-      'Save v15: pots is not an array',
+      'Save v16: pots is not an array',
     );
     expect(load((f) => f.pots.push({ ...f.pots[0] }))).toThrow('duplicate pot id 0');
     expect(load((f) => (must(f.pots[0]).id = -1))).toThrow('bad or duplicate pot id -1');
     expect(load((f) => (must(f.trees[1]).potId = 4))).toThrow(
-      'Save v15 tree 1: potId 4 names no pot',
+      'Save v16 tree 1: potId 4 names no pot',
     );
     expect(load((f) => (f.pots = Array.from({ length: MAX_SAVE_POTS + 1 }, () => ({}))))).toThrow(
-      `Save v15 pots: ${String(MAX_SAVE_POTS + 1)} entries exceed the cap`,
+      `Save v16 pots: ${String(MAX_SAVE_POTS + 1)} entries exceed the cap`,
     );
   });
 
@@ -1230,6 +1232,8 @@ describe('slot metadata', () => {
       day: 14,
       money: 132,
       savedAt: '2026-05-08 20:13',
+      savedAtUtc: '',
+      revision: 0,
       version: 1,
     });
     expect(saveSlotMetadata(storage, 2)).toEqual({
@@ -1237,7 +1241,9 @@ describe('slot metadata', () => {
       day: 0,
       money: 100,
       savedAt: '2026-01-02 03:04',
-      version: 15,
+      savedAtUtc: NOW.toISOString(),
+      revision: 1,
+      version: 16,
     });
     expect(saveSlotMetadata(storage, 3)).toBeUndefined();
   });
@@ -1270,6 +1276,21 @@ describe('mostRecentSaveSlot', () => {
     s.write(2, at(''));
     expect(mostRecentSaveSlot(s)).toBe(2);
     s.write(3, at('2026-01-01 00:00'));
+    expect(mostRecentSaveSlot(s)).toBe(3);
+  });
+
+  it('compares UTC times when both slots have one, whatever their local times say', () => {
+    const utc = (savedAt: string, savedAtUtc: string) =>
+      `{"version":16,"day":1,"money":0,"trees":[],"savedAt":"${savedAt}","savedAtUtc":"${savedAtUtc}"}`;
+    const s = new MemorySaveStorage();
+    // Slot 1 was saved in a time zone ahead of slot 2's: later local text, earlier instant.
+    s.write(1, utc('2026-06-01 20:00', '2026-06-01T10:00:00.000Z'));
+    s.write(2, utc('2026-06-01 12:00', '2026-06-01T11:00:00.000Z'));
+    expect(mostRecentSaveSlot(s)).toBe(2);
+    // Without a UTC time on both sides the local times decide.
+    s.write(3, at('2026-06-01 11:00'));
+    expect(mostRecentSaveSlot(s)).toBe(2);
+    s.write(3, at('2026-06-01 13:00'));
     expect(mostRecentSaveSlot(s)).toBe(3);
   });
 
@@ -1362,8 +1383,82 @@ describe('rock and roots', () => {
   it('refuses more than MAX_SAVE_ROOTS roots', () => {
     const roots = Array.from({ length: MAX_SAVE_ROOTS + 1 }, () => ({}));
     expect(() => deserializeSave(fileWith({ roots }))).toThrow(
-      `Save v15 tree 0 roots: ${String(MAX_SAVE_ROOTS + 1)} entries exceed the cap`,
+      `Save v16 tree 0 roots: ${String(MAX_SAVE_ROOTS + 1)} entries exceed the cap`,
     );
+  });
+});
+
+describe('the sync header', () => {
+  /** A current-version file of a new game with `patch` applied. */
+  function fileWith(patch: Record<string, unknown>): string {
+    const file = JSON.parse(serializeState(createNewGameState(), NOW)) as Record<string, unknown>;
+    return JSON.stringify({ ...file, ...patch });
+  }
+
+  it('counts writes to a slot, an empty slot counting as none', () => {
+    const storage = new MemorySaveStorage();
+    const state = createNewGameState();
+    for (const revision of [1, 2, 3]) {
+      saveGame(storage, state, 1, NOW);
+      expect(saveSlotMetadata(storage, 1)?.revision).toBe(revision);
+    }
+    saveGame(storage, state, 2, NOW);
+    expect(saveSlotMetadata(storage, 2)?.revision).toBe(1);
+    expect(loadGame(storage, 1)).toEqual(state);
+  });
+
+  it('counts a corrupt or pre-version-16 slot as revision 0', () => {
+    const storage = new MemorySaveStorage();
+    storage.write(1, 'not json');
+    saveGame(storage, createNewGameState(), 1, NOW);
+    expect(saveSlotMetadata(storage, 1)?.revision).toBe(1);
+    // A version-15 save had no revision, whatever stray value it carries.
+    storage.write(2, fileWith({ version: 15, revision: 9 }));
+    saveGame(storage, createNewGameState(), 2, NOW);
+    expect(saveSlotMetadata(storage, 2)?.revision).toBe(1);
+  });
+
+  it('reads a version-15 save and a prototype save as no UTC time and revision 0', () => {
+    const v15 = JSON.parse(fileWith({ version: 15 })) as Record<string, unknown>;
+    delete v15.savedAtUtc;
+    delete v15.revision;
+    const storage = new MemorySaveStorage();
+    storage.write(1, JSON.stringify(v15));
+    storage.write(2, DAY14 + '\0');
+    for (const slot of [1, 2]) {
+      expect(saveSlotMetadata(storage, slot)).toMatchObject({ savedAtUtc: '', revision: 0 });
+      expect(loadGame(storage, slot)).toBeDefined();
+    }
+    expect(loadGame(storage, 1)).toEqual(createNewGameState());
+  });
+
+  it('reads a revision that is not a non-negative safe integer as 0', () => {
+    const storage = new MemorySaveStorage();
+    for (const junk of [-1, 1.5, '3', null, true, {}, Number.MAX_SAFE_INTEGER + 1]) {
+      storage.write(1, fileWith({ revision: junk }));
+      expect(saveSlotMetadata(storage, 1)?.revision).toBe(0);
+    }
+    storage.write(1, fileWith({ revision: Number.MAX_SAFE_INTEGER }));
+    expect(saveSlotMetadata(storage, 1)?.revision).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it('reads a UTC time that is not a strict ISO 8601 UTC time as empty', () => {
+    const storage = new MemorySaveStorage();
+    for (const junk of [
+      12,
+      null,
+      {},
+      '',
+      'yesterday',
+      '2026-01-02',
+      '2026-01-02T03:04:00Z',
+      '2026-01-02T03:04:00.000+01:00',
+      '2026-02-30T03:04:00.000Z',
+      '2026-01-02T03:04:00.000Z' + ' '.repeat(MAX_SAVE_KEY_LENGTH),
+    ]) {
+      storage.write(1, fileWith({ savedAtUtc: junk }));
+      expect(saveSlotMetadata(storage, 1)?.savedAtUtc).toBe('');
+    }
   });
 });
 
