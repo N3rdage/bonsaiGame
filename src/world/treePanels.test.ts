@@ -4,6 +4,7 @@ import { joinForest } from '../sim/growth';
 import { addTree, addTreeToPot, ownPot, potOf } from '../sim/pots';
 import { sellPrice } from '../sim/shop';
 import { createNewGameState } from '../sim/state';
+import { SCENARIOS } from '../sim/scenarios';
 import { CARRIED, setLocation, spawnTree } from '../sim/tree';
 import { STYLE_KEYS } from '../sim/styles';
 import { MAX_SECONDARY_TRUNKS } from '../sim/training';
@@ -51,6 +52,7 @@ function fits(m: PanelModel): boolean {
     close.y - above >= LINE_H &&
     close.y + LINE_H / 2 <= box.y + box.h &&
     box.x * 2 + box.w === 480 &&
+    box.y >= 0 &&
     box.y * 2 + box.h === 270
   );
 }
@@ -260,6 +262,29 @@ describe('repot panel', () => {
         expect(row(bare)).toBe('Remove root: No');
         expect(fits(bare)).toBe(true);
         tree.roots[0] = { angleDeg: 0, lengthCm: 10, girthMm: 1, exposedCm: 2 };
+      }
+    }
+  });
+
+  it('puts the remove a root toggle beside the uncover row and fits the canvas in spring with no premium soil', () => {
+    for (const cuttings of [0, 1]) {
+      const state = SCENARIOS['root-over-rock-repot'].build();
+      state.inventory.soil_premium = 0;
+      state.inventory.cutting_juniper = cuttings;
+      const tree = state.trees[0];
+      if (!tree) throw new Error('no tree');
+      for (const ui of [DESKTOP_UI, PHONE_UI]) {
+        for (const remove of [false, true]) {
+          const m = fitRows(
+            repotPanel(tree, state, false, ui, 'round', 0, 0, false, false, 3, remove),
+            ui,
+          );
+          const y = (id: string): number | undefined => m.rows.find((r) => r.id === id)?.y;
+          expect(y('panel-repot-standard')).toBeDefined();
+          expect(y('panel-repot-remove-root')).toBe(y('panel-repot-uncover'));
+          expect(m.rows.some((r) => r.text === 'Akadama mix: 0')).toBe(false);
+          expect(fits(m)).toBe(true);
+        }
       }
     }
   });
