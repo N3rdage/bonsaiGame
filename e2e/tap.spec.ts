@@ -83,7 +83,13 @@ test.describe('tap targets', () => {
     await expectTapTargets(page, 'title menu');
     await openLoadPicker(page);
     await page.waitForFunction(() => window.__bonsai?.picker === 'load');
-    expect((await hook(page)).controls.map((c) => c.id)).toEqual(['slot-2', 'cancel']);
+    expect((await hook(page)).controls.map((c) => c.id)).toEqual([
+      'slot-2',
+      'export-2',
+      'cancel',
+      'import',
+      'sync',
+    ]);
     await expectTapTargets(page, 'slot picker');
     expect(errors).toEqual([]);
   });
