@@ -94,6 +94,31 @@ jobs:
           name: api
           path: api
 
+      - name: Write the sign-in issuer into the site config
+        env:
+          ISSUER: ${{ secrets.SAVE_SYNC_OPENID_ISSUER }}
+        run: |
+          # The repo's config names the Microsoft sign-in issuer as a placeholder, so the tenant
+          # is never committed. With the secret set and the placeholder present, put the real
+          # one in the built file; otherwise leave the file as built (sign-in then fails, and
+          # nothing else does).
+          config=dist/staticwebapp.config.json
+          placeholder='https://login.microsoftonline.com/TENANT_ID/v2.0'
+          if [ -z "$ISSUER" ]; then
+            echo "No issuer secret: config left as built."
+          elif ! grep -qF "$placeholder" "$config"; then
+            echo "No placeholder in the config: left as built."
+          else
+            jq --arg from "$placeholder" --arg to "$ISSUER" \
+              'walk(if . == $from then $to else . end)' "$config" > "$config.tmp"
+            mv "$config.tmp" "$config"
+            if grep -qF "$placeholder" "$config"; then
+              echo "::error::The placeholder is still in the site config."
+              exit 1
+            fi
+            echo "Issuer written."
+          fi
+
       - name: Is a deploy token configured?
         id: token
         env:
