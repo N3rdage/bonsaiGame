@@ -1,0 +1,58 @@
+import type { AuthSession } from '../platform/authSession';
+import type { SyncOutcome, SyncSide } from '../platform/syncedSaveStorage';
+
+/**
+ * Save sync on the title as plain data: each slot's sync status, the text a
+ * row and the conflict screen show, and the sign-in button's label.
+ * '' is no status: sync is off, or the last sync was refused.
+ */
+export type SlotSync = 'synced' | 'waiting' | 'offline' | 'conflict' | '';
+
+/** The status a sync's outcome leaves its slot at. */
+export function slotSyncStatus(outcome: SyncOutcome): SlotSync {
+  switch (outcome.kind) {
+    case 'in-sync':
+    case 'pushed':
+    case 'pulled':
+      return 'synced';
+    case 'conflict':
+      return 'conflict';
+    case 'offline':
+      return 'offline';
+    case 'refused':
+      return '';
+  }
+}
+
+/** `statuses` with slot `slot` (1-based) at `status`. */
+export function withSlotSync(
+  statuses: readonly SlotSync[],
+  slot: number,
+  status: SlotSync,
+): SlotSync[] {
+  return statuses.map((s, i) => (i === slot - 1 ? status : s));
+}
+
+/** What a sync outcome asks of the title beyond the status: reread the rows, show a message. */
+export function syncOutcomeEffect(outcome: SyncOutcome): { reread: boolean; message: string } {
+  return {
+    reread: outcome.kind === 'pulled',
+    message: outcome.kind === 'refused' ? outcome.reason : '',
+  };
+}
+
+/** The tail a slot row gets for its status, '' for none. */
+export function syncRowSuffix(status: SlotSync): string {
+  return status === '' ? '' : ` · ${status}`;
+}
+
+/** The Load picker's sign-in button. */
+export function syncButtonLabel(auth: AuthSession): string {
+  return auth.signedIn ? 'Signed in · Sign out' : 'Sign in to sync';
+}
+
+/** One side of the conflict screen: "day 3, saved 2026-12-21 09:30". */
+export function conflictSideText(side: SyncSide): string {
+  const saved = side.savedAt === '' ? 'time unknown' : side.savedAt;
+  return `day ${String(side.day)}, saved ${saved}`;
+}
