@@ -63,7 +63,7 @@ import {
 } from './camera';
 import backdropUrl from './backdrop.png';
 import barkUrl from './bark.png';
-import foliageUrl from './leafCards.png';
+import leafCardsUrl from './leafCards.png';
 import { buildFoliageMesh } from './foliageMesh';
 import { forestMesh, matesOf, offsetFrom } from './forest';
 import {
@@ -455,7 +455,7 @@ export class TreeViewer {
 
     const loader = new TextureLoader();
     Promise.all([
-      loader.loadAsync(foliageUrl),
+      loader.loadAsync(leafCardsUrl),
       loader.loadAsync(barkUrl),
       loader.loadAsync(groundUrl),
       loader.loadAsync(backdropUrl),

@@ -266,14 +266,14 @@ export interface Species {
   seasonal: Record<Season, string | undefined>;
 }
 
+/** The leaf drawings a species chooses from: scale foliage, a palmate leaf, a needle fascicle. */
+export type LeafCard = 'scale' | 'palmate' | 'needle';
+
 /**
  * A species' look as data, read by the 3D viewer and the room's tree sprite.
  * Colours are CSS hex like `leafColor`; the leaf numbers scale the
  * prototype's leaf quads, so 1 everywhere is the prototype's juniper.
  */
-/** The leaf drawings a species chooses from: scale foliage, a palmate leaf, a needle fascicle. */
-export type LeafCard = 'scale' | 'palmate' | 'needle';
-
 export interface SpeciesLook {
   /** 3D trunk bark. */
   trunkBark: string;
