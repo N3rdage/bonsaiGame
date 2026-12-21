@@ -103,6 +103,15 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Install the API's packages
+        working-directory: api
+        run: npm ci
+
+      - name: Build the API
+        # The only gate that compiles the two files importing @azure/*.
+        working-directory: api
+        run: npm run build
+
   checks:
     # The required check: its name must not change without changing the ruleset. The name says
     # e2e, but no browser test runs here; the quick checks on staging are release.yml's.
