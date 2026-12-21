@@ -36,6 +36,13 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # Held at TypeScript 6, as the root is, and at the Node 22 types; revisit both when the root
+      # moves to TypeScript 7 and the functions to a newer Node.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        versions: ['>=23']
   - package-ecosystem: github-actions
     directory: /
     schedule:
