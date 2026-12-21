@@ -7,7 +7,7 @@ import { loadGame, saveGame } from '../sim/save';
 import { seasonForDay, type Season } from '../sim/seasons';
 import { scoreTree } from '../sim/scoring';
 import { joinForest, liftOut, repotTree } from '../sim/growth';
-import { UNCOVER_MAX_STEPS, uncoverCheckAfterRemoval } from '../sim/rock';
+import { UNCOVER_MAX_STEPS } from '../sim/rock';
 import {
   inForest,
   nextBaseHeading,
@@ -138,6 +138,7 @@ import {
   renamePanel,
   plantWithPanel,
   repotPanel,
+  repotUncoverSteps,
   sellPanel,
   stylePanel,
 } from '../world/treePanels';
@@ -1237,6 +1238,7 @@ export class WorldScene extends Phaser.Scene {
       const trunks = tree.secondaryTrunks.length;
       const hadRock = tree.rock !== null;
       const roots = tree.roots.length;
+      const steps = repotUncoverSteps(tree, uncoverSteps, removeRoot);
       const done = repotTree(
         tree,
         state,
@@ -1247,7 +1249,7 @@ export class WorldScene extends Phaser.Scene {
         heading,
         cutting,
         overRock,
-        uncoverSteps,
+        steps,
         removeRoot,
       );
       const revealed = done && hadRock ? tree.roots.length - roots + (removeRoot ? 1 : 0) : 0;
@@ -1261,16 +1263,14 @@ export class WorldScene extends Phaser.Scene {
                 ? ', with a cutting planted as a new trunk'
                 : '') +
               (!hadRock && tree.rock !== null ? ', planted over a rock' : '') +
-              (uncoverSteps > 0 ? ', roots uncovered' : '') +
+              (steps > 0 ? ', roots uncovered' : '') +
               (removeRoot ? ', a root removed' : '') +
               (revealed === 1
                 ? ', a new root showed'
                 : revealed > 1
                   ? `, ${String(revealed)} new roots showed`
                   : '')
-          : removeRoot && uncoverSteps > 0 && uncoverCheckAfterRemoval(tree) !== 'ok'
-            ? 'Could not repot: that root is the last with soil to uncover'
-            : 'Could not repot',
+          : 'Could not repot',
       );
     });
   }

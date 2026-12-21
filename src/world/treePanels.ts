@@ -26,6 +26,7 @@ import {
   overRockCheck,
   removeRootCheck,
   uncoverCheck,
+  uncoverCheckAfterRemoval,
   type OverRockStatus,
 } from '../sim/rock';
 import { cuttingTrunkCheck, type CuttingTrunkStatus } from '../sim/training';
@@ -78,6 +79,22 @@ const OVER_ROCK_HELP: Record<Exclude<OverRockStatus, 'ok' | 'on_rock'>, string> 
 
 /** The repot panel's help line where a tree on a rock has no root it can spare. */
 const REMOVE_ROOT_HELP = 'Only one root left';
+
+/** The uncover row's text where the root being removed is the last with soil left on it. */
+const UNCOVER_BLOCKED = 'Uncover roots: none left after removal';
+
+/**
+ * The uncover steps a repot of `tree` takes: `uncoverSteps`, or 0 where
+ * `removeRoot` would take the last root with soil left on it (the sim refuses
+ * that combination, so the panel greys the uncover row).
+ */
+export function repotUncoverSteps(
+  tree: BonsaiTree,
+  uncoverSteps: number,
+  removeRoot: boolean,
+): number {
+  return removeRoot && uncoverCheckAfterRemoval(tree) !== 'ok' ? 0 : uncoverSteps;
+}
 
 /** The uncover row's label for `steps` steps, with its vitality cost beyond the first step. */
 function uncoverLabel(steps: number): string {
@@ -188,7 +205,8 @@ export function plantWithPanel(tree: BonsaiTree, state: GameState): PanelModel {
  * row, at the same left edge, beside the tree's days or vigor line (for a tree
  * already on a rock, the remove-a-root toggle or the help line saying it has
  * one root left, in that place; while it has roots to bare, the uncover roots
- * row is a line of its own with that toggle beside it, the premium soil toggle
+ * row is a line of its own with that toggle beside it, greyed where the root
+ * being removed is the last with soil left on it, the premium soil toggle
  * sits at the right of the vigor line instead of a line of its own, and the
  * cutting control or its help line moves to the pot line, with the Fancy Pot
  * row between Standard Pot and it); and
@@ -251,7 +269,13 @@ export function repotPanel(
       );
     }
   }
-  if (uncovering) items.push({ text: uncoverLabel(uncoverSteps), id: 'panel-repot-uncover' });
+  if (uncovering) {
+    items.push(
+      repotUncoverSteps(tree, 1, removeRoot) === 0
+        ? { text: UNCOVER_BLOCKED, id: 'panel-repot-uncover', enabled: false }
+        : { text: uncoverLabel(uncoverSteps), id: 'panel-repot-uncover' },
+    );
+  }
   // The right-hand column holds the cutting row on the last line and the rock row on the one
   // above; with the uncover row in place the remove-a-root toggle sits beside it, a control line
   // already, and the cutting control sits on the pot line, so neither adds height to the fitted panel.

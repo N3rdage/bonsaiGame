@@ -18,6 +18,7 @@ import {
   renamePanel,
   plantWithPanel,
   repotPanel,
+  repotUncoverSteps,
   sellPanel,
   stylePanel,
 } from './treePanels';
@@ -264,6 +265,58 @@ describe('repot panel', () => {
         tree.roots[0] = { angleDeg: 0, lengthCm: 10, girthMm: 1, exposedCm: 2 };
       }
     }
+  });
+
+  it('greys the uncover row while removing a root leaves none with soil to uncover, on every layout', () => {
+    const { state, tree } = starter();
+    tree.rock = { heightCm: 8, widthCm: 12, seed: 1 };
+    tree.roots = [
+      { angleDeg: 0, lengthCm: 10, girthMm: 1, exposedCm: 2 },
+      { angleDeg: 180, lengthCm: 10, girthMm: 1, exposedCm: 10 },
+    ];
+    const uncover = (m: PanelModel) => m.rows.find((r) => r.id === 'panel-repot-uncover');
+    for (const ui of [DESKTOP_UI, PHONE_UI]) {
+      for (const soil of [0, 3]) {
+        state.inventory.soil_premium = soil;
+        tree.roots[1] = { angleDeg: 180, lengthCm: 10, girthMm: 1, exposedCm: 10 };
+        const blocked = fitRows(
+          repotPanel(tree, state, false, ui, 'round', 0, 0, false, false, 2, true),
+          ui,
+        );
+        expect(uncover(blocked)?.enabled).toBe(false);
+        expect(uncover(blocked)?.text).toBe('Uncover roots: none left after removal');
+        expect(fits(blocked)).toBe(true);
+        const kept = fitRows(
+          repotPanel(tree, state, false, ui, 'round', 0, 0, false, false, 2, false),
+          ui,
+        );
+        expect(uncover(kept)?.enabled).not.toBe(false);
+        expect(uncover(kept)?.text).toBe('Uncover roots: 2 steps (-10 vitality)');
+        expect(fits(kept)).toBe(true);
+        tree.roots[1] = { angleDeg: 180, lengthCm: 10, girthMm: 1, exposedCm: 4 };
+        const spare = fitRows(
+          repotPanel(tree, state, false, ui, 'round', 0, 0, false, false, 2, true),
+          ui,
+        );
+        expect(uncover(spare)?.enabled).not.toBe(false);
+        expect(uncover(spare)?.text).toBe('Uncover roots: 2 steps (-10 vitality)');
+        expect(fits(spare)).toBe(true);
+      }
+    }
+  });
+
+  it('takes the asked uncover steps unless removing the root leaves none with soil to uncover', () => {
+    const { tree } = starter();
+    tree.rock = { heightCm: 8, widthCm: 12, seed: 1 };
+    tree.roots = [
+      { angleDeg: 0, lengthCm: 10, girthMm: 1, exposedCm: 2 },
+      { angleDeg: 180, lengthCm: 10, girthMm: 1, exposedCm: 10 },
+    ];
+    expect(repotUncoverSteps(tree, 2, true)).toBe(0);
+    expect(repotUncoverSteps(tree, 2, false)).toBe(2);
+    expect(repotUncoverSteps(tree, 0, true)).toBe(0);
+    tree.roots[1] = { angleDeg: 180, lengthCm: 10, girthMm: 1, exposedCm: 4 };
+    expect(repotUncoverSteps(tree, 2, true)).toBe(2);
   });
 
   it('puts the remove a root toggle beside the uncover row and fits the canvas in spring with no premium soil', () => {
