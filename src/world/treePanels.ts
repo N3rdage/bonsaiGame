@@ -237,7 +237,8 @@ export function repotPanel(
         ]),
   ];
   const mark = `[${premiumSoil ? 'x' : ' '}]`;
-  // With the uncover row in place an empty soil line is left out, so the box still fits the canvas.
+  // With the uncover row in place there is no soil line (the toggle sits beside the vigor line),
+  // so the box still fits the canvas.
   if (soil === 0) {
     if (!uncovering) items.push({ text: 'Akadama mix: 0', id: '' });
   } else if (!uncovering) {
