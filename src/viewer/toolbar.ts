@@ -32,6 +32,7 @@ import {
   type ViewerUiState,
   type WireAction,
 } from './hotspots';
+import type { ViewerLook } from './classicLook';
 import { withCloseKey, type CloseKey } from '../world/closeKey';
 import type { Rgb } from './potPalette';
 import { MIN_TAP_CSS, MIN_TAP_GAP_CSS } from './tapTarget';
@@ -132,6 +133,16 @@ export const CAMERA_BUTTONS: readonly (readonly [CameraAction, string, string])[
   ['out', '−', 'Zoom out'],
   ['reset', 'R', 'Reset camera'],
 ];
+
+/** The look toggle (bottom right, view mode, only when the two looks differ): its label and the two looks. */
+export const LOOK_LABEL = 'Look:';
+export const LOOK_BUTTONS: readonly (readonly [ViewerLook, string])[] = [
+  ['new', 'New'],
+  ['old', 'Old'],
+];
+export const LOOK_TOGGLE_WIDTH = 64;
+/** Gap between the look toggle's bottom edge and the viewport's: clear of the help line. */
+export const LOOK_BOTTOM = 56;
 
 export type PreviewCameraAction = 'left' | 'right' | CameraAction;
 
@@ -427,6 +438,8 @@ export function toolbarCssVars(): Record<string, string> {
     '--tb-camera-size': px(CAMERA_BUTTON_SIZE),
     '--tb-camera-gap': px(CAMERA_BUTTON_GAP),
     '--tb-camera-right': px(CAMERA_BUTTONS_RIGHT),
+    '--tb-look-width': px(LOOK_TOGGLE_WIDTH),
+    '--tb-look-bottom': px(LOOK_BOTTOM),
     '--tb-preview-size': px(PREVIEW_BUTTON_SIZE),
     '--tb-preview-gap': px(PREVIEW_BUTTON_GAP),
     '--tb-selected': rgb(SELECTED_OUTLINE),

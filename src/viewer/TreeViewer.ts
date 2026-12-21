@@ -64,6 +64,7 @@ import {
 import backdropUrl from './backdrop.png';
 import barkUrl from './bark.png';
 import leafCardsUrl from './leafCards.png';
+import { classicTree, looksDiffer, type ViewerLook } from './classicLook';
 import { buildFoliageMesh } from './foliageMesh';
 import { forestMesh, matesOf, offsetFrom } from './forest';
 import {
@@ -347,6 +348,8 @@ export class TreeViewer {
   private foliageBuilt: { key: string; season: Season } | undefined;
   private cam: OrbitCamera = createOrbitCamera();
   private ui: ViewerUiState = createViewerUiState();
+  /** Which look the meshes are drawn in: the tree as it is, or its old look. View-only: the toggle is offered in view mode alone, and tools never see the old copy. */
+  private look: ViewerLook = 'new';
   /** How the last pinch went, for the help line; cleared on a mode change and on open. */
   private lastPinch: PinchStatus | undefined;
   /** Why the last trunk bend was refused, for the help line; cleared by the next hotspot click, a mode change and open. */
@@ -409,6 +412,9 @@ export class TreeViewer {
       this.setMode(mode);
     };
     this.toolbar.onToggle = this.onToggle;
+    this.toolbar.onLook = (look) => {
+      this.setLook(look);
+    };
     this.toolbar.onExit = () => {
       this.close();
     };
@@ -621,6 +627,7 @@ export class TreeViewer {
     );
     this.cam = { ...createOrbitCamera(), target: { ...this.home } };
     this.ui = createViewerUiState();
+    this.look = 'new';
     this.lastPinch = undefined;
     this.wireRefusal = undefined;
     this.lastRaise = undefined;
@@ -664,7 +671,15 @@ export class TreeViewer {
       this.wireRefusal = undefined;
       this.lastRaise = undefined;
     }
+    if (mode !== 'view') this.look = 'new';
     this.updateUi({ mode });
+  }
+
+  /** Draws the tree in `look`; the toolbar offers it in view mode only. */
+  setLook(look: ViewerLook): void {
+    if (look === this.look || this.ui.mode !== 'view') return;
+    this.look = look;
+    this.requestRender();
   }
 
   setWireAction(wireAction: WireAction): void {
@@ -754,6 +769,7 @@ export class TreeViewer {
         : 0,
       foliageReady: this.texturesReady,
       mode: this.ui.mode,
+      look: this.look,
       wireAction: this.ui.wireAction,
       pruneAction: this.ui.pruneAction,
       bendDir: this.ui.bendDir,
@@ -828,14 +844,16 @@ export class TreeViewer {
   private rebuildTreeMesh(tree: BonsaiTree): void {
     this.disposeMesh(this.treeMesh);
     this.treeMesh = this.inked(
-      toGeometry(forestMesh(tree, this.mates, (t) => buildTreeMesh(t, this.meshOptions), tree)),
+      toGeometry(
+        forestMesh(tree, this.mates, (t) => buildTreeMesh(this.drawnAs(t), this.meshOptions), tree),
+      ),
       this.barkMaterial,
     );
     this.world.add(this.treeMesh);
     // Dead wood is bare: toon-lit vertex colour with no bark texture.
     this.disposeMesh(this.deadWoodMesh);
     this.deadWoodMesh = this.inked(
-      toGeometry(forestMesh(tree, this.mates, buildDeadWoodMesh, tree)),
+      toGeometry(forestMesh(tree, this.mates, (t) => buildDeadWoodMesh(this.drawnAs(t)), tree)),
       this.bareMaterial,
     );
     this.world.add(this.deadWoodMesh);
@@ -852,14 +870,23 @@ export class TreeViewer {
 
   /** Each drawn tree's id and revision: an edit to any tree in the pot changes it. */
   private drawnKey(tree: BonsaiTree): string {
-    return [tree, ...this.mates].map((t) => `${String(t.id)}:${String(t.revision)}`).join(',');
+    return [tree, ...this.mates]
+      .map((t) => `${String(t.id)}:${String(t.revision)}:${this.look}`)
+      .join(',');
+  }
+
+  /** `tree` as the meshes draw it in the current look. */
+  private drawnAs(tree: BonsaiTree): BonsaiTree {
+    return this.look === 'old' ? classicTree(tree) : tree;
   }
 
   /** Replaces the foliage mesh with one built from the tree as it is now, in `season`. */
   private rebuildFoliageMesh(tree: BonsaiTree, season: Season): void {
     this.disposeMesh(this.foliageMesh);
     this.foliageMesh = new Mesh(
-      toGeometry(forestMesh(tree, this.mates, (t) => buildFoliageMesh(t, season), tree)),
+      toGeometry(
+        forestMesh(tree, this.mates, (t) => buildFoliageMesh(this.drawnAs(t), season), tree),
+      ),
       this.foliageMaterial,
     );
     this.world.add(this.foliageMesh);
@@ -1022,6 +1049,9 @@ export class TreeViewer {
         this.toolbar.renderChooser(
           at < 0 ? undefined : chooserLabel(this.tree, at, this.forestTrees.length),
           model.height,
+        );
+        this.toolbar.renderLook(
+          this.ui.mode === 'view' && looksDiffer(this.tree) ? this.look : undefined,
         );
         const modalOpen = this.pendingWireRemoval >= 0;
         this.hotspotLayer.inert = modalOpen;
