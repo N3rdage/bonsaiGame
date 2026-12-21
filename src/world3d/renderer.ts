@@ -263,6 +263,8 @@ export interface RendererSnapshot {
   readonly throughFurniture: number;
   /** How many of the player's trees the drawn windows' neighbours stand, summed over the views. */
   readonly throughTrees: number;
+  /** How many of the drawn windows' neighbours have the garden's rock laid in the lawn. */
+  readonly throughRocks: number;
   /** The greenhouse's inside seen from the back garden: whether it is drawn this frame, and how many of the player's trees stand in it. */
   readonly greenhouseInside: { readonly drawn: boolean; readonly trees: number };
   /** Every linked window drawn this frame, in the room's link order. */
@@ -958,6 +960,9 @@ export class Renderer {
     const throughTrees = [...this.through.values()]
       .filter(({ holder }) => holder.isEnabled(false))
       .reduce((sum, { trees }) => sum + trees.size, 0);
+    const throughRocks = [...this.through.values()].filter(
+      ({ holder, rock }) => holder.isEnabled(false) && rock !== undefined,
+    ).length;
     const throughFurniture = [...this.through.values()]
       .filter(({ root }) => root.isEnabled(false))
       .flatMap(({ root }) => root.getChildMeshes(false))
@@ -1008,6 +1013,7 @@ export class Renderer {
       throughWindows: drawn,
       throughFurniture,
       throughTrees,
+      throughRocks,
       greenhouseInside: greenhouse,
     };
   }
@@ -1643,7 +1649,7 @@ export class Renderer {
   }
 
   /**
-   * Lays the garden's rock where `room` has it (gardenRock.ts), under `parent` when given: `rock` is the one laid before, made when the rock first appears and disposed once the room has none. Returns the rock now laid. Only the room shown (`casting`) has it cast a shadow. Under a `parent`, the world matrices are brought up to date before this returns, so the bounding boxes the caller culls with are not a frame late.
+   * Lays the garden's rock where `room` has it (gardenRock.ts), under `parent` when given: `rock` is the one laid before, made when the rock first appears and disposed once the room has none. Returns the rock now laid. Only the room shown (`casting`) has it cast a shadow. Under a `parent`, the world matrices are brought up to date before this returns, when the rock is new or moved, so the bounding boxes the caller culls with are not a frame late.
    */
   private layRock(
     room: Room,
@@ -1666,8 +1672,10 @@ export class Renderer {
       laid = { root, parts: [mesh], key: 'gardenRock' };
     }
     const feet = toBabylon(at);
-    laid.root.position.set(feet.x, feet.y, feet.z);
-    if (parent) {
+    const { position } = laid.root;
+    const moved = position.x !== feet.x || position.y !== feet.y || position.z !== feet.z;
+    position.set(feet.x, feet.y, feet.z);
+    if (parent && (moved || laid !== rock)) {
       parent.computeWorldMatrix(true);
       laid.root.computeWorldMatrix(true);
       for (const part of laid.parts) part.computeWorldMatrix(true);
