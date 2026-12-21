@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SIGNED_OUT, readAuthSession } from './authSession';
 
 function answer(body: string, status = 200) {
-  const calls: { input: string; init?: RequestInit }[] = [];
+  const calls: { input: string; init: RequestInit | undefined }[] = [];
   const fetchFn = (input: string, init?: RequestInit): Promise<Response> => {
     calls.push({ input, init });
     return Promise.resolve(new Response(body, { status }));

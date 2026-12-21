@@ -69,6 +69,8 @@ export default defineConfig({
         // sheets and sounds keep their names when their content changes, and with no revision a
         // returning device keeps the copies its first visit cached, under new code that expects
         // new frame sizes. e2e/smoke.spec.ts checks the built worker.
+        // Sign-in and the save API belong to the host, never to the app shell's navigation fallback.
+        navigateFallbackDenylist: [/^\/\.auth\//, /^\/api\//],
         dontCacheBustURLsMatching: /^assets\/[^/]+-[A-Za-z0-9_-]{8}\.[a-z0-9]+(\.map)?$/,
       },
     }),
