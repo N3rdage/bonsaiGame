@@ -44,12 +44,12 @@ test('a syncer settles a conflict on Load Game by keeping the cloud copy', async
 
   await toTitle(page);
   await page.evaluate(
-    ([text, record]) => {
+    ({ text, record }) => {
       localStorage.clear();
       localStorage.setItem('bonsai.save.1', text);
       localStorage.setItem('bonsai.sync.1', record);
     },
-    [LOCAL, RECORD],
+    { text: LOCAL, record: RECORD },
   );
   await toTitle(page);
   await page.waitForFunction(() => window.__bonsai?.sync?.syncer === true);
