@@ -94,7 +94,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'api/src/**/*.test.ts'],
     environment: 'node',
     coverage: {
       provider: 'v8',

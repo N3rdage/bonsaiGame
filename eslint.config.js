@@ -16,6 +16,12 @@ export default tseslint.config(
       'playwright-report/**',
       'test-results/**',
       '.claude/**',
+      'api/dist/**',
+      // The save sync Functions glue and table adapter import api/'s own packages, which the
+      // root does not install; `npm run build` in api/ type-checks them. The rest of api/src is
+      // linted, type-checked (tsconfig.json) and tested (vite.config.ts) by the root gates.
+      'api/src/functions/**',
+      'api/src/tableSaveStore.ts',
     ],
   },
   js.configs.recommended,

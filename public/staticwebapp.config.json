@@ -1,7 +1,7 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/assets/*", "/*.{png,svg,ico,js,css,webmanifest,map}"]
+    "exclude": ["/assets/*", "/api/*", "/*.{png,svg,ico,js,css,webmanifest,map}"]
   },
   "globalHeaders": {
     "X-Content-Type-Options": "nosniff",
@@ -15,6 +15,22 @@
     ".webmanifest": "application/manifest+json"
   },
   "routes": [
+    {
+      "route": "/api/health",
+      "allowedRoles": ["anonymous"]
+    },
+    {
+      "route": "/api/saves/*",
+      "allowedRoles": ["syncer"]
+    },
+    {
+      "route": "/.auth/login/github",
+      "statusCode": 404
+    },
+    {
+      "route": "/.auth/login/twitter",
+      "statusCode": 404
+    },
     {
       "route": "/sw.js",
       "headers": { "Cache-Control": "no-cache" }
