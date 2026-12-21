@@ -60,6 +60,8 @@ const SECOND_COLUMN_X = TALL_PANEL.x + 200;
 const THIRD_X = TALL_PANEL.x + 300;
 /** Left edge of the repot panel's cutting-as-trunk control or help line, right of the line above the planting line. */
 const CUTTING_X = TALL_PANEL.x + 260;
+/** Left edge of the repot panel's Fancy Pot row where the cutting control shares its line, between Standard Pot and the cutting. */
+const FANCY_BESIDE_CUTTING_X = TALL_PANEL.x + 130;
 
 /** The repot panel's help line where a juniper cutting cannot be planted as a trunk, by the check's refusal. */
 const CUTTING_HELP: Record<Exclude<CuttingTrunkStatus, 'ok'>, string> = {
@@ -186,8 +188,10 @@ export function plantWithPanel(tree: BonsaiTree, state: GameState): PanelModel {
  * row, at the same left edge, beside the tree's days or vigor line (for a tree
  * already on a rock, the remove-a-root toggle or the help line saying it has
  * one root left, in that place; while it has roots to bare, the uncover roots
- * row is a line of its own with that toggle beside it, the cutting row moves
- * up a line, and an empty soil line is left out); and
+ * row is a line of its own with that toggle beside it, the premium soil toggle
+ * sits at the right of the vigor line instead of a line of its own, and the
+ * cutting control or its help line moves to the pot line, with the Fancy Pot
+ * row between Standard Pot and it); and
  * one row per pot tier, greyed at 0. Where the rows need a taller pitch
  * (`needsFit`), the species and the current pot share a line, as do the vigor
  * and the days, and the two pot rows share a line, so the box still fits the
@@ -233,22 +237,26 @@ export function repotPanel(
         ]),
   ];
   const mark = `[${premiumSoil ? 'x' : ' '}]`;
-  // With the uncover row in place an empty soil line is left out, so the box still fits the canvas.
+  // With the uncover row in place there is no soil line (the toggle sits beside the vigor line),
+  // so the box still fits the canvas.
   if (soil === 0) {
     if (!uncovering) items.push({ text: 'Akadama mix: 0', id: '' });
-  } else if (fit) {
-    items.push({ text: `${mark} Use premium soil (${String(soil)} in stock)`, id: 'panel-soil' });
-  } else {
-    items.push(
-      { text: `Akadama mix: ${String(soil)}`, id: '' },
-      { text: `${mark} Use premium soil (slower vigor loss)`, id: 'panel-soil' },
-    );
+  } else if (!uncovering) {
+    if (fit) {
+      items.push({ text: `${mark} Use premium soil (${String(soil)} in stock)`, id: 'panel-soil' });
+    } else {
+      items.push(
+        { text: `Akadama mix: ${String(soil)}`, id: '' },
+        { text: `${mark} Use premium soil (slower vigor loss)`, id: 'panel-soil' },
+      );
+    }
   }
   if (uncovering) items.push({ text: uncoverLabel(uncoverSteps), id: 'panel-repot-uncover' });
   // The right-hand column holds the cutting row on the last line and the rock row on the one
-  // above; with the uncover row in place the two swap, so the remove-a-root toggle sits beside
-  // the uncover row, a control line already, and adds no height to the fitted panel.
-  const cuttingY = rowY(TALL_PANEL, items.length - (uncovering ? 2 : 1));
+  // above; with the uncover row in place the remove-a-root toggle sits beside it, a control line
+  // already, and the cutting control sits on the pot line, so neither adds height to the fitted panel.
+  const potsY = rowY(TALL_PANEL, items.length + 1);
+  const cuttingY = uncovering ? potsY : rowY(TALL_PANEL, items.length - 1);
   const rockY = rowY(TALL_PANEL, items.length - (uncovering ? 1 : 2));
   const cuttingStatus = cuttingTrunkCheck(tree, state);
   const cutting: PanelRow =
@@ -278,9 +286,20 @@ export function repotPanel(
             y: rockY,
           }
         : { text: OVER_ROCK_HELP[rockStatus], id: '', x: CUTTING_X, y: rockY };
+  const soilBesideVigor: PanelRow[] =
+    uncovering && soil > 0
+      ? [
+          {
+            text: `${mark} Premium soil (${String(soil)})`,
+            id: 'panel-soil',
+            x: CUTTING_X,
+            y: rowY(TALL_PANEL, 1),
+          },
+        ]
+      : [];
   const itemRows = rows(items, TALL_PANEL)
     .slice(1)
-    .flatMap((row) => [row, ...[rock, cutting].filter((r) => r.y === row.y)]);
+    .flatMap((row) => [row, ...[...soilBesideVigor, rock, cutting].filter((r) => r.y === row.y)]);
   const plantingY = rowY(TALL_PANEL, items.length);
   const planting: PanelRow[] = [
     {
@@ -302,7 +321,6 @@ export function repotPanel(
     id: 'panel-repot-fancy',
     enabled: fancy > 0 && open,
   };
-  const potsY = rowY(TALL_PANEL, items.length + 1);
   const left = TALL_PANEL.x + PANEL_INSET;
   const speciesBesideQuestion: PanelRow[] = fit
     ? [
@@ -328,7 +346,8 @@ export function repotPanel(
       ...(fit
         ? [
             { ...standard, x: left, y: potsY },
-            { ...fancyPot, x: SECOND_COLUMN_X, y: potsY },
+            { ...fancyPot, x: uncovering ? FANCY_BESIDE_CUTTING_X : SECOND_COLUMN_X, y: potsY },
+            ...(uncovering ? [cutting] : []),
             { ...plant, x: left, y: rowY(TALL_PANEL, items.length + 2) },
             { ...lift, x: SECOND_COLUMN_X, y: rowY(TALL_PANEL, items.length + 2) },
           ]
