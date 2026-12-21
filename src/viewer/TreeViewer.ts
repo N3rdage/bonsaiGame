@@ -63,7 +63,7 @@ import {
 } from './camera';
 import backdropUrl from './backdrop.png';
 import barkUrl from './bark.png';
-import foliageUrl from './foliage.png';
+import foliageUrl from './leafCards.png';
 import { buildFoliageMesh } from './foliageMesh';
 import { forestMesh, matesOf, offsetFrom } from './forest';
 import {
@@ -279,7 +279,7 @@ export class TreeViewer {
     gradientMap: this.gradient,
   });
   // The prototype's foliage pass, toon-lit: alpha test at 128 of 255 and the
-  // vertex colour tinting the neutral sprite into each species' seasonal
+  // vertex colour tinting the neutral leaf cards into each species' seasonal
   // colour. The map is assigned once the textures have loaded.
   private readonly foliageMaterial = new MeshToonMaterial({
     vertexColors: true,
@@ -322,7 +322,7 @@ export class TreeViewer {
   })();
   private ground: Mesh | undefined;
   private backdrop: Mesh | undefined;
-  /** True once the foliage sprite, the bark, the ground and the backdrop textures are all bound. */
+  /** True once the leaf cards, the bark, the ground and the backdrop textures are all bound. */
   private texturesReady = false;
   private readonly textures: Texture[] = [];
   private pot: Mesh | undefined;

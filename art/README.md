@@ -15,7 +15,7 @@ The 3D world loads sixteen PNG strips from `public/assets/`, each its variants s
 | `inked/shed.mjs` | `npm run art:shed` | the shed's wall caps, `spr_shed_cap` (16 x 8) and `spr_shed_cap_v` (8 x 16), 3 variants each |
 | `inked/houseCaps.mjs` | `npm run art:house-caps` | the lounge's, hallway's and study's wall caps, `spr_<room>_cap` and `spr_<room>_cap_v`, 3 variants each |
 | `inked/greenhouse.mjs` | `npm run art:greenhouse` | `spr_greenhouse_wall`, the back wall's face from inside (3 variants, 16 x 48) |
-| `inked/viewer.mjs` | `npm run art:viewer` | the 3D viewer's foliage and bark textures |
+| `inked/viewer.mjs` | `npm run art:viewer` | the 3D viewer's leaf cards (scale, palmate, needle) and bark textures |
 
 `inked/house.mjs` holds the drawing the house caps and the greenhouse share. Sizes are logical px at 4 sheet px each.
 

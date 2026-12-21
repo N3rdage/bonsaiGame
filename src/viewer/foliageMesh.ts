@@ -14,14 +14,14 @@
  * The leaf shape and numbers come from `add_foliage_cluster`, `_add_quad_xz`,
  * `_add_quad_yz` and the foliage gate at the end of `build_branch` in
  * archive/gamemaker/scripts/scr_bonsai_mesh/scr_bonsai_mesh.gml. Each leaf is
- * two crossed quads textured with the foliage sprite and tinted by the
+ * two crossed quads textured with the species' leaf card and tinted by the
  * species' seasonal colour through the vertex colour; the species' `look`
- * stretches the quads (leaf aspect) and scales leaf size and count, all 1 for
+ * picks the card, stretches the quads (leaf aspect) and scales leaf size and count, all 1 for
  * the juniper, which is the prototype's leaf. The season is an input:
  * nothing here reads a day counter.
  */
 
-import type { BonsaiTree, Branch, SpeciesLook, Vec3 } from '../sim/types';
+import type { BonsaiTree, Branch, LeafCard, SpeciesLook, Vec3 } from '../sim/types';
 import { DISPLAY_SCALE, branchPoint } from '../sim/geometry';
 import type { Season } from '../sim/seasons';
 import { getSpecies, speciesSeasonalColor } from '../sim/species';
@@ -117,6 +117,9 @@ export function foliageSeed(tree: BonsaiTree, branch: Branch): number {
   return tree.id * 1000 + branch.id;
 }
 
+/** The cards in the order they sit left to right in `leafCards.png` (drawn by art/inked/viewer.mjs). */
+export const LEAF_CARDS: readonly LeafCard[] = ['scale', 'palmate', 'needle'];
+
 const UV = [
   [0, 0],
   [1, 0],
@@ -131,11 +134,12 @@ function addQuad(
   corners: readonly [Vec3, Vec3, Vec3, Vec3],
   c: Rgb,
   n: Vec3,
+  slot: number,
 ): void {
   const [p1, p2, p3, p4] = corners;
   [p1, p2, p3, p1, p3, p4].forEach((p, i) => {
     const [u, v] = UV[i] ?? [0, 0];
-    list.vertex(p, c, n, u, v);
+    list.vertex(p, c, n, (slot + u) / LEAF_CARDS.length, v);
   });
 }
 
@@ -144,7 +148,8 @@ function addQuad(
  * crossed about the vertical (z) axis. Each is `s` half-tall in z and
  * `aspect * s` half-wide across (x for the first, y for the second), so an
  * aspect of 1 is the prototype's square leaf, above 1 a broad leaf and below 1
- * a tall needle tuft. Both quads take the shading normal `n`.
+ * a tall needle tuft. Both quads take the shading normal `n` and show the
+ * leaf `card`'s slot of the atlas.
  */
 export function addLeaf(
   list: TriangleList,
@@ -153,8 +158,10 @@ export function addLeaf(
   aspect: number,
   col: Rgb,
   n: Vec3,
+  card: LeafCard = 'scale',
 ): void {
   const w = aspect * s;
+  const slot = LEAF_CARDS.indexOf(card);
   addQuad(
     list,
     [
@@ -165,6 +172,7 @@ export function addLeaf(
     ],
     col,
     n,
+    slot,
   );
   addQuad(
     list,
@@ -176,6 +184,7 @@ export function addLeaf(
     ],
     col,
     n,
+    slot,
   );
 }
 
@@ -214,7 +223,15 @@ export function addFoliagePad(
     const oy = rng.range(-LEAF_SPREAD, LEAF_SPREAD);
     const oz = rng.range(-LEAF_SPREAD * 0.5, LEAF_SPREAD * 0.5);
     const c = { x: centre.x + ox, y: centre.y + oy, z: centre.z + oz };
-    addLeaf(list, c, size, look.leafAspect, col, leafNormal({ x: ox, y: oy, z: oz }));
+    addLeaf(
+      list,
+      c,
+      size,
+      look.leafAspect,
+      col,
+      leafNormal({ x: ox, y: oy, z: oz }),
+      look.leafCard,
+    );
   }
 }
 

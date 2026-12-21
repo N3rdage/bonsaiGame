@@ -21,11 +21,18 @@ describe('SPECIES', () => {
     expect(SPECIES.maple.seasonsActive).not.toContain('winter');
   });
 
+  it("pins each species' leaf card", () => {
+    expect(SPECIES.juniper.look.leafCard).toBe('scale');
+    expect(SPECIES.maple.look.leafCard).toBe('palmate');
+    expect(SPECIES.pine.look.leafCard).toBe('needle');
+  });
+
   it("pins each species' look; the juniper's leaf shape is the prototype's", () => {
     expect(SPECIES.juniper.look).toEqual({
       trunkBark: '#8c5e42',
       branchBark: '#9e6e4e',
       spriteTrunk: '#8c5e42',
+      leafCard: 'scale',
       leafAspect: 1,
       leafSizeScale: 1,
       leafCountScale: 1,
@@ -34,7 +41,8 @@ describe('SPECIES', () => {
       trunkBark: '#969288',
       branchBark: '#a6a296',
       spriteTrunk: '#969288',
-      leafAspect: 1.6,
+      leafCard: 'palmate',
+      leafAspect: 1.2,
       leafSizeScale: 1.3,
       leafCountScale: 0.8,
     });
@@ -42,7 +50,8 @@ describe('SPECIES', () => {
       trunkBark: '#704a3a',
       branchBark: '#805844',
       spriteTrunk: '#704a3a',
-      leafAspect: 0.35,
+      leafCard: 'needle',
+      leafAspect: 0.6,
       leafSizeScale: 1.1,
       leafCountScale: 1.6,
     });

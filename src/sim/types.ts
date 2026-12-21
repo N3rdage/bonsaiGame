@@ -271,6 +271,9 @@ export interface Species {
  * Colours are CSS hex like `leafColor`; the leaf numbers scale the
  * prototype's leaf quads, so 1 everywhere is the prototype's juniper.
  */
+/** The leaf drawings a species chooses from: scale foliage, a palmate leaf, a needle fascicle. */
+export type LeafCard = 'scale' | 'palmate' | 'needle';
+
 export interface SpeciesLook {
   /** 3D trunk bark. */
   trunkBark: string;
@@ -278,6 +281,8 @@ export interface SpeciesLook {
   branchBark: string;
   /** The room sprite's trunk. */
   spriteTrunk: string;
+  /** Which leaf card the foliage is drawn from (the viewer's `leafCards.png`). */
+  leafCard: LeafCard;
   /** Each leaf quad's width over its height: above 1 broad leaves, below 1 needle tufts. */
   leafAspect: number;
   /** Multiplies the leaf half-size. */

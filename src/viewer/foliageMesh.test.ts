@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DISPLAY_SCALE, branchPoint } from '../sim/geometry';
 import { createNewGameState } from '../sim/state';
+import { SPECIES } from '../sim/species';
 import {
   FOLIAGE_MIN_ORIGIN_FRACTION,
   addBranch,
@@ -32,6 +33,7 @@ import {
   leafHalfSize,
   leafNormal,
   padLeafCount,
+  LEAF_CARDS,
 } from './foliageMesh';
 import { TriangleList, type MeshArrays } from './meshArrays';
 
@@ -229,8 +231,11 @@ describe('addLeaf (_add_quad_xz then _add_quad_yz)', () => {
       [1, 1],
       [0, 1],
     ];
-    expect(uvsOf(mesh, 0, 6)).toEqual(quadUvs);
-    expect(uvsOf(mesh, 6, 6)).toEqual(quadUvs);
+    // The scale card is the first third of the atlas.
+    const card = (uvs: number[][]) =>
+      uvs.map(([u, v]) => [Math.round((u ?? 0) * 3 * 1e4) / 1e4, v]);
+    expect(card(uvsOf(mesh, 0, 6))).toEqual(quadUvs);
+    expect(card(uvsOf(mesh, 6, 6))).toEqual(quadUvs);
     expect(Array.from(mesh.colors.slice(0, 3))).toEqual(
       [10 / 255, 20 / 255, 30 / 255].map(Math.fround),
     );
@@ -298,7 +303,7 @@ describe('species leaf shape', () => {
     expect(leafHalfSize(0.5, 1.3)).toBeCloseTo(0.044 * 1.3, 12);
   });
 
-  it('a maple leaf is broad (1.6 times as wide as tall) and 1.3 times the size, 16 leaves on a 4 cm branch', () => {
+  it('a maple leaf is broad (1.2 times as wide as tall) and 1.3 times the size, 16 leaves on a 4 cm branch', () => {
     const maple = createTree('maple', 'seed', 1);
     maple.trunk.heightCm = 10;
     markDirty(maple);
@@ -308,10 +313,10 @@ describe('species leaf shape', () => {
     expect(mesh.positions.length / 3).toBe(16 * 12);
     const { w, h } = firstLeafSize(mesh);
     expect(h).toBeCloseTo(2 * 0.044 * 1.3, 5);
-    expect(w / h).toBeCloseTo(1.6, 5);
+    expect(w / h).toBeCloseTo(1.2, 5);
   });
 
-  it('a pine leaf is a needle tuft (0.35 times as wide as tall), 1.1 times the size, 32 leaves on a 4 cm branch', () => {
+  it('a pine leaf is a needle tuft (0.6 times as wide as tall), 1.1 times the size, 32 leaves on a 4 cm branch', () => {
     const pine = createTree('pine', 'seed', 1);
     pine.trunk.heightCm = 10;
     markDirty(pine);
@@ -321,7 +326,7 @@ describe('species leaf shape', () => {
     expect(mesh.positions.length / 3).toBe(32 * 12);
     const { w, h } = firstLeafSize(mesh);
     expect(h).toBeCloseTo(2 * 0.044 * 1.1, 5);
-    expect(w / h).toBeCloseTo(0.35, 4);
+    expect(w / h).toBeCloseTo(0.6, 4);
   });
 });
 
@@ -442,5 +447,23 @@ describe('buildFoliageMesh', () => {
       const along = Math.abs(branchPoint(tree, branch, t + slice).z - on.z) + slack;
       expect(Math.abs(p.z + s - on.z)).toBeLessThanOrEqual(LEAF_SPREAD / 2 + along);
     }
+  });
+});
+
+describe('leaf cards', () => {
+  it('puts a leaf in the atlas slot of its card', () => {
+    LEAF_CARDS.forEach((card, slot) => {
+      const list = new TriangleList();
+      addLeaf(list, { x: 0, y: 0, z: 0 }, 1, 1, { r: 0, g: 0, b: 0 }, { x: 0, y: 0, z: 1 }, card);
+      const us = Array.from(list.build().uvs).filter((_, i) => i % 2 === 0);
+      expect(Math.min(...us)).toBeCloseTo(slot / LEAF_CARDS.length);
+      expect(Math.max(...us)).toBeCloseTo((slot + 1) / LEAF_CARDS.length);
+    });
+  });
+
+  it('gives every species its own card', () => {
+    expect(LEAF_CARDS).toEqual(['scale', 'palmate', 'needle']);
+    const cards = Object.values(SPECIES).map((s) => s.look.leafCard);
+    expect(new Set(cards).size).toBe(3);
   });
 });
