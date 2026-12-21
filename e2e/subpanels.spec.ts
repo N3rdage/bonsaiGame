@@ -181,7 +181,9 @@ test.describe('tree inspector sub-panels', () => {
     await reopenInspector(page);
     await inspectorAction(page, 'repot');
     await page.waitForFunction((k) => window.__bonsai?.panel === k, `repot:${String(starter.id)}`);
-    expect(ids(await hook(page))).not.toContain('panel-repot-rock');
+    const shown = ids(await hook(page));
+    expect(shown).not.toContain('panel-repot-rock');
+    expect(shown).toContain('panel-repot-remove-root');
     await tapControl(page, 'panel-repot-uncover');
     await tapControl(page, 'panel-repot-standard');
     await page.waitForFunction(
@@ -190,7 +192,10 @@ test.describe('tree inspector sub-panels', () => {
     );
     const h = await hook(page);
     expect(h.panel).toBe('');
-    expect(h.toast).toBe('Repotted into a standard round pot, roots uncovered');
+    // Uncovering may show a new root by chance, which the toast then names.
+    expect(h.toast).toMatch(
+      /^Repotted into a standard round pot, roots uncovered(, a new root showed)?$/,
+    );
     expect(errors).toEqual([]);
   });
 
