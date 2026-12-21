@@ -1,17 +1,18 @@
 /* eslint-disable no-console -- reports each texture `npm run art:viewer` writes. */
 // The 3D viewer's textures, drawn in Inked (art/inked/README.md) and
 // written beside the viewer that imports them:
-//   src/viewer/foliage.png   a leaf cluster cut out of its paper, crisp alpha
-//                            for the foliage pass's alpha test
+//   src/viewer/leafCards.png the three leaf cards (scale, palmate, needle
+//                            fascicle) side by side, cut out of their paper,
+//                            crisp alpha for the foliage pass's alpha test
 //   src/viewer/bark.png      bark with ink grain, repeated mirrored along and
 //                            around every trunk, branch and wire tube
 //   src/viewer/ground.png    the round wooden slab the pot stands on, cut out,
 //                            the pot's ground shadow washed into it
 //   src/viewer/backdrop.png  the surround: the page washed all over in
 //                            `surroundWash`, tiled behind everything
-// Foliage and bark are washed near neutral (`leaf`, `bark` in style.mjs)
-// because the viewer tints them with each species' colours; they are 32
-// logical px square, so 128 art px. Ground and backdrop are 64 logical px, 256
+// Leaf cards and bark are washed near neutral (`leaf`, `bark` in style.mjs)
+// because the viewer tints them with each species' colours; a card and the
+// bark are 32 logical px square, so 128 art px. Ground and backdrop are 64 logical px, 256
 // art px. Everything is seeded: a rerun reproduces the PNGs byte for byte.
 
 import { dirname, join } from 'node:path';
@@ -25,7 +26,7 @@ const SIZE = 32;
 
 /** One seed per texture, written out so adding a texture never moves another's. */
 const SEEDS = {
-  foliage: 0x7e1f,
+  leafCards: 0x7e1f,
   bark: 0xb3a4,
   ground: 0x6d52,
   backdrop: 0xd0c8,
@@ -38,37 +39,95 @@ const OUTLINE_WIDTH = 9;
 const MARK_WIDTH = 5;
 const HATCH = { spacing: 3.2, width: 4.5 };
 
-/** Foliage pads: back to front, each a lobed blob, the lower ones hatched on their shadow side. */
-const PADS = [
-  { cx: 11, cy: 12, rx: 7, ry: 5.5, lobes: 9 },
-  { cx: 21, cy: 11, rx: 6.5, ry: 5, lobes: 8 },
-  { cx: 16, cy: 18, rx: 9.5, ry: 6.5, lobes: 11 },
-  { cx: 9, cy: 22, rx: 5.5, ry: 4, lobes: 7, hatching: HATCH },
-  { cx: 23, cy: 22, rx: 6, ry: 4, lobes: 7, hatching: HATCH },
+/**
+ * The leaf cards, side by side in one atlas page: scale foliage (junipers),
+ * a palmate leaf (maples) and a needle fascicle (pines), each a CARD square
+ * with its own transparent margin, in the order of `LEAF_CARDS` in
+ * `src/viewer/foliageMesh.ts`. Coordinates below are within one card.
+ */
+const CARD = 32;
+const CARDS = 3;
+
+/** Scale foliage: a spray of overlapping scale lobes up a bending stem, the lower ones hatched on their shadow side. */
+const SCALES = [
+  { cx: 16, cy: 25, rx: 5.5, ry: 4, lobes: 7, hatching: HATCH },
+  { cx: 10, cy: 20, rx: 4.5, ry: 3.5, lobes: 6, hatching: HATCH },
+  { cx: 22, cy: 19, rx: 4.8, ry: 3.5, lobes: 6 },
+  { cx: 15, cy: 14, rx: 5, ry: 3.6, lobes: 6 },
+  { cx: 22, cy: 10, rx: 3.8, ry: 3, lobes: 5 },
+  { cx: 12, cy: 8, rx: 3.6, ry: 3, lobes: 5 },
+  { cx: 17, cy: 5, rx: 3, ry: 2.4, lobes: 5 },
 ];
 
-/** Short leaf marks inside the upper pads, as a pen marks foliage. */
-const MARKS = [
-  [9, 10, 11.5, 9],
-  [19.5, 9, 22, 8.5],
-  [14, 17, 16.5, 16],
-];
-
-function foliage() {
-  const page = createPage(SIZE, SIZE, { seed: SEEDS.foliage });
-  const { k } = page;
-  for (const { cx, cy, rx, ry, lobes, hatching } of PADS) {
-    k.blob(cx, cy, rx, ry, 'leaf', { bump: 0.3, lobes, hatching, width: OUTLINE_WIDTH });
+function scaleCard(k, ox) {
+  for (const { cx, cy, rx, ry, lobes, hatching } of SCALES) {
+    k.blob(ox + cx, cy, rx, ry, 'leaf', { bump: 0.25, lobes, hatching, width: OUTLINE_WIDTH - 2 });
   }
-  for (const [x0, y0, x1, y1] of MARKS) {
+}
+
+/** A palmate leaf: five pointed lobes fanned from the stalk's top, a vein up each. */
+const PALM = {
+  centre: [16, 20],
+  angles: [-172, -130, -90, -50, -8],
+  reach: [13, 14, 14, 14, 13],
+};
+
+function palmateCard(k, ox) {
+  const cx = ox + PALM.centre[0];
+  const cy = PALM.centre[1];
+  const rad = PALM.angles.map((d) => (d * Math.PI) / 180);
+  const pts = [];
+  rad.forEach((a, i) => {
+    if (i > 0) {
+      const mid = (a + rad[i - 1]) / 2;
+      pts.push([cx + Math.cos(mid) * 5, cy + Math.sin(mid) * 5]);
+    }
+    pts.push([cx + Math.cos(a) * PALM.reach[i], cy + Math.sin(a) * PALM.reach[i]]);
+  });
+  pts.push([cx + 3, cy + 4], [cx, cy + 5], [cx - 3, cy + 4]);
+  k.shape(pts, 'leaf', { width: OUTLINE_WIDTH - 2, wear: false });
+  rad.forEach((a, i) => {
+    const r = PALM.reach[i] * 0.6;
     k.line(
       [
-        [x0, y0],
-        [x1, y1],
+        [cx, cy],
+        [cx + Math.cos(a) * r, cy + Math.sin(a) * r],
       ],
+      MARK_WIDTH - 1,
+    );
+  });
+  k.line(
+    [
+      [cx, cy],
+      [cx, 30],
+    ],
+    MARK_WIDTH,
+  );
+}
+
+/** Needle fascicle: needles fanned out of a small sheath, drawn as pen lines; the angles are degrees off vertical. */
+const NEEDLES = [-22, -11, 0, 11, 22];
+
+function needleCard(k, ox) {
+  const bx = ox + 16;
+  for (const deg of NEEDLES) {
+    const a = (deg * Math.PI) / 180;
+    const len = 25 - Math.abs(deg) * 0.12;
+    const tip = [bx + Math.sin(a) * len, 27 - Math.cos(a) * len];
+    k.line(
+      [[bx, 27], [(bx + tip[0]) / 2 + Math.sign(deg) * 0.6, (27 + tip[1]) / 2], tip],
       MARK_WIDTH,
     );
   }
+  k.blob(bx, 28.5, 3, 1.8, 'leaf', { width: OUTLINE_WIDTH - 3 });
+}
+
+function leafCards() {
+  const page = createPage(CARD * CARDS, CARD, { seed: SEEDS.leafCards });
+  const { k } = page;
+  scaleCard(k, 0);
+  palmateCard(k, CARD);
+  needleCard(k, 2 * CARD);
   return finishCutOut(page);
 }
 
@@ -169,7 +228,7 @@ function backdrop() {
 }
 
 for (const [name, draw] of [
-  ['foliage', foliage],
+  ['leafCards', leafCards],
   ['bark', bark],
   ['ground', ground],
   ['backdrop', backdrop],

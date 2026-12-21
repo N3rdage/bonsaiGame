@@ -27,6 +27,7 @@ export const SPECIES: Record<SpeciesKey, Species> = {
       trunkBark: '#8c5e42', // barkJuniper
       branchBark: '#9e6e4e', // barkJuniperBranch
       spriteTrunk: '#8c5e42', // barkJuniper
+      leafCard: 'scale',
       leafAspect: 1,
       leafSizeScale: 1,
       leafCountScale: 1,
@@ -53,7 +54,8 @@ export const SPECIES: Record<SpeciesKey, Species> = {
       trunkBark: '#969288', // barkMaple
       branchBark: '#a6a296', // barkMapleBranch
       spriteTrunk: '#969288', // barkMaple
-      leafAspect: 1.6,
+      leafCard: 'palmate',
+      leafAspect: 1.2,
       leafSizeScale: 1.3,
       leafCountScale: 0.8,
     },
@@ -79,7 +81,8 @@ export const SPECIES: Record<SpeciesKey, Species> = {
       trunkBark: '#704a3a', // barkPine
       branchBark: '#805844', // barkPineBranch
       spriteTrunk: '#704a3a', // barkPine
-      leafAspect: 0.35,
+      leafCard: 'needle',
+      leafAspect: 0.6,
       leafSizeScale: 1.1,
       leafCountScale: 1.6,
     },
