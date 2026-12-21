@@ -544,6 +544,43 @@ test.describe('the 3D world', () => {
       .toEqual({ room: 'study', neighbour: 'frontGarden' });
   });
 
+  // The study's glass doors look onto the back garden: its rock is in the view while it is in the lawn.
+  for (const found of [false, true]) {
+    test(
+      `${found ? 'leaves' : 'shows'} the garden's rock ${found ? 'out of' : 'in'} the study's view of the garden`,
+      { tag: '@walk' },
+      async ({ page }) => {
+        const state = createNewGameState();
+        state.tutorialStep = -1;
+        state.gardenRockFound = found;
+        await page.goto('/');
+        await page.evaluate(
+          (text) => {
+            localStorage.setItem('bonsai.save.1', text);
+          },
+          serializeState(state, new Date(2026, 10, 11, 0, 0)),
+        );
+        await toTitle(page);
+        await continueGame(page);
+        await waitForRoom(page, 'shed');
+        await shedToLounge(page);
+        await loungeToHallway(page);
+        await hallwayToStudy(page);
+        await waitForRoom(page, 'study');
+        await waitForAhead(page);
+        // Q turns the camera until the glass doors' view of the garden is drawn.
+        const gardenDrawn = async (): Promise<boolean> =>
+          (await world3d(page)).throughWindows.some((w) => w.neighbour === 'garden');
+        for (let i = 0; i < 8 && !(await gardenDrawn()); i++) {
+          await page.keyboard.press('q');
+          await page.waitForTimeout(300);
+        }
+        await expect.poll(gardenDrawn).toBe(true);
+        await expect.poll(async () => (await world3d(page)).throughRocks).toBe(found ? 0 : 1);
+      },
+    );
+  }
+
   test(
     'shows the lounge and the study through the house face from the front garden',
     {

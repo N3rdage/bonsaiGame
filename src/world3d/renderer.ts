@@ -263,6 +263,8 @@ export interface RendererSnapshot {
   readonly throughFurniture: number;
   /** How many of the player's trees the drawn windows' neighbours stand, summed over the views. */
   readonly throughTrees: number;
+  /** How many of the drawn windows' neighbours have the garden's rock laid in the lawn. */
+  readonly throughRocks: number;
   /** The greenhouse's inside seen from the back garden: whether it is drawn this frame, and how many of the player's trees stand in it. */
   readonly greenhouseInside: { readonly drawn: boolean; readonly trees: number };
   /** Every linked window drawn this frame, in the room's link order. */
@@ -407,6 +409,8 @@ interface Through {
   /** Where the neighbour's trees stand, in the neighbour's frame at the view's offset, apart from the set's root. */
   readonly holder: TransformNode;
   readonly trees: Map<number, Planted>;
+  /** The garden's rock in `holder`, while the neighbour seen is the garden with its rock still in the lawn. */
+  rock: Planted | undefined;
 }
 
 /** The greenhouse's set drawn inside the back garden's greenhouse glass (greenhouseView.ts): the set's own root under a node at the view's offset, clipped to the view's box. */
@@ -956,6 +960,9 @@ export class Renderer {
     const throughTrees = [...this.through.values()]
       .filter(({ holder }) => holder.isEnabled(false))
       .reduce((sum, { trees }) => sum + trees.size, 0);
+    const throughRocks = [...this.through.values()].filter(
+      ({ holder, rock }) => holder.isEnabled(false) && rock !== undefined,
+    ).length;
     const throughFurniture = [...this.through.values()]
       .filter(({ root }) => root.isEnabled(false))
       .flatMap(({ root }) => root.getChildMeshes(false))
@@ -1006,6 +1013,7 @@ export class Renderer {
       throughWindows: drawn,
       throughFurniture,
       throughTrees,
+      throughRocks,
       greenhouseInside: greenhouse,
     };
   }
@@ -1142,7 +1150,7 @@ export class Renderer {
     this.furnish(room);
     this.plant(trees, season, this.trees, undefined, true);
     this.lay(mats);
-    this.layRock(room);
+    this.rock = this.layRock(room, this.rock, undefined, true);
     this.sky(weather);
     this.season = season;
     this.tintStandIns();
@@ -1173,7 +1181,7 @@ export class Renderer {
       elapsed,
     );
     this.cutAway(plan);
-    this.lookThrough(treesOf, season);
+    this.lookThrough(treesOf, season, roomOf);
     this.fit();
     // A view's draw that Babylon started but did not finish leaves its offset and clip planes behind for this frame only.
     this.depthOffsets.liftAll();
@@ -1345,7 +1353,11 @@ export class Renderer {
    * and sun, and the set's own standing details still cast into the shown
    * room's shadow map.
    */
-  private lookThrough(treesOf: (key: RoomKey) => readonly TreeStand[], season: Season): void {
+  private lookThrough(
+    treesOf: (key: RoomKey) => readonly TreeStand[],
+    season: Season,
+    roomOf: (key: RoomKey) => Room,
+  ): void {
     const { shown } = this;
     if (!shown) return;
     this.linkViews(shown);
@@ -1374,6 +1386,7 @@ export class Renderer {
       if (!kept) continue;
       // The neighbour's trees stand as the shown room's do (rebuilt when their key changes), clipped to the window like the rest of the view and casting no shadow.
       this.plant(treesOf(view.neighbour), season, through.trees, holder, false);
+      through.rock = this.layRock(roomOf(view.neighbour), through.rock, holder, false);
       kept.forEach(([a, b, c, d], i) => {
         const plane = (planes[i] ??= new Plane(0, 0, 0, 0));
         plane.normal.set(a, b, c);
@@ -1444,6 +1457,7 @@ export class Renderer {
         planes: [],
         holder,
         trees: new Map(),
+        rock: undefined,
       });
       // Bring the world matrices, and so the bounding boxes the culling reads, to the new parent and offset now, not a frame late.
       node.computeWorldMatrix(true);
@@ -1634,23 +1648,39 @@ export class Renderer {
     }
   }
 
-  /** Lays the garden's rock where `room` has it (gardenRock.ts), made when it first appears and disposed once the room has none. */
-  private layRock(room: Room): void {
+  /**
+   * Lays the garden's rock where `room` has it (gardenRock.ts), under `parent` when given: `rock` is the one laid before, made when the rock first appears and disposed once the room has none. Returns the rock now laid. Only the room shown (`casting`) has it cast a shadow. Under a `parent`, the world matrices are brought up to date before this returns, when the rock is new or moved, so the bounding boxes the caller culls with are not a frame late.
+   */
+  private layRock(
+    room: Room,
+    rock: Planted | undefined,
+    parent: TransformNode | undefined,
+    casting: boolean,
+  ): Planted | undefined {
     const at = gardenRockAt(room);
     if (at === undefined) {
-      if (this.rock) this.discardTree(this.rock);
-      this.rock = undefined;
-      return;
+      if (rock) this.discardTree(rock);
+      return undefined;
     }
-    if (!this.rock) {
+    let laid = rock;
+    if (!laid) {
       const root = new TransformNode('gardenRock', this.scene);
+      if (parent) root.parent = parent;
       const mesh = meshOf('gardenRock.mesh', gardenRockMeshData(), root, this.colourMaterial);
-      this.shadows.addShadowCaster(mesh);
+      if (casting) this.shadows.addShadowCaster(mesh);
       this.ink(mesh);
-      this.rock = { root, parts: [mesh], key: 'gardenRock' };
+      laid = { root, parts: [mesh], key: 'gardenRock' };
     }
     const feet = toBabylon(at);
-    this.rock.root.position.set(feet.x, feet.y, feet.z);
+    const { position } = laid.root;
+    const moved = position.x !== feet.x || position.y !== feet.y || position.z !== feet.z;
+    position.set(feet.x, feet.y, feet.z);
+    if (parent && (moved || laid !== rock)) {
+      parent.computeWorldMatrix(true);
+      laid.root.computeWorldMatrix(true);
+      for (const part of laid.parts) part.computeWorldMatrix(true);
+    }
+    return laid;
   }
 
   /** Lays `mats`: a new spot gets a mat, one that left has its mat disposed, and each stays on its spot. */
