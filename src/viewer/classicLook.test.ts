@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SCENARIOS } from '../sim/scenarios';
+import { inventoryAdd } from '../sim/inventory';
 import { createNewGameState } from '../sim/state';
+import { applyWire } from '../sim/training';
 import { branchBearsPad, branchOrder, foliageDensity, foliagePads } from '../sim/tree';
 import type { BonsaiTree } from '../sim/types';
 import { classicTree, looksDiffer } from './classicLook';
@@ -34,6 +36,50 @@ describe('classicTree', () => {
     expect(pads.length).toBeGreaterThan(0);
     for (const pad of pads) expect(pad.foliage).toBe(average);
     expect(foliageDensity(old)).toBe(average);
+  });
+
+  it('renumbers the wire records of kept branches and drops those of left-out twigs', () => {
+    const state = SCENARIOS['ramified-juniper'].build();
+    const tree = state.trees[0];
+    if (tree === undefined) throw new Error('no tree');
+    const live = tree.branches.filter((b) => !b.dead);
+    const kept = tree.branches.filter((b) => branchOrder(tree, b) <= 1);
+    const twigOnTwig = live.find((b) => branchOrder(tree, b) === 2);
+    const trunkBranch = live.find((b) => branchOrder(tree, b) === 0);
+    const movedTwig = live.find((b) => branchOrder(tree, b) === 1 && kept.indexOf(b) !== b.id);
+    if (twigOnTwig === undefined || trunkBranch === undefined || movedTwig === undefined) {
+      throw new Error('the scenario lacks a twig on a twig, a trunk branch or a renumbered twig');
+    }
+    tree.wiresApplied = [];
+    inventoryAdd(state.inventory, 'wire', 3);
+    expect(applyWire(tree, state, twigOnTwig.id, 20)).toBe(true);
+    expect(applyWire(tree, state, trunkBranch.id, 25)).toBe(true);
+    expect(applyWire(tree, state, movedTwig.id, 30)).toBe(true);
+    tree.clipsHistory.push({ branchId: twigOnTwig.id, day: state.day, amount: 1 });
+    tree.pinchesHistory.push({ branchId: movedTwig.id, day: state.day });
+
+    const old = classicTree(tree);
+    const trunkId = kept.indexOf(trunkBranch);
+    const twigId = kept.indexOf(movedTwig);
+    expect(twigId).not.toBe(movedTwig.id);
+    expect(old.wiresApplied).toEqual([
+      expect.objectContaining({ branchId: trunkId, bendTarget: 25 }),
+      expect.objectContaining({ branchId: twigId, bendTarget: 30 }),
+    ]);
+    expect(old.branches[trunkId]?.wired).toBe(true);
+    expect(old.branches[twigId]?.wired).toBe(true);
+    const keptClips = tree.clipsHistory.filter((c) => kept.some((b) => b.id === c.branchId));
+    expect(keptClips.length).toBe(tree.clipsHistory.length - 1);
+    expect(old.clipsHistory.length).toBe(keptClips.length);
+    expect(old.pinchesHistory).toContainEqual({ branchId: twigId, day: state.day });
+    for (const r of [
+      ...old.wiresApplied,
+      ...old.clipsHistory,
+      ...old.prunesHistory,
+      ...old.pinchesHistory,
+    ]) {
+      expect(old.branches[r.branchId]).toBeDefined();
+    }
   });
 
   it('leaves the input tree unchanged', () => {

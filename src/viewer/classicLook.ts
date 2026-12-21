@@ -24,10 +24,25 @@ export function classicTree(tree: BonsaiTree): BonsaiTree {
     const parentId = newId.get(b.parentId);
     return { ...structuredClone(b), id: newId.get(b.id) ?? 0, parentId: parentId ?? -1 };
   });
+  copy.wiresApplied = remapRecords(copy.wiresApplied, newId);
+  copy.clipsHistory = remapRecords(copy.clipsHistory, newId);
+  copy.prunesHistory = remapRecords(copy.prunesHistory, newId);
+  copy.pinchesHistory = remapRecords(copy.pinchesHistory, newId);
   const density = foliageDensity(tree);
   copy.trunk.foliage = density;
   for (const b of copy.branches) b.foliage = density;
   return copy;
+}
+
+/** The per-branch records of the kept branches, renumbered to their new ids; those of left-out branches are dropped. */
+function remapRecords<R extends { branchId: number }>(
+  records: R[],
+  newId: Map<number, number>,
+): R[] {
+  return records.flatMap((r) => {
+    const id = newId.get(r.branchId);
+    return id === undefined ? [] : [{ ...r, branchId: id }];
+  });
 }
 
 /** Whether the two looks differ for `tree`: it has twigs on twigs, or its pads' foliage is uneven. */
