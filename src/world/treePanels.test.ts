@@ -219,16 +219,71 @@ describe('repot panel', () => {
     }
   });
 
-  it('says so when a tree on a rock has every root bare', () => {
+  it('hides the uncover row when a tree on a rock has every root bare', () => {
     const { state, tree } = starter();
     tree.rock = { heightCm: 8, widthCm: 12, seed: 1 };
     tree.roots = [{ angleDeg: 0, lengthCm: 10, girthMm: 1, exposedCm: 10 }];
     for (const ui of [DESKTOP_UI, PHONE_UI]) {
       const m = fitRows(repotPanel(tree, state, false, ui), ui);
-      expect(m.rows.map((r) => r.text)).toContain('Roots all uncovered');
       expect(m.rows.some((r) => r.id === 'panel-repot-uncover')).toBe(false);
       expect(fits(m)).toBe(true);
     }
+  });
+
+  it('offers the remove a root toggle to a tree on a rock with a root to spare, on every layout', () => {
+    const { state, tree } = starter();
+    tree.rock = { heightCm: 8, widthCm: 12, seed: 1 };
+    tree.roots = [
+      { angleDeg: 0, lengthCm: 10, girthMm: 1, exposedCm: 2 },
+      { angleDeg: 180, lengthCm: 10, girthMm: 1, exposedCm: 10 },
+    ];
+    const row = (m: PanelModel) => m.rows.find((r) => r.id === 'panel-repot-remove-root')?.text;
+    for (const ui of [DESKTOP_UI, PHONE_UI]) {
+      for (const soil of [0, 3]) {
+        state.inventory.soil_premium = soil;
+        for (const uncover of [0, 2]) {
+          const no = fitRows(
+            repotPanel(tree, state, false, ui, 'round', 0, 0, false, false, uncover),
+            ui,
+          );
+          expect(row(no)).toBe('Remove root: No');
+          expect(fits(no)).toBe(true);
+          const yes = fitRows(
+            repotPanel(tree, state, false, ui, 'round', 0, 0, false, false, uncover, true),
+            ui,
+          );
+          expect(row(yes)).toBe('Remove root: Yes (-5)');
+          expect(fits(yes)).toBe(true);
+        }
+        tree.roots[0] = { angleDeg: 0, lengthCm: 10, girthMm: 1, exposedCm: 10 };
+        const bare = fitRows(repotPanel(tree, state, false, ui), ui);
+        expect(row(bare)).toBe('Remove root: No');
+        expect(fits(bare)).toBe(true);
+        tree.roots[0] = { angleDeg: 0, lengthCm: 10, girthMm: 1, exposedCm: 2 };
+      }
+    }
+  });
+
+  it('says so when a tree on a rock has one root left', () => {
+    const { state, tree } = starter();
+    tree.rock = { heightCm: 8, widthCm: 12, seed: 1 };
+    tree.roots = [{ angleDeg: 0, lengthCm: 10, girthMm: 1, exposedCm: 2 }];
+    for (const ui of [DESKTOP_UI, PHONE_UI]) {
+      const m = fitRows(
+        repotPanel(tree, state, false, ui, 'round', 0, 0, false, false, 0, true),
+        ui,
+      );
+      expect(m.rows.map((r) => r.text)).toContain('Only one root left');
+      expect(m.rows.some((r) => r.id === 'panel-repot-remove-root')).toBe(false);
+      expect(fits(m)).toBe(true);
+    }
+  });
+
+  it('offers no remove a root toggle to a tree off a rock', () => {
+    const { state, tree } = starter();
+    expect(
+      repotPanel(tree, state, false).rows.some((r) => r.id === 'panel-repot-remove-root'),
+    ).toBe(false);
   });
 
   it('offers the tree current shape by default and shows the one chosen', () => {

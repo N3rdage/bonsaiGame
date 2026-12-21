@@ -4,17 +4,23 @@ import { addTreeToPot } from './pots';
 import {
   ROCK_HEIGHT_MAX_CM,
   ROCK_HEIGHT_MIN_CM,
+  ROCK_ROOTS_CAP,
   ROCK_ROOTS_MAX,
   ROCK_ROOTS_MIN,
   ROCK_WIDTH_MAX_CM,
   ROCK_WIDTH_MIN_CM,
   ROOT_ANGLE_JITTER_DEG,
+  ROOT_REMOVE_MIN_ROOTS,
+  ROOT_REMOVE_VITALITY,
+  ROOT_REVEAL_CHANCE,
   ROOT_START_GIRTH_MM,
   ROOT_START_LENGTH_CM,
   newRock,
   overRockCheck,
   plantOverNewRock,
   plantOverRock,
+  removeRoot,
+  removeRootCheck,
   rootPathLengthCm,
   UNCOVER_EXTRA_STEP_VITALITY,
   UNCOVER_MAX_STEPS,
@@ -27,6 +33,8 @@ import { createTree } from './tree';
 import type { BonsaiTree, GameState, Rng, Rock } from './types';
 
 const ROCK: Rock = { heightCm: 8, widthCm: 10, seed: 7 };
+/** An rng that never reveals a root. */
+const NEVER: Rng = () => 0.99;
 
 /** Returns `values` in turn, then the last one forever. */
 function sequence(...values: number[]): Rng {
@@ -270,9 +278,9 @@ describe('uncovering roots', () => {
 
   it('bares each root by steps times the step, capped at its length', () => {
     const { tree } = onRock([20, 3], [4, 1], [5, 5]);
-    expect(uncoverRoots(tree, 2)).toBe('ok');
+    expect(uncoverRoots(tree, 2, NEVER)).toBe('ok');
     expect(tree.roots.map((r) => r.exposedCm)).toEqual([7, 4, 5]);
-    expect(uncoverRoots(tree, 3)).toBe('ok');
+    expect(uncoverRoots(tree, 3, NEVER)).toBe('ok');
     expect(tree.roots.map((r) => r.exposedCm)).toEqual([13, 4, 5]);
   });
 
@@ -284,7 +292,7 @@ describe('uncovering roots', () => {
     ] as const) {
       const { tree } = onRock([30, 0]);
       tree.vitality = 80;
-      uncoverRoots(tree, steps);
+      uncoverRoots(tree, steps, NEVER);
       expect(tree.vitality).toBe(80 - lost);
     }
   });
@@ -292,7 +300,7 @@ describe('uncovering roots', () => {
   it('clamps vitality at 0', () => {
     const { tree } = onRock([30, 0]);
     tree.vitality = 5;
-    uncoverRoots(tree, 3);
+    uncoverRoots(tree, 3, NEVER);
     expect(tree.vitality).toBe(0);
   });
 
@@ -352,5 +360,155 @@ describe('repotTree uncovering roots', () => {
     expect(repotTree(tree, state, 0, 0, 'round', 0, 0, false, overRock, steps)).toBe(false);
     expect(state.inventory).toEqual(inventory);
     expect(tree).toEqual(before);
+  });
+});
+
+/** A fixture tree on a rock with roots at `angles`, each 10 cm long, 2 mm thick and unexposed. */
+function rootsAt(...angles: number[]): { state: GameState; tree: BonsaiTree } {
+  const f = onRock();
+  f.tree.trunk.girthMm = 20;
+  f.tree.roots = angles.map((angleDeg) => ({ angleDeg, lengthCm: 10, girthMm: 2, exposedCm: 0 }));
+  return f;
+}
+
+describe('a new root showing', () => {
+  it('pins the numbers', () => {
+    expect(ROOT_REVEAL_CHANCE).toBe(0.25);
+    expect(ROCK_ROOTS_CAP).toBe(7);
+  });
+
+  it('shows one when the draw is below the chance, and none at or above it', () => {
+    const shown = rootsAt(0, 120, 240).tree;
+    uncoverRoots(shown, 1, () => ROOT_REVEAL_CHANCE - 0.01);
+    expect(shown.roots).toHaveLength(4);
+    const hidden = rootsAt(0, 120, 240).tree;
+    uncoverRoots(hidden, 1, () => ROOT_REVEAL_CHANCE);
+    expect(hidden.roots).toHaveLength(3);
+  });
+
+  it('draws once for each step', () => {
+    const tree = rootsAt(0, 120, 240).tree;
+    uncoverRoots(tree, 3, sequence(0.1, 0.9, 0.1));
+    expect(tree.roots).toHaveLength(5);
+  });
+
+  it('lands in the middle of the widest gap, wrapping past 360', () => {
+    const tree = rootsAt(0, 90, 180).tree;
+    uncoverRoots(tree, 1, () => 0);
+    expect(tree.roots[3]?.angleDeg).toBe(270);
+    const wrapped = rootsAt(100, 200, 300).tree;
+    uncoverRoots(wrapped, 1, () => 0);
+    expect(wrapped.roots[3]?.angleDeg).toBe(20);
+  });
+
+  it('starts as short as the shortest root, a new root thick, bare as far as the soil came down', () => {
+    const tree = rootsAt(0, 120).tree;
+    tree.roots[1] = { angleDeg: 120, lengthCm: 3, girthMm: 2, exposedCm: 0 };
+    uncoverRoots(tree, 2, sequence(0, 0.9));
+    expect(tree.roots[2]).toEqual({
+      angleDeg: 240,
+      lengthCm: 3,
+      girthMm: ROOT_START_GIRTH_MM,
+      exposedCm: 3,
+    });
+  });
+
+  it('is no thicker than the trunk', () => {
+    const tree = rootsAt(0, 120).tree;
+    tree.trunk.girthMm = 0.4;
+    uncoverRoots(tree, 1, () => 0);
+    expect(tree.roots[2]?.girthMm).toBe(0.4);
+  });
+
+  it('stops at the cap', () => {
+    const tree = rootsAt(0, 51, 103, 154, 206, 257).tree;
+    uncoverRoots(tree, 3, () => 0);
+    expect(tree.roots).toHaveLength(ROCK_ROOTS_CAP);
+  });
+
+  it('does not show a root when the uncovering is refused', () => {
+    const tree = onRock([5, 5]).tree;
+    expect(uncoverRoots(tree, 1, () => 0)).toBe('all_exposed');
+    expect(tree.roots).toHaveLength(1);
+  });
+});
+
+describe('removing a root', () => {
+  it('pins the numbers', () => {
+    expect(ROOT_REMOVE_MIN_ROOTS).toBe(1);
+    expect(ROOT_REMOVE_VITALITY).toBe(5);
+  });
+
+  it('checks for a rock and a root to spare', () => {
+    expect(removeRootCheck(fixture().tree)).toBe('no_rock');
+    expect(removeRootCheck(onRock([10, 0]).tree)).toBe('last_root');
+    expect(removeRootCheck(onRock([10, 0], [10, 0]).tree)).toBe('ok');
+  });
+
+  it('removes the thinnest root, the shortest of equals, then the first, for 5 vitality', () => {
+    const { tree } = onRock();
+    tree.vitality = 50;
+    tree.roots = [
+      { angleDeg: 0, lengthCm: 4, girthMm: 2, exposedCm: 0 },
+      { angleDeg: 90, lengthCm: 9, girthMm: 1, exposedCm: 0 },
+      { angleDeg: 180, lengthCm: 5, girthMm: 1, exposedCm: 0 },
+      { angleDeg: 270, lengthCm: 5, girthMm: 1, exposedCm: 0 },
+    ];
+    const rev = tree.revision;
+    expect(removeRoot(tree)).toBe('ok');
+    expect(tree.roots.map((r) => r.angleDeg)).toEqual([0, 90, 270]);
+    expect(tree.vitality).toBe(45);
+    expect(tree.revision).toBeGreaterThan(rev);
+    removeRoot(tree);
+    expect(tree.roots.map((r) => r.angleDeg)).toEqual([0, 90]);
+  });
+
+  it('floors vitality at 0', () => {
+    const { tree } = onRock([10, 0], [10, 0]);
+    tree.vitality = 3;
+    removeRoot(tree);
+    expect(tree.vitality).toBe(0);
+  });
+
+  it('refuses at one root and off a rock, changing nothing', () => {
+    for (const [tree, status] of [
+      [onRock([10, 0]).tree, 'last_root'],
+      [fixture().tree, 'no_rock'],
+    ] as const) {
+      const before = structuredClone(tree);
+      expect(removeRoot(tree)).toBe(status);
+      expect(tree).toEqual(before);
+    }
+  });
+});
+
+describe('repotTree removing a root', () => {
+  it('removes a root and uncovers after, consuming only the pot', () => {
+    const { state, tree } = onRock([10, 0], [10, 0], [10, 0]);
+    expect(repotTree(tree, state, 0, 0, 'round', 0, 0, false, false, 1, true, NEVER)).toBe(true);
+    expect(state.inventory.pot).toBe(1);
+    expect(tree.roots).toHaveLength(2);
+    expect(tree.roots[0]?.exposedCm).toBe(2);
+  });
+
+  it('shows a new root through the rng it is given', () => {
+    const { state, tree } = onRock([10, 0], [10, 0]);
+    repotTree(tree, state, 0, 0, 'round', 0, 0, false, false, 1, false, () => 0);
+    expect(tree.roots).toHaveLength(3);
+  });
+
+  it('refuses the whole repot at one root, changing and consuming nothing', () => {
+    const { state, tree } = onRock([10, 0]);
+    const inventory = { ...state.inventory };
+    const before = structuredClone(tree);
+    expect(repotTree(tree, state, 0, 0, 'round', 0, 0, false, false, 1, true)).toBe(false);
+    expect(state.inventory).toEqual(inventory);
+    expect(tree).toEqual(before);
+  });
+
+  it('refuses the whole repot off a rock', () => {
+    const { state, tree } = fixture();
+    expect(repotTree(tree, state, 0, 0, 'round', 0, 0, false, false, 0, true)).toBe(false);
+    expect(state.inventory.pot).toBe(2);
   });
 });

@@ -1085,6 +1085,7 @@ export class WorldScene extends Phaser.Scene {
     cutting = false,
     overRock = false,
     uncoverSteps = 0,
+    removeRoot = false,
   ): void {
     const { state } = this.ctx;
     const model = repotPanel(
@@ -1098,16 +1099,37 @@ export class WorldScene extends Phaser.Scene {
       cutting,
       overRock,
       uncoverSteps,
+      removeRoot,
     );
     this.openPanel(model, (i) => {
       const id = model.rows[i]?.id;
       if (id === 'panel-soil') {
-        this.openRepot(tree, !premiumSoil, shape, lean, heading, cutting, overRock, uncoverSteps);
+        this.openRepot(
+          tree,
+          !premiumSoil,
+          shape,
+          lean,
+          heading,
+          cutting,
+          overRock,
+          uncoverSteps,
+          removeRoot,
+        );
         return;
       }
       if (id === 'panel-pot-shape') {
         const next = inForest(state, tree) ? nextForestShape(shape) : nextPotShape(shape);
-        this.openRepot(tree, premiumSoil, next, lean, heading, cutting, overRock, uncoverSteps);
+        this.openRepot(
+          tree,
+          premiumSoil,
+          next,
+          lean,
+          heading,
+          cutting,
+          overRock,
+          uncoverSteps,
+          removeRoot,
+        );
         return;
       }
       if (id === 'panel-plant-with') {
@@ -1135,6 +1157,7 @@ export class WorldScene extends Phaser.Scene {
           cutting,
           overRock,
           uncoverSteps,
+          removeRoot,
         );
         return;
       }
@@ -1148,26 +1171,72 @@ export class WorldScene extends Phaser.Scene {
           cutting,
           overRock,
           uncoverSteps,
+          removeRoot,
         );
         return;
       }
       if (id === 'panel-repot-cutting') {
-        this.openRepot(tree, premiumSoil, shape, lean, heading, !cutting, overRock, uncoverSteps);
+        this.openRepot(
+          tree,
+          premiumSoil,
+          shape,
+          lean,
+          heading,
+          !cutting,
+          overRock,
+          uncoverSteps,
+          removeRoot,
+        );
         return;
       }
       if (id === 'panel-repot-rock') {
-        this.openRepot(tree, premiumSoil, shape, lean, heading, cutting, !overRock, uncoverSteps);
+        this.openRepot(
+          tree,
+          premiumSoil,
+          shape,
+          lean,
+          heading,
+          cutting,
+          !overRock,
+          uncoverSteps,
+          removeRoot,
+        );
         return;
       }
       if (id === 'panel-repot-uncover') {
         const next = (uncoverSteps + 1) % (UNCOVER_MAX_STEPS + 1);
-        this.openRepot(tree, premiumSoil, shape, lean, heading, cutting, overRock, next);
+        this.openRepot(
+          tree,
+          premiumSoil,
+          shape,
+          lean,
+          heading,
+          cutting,
+          overRock,
+          next,
+          removeRoot,
+        );
+        return;
+      }
+      if (id === 'panel-repot-remove-root') {
+        this.openRepot(
+          tree,
+          premiumSoil,
+          shape,
+          lean,
+          heading,
+          cutting,
+          overRock,
+          uncoverSteps,
+          !removeRoot,
+        );
         return;
       }
       const tier = id === 'panel-repot-fancy' ? 1 : 0;
       const soil = premiumSoil && inventoryHas(state.inventory, 'soil_premium', 1) ? 1 : 0;
       const trunks = tree.secondaryTrunks.length;
       const hadRock = tree.rock !== null;
+      const roots = tree.roots.length;
       const done = repotTree(
         tree,
         state,
@@ -1179,7 +1248,9 @@ export class WorldScene extends Phaser.Scene {
         cutting,
         overRock,
         uncoverSteps,
+        removeRoot,
       );
+      const revealed = done && hadRock ? tree.roots.length - roots + (removeRoot ? 1 : 0) : 0;
       this.closePanel();
       this.relocated();
       this.showToast(
@@ -1190,7 +1261,13 @@ export class WorldScene extends Phaser.Scene {
                 ? ', with a cutting planted as a new trunk'
                 : '') +
               (!hadRock && tree.rock !== null ? ', planted over a rock' : '') +
-              (uncoverSteps > 0 ? ', roots uncovered' : '')
+              (uncoverSteps > 0 ? ', roots uncovered' : '') +
+              (removeRoot ? ', a root removed' : '') +
+              (revealed === 1
+                ? ', a new root showed'
+                : revealed > 1
+                  ? `, ${String(revealed)} new roots showed`
+                  : '')
           : 'Could not repot',
       );
     });

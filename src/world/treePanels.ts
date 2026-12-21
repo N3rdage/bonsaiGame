@@ -21,8 +21,10 @@ import { getSpecies } from '../sim/species';
 import { STYLE_KEYS, getStyle } from '../sim/styles';
 import { MAX_TREE_NAME_LENGTH } from '../sim/tree';
 import {
+  ROOT_REMOVE_VITALITY,
   UNCOVER_EXTRA_STEP_VITALITY,
   overRockCheck,
+  removeRootCheck,
   uncoverCheck,
   type OverRockStatus,
 } from '../sim/rock';
@@ -72,8 +74,8 @@ const OVER_ROCK_HELP: Record<Exclude<OverRockStatus, 'ok' | 'on_rock'>, string> 
   no_rock: 'No rock in stock',
 };
 
-/** The repot panel's help line where a tree on a rock has no root left to uncover. */
-const UNCOVER_HELP = 'Roots all uncovered';
+/** The repot panel's help line where a tree on a rock has no root it can spare. */
+const REMOVE_ROOT_HELP = 'Only one root left';
 
 /** The uncover row's label for `steps` steps, with its vitality cost beyond the first step. */
 function uncoverLabel(steps: number): string {
@@ -181,7 +183,10 @@ export function plantWithPanel(tree: BonsaiTree, state: GameState): PanelModel {
  * cutting-as-trunk toggle at the right of the last of those lines, or in its
  * place the help line saying why a cutting cannot be planted as a trunk; the
  * over-a-rock toggle (or the help line saying why not) two lines above that
- * row, at the same left edge, beside the tree's days or vigor line; and
+ * row, at the same left edge, beside the tree's days or vigor line (for a tree
+ * already on a rock, the remove-a-root toggle or the help line saying it has
+ * one root left, in that place, and the uncover roots row, a line of its own,
+ * while it has roots to bare); and
  * one row per pot tier, greyed at 0. Where the rows need a taller pitch
  * (`needsFit`), the species and the current pot share a line, as do the vigor
  * and the days, and the two pot rows share a line, so the box still fits the
@@ -200,6 +205,7 @@ export function repotPanel(
   cuttingAsTrunk = false,
   overRock = false,
   uncoverSteps = 0,
+  removeRoot = false,
 ): PanelModel {
   const pot = potOf(state, tree);
   const open = repotCheck(tree, state) === 'ok';
@@ -247,10 +253,18 @@ export function repotPanel(
           y: cuttingY,
         }
       : { text: CUTTING_HELP[cuttingStatus], id: '', x: CUTTING_X, y: cuttingY };
-  const rockY = rowY(TALL_PANEL, items.length - 2);
+  // With the uncover row in place the line above it holds the soil toggle, so the slot is the vigor line.
+  const rockY = rowY(TALL_PANEL, items.length - (uncovering ? 3 : 2));
   const rock: PanelRow =
     rockStatus === 'on_rock'
-      ? { text: UNCOVER_HELP, id: '', x: CUTTING_X, y: rockY }
+      ? removeRootCheck(tree) === 'ok'
+        ? {
+            text: `Remove root: ${removeRoot ? `Yes (-${String(ROOT_REMOVE_VITALITY)})` : 'No'}`,
+            id: 'panel-repot-remove-root',
+            x: CUTTING_X,
+            y: rockY,
+          }
+        : { text: REMOVE_ROOT_HELP, id: '', x: CUTTING_X, y: rockY }
       : rockStatus === 'ok'
         ? {
             text: `Over a rock: ${overRock ? 'Yes' : 'No'}`,
@@ -260,7 +274,7 @@ export function repotPanel(
           }
         : { text: OVER_ROCK_HELP[rockStatus], id: '', x: CUTTING_X, y: rockY };
   const itemRows = rows(items, TALL_PANEL).slice(1);
-  if (!uncovering) itemRows.splice(items.length - 2, 0, rock);
+  itemRows.splice(items.length - (uncovering ? 3 : 2), 0, rock);
   const plantingY = rowY(TALL_PANEL, items.length);
   const planting: PanelRow[] = [
     {

@@ -581,7 +581,7 @@ export function styleNote(key: StyleKey): StyleNote {
     case 'root_over_rock':
       return {
         key,
-        note: `Root over rock is a tree standing on a rock with its roots clasping the stone on their way down to the soil. The score wants ${String(ROOT_OVER_ROCK_ROOT_BAND.lo)} to ${String(ROOT_OVER_ROCK_ROOT_BAND.hi)} roots, each bare down the rock's face to the soil, and each between ${pct(ROOT_OVER_ROCK_GIRTH_BAND.lo)} and ${pct(ROOT_OVER_ROCK_GIRTH_BAND.hi)} of the trunk's girth. To start one, plant the tree over a rock at a spring repot, then uncover the roots a step at a time at a spring repot as they grow.`,
+        note: `Root over rock is a tree standing on a rock with its roots clasping the stone on their way down to the soil. The score wants ${String(ROOT_OVER_ROCK_ROOT_BAND.lo)} to ${String(ROOT_OVER_ROCK_ROOT_BAND.hi)} roots, each bare down the rock's face to the soil, and each between ${pct(ROOT_OVER_ROCK_GIRTH_BAND.lo)} and ${pct(ROOT_OVER_ROCK_GIRTH_BAND.hi)} of the trunk's girth. To start one, plant the tree over a rock at a spring repot, then uncover the roots a step at a time at a spring repot as they grow. Uncovering sometimes shows a new root, and a spring repot can remove one, so the count is yours to shape.`,
         examples: [
           example(
             'good',
