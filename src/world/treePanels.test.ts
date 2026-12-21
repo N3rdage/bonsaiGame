@@ -289,6 +289,42 @@ describe('repot panel', () => {
     }
   });
 
+  it('puts the premium soil toggle beside the vigor line and the cutting control on the pot line, fitting the canvas', () => {
+    for (const cuttings of [0, 1]) {
+      const state = SCENARIOS['root-over-rock-repot'].build();
+      state.inventory.soil_premium = 3;
+      state.inventory.cutting_juniper = cuttings;
+      const tree = state.trees[0];
+      if (!tree) throw new Error('no tree');
+      for (const ui of [DESKTOP_UI, PHONE_UI]) {
+        for (const remove of [false, true]) {
+          for (const soil of [false, true]) {
+            const m = fitRows(
+              repotPanel(tree, state, soil, ui, 'round', 0, 0, false, false, 3, remove),
+              ui,
+            );
+            const y = (id: string): number | undefined => m.rows.find((r) => r.id === id)?.y;
+            const vigor = m.rows.find((r) => r.text.startsWith('Vigor:'));
+            expect(vigor).toBeDefined();
+            expect(y('panel-soil')).toBe(vigor?.y);
+            expect(m.rows.find((r) => r.id === 'panel-soil')?.text).toBe(
+              `[${soil ? 'x' : ' '}] Premium soil (3)`,
+            );
+            const cutting =
+              cuttings === 1
+                ? y('panel-repot-cutting')
+                : m.rows.find((r) => r.text === 'No juniper cutting')?.y;
+            expect(cutting).toBeDefined();
+            expect(cutting).toBe(y('panel-repot-standard'));
+            expect(y('panel-repot-fancy')).toBe(y('panel-repot-standard'));
+            expect(y('panel-repot-remove-root')).toBe(y('panel-repot-uncover'));
+            expect(fits(m)).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
   it('says so when a tree on a rock has one root left', () => {
     const { state, tree } = starter();
     tree.rock = { heightCm: 8, widthCm: 12, seed: 1 };
