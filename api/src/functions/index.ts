@@ -1,9 +1,11 @@
 /**
  * Registers the save sync routes with the Azure Functions host (v4 Node
- * programming model). Glue only: every rule lives in `../handlers.ts`.
+ * programming model). Glue only: every rule lives in `../handlers.ts` and
+ * `../roles.ts`.
  */
 import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions';
 import { handleHealth, handleSaves, type ApiResponse } from '../handlers.js';
+import { handleRoles } from '../roles.js';
 import type { SaveStore } from '../saveStore.js';
 import { TableSaveStore } from '../tableSaveStore.js';
 
@@ -39,6 +41,14 @@ app.http('saves', {
         openStore,
       ),
     ),
+});
+
+app.http('roles', {
+  route: 'roles',
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> =>
+    toInit(handleRoles(await request.text())),
 });
 
 app.http('health', {
