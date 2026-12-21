@@ -39,7 +39,7 @@ import {
   syncRowSuffix,
   withSlotSync,
   type SlotSync,
-} from '../world/syncSlots';
+} from './syncSlots';
 import {
   PANEL,
   panelCloseLabel,
