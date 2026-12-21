@@ -408,6 +408,8 @@ interface BonsaiViewerHook {
   readonly targetZ: number;
   readonly potTier: number;
   readonly potShape: string;
+  /** The look the tree and foliage meshes are drawn in: 'new' (the tree as it is) or 'old' (one foliage value, no twigs on twigs; view mode only). */
+  readonly look: 'new' | 'old';
   readonly renders: number;
   /** `tree.revision` the current tree mesh was built from, or -1 when closed. */
   readonly revision: number;

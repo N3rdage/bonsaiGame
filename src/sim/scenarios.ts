@@ -12,7 +12,7 @@ import { inventoryAdd } from './inventory';
 import { plantOverRock } from './rock';
 import { YEAR_LENGTH } from './seasons';
 import { createNewGameState } from './state';
-import { markDirty } from './tree';
+import { addBranch, branchBearsPad, markDirty } from './tree';
 import { TUTORIAL_DONE } from './tutorial';
 import type { GameState, Rock } from './types';
 
@@ -56,7 +56,72 @@ function rootOverRockState(): GameState {
   return state;
 }
 
+/** The mature juniper of the ramified start: 4 years old, 30 cm tall, 26 mm through. */
+export const SCENARIO_RAMIFIED_AGE_YEARS = 4;
+export const SCENARIO_RAMIFIED_HEIGHT_CM = 30;
+export const SCENARIO_RAMIFIED_GIRTH_MM = 26;
+/** The foliage its pads take in turn: some full, some thin, so the pads are deliberately uneven. */
+export const SCENARIO_RAMIFIED_PAD_FOLIAGE: readonly number[] = [
+  0.95, 0.3, 0.75, 0.15, 0.6, 0.85, 0.4,
+];
+/** [yCm, angleDeg, lengthCm] of its trunk branches, all above the foliage line. */
+const RAMIFIED_BRANCHES: readonly (readonly [number, number, number])[] = [
+  [11, 20, 14],
+  [15, 110, 12],
+  [19, 200, 12],
+  [23, 290, 10],
+  [27, 60, 7],
+];
+/**
+ * [parent, cm along the parent, angleDeg, lengthCm] of the twigs grown from
+ * them. The parent counts from the first scenario branch (the starter keeps its
+ * own two low branches): the trunk branches first, then these in order, so the
+ * twigs run down to order 3.
+ */
+const RAMIFIED_TWIGS: readonly (readonly [number, number, number, number])[] = [
+  [0, 7, 50, 7], // order 1
+  [5, 4, 30, 5], // order 2
+  [6, 3, 70, 4], // order 3
+  [0, 11, 280, 5], // order 1
+  [1, 6, 120, 6], // order 1
+  [9, 3, 40, 4], // order 2
+  [2, 6, 200, 6], // order 1
+  [11, 3, 160, 4], // order 2
+  [12, 2, 90, 3], // order 3
+  [3, 5, 330, 5], // order 1
+];
+
+/** A new game whose starter juniper is mature: grown thick, branched out to twigs on twigs, its pads uneven. */
+function ramifiedJuniperState(): GameState {
+  const state = createNewGameState();
+  state.tutorialStep = TUTORIAL_DONE;
+  state.day = SCENARIO_RAMIFIED_AGE_YEARS * YEAR_LENGTH + 1;
+  const tree = state.trees[0];
+  if (tree === undefined) throw new Error('a new game has no starter tree');
+  tree.ageDays = SCENARIO_RAMIFIED_AGE_YEARS * YEAR_LENGTH;
+  tree.trunk.heightCm = SCENARIO_RAMIFIED_HEIGHT_CM;
+  tree.trunk.girthMm = SCENARIO_RAMIFIED_GIRTH_MM;
+  tree.trunk.foliage = 0.6;
+  const first = tree.branches.length;
+  for (const [y, angle, length] of RAMIFIED_BRANCHES) addBranch(tree, -1, y, angle, length);
+  for (const [parent, along, angle, length] of RAMIFIED_TWIGS) {
+    addBranch(tree, first + parent, along, angle, length);
+  }
+  tree.branches
+    .filter((b) => branchBearsPad(tree, b))
+    .forEach((pad, i) => {
+      pad.foliage = SCENARIO_RAMIFIED_PAD_FOLIAGE[i % SCENARIO_RAMIFIED_PAD_FOLIAGE.length] ?? 0.5;
+    });
+  markDirty(tree);
+  return state;
+}
+
 export const SCENARIOS = {
+  'ramified-juniper': {
+    summary:
+      'A mature juniper with trunk branches, twigs down to order 3 and uneven pad foliage, for comparing the viewer looks.',
+    build: ramifiedJuniperState,
+  },
   'root-over-rock': {
     summary: "Granny's juniper planted over a rock, its roots grown down the rock and partly bare.",
     build: rootOverRockState,

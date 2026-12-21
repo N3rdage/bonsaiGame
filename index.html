@@ -152,6 +152,43 @@
       #viewer-chooser.open {
         display: flex;
       }
+      /* The look toggle, bottom right above the help line: Look: New | Old. */
+      #viewer-look {
+        position: fixed;
+        right: var(--tb-camera-right);
+        bottom: var(--tb-look-bottom);
+        z-index: 12;
+        display: none;
+        align-items: center;
+        gap: var(--tb-subrow-gap);
+        font: 14px monospace;
+      }
+      #viewer-look.open {
+        display: flex;
+      }
+      #viewer-look .label {
+        color: var(--tb-label);
+        text-shadow: 0 0 3px var(--tb-bg);
+        white-space: nowrap;
+      }
+      #viewer-look .ui-toggle {
+        box-sizing: border-box;
+        width: var(--tb-look-width);
+        height: var(--tb-button-height);
+        padding: 0;
+        border: 1px solid var(--tb-border);
+        background: var(--tb-bg);
+        color: var(--tb-toggle-text);
+        font: inherit;
+        cursor: pointer;
+      }
+      #viewer-look .ui-toggle:hover {
+        background: var(--tb-toggle-hover);
+      }
+      #viewer-look .ui-toggle.selected {
+        background: var(--tb-fill);
+        color: var(--tb-text);
+      }
       #viewer-chooser .chooser-name {
         max-width: 100%;
         color: var(--tb-text);

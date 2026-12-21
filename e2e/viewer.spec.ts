@@ -963,4 +963,28 @@ test.describe('viewer actions', () => {
 
     expect(errors).toEqual([]);
   });
+
+  test('compares the old look from the Look toggle on the ramified juniper', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/?scenario=ramified-juniper');
+    await page.waitForFunction(() => window.__bonsai?.scene === 'world' && window.__bonsai.ready);
+    await openByRoute(page);
+    await page.waitForFunction(
+      () => window.__bonsai?.viewer?.open === true && window.__bonsai.viewer.foliageReady,
+    );
+    expect(await page.evaluate(() => window.__bonsai?.viewer?.look)).toBe('new');
+    const before = (await page.evaluate(() => window.__bonsai?.viewer?.meshVertices)) ?? 0;
+    await press(page, '#viewer-look [data-look="old"]');
+    await page.waitForFunction(() => window.__bonsai?.viewer?.look === 'old');
+    await page.waitForFunction((n) => (window.__bonsai?.viewer?.meshVertices ?? n) < n, before);
+    await setMode(page, 'wire');
+    await expect(page.locator('#viewer-look')).toBeHidden();
+    expect(await page.evaluate(() => window.__bonsai?.viewer?.look)).toBe('new');
+    expect(errors).toEqual([]);
+  });
+
+  test('offers no Look toggle on a young tree', async ({ page }) => {
+    await openViewer(page, '/');
+    await expect(page.locator('#viewer-look')).toBeHidden();
+  });
 });
