@@ -5,9 +5,10 @@ import {
   ROCK_WIDTH_MAX_CM,
   ROCK_WIDTH_MIN_CM,
 } from '../sim/rock';
-import { GARDEN_ROCK, GARDEN_ROOM } from '../world/gardenRoom';
-import { SHED_ROOM } from '../world/shedRoom';
+import { GARDEN_ROCK, GARDEN_ROOM, ROOMS } from '../world/gardenRoom';
+import { SHED_ROOM, type Prop } from '../world/shedRoom';
 import { GARDEN_ROCK_LOOK, gardenRockAt, gardenRockMeshData } from './gardenRock';
+import { viewsFrom } from './windowLinks';
 
 /** The extent of every third value of `values` from `offset`: x, y or z of a position list. */
 function extent(values: Float32Array, offset: number): number {
@@ -40,5 +41,21 @@ describe('the garden rock in 3D', () => {
     expect(gardenRockAt(live)).toEqual({ x: 7, y: 15, z: 0 });
     expect(gardenRockAt(GARDEN_ROOM)).toBeUndefined();
     expect(gardenRockAt(SHED_ROOM)).toBeUndefined();
+  });
+});
+
+describe("the garden rock in a window's view of the garden", () => {
+  const view = viewsFrom('study', (key) => ROOMS[key]).find((v) => v.neighbour === 'garden');
+  if (view === undefined) throw new Error('the study has no view onto the garden');
+  const neighbour = ROOMS[view.neighbour];
+  const seenWith = (props: readonly Prop[]) =>
+    gardenRockAt({ ...neighbour, props: [...neighbour.props, ...props] });
+
+  it('is laid in the view while the garden still has it, where the garden has it', () => {
+    expect(seenWith([GARDEN_ROCK])).toEqual({ x: 7, y: 15, z: 0 });
+  });
+
+  it('is gone from the view once it is found', () => {
+    expect(seenWith([])).toBeUndefined();
   });
 });
