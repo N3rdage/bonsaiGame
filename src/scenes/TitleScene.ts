@@ -2,7 +2,15 @@ import Phaser from 'phaser';
 import { shortCommit } from '../buildVersion';
 import { closeKeyState } from '../platform/fullscreen';
 import { currentViewport, isPhone } from '../platform/orientation';
+import {
+  SIGNED_OUT,
+  SIGN_IN_URL,
+  SIGN_OUT_URL,
+  readAuthSession,
+  type AuthSession,
+} from '../platform/authSession';
 import { readSaveFile, shareOrDownloadSave } from '../platform/saveFile';
+import { SyncedSaveStorage, type SyncOutcome, type SyncSide } from '../platform/syncedSaveStorage';
 import { loadGame, mostRecentSaveSlot } from '../sim/save';
 import { checkImport, exportSave, importSave, type ImportCheck } from '../sim/saveTransfer';
 import { createNewGameState } from '../sim/state';
@@ -23,6 +31,16 @@ import {
   type SlotRow,
 } from '../world/saveSlots';
 import { GAME_HEIGHT, GAME_WIDTH } from '../world/resolution';
+import {
+  conflictSideText,
+  slotSyncStatus,
+  syncButtonLabel,
+  syncBlocksSlot,
+  syncOutcomeEffect,
+  syncRowSuffix,
+  withSlotSync,
+  type SlotSync,
+} from './syncSlots';
 import {
   PANEL,
   panelCloseLabel,
@@ -59,6 +77,11 @@ const PICKER_CANCEL_Y = 200;
 /** The slot picker's text inset from its box, Cancel's and Import's offset from the centre, and the room under the lowest button. */
 const PICKER_INSET = 12;
 const PICKER_BUTTON_DX = 60;
+/** The Load picker's bottom row, Cancel, Import and the sign-in button: their centres' offsets from the centre. */
+const LOAD_BUTTONS_DX = [-130, -40, 90] as const;
+/** The conflict screen's two copies: their columns' offset from the centre, and the rows of copy and buttons. */
+const CONFLICT_DX = 95;
+const CONFLICT_ROWS = { heading: 92, who: 120, side: 138, choose: 168, cancel: 202 } as const;
 const PICKER_BOTTOM_PAD = 16;
 /** The file chooser's types: what an export writes, and JSON saves. */
 const IMPORT_ACCEPT = '.txt,text/plain,application/json';
@@ -73,6 +96,9 @@ const COMMIT = shortCommit(__APP_COMMIT__);
 /** Whether a title tap has already asked for fullscreen this page load (see TitleScene.phoneFullscreen). */
 let phoneFullscreenAsked = false;
 
+/** The sign-in session, read from `/.auth/me` once per page load (signing in or out reloads the page). */
+let authSession: Promise<AuthSession> | undefined;
+
 /** A save file the import accepted, held until a slot is picked. */
 interface ImportFile {
   readonly text: string;
@@ -81,7 +107,7 @@ interface ImportFile {
 
 /**
  * Which panel is up: the menu, the slot picker, the overwrite confirmation for
- * a slot, the import's slot pick and its confirmation, or Settings.
+ * a slot, the import's slot pick and its confirmation, a sync conflict, or Settings.
  */
 type View =
   | { kind: 'menu' }
@@ -89,6 +115,7 @@ type View =
   | { kind: 'confirm'; slot: number }
   | { kind: 'import'; file: ImportFile }
   | { kind: 'import-confirm'; file: ImportFile; slot: number }
+  | { kind: 'conflict'; slot: number; local: SyncSide; cloud: SyncSide }
   | { kind: 'settings' };
 
 /**
@@ -117,6 +144,14 @@ export class TitleScene extends Phaser.Scene {
   private sfx!: SoundPlayer;
   /** Set once a button has started the world, so the title no longer publishes the hook. */
   private leaving = false;
+  /** The session `/.auth/me` gave, signed out until it answers. */
+  private auth: AuthSession = SIGNED_OUT;
+  /** Each slot's sync status, '' with sync off. */
+  private syncStatuses: SlotSync[] = [];
+  /** Slots whose last sync was a conflict, with both copies; such a row opens the conflict screen. */
+  private conflicts = new Map<number, { local: SyncSide; cloud: SyncSide }>();
+  /** Counts the scene's starts, so a sync answering after a restart is dropped. */
+  private generation = 0;
 
   constructor() {
     super('title');
@@ -129,6 +164,18 @@ export class TitleScene extends Phaser.Scene {
     this.view = { kind: 'menu' };
     this.sfx = new SoundPlayer(this.sound, () => this.ctx.settings);
     this.leaving = false;
+    this.auth = SIGNED_OUT;
+    this.syncStatuses = this.rows.map(() => '');
+    this.conflicts = new Map();
+    const generation = ++this.generation;
+    authSession ??= readAuthSession();
+    // Every slot syncs once per title start, so a save made last session is pushed now.
+    void authSession.then((auth) => {
+      if (generation !== this.generation || this.leaving) return;
+      this.auth = auth;
+      this.syncAll();
+      this.draw();
+    });
     this.layer = this.add.container(0, 0);
     this.ui = sceneUi(this);
     // A resize gives the buttons the new tap target size; the layout and text sizes stay until the next view or restart.
@@ -164,6 +211,12 @@ export class TitleScene extends Phaser.Scene {
       if (this.view.kind === 'confirm') this.startGame(this.view.slot, createNewGameState());
       else if (this.view.kind === 'import-confirm') this.finishImport(this.view);
     });
+    onKeyDown(keyboard, 'D', () => {
+      if (this.view.kind === 'conflict') this.settleConflict(this.view.slot, 'local');
+    });
+    onKeyDown(keyboard, 'K', () => {
+      if (this.view.kind === 'conflict') this.settleConflict(this.view.slot, 'cloud');
+    });
     onKeyDown(keyboard, 'N', () => {
       if (this.view.kind === 'confirm' || this.view.kind === 'import-confirm') this.back();
     });
@@ -186,8 +239,9 @@ export class TitleScene extends Phaser.Scene {
     if (view.kind === 'picker') this.leavePicker();
     else if (view.kind === 'settings') this.show({ kind: 'menu' });
     else if (view.kind === 'confirm') this.show({ kind: 'picker', mode: 'new' });
-    else if (view.kind === 'import') this.show({ kind: 'picker', mode: 'load' });
-    else if (view.kind === 'import-confirm') this.show({ kind: 'import', file: view.file });
+    else if (view.kind === 'import' || view.kind === 'conflict') {
+      this.show({ kind: 'picker', mode: 'load' });
+    } else if (view.kind === 'import-confirm') this.show({ kind: 'import', file: view.file });
   }
 
   private get continueSlot(): number {
@@ -208,7 +262,70 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private openPicker(mode: PickerMode): void {
+    if (mode === 'load') this.syncAll();
     this.show({ kind: 'picker', mode });
+  }
+
+  /** The storage to sync: only for a signed-in syncer, never for a seeded start. */
+  private get syncStorage(): SyncedSaveStorage | undefined {
+    const { storage, scenario } = this.ctx;
+    const on = this.auth.syncer && scenario === undefined && storage instanceof SyncedSaveStorage;
+    return on ? storage : undefined;
+  }
+
+  /** Syncs every slot not already syncing, in the background. */
+  private syncAll(): void {
+    this.rows.forEach(({ slot }) => {
+      if (!this.syncStorage?.busy(slot)) this.runSync(slot, (s) => s.sync(slot));
+    });
+  }
+
+  /**
+   * True, with the reason shown, when a sync under way may still write `slot`
+   * (src/scenes/syncSlots.ts); the slot is then not played, written or settled.
+   */
+  private blockedBySync(slot: number): boolean {
+    const reason = syncBlocksSlot(this.ctx.storage, slot);
+    if (reason === '') return false;
+    this.message = reason;
+    this.draw();
+    return true;
+  }
+
+  /** Runs one sync of `slot`: it waits, then its outcome lands on the rows if the title is still up. */
+  private runSync(slot: number, run: (storage: SyncedSaveStorage) => Promise<SyncOutcome>): void {
+    const storage = this.syncStorage;
+    if (!storage) return;
+    const { generation } = this;
+    this.syncStatuses = withSlotSync(this.syncStatuses, slot, 'waiting');
+    void run(storage)
+      // A local write that fails throws; it is shown like a refusal.
+      .catch((err: unknown): SyncOutcome => ({ kind: 'refused', reason: errorText(err) }))
+      .then((outcome) => {
+        // A busy slot's own sync is still to answer, and that answer sets its status.
+        if (outcome.kind === 'busy') return;
+        if (generation !== this.generation || this.leaving) return;
+        this.syncStatuses = withSlotSync(this.syncStatuses, slot, slotSyncStatus(outcome));
+        if (outcome.kind === 'conflict') this.conflicts.set(slot, outcome);
+        else this.conflicts.delete(slot);
+        const { reread, message } = syncOutcomeEffect(outcome);
+        if (reread) this.rows = readSlotRows(this.ctx.storage);
+        if (message) this.message = message;
+        this.draw();
+      });
+  }
+
+  /** Settles a conflict with one copy, overwriting the other, and goes back to the Load picker. */
+  private settleConflict(slot: number, keep: 'local' | 'cloud'): void {
+    if (this.blockedBySync(slot)) return;
+    this.conflicts.delete(slot);
+    this.runSync(slot, (s) => (keep === 'local' ? s.keepLocal(slot) : s.takeCloud(slot)));
+    this.show({ kind: 'picker', mode: 'load' });
+  }
+
+  /** Signs in or out: the host's pages, which come back to the title. */
+  private toggleSignIn(): void {
+    window.location.assign(this.auth.signedIn ? SIGN_OUT_URL : SIGN_IN_URL);
   }
 
   /**
@@ -222,7 +339,12 @@ export class TitleScene extends Phaser.Scene {
 
   private pickSlot(mode: PickerMode, slot: number): void {
     const row = this.rows[slot - 1];
-    if (!row || !canPickSlot(mode, row)) return;
+    if (!row || !canPickSlot(mode, row) || this.blockedBySync(slot)) return;
+    const conflict = mode === 'load' ? this.conflicts.get(slot) : undefined;
+    if (conflict) {
+      this.show({ kind: 'conflict', slot, ...conflict });
+      return;
+    }
     if (mode === 'load') this.loadSlot(slot);
     else if (row.status === 'empty') this.startGame(slot, createNewGameState());
     else this.show({ kind: 'confirm', slot });
@@ -294,6 +416,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private finishImport({ file, slot }: { file: ImportFile; slot: number }): void {
+    if (this.blockedBySync(slot)) return;
     let message: string;
     try {
       message = importResultMessage(slot, importSave(this.ctx.storage, slot, file.text));
@@ -318,6 +441,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private startGame(slot: number, state: GameState): void {
+    if (this.blockedBySync(slot)) return;
     const data: WorldSceneData = { ...this.ctx, state, slot };
     this.leaving = true;
     this.scene.start('world', data);
@@ -447,6 +571,8 @@ export class TitleScene extends Phaser.Scene {
       this.drawImportPick(view.file, pitch);
     } else if (view.kind === 'import-confirm') {
       this.drawImportConfirm(view);
+    } else if (view.kind === 'conflict') {
+      this.drawConflict(view);
     } else {
       const row = this.rows[view.slot - 1];
       this.panel(PICKER_BOX);
@@ -496,9 +622,15 @@ export class TitleScene extends Phaser.Scene {
   private drawPicker(mode: PickerMode, pitch: (base: number) => number): void {
     const { box, rowY, bottomY } = this.pickerBox(pitch);
     this.panel(box, PANEL_TITLE_H);
-    this.pickerTitle(mode === 'new' ? 'New Game - Pick a Slot' : 'Load Game');
+    const inviteOnly = this.auth.signedIn && !this.auth.syncer ? ' · Sync is invite-only' : '';
+    this.pickerTitle(mode === 'new' ? 'New Game - Pick a Slot' : `Load Game${inviteOnly}`);
     this.rows.forEach((row, i) => {
-      const action = mode === 'new' ? (row.status === 'empty' ? '  [Use]' : '  [Overwrite]') : '';
+      const action =
+        mode === 'new'
+          ? row.status === 'empty'
+            ? '  [Use]'
+            : '  [Overwrite]'
+          : syncRowSuffix(this.slotSync(row.slot));
       this.button(
         `slot-${String(row.slot)}`,
         box.x + PICKER_INSET,
@@ -529,13 +661,67 @@ export class TitleScene extends Phaser.Scene {
       this.leavePicker();
     };
     if (mode === 'load') {
-      this.button('cancel', CENTER_X - PICKER_BUTTON_DX, bottomY, cancel, true, close);
-      this.button('import', CENTER_X + PICKER_BUTTON_DX, bottomY, 'Import', true, () => {
+      const [cancelDx, importDx, signDx] = LOAD_BUTTONS_DX;
+      this.button('cancel', CENTER_X + cancelDx, bottomY, cancel, true, close);
+      this.button('import', CENTER_X + importDx, bottomY, 'Import', true, () => {
         this.chooseImportFile();
       });
+      // A seeded start never syncs, so it offers no sign-in.
+      if (this.ctx.scenario === undefined) {
+        this.button('sync', CENTER_X + signDx, bottomY, syncButtonLabel(this.auth), true, () => {
+          this.toggleSignIn();
+        });
+      }
     } else {
       this.button('cancel', CENTER_X, bottomY, cancel, true, close);
     }
+  }
+
+  /** Slot `slot`'s sync status as shown: '' unless sync is on. */
+  private slotSync(slot: number): SlotSync {
+    return this.syncStorage ? (this.syncStatuses[slot - 1] ?? '') : '';
+  }
+
+  /** Both copies of a conflicted slot side by side; keeping one overwrites the other. */
+  private drawConflict(view: Extract<View, { kind: 'conflict' }>): void {
+    this.panel(PICKER_BOX);
+    this.label(
+      CENTER_X,
+      CONFLICT_ROWS.heading,
+      `Slot ${String(view.slot)} changed here and in the cloud`,
+    );
+    const sides = [
+      { dx: -CONFLICT_DX, who: 'This device:', side: view.local },
+      { dx: CONFLICT_DX, who: 'Cloud:', side: view.cloud },
+    ];
+    for (const { dx, who, side } of sides) {
+      this.label(CENTER_X + dx, CONFLICT_ROWS.who, who);
+      this.label(CENTER_X + dx, CONFLICT_ROWS.side, conflictSideText(side), PANEL_STYLE.note);
+    }
+    this.button(
+      'keep-local',
+      CENTER_X - CONFLICT_DX,
+      CONFLICT_ROWS.choose,
+      "Keep this device's (D)",
+      true,
+      () => {
+        this.settleConflict(view.slot, 'local');
+      },
+    );
+    this.button(
+      'keep-cloud',
+      CENTER_X + CONFLICT_DX,
+      CONFLICT_ROWS.choose,
+      "Keep the cloud's (K)",
+      true,
+      () => {
+        this.settleConflict(view.slot, 'cloud');
+      },
+    );
+    const cancel = withCloseKey('Cancel', closeKeyName(closeKeyState()));
+    this.button('cancel', CENTER_X, CONFLICT_ROWS.cancel, cancel, true, () => {
+      this.back();
+    });
   }
 
   /** Which slot an accepted import file goes into: every slot, empty or not. */
@@ -642,6 +828,12 @@ export class TitleScene extends Phaser.Scene {
       panel: this.view.kind === 'settings' ? SETTINGS_KEY : '',
       settings: { ...this.ctx.settings },
       lastSound: this.sfx.lastSound,
+      sync: {
+        signedIn: this.auth.signedIn,
+        syncer: this.auth.syncer,
+        slots: this.rows.map(({ slot }) => this.slotSync(slot)),
+        conflict: this.view.kind === 'conflict',
+      },
     };
   }
 

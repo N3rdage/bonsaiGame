@@ -257,6 +257,16 @@ interface BonsaiTestHook {
   readonly toast: string;
   /** Title only: the open panel, 'new' or 'load' (slot picker), 'confirm' (overwrite), 'import' (the slot pick for an accepted import file) or 'import-confirm'; '' otherwise. */
   readonly picker: string;
+  /**
+   * Title only: save sync. `signedIn` and `syncer` as `/.auth/me` read (both false until it answers),
+   * each slot's sync status ('' with sync off) and whether the conflict screen is up.
+   */
+  readonly sync?: {
+    readonly signedIn: boolean;
+    readonly syncer: boolean;
+    readonly slots: readonly ('synced' | 'waiting' | 'offline' | 'conflict' | '')[];
+    readonly conflict: boolean;
+  };
   /** World: the open panel, 'menu' (HUD menu), 'slots' (load picker), 'tree:<id>' (a tree's inspector), its sub-panels 'repot:<id>', 'rename:<id>', 'style:<id>' and 'sell:<id>', 'pedestal:<pedestalKey>' (an empty pedestal), 'shop', 'plant' (the planting table's Plant), 'notebook', 'inventory', 'tutorial-skip' (the Skip confirmation) or 'settings'; '' otherwise. Title: 'settings' while its Settings panel is up, else ''. */
   readonly panel: string;
   /** World only: the text of the open modal panel's close control (its `panel-close` button), '' when no panel with one is open. It follows the fullscreen state: Q in fullscreen without the Escape lock. */

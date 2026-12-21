@@ -82,15 +82,23 @@ export type SyncOutcome =
   | { kind: 'pulled' }
   | { kind: 'conflict'; local: SyncSide; cloud: SyncSide }
   | { kind: 'refused'; reason: string }
-  | { kind: 'offline' };
+  | { kind: 'offline' }
+  | { kind: 'busy' };
 
 function side(text: string, revision: number): SyncSide {
   const { day, savedAt, savedAtUtc } = saveHeader(text);
   return { day, savedAt, savedAtUtc, revision };
 }
 
-/** Local storage plus cloud sync. Everything but `sync`, `keepLocal` and `takeCloud` is the local storage. */
+/**
+ * Local storage plus cloud sync. Everything but `sync`, `keepLocal`,
+ * `takeCloud` and `busy` is the local storage. A slot runs one of those three
+ * at a time; a call while one is under way is `busy` and changes nothing.
+ */
 export class SyncedSaveStorage implements SaveStorage {
+  /** Slots with a sync, keepLocal or takeCloud under way. */
+  private readonly running = new Set<number>();
+
   constructor(
     private readonly local: SaveStorage,
     private readonly api: SaveSyncApi,
@@ -110,11 +118,41 @@ export class SyncedSaveStorage implements SaveStorage {
     this.records.remove(slot);
   }
 
+  /** Whether `slot` has a sync, keepLocal or takeCloud under way, which may still write it. */
+  busy(slot: number): boolean {
+    return this.running.has(slot);
+  }
+
   /**
    * Reconciles `slot` with the cloud. Network failures give `offline` and
    * change nothing; a failed local write throws.
    */
-  async sync(slot: number): Promise<SyncOutcome> {
+  sync(slot: number): Promise<SyncOutcome> {
+    return this.exclusive(slot, () => this.reconcile(slot));
+  }
+
+  /** Replaces the cloud copy with the local save, after the cloud's current revision is read. */
+  keepLocal(slot: number): Promise<SyncOutcome> {
+    return this.exclusive(slot, () => this.replaceCloud(slot));
+  }
+
+  /** Replaces the local save with the cloud copy, when that copy is a readable save. */
+  takeCloud(slot: number): Promise<SyncOutcome> {
+    return this.exclusive(slot, () => this.replaceLocal(slot));
+  }
+
+  /** Runs `run` as the slot's only operation, or answers `busy` when one is under way. */
+  private async exclusive(slot: number, run: () => Promise<SyncOutcome>): Promise<SyncOutcome> {
+    if (this.running.has(slot)) return { kind: 'busy' };
+    this.running.add(slot);
+    try {
+      return await run();
+    } finally {
+      this.running.delete(slot);
+    }
+  }
+
+  private async reconcile(slot: number): Promise<SyncOutcome> {
     let cloud: CloudSave | undefined;
     try {
       cloud = await this.api.get(slot);
@@ -139,8 +177,7 @@ export class SyncedSaveStorage implements SaveStorage {
     return { kind: 'in-sync' };
   }
 
-  /** Replaces the cloud copy with the local save, after the cloud's current revision is read. */
-  async keepLocal(slot: number): Promise<SyncOutcome> {
+  private async replaceCloud(slot: number): Promise<SyncOutcome> {
     const localText = this.local.read(slot);
     if (localText === undefined) return { kind: 'refused', reason: 'There is no local save.' };
     let cloud: CloudSave | undefined;
@@ -152,8 +189,7 @@ export class SyncedSaveStorage implements SaveStorage {
     return this.push(slot, localText, cloud?.revision ?? 0);
   }
 
-  /** Replaces the local save with the cloud copy, when that copy is a readable save. */
-  async takeCloud(slot: number): Promise<SyncOutcome> {
+  private async replaceLocal(slot: number): Promise<SyncOutcome> {
     let cloud: CloudSave | undefined;
     try {
       cloud = await this.api.get(slot);

@@ -3,6 +3,8 @@ import Phaser from 'phaser';
 import { MUSIC_KEYS, SOUND_KEYS, audioUrl } from '../platform/audio';
 import { LocalStorageSaveStorage } from '../platform/localStorageSaveStorage';
 import { LocalStorageSettingsStorage } from '../platform/localStorageSettingsStorage';
+import { FetchSaveSyncApi } from '../platform/saveSyncApi';
+import { LocalStorageSyncRecordStore, SyncedSaveStorage } from '../platform/syncedSaveStorage';
 import { loadSettings } from '../platform/settings';
 import { scenarioFromLocation } from '../platform/scenarioParam';
 import { MemorySaveStorage } from '../sim/save';
@@ -54,7 +56,15 @@ export class BootScene extends Phaser.Scene {
     const scenario = scenarioFromLocation(window.location.search, window.location.hostname);
     const data: TitleSceneData = {
       scenario,
-      storage: scenario === undefined ? new LocalStorageSaveStorage() : new MemorySaveStorage(),
+      // Local saves that can sync; the title syncs them only for a signed-in syncer.
+      storage:
+        scenario === undefined
+          ? new SyncedSaveStorage(
+              new LocalStorageSaveStorage(),
+              new FetchSaveSyncApi(),
+              new LocalStorageSyncRecordStore(),
+            )
+          : new MemorySaveStorage(),
       settings: loadSettings(settingsStorage),
       settingsStorage,
       overrides: {
