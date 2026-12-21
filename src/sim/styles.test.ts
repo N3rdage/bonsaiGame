@@ -610,6 +610,18 @@ describe('root over rock', () => {
     expect(score('root_over_rock', over(7, path, 20))).toBe(0);
   });
 
+  it('scores a tree with a root added or removed by the count it is left with', () => {
+    expect(score('root_over_rock', over(5, path, 20))).toBeGreaterThan(
+      score('root_over_rock', over(6, path, 20)),
+    );
+    expect(score('root_over_rock', over(6, path, 20))).toBeGreaterThan(
+      score('root_over_rock', over(7, path, 20)),
+    );
+    expect(score('root_over_rock', over(2, path, 20))).toBeLessThan(
+      score('root_over_rock', over(3, path, 20)),
+    );
+  });
+
   it('scales by the share of the rock the roots bare', () => {
     expect(score('root_over_rock', over(4, path / 2, 20))).toBeCloseTo(0.5, 9);
   });

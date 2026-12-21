@@ -140,22 +140,123 @@ export function uncoverStepsValid(steps: number): boolean {
   return Number.isInteger(steps) && steps >= 1 && steps <= UNCOVER_MAX_STEPS;
 }
 
+/** Chance, per uncovering step, that the bared soil shows a new root. */
+export const ROOT_REVEAL_CHANCE = 0.25;
+/**
+ * The most roots a tree on a rock may have: where the root-over-rock count
+ * factor reaches 0, so a player can overshoot and has a reason to remove one.
+ */
+export const ROCK_ROOTS_CAP = 7;
+
+/** The heading at the middle of the widest angular gap between the (some) `roots`, degrees. */
+function widestGapHeading(roots: readonly Root[]): number {
+  const headings = roots.map((root) => baseHeading(root.angleDeg)).sort((a, b) => a - b);
+  const first = headings[0] ?? 0;
+  let best = 0;
+  let bestGap = -1;
+  headings.forEach((heading, i) => {
+    const next = headings[i + 1] ?? first + 360;
+    if (next - heading > bestGap) {
+      bestGap = next - heading;
+      best = heading + bestGap / 2;
+    }
+  });
+  return baseHeading(best);
+}
+
 /**
  * Take the soil down `steps` steps of UNCOVER_STEP_CM: every root's
  * `exposedCm` rises by that much, capped at its length. Every step past the
- * first costs UNCOVER_EXTRA_STEP_VITALITY vitality, to a floor of 0. Refuses,
+ * first costs UNCOVER_EXTRA_STEP_VITALITY vitality, to a floor of 0. Then each
+ * step has a ROOT_REVEAL_CHANCE (drawn with `rng`) of showing a new root, while
+ * the tree has fewer than ROCK_ROOTS_CAP: it lies in the middle of the widest
+ * gap between the roots, as long as the shortest root, as thick as a new root
+ * (or the trunk, if thinner), and bare as far as the soil came down. Refuses,
  * changing nothing, unless `uncoverCheck` is `ok` (returning its status) and
  * `steps` is valid (returning `bad_steps`). The repot's season gate is
  * `repotTree`'s.
  */
-export function uncoverRoots(tree: BonsaiTree, steps: number): UncoverStatus | 'bad_steps' {
+export function uncoverRoots(
+  tree: BonsaiTree,
+  steps: number,
+  rng: Rng = Math.random,
+): UncoverStatus | 'bad_steps' {
   const status = uncoverCheck(tree);
   if (status !== 'ok') return status;
   if (!uncoverStepsValid(steps)) return 'bad_steps';
+  const bared = steps * UNCOVER_STEP_CM;
   for (const root of tree.roots) {
-    root.exposedCm = Math.min(root.lengthCm, root.exposedCm + steps * UNCOVER_STEP_CM);
+    root.exposedCm = Math.min(root.lengthCm, root.exposedCm + bared);
+  }
+  for (let step = 0; step < steps; step++) {
+    if (rng() >= ROOT_REVEAL_CHANCE || tree.roots.length >= ROCK_ROOTS_CAP) continue;
+    // A tree with no roots has nothing to uncover, so there is always a root to go by here.
+    const lengthCm = Math.min(...tree.roots.map((root) => root.lengthCm));
+    tree.roots.push({
+      angleDeg: widestGapHeading(tree.roots),
+      lengthCm,
+      girthMm: Math.min(ROOT_START_GIRTH_MM, tree.trunk.girthMm),
+      exposedCm: Math.min(lengthCm, bared),
+    });
   }
   tree.vitality = Math.max(0, tree.vitality - (steps - 1) * UNCOVER_EXTRA_STEP_VITALITY);
+  markDirty(tree);
+  return 'ok';
+}
+
+/** A tree on a rock keeps at least this many roots. */
+export const ROOT_REMOVE_MIN_ROOTS = 1;
+/** Vitality lost by removing a root, to a floor of 0. */
+export const ROOT_REMOVE_VITALITY = 5;
+
+export type RemoveRootStatus = 'ok' | 'no_rock' | 'last_root';
+
+/** Whether a root of `tree` can be removed: it stands on a rock and keeps ROOT_REMOVE_MIN_ROOTS. */
+export function removeRootCheck(tree: BonsaiTree): RemoveRootStatus {
+  if (tree.rock === null) return 'no_rock';
+  if (tree.roots.length <= ROOT_REMOVE_MIN_ROOTS) return 'last_root';
+  return 'ok';
+}
+
+/** The index of the root `removeRoot` takes: the thinnest, the shortest of equals, then the first. */
+function rootToRemove(roots: readonly Root[]): number {
+  let pick = 0;
+  roots.forEach((root, i) => {
+    const best = roots[pick];
+    if (
+      best !== undefined &&
+      (root.girthMm < best.girthMm ||
+        (root.girthMm === best.girthMm && root.lengthCm < best.lengthCm))
+    ) {
+      pick = i;
+    }
+  });
+  return pick;
+}
+
+/**
+ * `uncoverCheck` for `tree` as it will be once `removeRoot` has taken its
+ * root: a repot that removes a root and uncovers in one go is checked on what
+ * is left, so it never removes the last root with soil left on it and then
+ * uncovers nothing. Without a root to spare it is `uncoverCheck` itself.
+ */
+export function uncoverCheckAfterRemoval(tree: BonsaiTree): UncoverStatus {
+  if (removeRootCheck(tree) !== 'ok') return uncoverCheck(tree);
+  const pick = rootToRemove(tree.roots);
+  return uncoverCheck({ ...tree, roots: tree.roots.filter((_, i) => i !== pick) });
+}
+
+/**
+ * Remove the thinnest root of `tree` (the shortest of equals, then the lowest
+ * index), at a cost of ROOT_REMOVE_VITALITY vitality, to a floor of 0. Refuses,
+ * changing nothing, unless `removeRootCheck` is `ok`. The repot's season gate
+ * is `repotTree`'s.
+ */
+export function removeRoot(tree: BonsaiTree): RemoveRootStatus {
+  const status = removeRootCheck(tree);
+  if (status !== 'ok') return status;
+  tree.roots.splice(rootToRemove(tree.roots), 1);
+  tree.vitality = Math.max(0, tree.vitality - ROOT_REMOVE_VITALITY);
   markDirty(tree);
   return 'ok';
 }
