@@ -1,6 +1,7 @@
 import type { AuthSession } from '../platform/authSession';
 import { SyncedSaveStorage, type SyncOutcome, type SyncSide } from '../platform/syncedSaveStorage';
-import type { SaveStorage } from '../sim/save';
+import { loadGame, type SaveStorage } from '../sim/save';
+import type { GameState } from '../sim/types';
 
 /**
  * Save sync on the title as plain data: each slot's sync status, the text a
@@ -36,6 +37,26 @@ export function syncBlocksSlot(storage: SaveStorage, slot: number): string {
   return storage instanceof SyncedSaveStorage && storage.busy(slot)
     ? `Slot ${String(slot)} is still syncing; try again in a moment`
     : '';
+}
+
+/**
+ * The game in slot `slot`, read for the in-game Load picker, or the message
+ * to show instead: a slot still syncing is refused before it is read, as on
+ * the title, so the world never runs a copy a sync is about to replace.
+ */
+export function loadSlotForPlay(
+  storage: SaveStorage,
+  slot: number,
+): { state: GameState } | { message: string } {
+  const blocked = syncBlocksSlot(storage, slot);
+  if (blocked !== '') return { message: blocked };
+  let state: GameState | undefined;
+  try {
+    state = loadGame(storage, slot);
+  } catch {
+    state = undefined;
+  }
+  return state ? { state } : { message: `Could not load slot ${String(slot)}` };
 }
 
 /** `statuses` with slot `slot` (1-based) at `status`. */

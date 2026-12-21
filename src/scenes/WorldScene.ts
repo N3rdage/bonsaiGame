@@ -3,7 +3,8 @@ import { trackFor } from '../platform/audio';
 import { closeKeyState } from '../platform/fullscreen';
 import { currentInputMode } from '../platform/inputMode';
 import { registerSaveBeforeReload } from '../platform/swUpdate';
-import { loadGame, saveGame } from '../sim/save';
+import { saveGame } from '../sim/save';
+import { loadSlotForPlay, syncBlocksSlot } from './syncSlots';
 import { seasonForDay, type Season } from '../sim/seasons';
 import { scoreTree } from '../sim/scoring';
 import { joinForest, liftOut, repotTree } from '../sim/growth';
@@ -2037,17 +2038,12 @@ export class WorldScene extends Phaser.Scene {
 
   /** Loads a slot picked in the panel and makes it the active slot. */
   private pickPanelSlot(slot: number): void {
-    let state: GameState | undefined;
-    try {
-      state = loadGame(this.ctx.storage, slot);
-    } catch {
-      state = undefined;
-    }
-    if (state) {
-      this.scene.restart({ ...this.ctx, state, slot });
+    const loaded = loadSlotForPlay(this.ctx.storage, slot);
+    if ('state' in loaded) {
+      this.scene.restart({ ...this.ctx, state: loaded.state, slot });
     } else {
       this.closePanel();
-      this.showToast(`Could not load slot ${String(slot)}`);
+      this.showToast(loaded.message);
     }
   }
 
@@ -2077,13 +2073,13 @@ export class WorldScene extends Phaser.Scene {
   private reload(): void {
     this.stopPlacing();
     const { storage, slot } = this.ctx;
-    let state: GameState | undefined;
-    try {
-      state = loadGame(storage, slot);
-    } catch {
-      state = undefined;
+    const blocked = syncBlocksSlot(storage, slot);
+    if (blocked !== '') {
+      this.showToast(blocked);
+      return;
     }
-    if (state) this.scene.restart({ ...this.ctx, state });
+    const loaded = loadSlotForPlay(storage, slot);
+    if ('state' in loaded) this.scene.restart({ ...this.ctx, state: loaded.state });
     else this.openLoadPicker();
   }
 

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SaveSyncApi } from '../platform/saveSyncApi';
 import { SyncedSaveStorage, type SyncOutcome, type SyncSide } from '../platform/syncedSaveStorage';
-import { MemorySaveStorage } from '../sim/save';
+import { MemorySaveStorage, saveGame } from '../sim/save';
+import { createNewGameState } from '../sim/state';
 import {
   conflictSideText,
+  loadSlotForPlay,
   slotSyncStatus,
   syncBlocksSlot,
   syncButtonLabel,
@@ -52,6 +54,41 @@ describe('syncBlocksSlot', () => {
 
   it('never blocks storage that does not sync', () => {
     expect(syncBlocksSlot(new MemorySaveStorage(), 1)).toBe('');
+  });
+});
+
+describe('loadSlotForPlay', () => {
+  function storageWithSlot2(get: SaveSyncApi['get']): SyncedSaveStorage {
+    const local = new MemorySaveStorage();
+    saveGame(local, createNewGameState(), 2, new Date(2026, 0, 1, 9, 0));
+    const api: SaveSyncApi = { get, put: () => new Promise<never>(() => undefined) };
+    return new SyncedSaveStorage(local, api, {
+      read: () => undefined,
+      write: () => undefined,
+      remove: () => undefined,
+    });
+  }
+
+  it('loads a saved slot that is not syncing', () => {
+    const loaded = loadSlotForPlay(
+      storageWithSlot2(() => new Promise<never>(() => undefined)),
+      2,
+    );
+    expect('state' in loaded).toBe(true);
+  });
+
+  it('refuses a slot whose sync is under way, before reading it', () => {
+    const storage = storageWithSlot2(() => new Promise<never>(() => undefined));
+    void storage.sync(2);
+    expect(loadSlotForPlay(storage, 2)).toEqual({
+      message: 'Slot 2 is still syncing; try again in a moment',
+    });
+  });
+
+  it('says it could not load an empty slot', () => {
+    expect(loadSlotForPlay(new MemorySaveStorage(), 3)).toEqual({
+      message: 'Could not load slot 3',
+    });
   });
 });
 
