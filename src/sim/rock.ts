@@ -218,6 +218,34 @@ export function removeRootCheck(tree: BonsaiTree): RemoveRootStatus {
   return 'ok';
 }
 
+/** The index of the root `removeRoot` takes: the thinnest, the shortest of equals, then the first. */
+function rootToRemove(roots: readonly Root[]): number {
+  let pick = 0;
+  roots.forEach((root, i) => {
+    const best = roots[pick];
+    if (
+      best !== undefined &&
+      (root.girthMm < best.girthMm ||
+        (root.girthMm === best.girthMm && root.lengthCm < best.lengthCm))
+    ) {
+      pick = i;
+    }
+  });
+  return pick;
+}
+
+/**
+ * `uncoverCheck` for `tree` as it will be once `removeRoot` has taken its
+ * root: a repot that removes a root and uncovers in one go is checked on what
+ * is left, so it never removes the last root with soil left on it and then
+ * uncovers nothing. Without a root to spare it is `uncoverCheck` itself.
+ */
+export function uncoverCheckAfterRemoval(tree: BonsaiTree): UncoverStatus {
+  if (removeRootCheck(tree) !== 'ok') return uncoverCheck(tree);
+  const pick = rootToRemove(tree.roots);
+  return uncoverCheck({ ...tree, roots: tree.roots.filter((_, i) => i !== pick) });
+}
+
 /**
  * Remove the thinnest root of `tree` (the shortest of equals, then the lowest
  * index), at a cost of ROOT_REMOVE_VITALITY vitality, to a floor of 0. Refuses,
@@ -227,18 +255,7 @@ export function removeRootCheck(tree: BonsaiTree): RemoveRootStatus {
 export function removeRoot(tree: BonsaiTree): RemoveRootStatus {
   const status = removeRootCheck(tree);
   if (status !== 'ok') return status;
-  let pick = 0;
-  tree.roots.forEach((root, i) => {
-    const best = tree.roots[pick];
-    if (
-      best !== undefined &&
-      (root.girthMm < best.girthMm ||
-        (root.girthMm === best.girthMm && root.lengthCm < best.lengthCm))
-    ) {
-      pick = i;
-    }
-  });
-  tree.roots.splice(pick, 1);
+  tree.roots.splice(rootToRemove(tree.roots), 1);
   tree.vitality = Math.max(0, tree.vitality - ROOT_REMOVE_VITALITY);
   markDirty(tree);
   return 'ok';

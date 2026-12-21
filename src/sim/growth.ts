@@ -37,6 +37,7 @@ import {
   removeRootCheck,
   rootPathLengthCm,
   uncoverCheck,
+  uncoverCheckAfterRemoval,
   uncoverRoots,
   uncoverStepsValid,
 } from './rock';
@@ -391,7 +392,9 @@ export function repotCheck(tree: BonsaiTree, state: GameState): RepotStatus {
  * on a rock are uncovered that many steps (`uncoverRoots`), checked and refused
  * the same way, and each step may show a new root (drawn with `rng`). With
  * `removeRoot`, the thinnest root of a tree on a rock is removed (before any
- * uncovering), checked and refused the same way. A tree is never both over a
+ * uncovering, so a root just shown is never the one removed), checked and
+ * refused the same way; with both, the uncovering is checked on the roots
+ * left after the removal (`uncoverCheckAfterRemoval`). A tree is never both over a
  * new rock and uncovered or trimmed: planting over a rock needs a tree off a
  * rock, and the others need one on a rock. A tree in a forest keeps to FOREST_POT_SHAPES:
  * any other shape refuses. Premium soil silently downgrades to basic if none
@@ -416,7 +419,8 @@ export function repotTree(
   if (cuttingAsTrunk && cuttingTrunkCheck(tree, state) !== 'ok') return false;
   if (overRock && overRockCheck(tree, state) !== 'ok') return false;
   if (removeRoot && removeRootCheck(tree) !== 'ok') return false;
-  if (uncoverSteps !== 0 && (!uncoverStepsValid(uncoverSteps) || uncoverCheck(tree) !== 'ok')) {
+  const uncoverable = removeRoot ? uncoverCheckAfterRemoval(tree) : uncoverCheck(tree);
+  if (uncoverSteps !== 0 && (!uncoverStepsValid(uncoverSteps) || uncoverable !== 'ok')) {
     return false;
   }
   const potKey: InventoryKey = newTier === 1 ? 'fancy_pot' : 'pot';

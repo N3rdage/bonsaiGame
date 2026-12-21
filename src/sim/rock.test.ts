@@ -26,6 +26,7 @@ import {
   UNCOVER_MAX_STEPS,
   UNCOVER_STEP_CM,
   uncoverCheck,
+  uncoverCheckAfterRemoval,
   uncoverRoots,
 } from './rock';
 import { createNewGameState } from './state';
@@ -489,6 +490,27 @@ describe('repotTree removing a root', () => {
     expect(state.inventory.pot).toBe(1);
     expect(tree.roots).toHaveLength(2);
     expect(tree.roots[0]?.exposedCm).toBe(2);
+  });
+
+  it('removes before it uncovers, so a root just shown is never the one removed', () => {
+    const { state, tree } = onRock([10, 0], [10, 0], [10, 0]);
+    for (const root of tree.roots) root.girthMm = 3;
+    expect(repotTree(tree, state, 0, 0, 'round', 0, 0, false, false, 1, true, () => 0)).toBe(true);
+    const girths = tree.roots.map((r) => r.girthMm).sort((a, b) => a - b);
+    expect(girths).toEqual([ROOT_START_GIRTH_MM, 3, 3]);
+  });
+
+  it('checks the uncovering on the roots left after the removal', () => {
+    const { state, tree } = onRock([10, 10], [10, 2]);
+    tree.roots[0] = { angleDeg: 0, lengthCm: 10, girthMm: 3, exposedCm: 10 };
+    expect(uncoverCheck(tree)).toBe('ok');
+    expect(uncoverCheckAfterRemoval(tree)).toBe('all_exposed');
+    const inventory = { ...state.inventory };
+    const before = structuredClone(tree);
+    expect(repotTree(tree, state, 0, 0, 'round', 0, 0, false, false, 1, true, NEVER)).toBe(false);
+    expect(state.inventory).toEqual(inventory);
+    expect(tree).toEqual(before);
+    expect(uncoverCheckAfterRemoval(onRock([10, 2]).tree)).toBe('ok');
   });
 
   it('shows a new root through the rng it is given', () => {

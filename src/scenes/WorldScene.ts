@@ -7,7 +7,7 @@ import { loadGame, saveGame } from '../sim/save';
 import { seasonForDay, type Season } from '../sim/seasons';
 import { scoreTree } from '../sim/scoring';
 import { joinForest, liftOut, repotTree } from '../sim/growth';
-import { UNCOVER_MAX_STEPS } from '../sim/rock';
+import { UNCOVER_MAX_STEPS, uncoverCheckAfterRemoval } from '../sim/rock';
 import {
   inForest,
   nextBaseHeading,
@@ -1268,7 +1268,9 @@ export class WorldScene extends Phaser.Scene {
                 : revealed > 1
                   ? `, ${String(revealed)} new roots showed`
                   : '')
-          : 'Could not repot',
+          : removeRoot && uncoverSteps > 0 && uncoverCheckAfterRemoval(tree) !== 'ok'
+            ? 'Could not repot: that root is the last with soil to uncover'
+            : 'Could not repot',
       );
     });
   }
