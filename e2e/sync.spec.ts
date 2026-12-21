@@ -11,9 +11,6 @@ const CLOUD = save(9, '2026-12-21T08:00:00Z', 7);
 const CLOUD_REVISION = 5;
 const RECORD = JSON.stringify({ localRevision: 1, cloudRevision: 2 });
 
-/** Where a run's screenshots go, kept out of git by never being added. */
-const SCREENS = 'e2e-screens';
-
 // Playwright's routes do not see requests a service worker has taken over.
 test.use({ serviceWorkers: 'block' });
 
@@ -57,12 +54,10 @@ test('a syncer settles a conflict on Load Game by keeping the cloud copy', async
   await page.waitForFunction(() => window.__bonsai?.sync?.slots[0] === 'conflict');
   await page.waitForFunction(() => window.__bonsai?.sync?.slots.every((s) => s !== 'waiting'));
   expect((await hook(page)).controls.map((c) => c.id)).toContain('sync');
-  await page.screenshot({ path: `${SCREENS}/sync-load-picker.png` });
 
   await tapControl(page, 'slot-1');
   await page.waitForFunction(() => window.__bonsai?.sync?.conflict === true);
   expect((await hook(page)).scene).toBe('title');
-  await page.screenshot({ path: `${SCREENS}/sync-conflict.png` });
 
   await tapControl(page, 'keep-cloud');
   await page.waitForFunction(() => window.__bonsai?.sync?.slots[0] === 'synced');
