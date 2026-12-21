@@ -335,6 +335,46 @@ describe('SyncedSaveStorage resolution', () => {
   });
 });
 
+describe('SyncedSaveStorage one operation per slot', () => {
+  /** A server whose gets wait until `release` is called. */
+  function heldSetup() {
+    const s = setup();
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const get = s.server.get.bind(s.server);
+    s.server.get = async (slot) => {
+      await held;
+      return get(slot);
+    };
+    return { ...s, release };
+  }
+
+  it('is busy while a sync is under way, and answers busy to a second call without writing', async () => {
+    const { local, server, synced, release } = heldSetup();
+    const mine = saveAt(local, 4);
+    server.saves.set(1, { text: otherDevice(9), revision: 3 });
+    const first = synced.sync(1);
+    expect(synced.busy(1)).toBe(true);
+    expect(synced.busy(2)).toBe(false);
+    expect(await synced.takeCloud(1)).toEqual({ kind: 'busy' });
+    expect(await synced.keepLocal(1)).toEqual({ kind: 'busy' });
+    expect(await synced.sync(1)).toEqual({ kind: 'busy' });
+    expect(local.read(1)).toBe(mine);
+    release();
+    expect((await first).kind).toBe('conflict');
+    expect(synced.busy(1)).toBe(false);
+  });
+
+  it('is no longer busy after an operation that fails', async () => {
+    const { server, synced } = setup();
+    server.down = true;
+    expect((await synced.sync(1)).kind).toBe('offline');
+    expect(synced.busy(1)).toBe(false);
+  });
+});
+
 describe('LocalStorageSyncRecordStore', () => {
   it('reads a malformed record as none', () => {
     const data = new Map<string, string>();

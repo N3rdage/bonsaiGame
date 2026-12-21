@@ -35,6 +35,7 @@ import {
   conflictSideText,
   slotSyncStatus,
   syncButtonLabel,
+  syncBlocksSlot,
   syncOutcomeEffect,
   syncRowSuffix,
   withSlotSync,
@@ -149,8 +150,6 @@ export class TitleScene extends Phaser.Scene {
   private syncStatuses: SlotSync[] = [];
   /** Slots whose last sync was a conflict, with both copies; such a row opens the conflict screen. */
   private conflicts = new Map<number, { local: SyncSide; cloud: SyncSide }>();
-  /** Slots with a sync under way, so a slot never has two at once. */
-  private inFlight = new Set<number>();
   /** Counts the scene's starts, so a sync answering after a restart is dropped. */
   private generation = 0;
 
@@ -168,7 +167,6 @@ export class TitleScene extends Phaser.Scene {
     this.auth = SIGNED_OUT;
     this.syncStatuses = this.rows.map(() => '');
     this.conflicts = new Map();
-    this.inFlight = new Set();
     const generation = ++this.generation;
     authSession ??= readAuthSession();
     // Every slot syncs once per title start, so a save made last session is pushed now.
@@ -278,22 +276,34 @@ export class TitleScene extends Phaser.Scene {
   /** Syncs every slot not already syncing, in the background. */
   private syncAll(): void {
     this.rows.forEach(({ slot }) => {
-      if (!this.inFlight.has(slot)) this.runSync(slot, (s) => s.sync(slot));
+      if (!this.syncStorage?.busy(slot)) this.runSync(slot, (s) => s.sync(slot));
     });
+  }
+
+  /**
+   * True, with the reason shown, when a sync under way may still write `slot`
+   * (src/scenes/syncSlots.ts); the slot is then not played, written or settled.
+   */
+  private blockedBySync(slot: number): boolean {
+    const reason = syncBlocksSlot(this.ctx.storage, slot);
+    if (reason === '') return false;
+    this.message = reason;
+    this.draw();
+    return true;
   }
 
   /** Runs one sync of `slot`: it waits, then its outcome lands on the rows if the title is still up. */
   private runSync(slot: number, run: (storage: SyncedSaveStorage) => Promise<SyncOutcome>): void {
     const storage = this.syncStorage;
     if (!storage) return;
-    const { generation, inFlight } = this;
-    inFlight.add(slot);
+    const { generation } = this;
     this.syncStatuses = withSlotSync(this.syncStatuses, slot, 'waiting');
     void run(storage)
       // A local write that fails throws; it is shown like a refusal.
       .catch((err: unknown): SyncOutcome => ({ kind: 'refused', reason: errorText(err) }))
       .then((outcome) => {
-        inFlight.delete(slot);
+        // A busy slot's own sync is still to answer, and that answer sets its status.
+        if (outcome.kind === 'busy') return;
         if (generation !== this.generation || this.leaving) return;
         this.syncStatuses = withSlotSync(this.syncStatuses, slot, slotSyncStatus(outcome));
         if (outcome.kind === 'conflict') this.conflicts.set(slot, outcome);
@@ -307,6 +317,7 @@ export class TitleScene extends Phaser.Scene {
 
   /** Settles a conflict with one copy, overwriting the other, and goes back to the Load picker. */
   private settleConflict(slot: number, keep: 'local' | 'cloud'): void {
+    if (this.blockedBySync(slot)) return;
     this.conflicts.delete(slot);
     this.runSync(slot, (s) => (keep === 'local' ? s.keepLocal(slot) : s.takeCloud(slot)));
     this.show({ kind: 'picker', mode: 'load' });
@@ -328,7 +339,7 @@ export class TitleScene extends Phaser.Scene {
 
   private pickSlot(mode: PickerMode, slot: number): void {
     const row = this.rows[slot - 1];
-    if (!row || !canPickSlot(mode, row)) return;
+    if (!row || !canPickSlot(mode, row) || this.blockedBySync(slot)) return;
     const conflict = mode === 'load' ? this.conflicts.get(slot) : undefined;
     if (conflict) {
       this.show({ kind: 'conflict', slot, ...conflict });
@@ -405,6 +416,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private finishImport({ file, slot }: { file: ImportFile; slot: number }): void {
+    if (this.blockedBySync(slot)) return;
     let message: string;
     try {
       message = importResultMessage(slot, importSave(this.ctx.storage, slot, file.text));
@@ -429,6 +441,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private startGame(slot: number, state: GameState): void {
+    if (this.blockedBySync(slot)) return;
     const data: WorldSceneData = { ...this.ctx, state, slot };
     this.leaving = true;
     this.scene.start('world', data);

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { SyncOutcome, SyncSide } from '../platform/syncedSaveStorage';
+import type { SaveSyncApi } from '../platform/saveSyncApi';
+import { SyncedSaveStorage, type SyncOutcome, type SyncSide } from '../platform/syncedSaveStorage';
+import { MemorySaveStorage } from '../sim/save';
 import {
   conflictSideText,
   slotSyncStatus,
+  syncBlocksSlot,
   syncButtonLabel,
   syncOutcomeEffect,
   syncRowSuffix,
@@ -19,8 +22,36 @@ describe('slotSyncStatus', () => {
     [{ kind: 'conflict', local: SIDE, cloud: SIDE }, 'conflict'],
     [{ kind: 'offline' }, 'offline'],
     [{ kind: 'refused', reason: 'bad' }, ''],
+    [{ kind: 'busy' }, 'waiting'],
   ])('%o reads %s', (outcome, status) => {
     expect(slotSyncStatus(outcome)).toBe(status);
+  });
+});
+
+describe('syncBlocksSlot', () => {
+  /** A synced storage whose cloud never answers, so a started sync stays under way. */
+  function hangingStorage(): SyncedSaveStorage {
+    const api: SaveSyncApi = {
+      get: () => new Promise<never>(() => undefined),
+      put: () => new Promise<never>(() => undefined),
+    };
+    return new SyncedSaveStorage(new MemorySaveStorage(), api, {
+      read: () => undefined,
+      write: () => undefined,
+      remove: () => undefined,
+    });
+  }
+
+  it('blocks only a slot whose sync is under way, so it is not played or written', () => {
+    const storage = hangingStorage();
+    expect(syncBlocksSlot(storage, 1)).toBe('');
+    void storage.sync(1);
+    expect(syncBlocksSlot(storage, 1)).toBe('Slot 1 is still syncing; try again in a moment');
+    expect(syncBlocksSlot(storage, 2)).toBe('');
+  });
+
+  it('never blocks storage that does not sync', () => {
+    expect(syncBlocksSlot(new MemorySaveStorage(), 1)).toBe('');
   });
 });
 

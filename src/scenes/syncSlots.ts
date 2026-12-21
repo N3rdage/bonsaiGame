@@ -1,5 +1,6 @@
 import type { AuthSession } from '../platform/authSession';
-import type { SyncOutcome, SyncSide } from '../platform/syncedSaveStorage';
+import { SyncedSaveStorage, type SyncOutcome, type SyncSide } from '../platform/syncedSaveStorage';
+import type { SaveStorage } from '../sim/save';
 
 /**
  * Save sync on the title as plain data: each slot's sync status, the text a
@@ -21,7 +22,20 @@ export function slotSyncStatus(outcome: SyncOutcome): SlotSync {
       return 'offline';
     case 'refused':
       return '';
+    case 'busy':
+      return 'waiting';
   }
+}
+
+/**
+ * Why slot `slot` cannot be loaded, started, overwritten, imported into or
+ * settled now, '' when it can: a sync still under way may yet write it, and
+ * would replace what the player chose with a copy they never saw.
+ */
+export function syncBlocksSlot(storage: SaveStorage, slot: number): string {
+  return storage instanceof SyncedSaveStorage && storage.busy(slot)
+    ? `Slot ${String(slot)} is still syncing; try again in a moment`
+    : '';
 }
 
 /** `statuses` with slot `slot` (1-based) at `status`. */
