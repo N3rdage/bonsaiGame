@@ -4,6 +4,8 @@ import { ROOT_START_LENGTH_CM } from './rock';
 import {
   SCENARIOS,
   SCENARIO_ROCK,
+  SCENARIO_RAMIFIED_GIRTH_MM,
+  SCENARIO_RAMIFIED_HEIGHT_CM,
   SCENARIO_ROOT_GROWN_CM,
   isScenarioKey,
   type ScenarioKey,
@@ -11,6 +13,7 @@ import {
 import { SAVE_VERSION, deserializeSave, serializeState } from './save';
 import { seasonForDay } from './seasons';
 import { START_ROOM } from './state';
+import { branchBearsPad, branchOrder } from './tree';
 import { TUTORIAL_DONE } from './tutorial';
 
 const KEYS = Object.keys(SCENARIOS) as ScenarioKey[];
@@ -60,6 +63,22 @@ describe('scenarios', () => {
     expect(state.tutorialStep).toBe(TUTORIAL_DONE);
   });
 
+  it('ramified-juniper is a mature juniper with twigs down to order 3 and uneven pads', () => {
+    const state = SCENARIOS['ramified-juniper'].build();
+    const tree = state.trees[0];
+    if (tree === undefined) throw new Error('no tree');
+    expect(tree.speciesKey).toBe('juniper');
+    expect(tree.trunk.heightCm).toBe(SCENARIO_RAMIFIED_HEIGHT_CM);
+    expect(tree.trunk.girthMm).toBe(SCENARIO_RAMIFIED_GIRTH_MM);
+    const orders = tree.branches.map((b) => branchOrder(tree, b));
+    expect(Math.max(...orders)).toBe(3);
+    expect(orders.filter((o) => o === 0).length).toBeGreaterThanOrEqual(4);
+    const pads = tree.branches.filter((b) => branchBearsPad(tree, b)).map((b) => b.foliage);
+    expect(pads.length).toBeGreaterThanOrEqual(6);
+    expect(Math.max(...pads) - Math.min(...pads)).toBeGreaterThanOrEqual(0.5);
+    expect(state.tutorialStep).toBe(TUTORIAL_DONE);
+  });
+
   it('root-over-rock is the same game each time', () => {
     expect(SCENARIOS['root-over-rock'].build().trees).toEqual(
       SCENARIOS['root-over-rock'].build().trees,
@@ -69,6 +88,7 @@ describe('scenarios', () => {
   it('accepts a scenario key and nothing else', () => {
     expect(isScenarioKey('root-over-rock')).toBe(true);
     expect(isScenarioKey('juniper-repot-cutting')).toBe(true);
+    expect(isScenarioKey('ramified-juniper')).toBe(true);
     expect(isScenarioKey('nope')).toBe(false);
     expect(isScenarioKey('toString')).toBe(false);
     expect(isScenarioKey(null)).toBe(false);
