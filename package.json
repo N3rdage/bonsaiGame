@@ -32,8 +32,8 @@
     "art:furniture": "node art/furnitureGlb.mjs"
   },
   "dependencies": {
-    "@babylonjs/core": "9.39.0",
-    "@babylonjs/loaders": "9.39.0",
+    "@babylonjs/core": "9.40.0",
+    "@babylonjs/loaders": "9.40.0",
     "@fontsource/caveat": "^5.3.1",
     "phaser": "^4.3.0",
     "three": "^0.187.0"
