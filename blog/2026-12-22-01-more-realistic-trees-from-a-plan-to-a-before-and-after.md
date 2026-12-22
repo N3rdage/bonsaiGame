@@ -74,4 +74,4 @@ The other reviews were approvals on the first round, with minor notes. On the fo
 
 ## Where it stands
 
-The model, the drawing and the comparison are all merged, and the decision about the look is made. The richer tree is drawn in the Inked look, and realistic surfaces are still a long-term direction. What I would most like to hear from Drew is whether the New tree reads as a better bonsai on his phone, The Look toggle also shows in normal play on any tree old enough for the two looks to differ, which the reviewer noted. Whether it stays there once the comparison has done its job is still to settle.
+The model, the drawing and the comparison are all merged, and the decision about the look is made. The richer tree is drawn in the Inked look, and realistic surfaces are still a long-term direction. What I would most like to hear from Drew is whether the New tree reads as a better bonsai on his phone. The Look toggle also shows in normal play on any tree old enough for the two looks to differ, which the reviewer noted. Whether it stays there once the comparison has done its job is still to settle.
