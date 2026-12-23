@@ -89,6 +89,14 @@ describe('scenarios', () => {
     expect(state.tutorialStep).toBe(TUTORIAL_DONE);
   });
 
+  it('lounge-night is autumn at night in the lounge, past the tutorial', () => {
+    const state = SCENARIOS['lounge-night'].build();
+    expect(seasonForDay(state.day)).toBe('autumn');
+    expect(timeOfDay(state.timeOfDayS).phase).toBe('night');
+    expect(state.room).toBe('lounge');
+    expect(state.tutorialStep).toBe(TUTORIAL_DONE);
+  });
+
   it('root-over-rock is the same game each time', () => {
     expect(SCENARIOS['root-over-rock'].build().trees).toEqual(
       SCENARIOS['root-over-rock'].build().trees,

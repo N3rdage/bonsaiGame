@@ -171,6 +171,18 @@ export const SCENARIOS = {
       return state;
     },
   },
+  'lounge-night': {
+    summary:
+      'A new game in autumn at night, in the lounge, for the indoor light: the floor lamp is lit.',
+    build: () => {
+      const state = createNewGameState();
+      state.tutorialStep = TUTORIAL_DONE;
+      state.day = 2 * DAYS_PER_SEASON + 1; // the first day of autumn
+      state.timeOfDayS = DAY_PHASE_STARTS.night + 60;
+      state.room = 'lounge';
+      return state;
+    },
+  },
 } as const satisfies Record<string, Scenario>;
 
 export type ScenarioKey = keyof typeof SCENARIOS;

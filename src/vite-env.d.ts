@@ -171,11 +171,12 @@ interface BonsaiTestHook {
     readonly windowStandIn: { readonly meshes: number };
     /** The outdoor tint laid on the stand-ins seen through glass (src/world3d/outdoorTint.ts), quantised: the sky's 0xRRGGBB and the light level; null before the first frame. */
     readonly outdoorTint: { readonly sky: number; readonly light: number } | null;
-    /** The light the world is lit by (src/world3d/roomLight.ts), as last applied: the unit vector toward the sun in Babylon's frame, the sun's colour with its power folded in, and the shadows' darkness (0 black, 1 none); null until the renderer exists. */
+    /** The light the world is lit by (src/world3d/roomLight.ts), as last applied: the unit vector toward the sun in Babylon's frame, the sun's colour with its power folded in, and the shadows' darkness (0 black, 1 none), and the lit lamps (their count and the strongest colour channel of the brightest glow, 0 by day); null until the renderer exists. */
     readonly roomLight: {
       readonly toLight: { readonly x: number; readonly y: number; readonly z: number };
       readonly sun: readonly [number, number, number];
       readonly shadowDarkness: number;
+      readonly lamps: { readonly count: number; readonly strength: number };
     } | null;
     /** The room and the neighbour drawn through its linked window or door this frame (src/world3d/windowLinks.ts); null while none is, as when the camera's cut takes the window's wall. */
     readonly throughWindow: { readonly room: string; readonly neighbour: string } | null;

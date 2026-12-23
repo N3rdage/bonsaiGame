@@ -12,8 +12,12 @@ import {
   DIRECTION_STEPS,
   FULL_GLAZED_SPAN,
   WINDOW_LEAN,
+  LAMP_KEY_POWER,
+  MAX_LAMPS,
   glazing,
+  lampStrength,
   lightKey,
+  roomLamps,
   roomLight,
   sameDirection,
   type RoomLight,
@@ -58,6 +62,7 @@ function today(): RoomLight {
     ...lookLight(),
     shadowDarkness: shadowDarkness(),
     exposure: LOOK.exposure,
+    lamps: [],
   };
 }
 
@@ -108,8 +113,8 @@ describe('roomLight', () => {
     expect(DIRECTION_STEPS).toBe(30);
   });
 
-  it.each(KEYS)('$room key at noon, dusk and night', ({ room, toLight, share }) => {
-    for (const s of [NOON, DUSK, NIGHT]) {
+  it.each(KEYS)('$room window key by day and at the start of dusk', ({ room, toLight, share }) => {
+    for (const s of [DAY_PHASE_STARTS.day, NOON, DAY_PHASE_STARTS.dusk]) {
       const sun = roomLight('garden', s, 'summer').sun;
       const light = roomLight(room, s, 'summer');
       expect(light.toLight.x).toBeCloseTo(toLight.x, 4);
@@ -155,9 +160,83 @@ describe('roomLight', () => {
     const snow = roomLight('lounge', NOON, 'winter');
     expect(snow.sun[0]).toBeCloseTo(clear.sun[0] * OVERCAST_SUN, 10);
     expect(snow.shadowDarkness).toBeGreaterThan(clear.shadowDarkness);
-    const night = roomLight('lounge', NIGHT, 'summer');
+    const night = roomLight('shed', NIGHT, 'summer');
     expect(brightness(night.sun)).toBeLessThan(brightness(clear.sun) / 2);
     expect(night.sun[2]).toBeGreaterThan(night.sun[0]);
+  });
+
+  it('keeps the shed and the hallway, which have no lamps, on their window key at night', () => {
+    for (const room of ['shed', 'hallway'] as const) {
+      expect(roomLamps(ROOMS[room])).toEqual([]);
+      expect(roomLight(room, NIGHT, 'summer').lamps).toEqual([]);
+      expect(
+        sameDirection(
+          roomLight(room, NIGHT, 'summer').toLight,
+          roomLight(room, NOON, 'summer').toLight,
+        ),
+      ).toBe(true);
+    }
+    expect(roomLight('hallway', 800, 'summer').sun).toEqual([0, 0, 0]);
+  });
+
+  it('finds the lamps of each room in its furniture', () => {
+    const reaches = (room: RoomKey): number[] => roomLamps(ROOMS[room]).map((lamp) => lamp.reach);
+    expect(reaches('lounge')).toEqual([3.2]);
+    expect(reaches('bedroom')).toEqual([3.2]);
+    expect(reaches('study')).toEqual([2.4]);
+    for (const room of ['hallway', 'shed', 'garden', 'frontGarden', 'greenhouse'] as const) {
+      expect(roomLamps(ROOMS[room])).toEqual([]);
+    }
+    for (const room of INDOOR) expect(roomLamps(ROOMS[room]).length).toBeLessThanOrEqual(MAX_LAMPS);
+  });
+
+  it('puts the lounge lamp at its drawn floor lamp, 1.35 m up', () => {
+    const [lamp] = roomLamps(ROOMS.lounge);
+    // The floor lamp stands x 114..128 and y 162..176 px: 32 px to the metre, y south, so -z.
+    expect(lamp?.position.x).toBeCloseTo(121 / 32, 10);
+    expect(lamp?.position.y).toBe(1.35);
+    expect(lamp?.position.z).toBeCloseTo(-169 / 32, 10);
+  });
+
+  it('lights the lamps by the clock: out by day, rising through dusk, full at night, falling through dawn', () => {
+    expect(lampStrength(NOON)).toBe(0);
+    expect(lampStrength(DAY_PHASE_STARTS.day)).toBe(0);
+    expect(lampStrength(DAY_PHASE_STARTS.dusk)).toBe(0);
+    expect(lampStrength(DUSK)).toBeCloseTo(0.5, 10);
+    expect(lampStrength(NIGHT)).toBe(1);
+    expect(lampStrength(850)).toBe(1);
+    expect(lampStrength(SECONDS_PER_DAY)).toBe(1);
+    expect(lampStrength(DAY_PHASE_STARTS.day / 2)).toBeCloseTo(0.5, 10);
+    for (const room of ['lounge', 'study', 'bedroom'] as const) {
+      const glow = (s: number): number =>
+        Math.max(...(roomLight(room, s, 'summer').lamps[0]?.colour ?? [0]));
+      expect(roomLight(room, NOON, 'summer').lamps).toEqual([]);
+      expect(glow(DUSK)).toBeGreaterThan(0);
+      expect(glow(DUSK)).toBeLessThan(glow(NIGHT));
+      expect(glow(NIGHT)).toBeCloseTo(Math.max(...(roomLamps(ROOMS[room])[0]?.colour ?? [0])), 10);
+    }
+  });
+
+  it('turns the night key toward the lamp side so shadows fall away from it, and holds it all night', () => {
+    for (const room of ['lounge', 'study', 'bedroom'] as const) {
+      const [lamp] = roomLamps(ROOMS[room]);
+      const centre = { x: ROOMS[room].width / 64, z: -ROOMS[room].height / 64 };
+      const key = roomLight(room, NIGHT, 'summer');
+      const side = (lamp?.position.x ?? 0) - centre.x;
+      const depth = (lamp?.position.z ?? 0) - centre.z;
+      expect(key.toLight.x * side + key.toLight.z * depth).toBeGreaterThan(0);
+      expect(key.toLight.y).toBeGreaterThan(0.5);
+      expect(key.sun[0]).toBeCloseTo(LAMP_KEY_POWER, 10);
+      for (const s of [NIGHT, 750, 850, SECONDS_PER_DAY]) {
+        expect(sameDirection(roomLight(room, s, 'summer').toLight, key.toLight)).toBe(true);
+      }
+    }
+  });
+
+  it('keeps the lamps in the light key so a change of strength re-uploads', () => {
+    const at = (s: number): string => lightKey(roomLight('lounge', s, 'summer'));
+    expect(at(DUSK)).not.toBe(at(NIGHT));
+    expect(at(NIGHT)).toBe(at(850));
   });
 
   it.each(OUTDOOR)('%s at a clear noon is today light', (room) => {
