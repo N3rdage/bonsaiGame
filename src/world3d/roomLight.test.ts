@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SEASONS, type Season } from '../sim/seasons';
 import { DAY_PHASE_STARTS, SECONDS_PER_DAY } from '../sim/timeOfDay';
+import { ROOMS } from '../world/gardenRoom';
 import type { RoomKey } from '../world/shedRoom';
 import { lightDirectionBabylon, shadowDarkness } from './light';
 import { LOOK, lookLight } from './look';
@@ -8,15 +9,34 @@ import {
   OVERCAST_FILL,
   OVERCAST_SUN,
   SUN_DIP_DEG,
+  DIRECTION_STEPS,
+  FULL_GLAZED_SPAN,
+  WINDOW_LEAN,
+  glazing,
   lightKey,
   roomLight,
+  sameDirection,
   type RoomLight,
 } from './roomLight';
 
 const INDOOR: RoomKey[] = ['shed', 'lounge', 'hallway', 'study', 'bedroom'];
 const OUTDOOR: RoomKey[] = ['garden', 'frontGarden', 'greenhouse'];
 const NOON = (DAY_PHASE_STARTS.day + DAY_PHASE_STARTS.dusk) / 2;
+const DUSK = (DAY_PHASE_STARTS.dusk + DAY_PHASE_STARTS.night) / 2;
+const NIGHT = DAY_PHASE_STARTS.night;
 const TIMES = [0, 30, 60, 200, NOON, 599, 645, 700, 850];
+
+/** How far a room with a window can move from today's look at a clear noon, in `distance`. */
+const NOON_REACH = 0.3;
+
+/** Each indoor room's key at any time: the direction toward it (Babylon's frame) and its share of the outdoor sun. */
+const KEYS = [
+  { room: 'shed', toLight: { x: -0.19518, y: 0.9759, z: 0.09759 }, share: 1 },
+  { room: 'lounge', toLight: { x: -0.34455, y: 0.86137, z: 0.37326 }, share: 1 },
+  { room: 'hallway', toLight: { x: -0.35777, y: 0.89443, z: 0.26833 }, share: 0 },
+  { room: 'study', toLight: { x: -0.36388, y: 0.90969, z: 0.20013 }, share: 1 },
+  { room: 'bedroom', toLight: { x: -0.60823, y: 0.76029, z: 0.22809 }, share: 2 / 3 },
+] as const;
 
 const brightness = (c: readonly [number, number, number]): number => c[0] + c[1] + c[2];
 
@@ -54,10 +74,90 @@ function distance(a: RoomLight, b: RoomLight): number {
 }
 
 describe('roomLight', () => {
-  it.each(INDOOR)('%s keeps today light at every time and season', (room) => {
+  it.each(INDOOR)('%s keeps today fill and exposure at every time and season', (room) => {
     for (const season of SEASONS) {
-      for (const s of TIMES) expectLight(roomLight(room, s, season), today());
+      for (const s of TIMES) {
+        const light = roomLight(room, s, season);
+        expect(light.sky).toEqual(today().sky);
+        expect(light.ground).toEqual(today().ground);
+        expect(light.exposure).toBe(LOOK.exposure);
+      }
     }
+  });
+
+  it.each(INDOOR)('%s is lit from above, so shadows land on the floor', (room) => {
+    for (const season of SEASONS) {
+      for (const s of TIMES) {
+        const { toLight } = roomLight(room, s, season);
+        expect(toLight.y).toBeGreaterThan(0.5);
+        expect(Math.hypot(toLight.x, toLight.y, toLight.z)).toBeCloseTo(1, 10);
+      }
+    }
+  });
+
+  it.each(INDOOR.filter((r) => r !== 'hallway'))(
+    '%s at a clear noon stays close to today',
+    (room) => {
+      expect(distance(roomLight(room, NOON, 'summer'), today())).toBeLessThan(NOON_REACH);
+    },
+  );
+
+  it('pins the window light constants', () => {
+    expect(FULL_GLAZED_SPAN).toBe(48);
+    expect(WINDOW_LEAN).toBe(0.8);
+    expect(DIRECTION_STEPS).toBe(30);
+  });
+
+  it.each(KEYS)('$room key at noon, dusk and night', ({ room, toLight, share }) => {
+    for (const s of [NOON, DUSK, NIGHT]) {
+      const sun = roomLight('garden', s, 'summer').sun;
+      const light = roomLight(room, s, 'summer');
+      expect(light.toLight.x).toBeCloseTo(toLight.x, 4);
+      expect(light.toLight.y).toBeCloseTo(toLight.y, 4);
+      expect(light.toLight.z).toBeCloseTo(toLight.z, 4);
+      light.sun.forEach((v, i) => {
+        expect(v).toBeCloseTo((sun[i] ?? 0) * share, 10);
+      });
+    }
+  });
+
+  it('gives the hallway, which has no glass, the fill alone', () => {
+    expect(glazing(ROOMS.hallway).span).toBe(0);
+    for (const s of TIMES) {
+      const light = roomLight('hallway', s, 'summer');
+      expect(light.sun).toEqual([0, 0, 0]);
+      expect(light.shadowDarkness).toBe(1);
+    }
+  });
+
+  it('measures each room glass from its outside windows and glazed doors, leaving out the window the shed and the lounge share', () => {
+    expect(glazing(ROOMS.shed).span).toBe(64);
+    expect(glazing(ROOMS.shed).lean).toEqual({ x: 0.5, y: 0.5 });
+    expect(glazing(ROOMS.lounge).span).toBe(96);
+    expect(glazing(ROOMS.study).span).toBe(80);
+    expect(glazing(ROOMS.bedroom).span).toBe(32);
+    expect(glazing(ROOMS.bedroom).lean).toEqual({ x: -1, y: 0 });
+    expect(glazing(ROOMS.lounge).lean.x).toBe(0);
+    expect(glazing(ROOMS.lounge).lean.y).toBeCloseTo(-1 / 3, 10);
+    expect(glazing(ROOMS.study).lean.y).toBeCloseTo(0.2, 10);
+  });
+
+  it('grows the key with the glazed span up to the full span', () => {
+    const sun = (room: RoomKey): number => brightness(roomLight(room, NOON, 'summer').sun);
+    expect(sun('hallway')).toBe(0);
+    expect(sun('bedroom')).toBeGreaterThan(0);
+    expect(sun('bedroom')).toBeLessThan(sun('shed'));
+    expect(sun('shed')).toBeCloseTo(sun('lounge'), 10);
+  });
+
+  it('follows the outdoor sun through the season and the night', () => {
+    const clear = roomLight('lounge', NOON, 'summer');
+    const snow = roomLight('lounge', NOON, 'winter');
+    expect(snow.sun[0]).toBeCloseTo(clear.sun[0] * OVERCAST_SUN, 10);
+    expect(snow.shadowDarkness).toBeGreaterThan(clear.shadowDarkness);
+    const night = roomLight('lounge', NIGHT, 'summer');
+    expect(brightness(night.sun)).toBeLessThan(brightness(clear.sun) / 2);
+    expect(night.sun[2]).toBeGreaterThan(night.sun[0]);
   });
 
   it.each(OUTDOOR)('%s at a clear noon is today light', (room) => {
@@ -135,9 +235,20 @@ describe('roomLight', () => {
       expect(snow.sky[2]).toBeCloseTo(clear.sky[2] * OVERCAST_FILL, 10);
     }
   });
+});
 
-  it('leaves indoor rooms alone in winter', () => {
-    expectLight(roomLight('lounge', NOON, 'winter'), today());
+describe('sameDirection', () => {
+  it('is true within a quantised step and false across one', () => {
+    const a = { x: 0.3, y: 0.9, z: -0.3 };
+    expect(sameDirection(a, { x: 0.301, y: 0.899, z: -0.3 })).toBe(true);
+    expect(sameDirection(a, { x: 0.35, y: 0.9, z: -0.3 })).toBe(false);
+  });
+
+  it('does not see a colour-only step', () => {
+    const a = roomLight('lounge', NOON, 'summer');
+    const b = roomLight('lounge', NOON, 'winter');
+    expect(lightKey(a)).not.toBe(lightKey(b));
+    expect(sameDirection(a.toLight, b.toLight)).toBe(true);
   });
 });
 

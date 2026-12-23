@@ -1,21 +1,30 @@
 /**
  * The light a room is lit by: its sun's direction and colour, the hemisphere
- * fill, the shadows' darkness and the exposure. Indoor rooms keep the look's
- * one fixed light (`lookLight()` and `light.ts`). The gardens and the
+ * fill, the shadows' darkness and the exposure. The gardens and the
  * greenhouse take theirs from the day clock, the season and the weather: the
  * rigs of `look.ts` (`LIGHT_RIGS`) blend over the day as `outdoorTint.ts`'s
  * keyframes do, so there is no jump at dawn, dusk or where the day wraps, and
  * the sun swings from the east in the morning to the west in the evening.
+ * A room under a roof keeps the look's one fixed fill (`lookLight()` and
+ * `light.ts`) and is keyed through its windows to the outside and its glazed
+ * doors, derived from `Room.windows` and `WINDOW_LINKS` (a window in a wall
+ * shared with another room has no sky behind it and does not count): the key leans in from the walls the glass
+ * is in, weighted by span, and slants down onto the floor; its strength
+ * follows the glazed span and the outdoor sun's colour and power (so the clock,
+ * the season and overcast, and a faint cool moon at night). A room with no
+ * glass gets the fill alone.
  * Pure: no Babylon import.
  */
 
 import type { Season } from '../sim/seasons';
 import { DAY_PHASE_STARTS, SECONDS_PER_DAY } from '../sim/timeOfDay';
-import type { RoomKey } from '../world/shedRoom';
+import { ROOMS } from '../world/gardenRoom';
+import type { Room, RoomKey, Wall } from '../world/shedRoom';
 import { lightDirection, shadowDarkness } from './light';
 import { LIGHT_RIGS, LOOK, lookLight, rigLight, type LightRig, type Rgb } from './look';
 import { toBabylon, type Vec3 } from './meshes';
 import { isOvercast } from './outdoorTint';
+import { WINDOW_LINKS } from './windowLinkTable';
 
 /** The light of a room at one moment. */
 export interface RoomLight {
@@ -45,6 +54,21 @@ export const MOON_TURN_DEG = 150;
 export const OVERCAST_SUN = 0.55;
 export const OVERCAST_FILL = 1.2;
 export const OVERCAST_SHADOW_SOFTEN = 0.5;
+
+/** The glazed span, in room px, that lights a room fully: a room with less has its key and shadows scaled down in proportion. */
+export const FULL_GLAZED_SPAN = 48;
+/** How far the key leans toward the glazed walls: the span-weighted mean of their outward normals (at most 1) times this, against the slant it keeps. */
+export const WINDOW_LEAN = 0.8;
+/** Quantisation of a direction's components, as steps per unit: about 2 degrees. */
+export const DIRECTION_STEPS = 30;
+
+/** The way each wall faces outward in the plan's frame (x east, y south). */
+const WALL_OUT: Record<Wall, { x: number; y: number }> = {
+  N: { x: 0, y: -1 },
+  S: { x: 0, y: 1 },
+  E: { x: 1, y: 0 },
+  W: { x: -1, y: 0 },
+};
 
 /** Rigs at seconds into the day, as outdoorTint's keys: night easing into a dawn, day, a dusk and night again. */
 const KEYS: readonly (readonly [number, LightRig])[] = [
@@ -143,9 +167,84 @@ function outdoorLight(seconds: number, season: Season): RoomLight {
   };
 }
 
+/** A room's glass: its total span in room px, and the span-weighted mean of the outward normals (plan frame) of the walls it is in. */
+interface Glazing {
+  readonly span: number;
+  readonly lean: { readonly x: number; readonly y: number };
+}
+
+/** The windows of `room` (`window.<n>`) in a wall it shares with another room, so with no sky behind them: either end of a room-to-room link. */
+function innerWindows(room: RoomKey): Set<string> {
+  const inner = new Set<string>();
+  for (const link of WINDOW_LINKS) {
+    if (!('neighbourOpening' in link)) continue;
+    if (link.room === room) inner.add(link.opening);
+    if (link.neighbour === room) inner.add(link.neighbourOpening);
+  }
+  return inner;
+}
+
+/** The span of each of `room`'s windows to the outside and its glazed doors (`WINDOW_LINKS`), with the wall each is in. */
+function panes(room: Room): { wall: Wall; span: number }[] {
+  const inner = innerWindows(room.key);
+  const windows = room.windows
+    .filter((_, index) => !inner.has(`window.${String(index)}`))
+    .map((w) => ({ wall: w.wall ?? 'N', span: w.w }));
+  const doors = WINDOW_LINKS.filter(
+    (l) => l.room === room.key && !l.opening.startsWith('window.'),
+  ).flatMap((l) => {
+    const prop = room.props.find((p) => p.key === l.opening);
+    return prop ? [{ wall: l.wall, span: l.wall === 'N' || l.wall === 'S' ? prop.w : prop.h }] : [];
+  });
+  return [...windows, ...doors];
+}
+
+/** The glazing of `room`, from its windows and glazed doors alone. */
+export function glazing(room: Room): Glazing {
+  const glass = panes(room);
+  const span = glass.reduce((sum, p) => sum + p.span, 0);
+  if (span === 0) return { span, lean: { x: 0, y: 0 } };
+  const mean = (axis: 'x' | 'y'): number =>
+    glass.reduce((sum, p) => sum + WALL_OUT[p.wall][axis] * p.span, 0) / span;
+  return { span, lean: { x: mean('x'), y: mean('y') } };
+}
+
+/**
+ * The light of a room under a roof: the fixed fill and exposure, and a key
+ * through its glass. The key keeps the look's slant (its height above the
+ * floor, which the shadows need) and leans its heading toward the glazed
+ * walls; its colour and power are the outdoor sun's, scaled by the glazed span
+ * against `FULL_GLAZED_SPAN`, and the shadows fade out with it.
+ */
+function windowLight(room: RoomKey, seconds: number, season: Season): RoomLight {
+  const fixed = indoorLight();
+  const { span, lean } = glazing(ROOMS[room]);
+  const share = Math.min(1, span / FULL_GLAZED_SPAN);
+  const outdoor = outdoorLight(seconds, season);
+  const reach = Math.hypot(fixed.toLight.x, fixed.toLight.z) * WINDOW_LEAN;
+  const toward = toBabylon({ x: lean.x * reach, y: lean.y * reach, z: 0 });
+  const x = fixed.toLight.x + toward.x;
+  const z = fixed.toLight.z + toward.z;
+  const length = Math.hypot(x, fixed.toLight.y, z);
+  return {
+    ...fixed,
+    toLight: { x: x / length, y: fixed.toLight.y / length, z: z / length },
+    sun: [outdoor.sun[0] * share, outdoor.sun[1] * share, outdoor.sun[2] * share],
+    shadowDarkness: 1 - (1 - outdoor.shadowDarkness) * share,
+  };
+}
+
 /** The light in `room` `seconds` into the day in `season`; seconds outside the day wrap into it. */
 export function roomLight(room: RoomKey, seconds: number, season: Season): RoomLight {
-  return OUTDOOR_ROOMS.includes(room) ? outdoorLight(seconds, season) : indoorLight();
+  return OUTDOOR_ROOMS.includes(room)
+    ? outdoorLight(seconds, season)
+    : windowLight(room, seconds, season);
+}
+
+/** True when two sun directions fall in the same quantised step, so a shadow frustum fitted to one fits the other. */
+export function sameDirection(a: Vec3, b: Vec3): boolean {
+  const q = (v: number): number => Math.round(v * DIRECTION_STEPS);
+  return q(a.x) === q(b.x) && q(a.y) === q(b.y) && q(a.z) === q(b.z);
 }
 
 /** A key that changes only when `light` has moved a visible step: the direction to about 2 degrees, the rest to 1/64. */
@@ -153,7 +252,7 @@ export function lightKey(light: RoomLight): string {
   const q = (v: number, steps: number): number => Math.round(v * steps);
   const { toLight, sun, sky, ground } = light;
   return [
-    ...[toLight.x, toLight.y, toLight.z].map((v) => q(v, 30)),
+    ...[toLight.x, toLight.y, toLight.z].map((v) => q(v, DIRECTION_STEPS)),
     ...[...sun, ...sky, ...ground].map((v) => q(v, 64)),
     q(light.shadowDarkness, 64),
     q(light.exposure, 64),
