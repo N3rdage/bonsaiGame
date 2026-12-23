@@ -264,6 +264,10 @@ export interface Species {
   seasonsActive: Season[];
   /** CSS hex per season; `undefined` means drop foliage entirely (deciduous winter-bare). */
   seasonal: Record<Season, string | undefined>;
+  /** Foliage density a spring Clip adds to the pads it carries (candling); absent, a Clip thins them as usual. */
+  springClipDensity?: number;
+  /** Multiplies the dry vitality loss in summer (leaf scorch); absent, 1. */
+  summerDroughtMultiplier?: number;
 }
 
 /** The leaf drawings a species chooses from: scale foliage, a palmate leaf, a needle fascicle. */

@@ -220,8 +220,10 @@ export function treeDailyTick(
   }
 
   const stressMult = potOf(state, tree).soil === 1 ? PREMIUM_SOIL_STRESS_MULT : 1;
-  if (tree.waterLevel < WATER_DRY_BELOW) tree.vitality -= VITALITY_LOSS_DRY * stressMult;
-  else if (tree.waterLevel > WATER_WET_ABOVE) tree.vitality -= VITALITY_LOSS_WET * stressMult;
+  if (tree.waterLevel < WATER_DRY_BELOW) {
+    const scorch = season === 'summer' ? (species.summerDroughtMultiplier ?? 1) : 1;
+    tree.vitality -= VITALITY_LOSS_DRY * scorch * stressMult;
+  } else if (tree.waterLevel > WATER_WET_ABOVE) tree.vitality -= VITALITY_LOSS_WET * stressMult;
   else tree.vitality = Math.min(100, tree.vitality + VITALITY_RECOVERY_PER_DAY);
   tree.vitality = clamp(tree.vitality, 0, 100);
 

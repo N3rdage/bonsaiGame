@@ -214,6 +214,34 @@ describe('clipBranch', () => {
     ]);
   });
 
+  it.each([
+    ['juniper', 10, 0.05],
+    ['maple', 10, 0.05],
+    ['pine', 10, 0.15],
+    ['pine', 38, 0.05],
+  ] as const)('a %s clipped on day %d ends with that pad at %d', (species, day, expected) => {
+    const { state, tree } = fixture();
+    tree.speciesKey = species;
+    state.day = day;
+    clipBranch(tree, state, 0, 2);
+    expect(tree.branches[0]?.foliage).toBeCloseTo(expected, 10);
+    expect(tree.branches[1]?.foliage).toBe(0.1);
+  });
+
+  it('candling stops at full density and leaves dead wood alone', () => {
+    const { state, tree } = fixture();
+    tree.speciesKey = 'pine';
+    const [live, dead] = [tree.branches[0], tree.branches[1]];
+    if (!live || !dead) throw new Error('fixture has no branches');
+    live.foliage = 0.98;
+    dead.dead = true;
+    dead.foliage = 0.1;
+    clipBranch(tree, state, 0, 2);
+    clipBranch(tree, state, 1, 2);
+    expect(live.foliage).toBe(1);
+    expect(dead.foliage).toBe(0.1);
+  });
+
   it('shortens a twig like any branch, down to 1 cm', () => {
     const { state, tree } = fixture();
     addBranch(tree, 0, 3, 40, 1.8);

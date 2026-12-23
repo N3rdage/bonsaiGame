@@ -102,8 +102,8 @@ describe("Granny's notebook", () => {
       'styles',
       'wiring',
     ]);
-    expect(notebookPages(TUTORIAL_WATER)).toHaveLength(61);
-    expect(notebookPages(TUTORIAL_DONE)).toHaveLength(62);
+    expect(notebookPages(TUTORIAL_WATER)).toHaveLength(62);
+    expect(notebookPages(TUTORIAL_DONE)).toHaveLength(63);
   });
 
   it('lists each present section on the contents page with its first page', () => {
@@ -114,13 +114,13 @@ describe("Granny's notebook", () => {
       ['seasons', 5],
       ['numbers', 6],
       ['care', 11],
-      ['scoring', 13],
-      ['styles', 19],
-      ['wiring', 55],
+      ['scoring', 14],
+      ['styles', 20],
+      ['wiring', 56],
     ]);
     const m = notebookPanel(state, CONTENTS_PAGE);
     expect(notebookHeader(state, CONTENTS_PAGE)).toEqual({
-      indicator: '61 pages',
+      indicator: '62 pages',
       title: 'Contents',
       badge: '',
       section: 'contents',
@@ -134,7 +134,7 @@ describe("Granny's notebook", () => {
     );
     expect(enabled(m)).toEqual([...rows.map((r) => r.id), 'panel-next']);
     // The finale shifts later sections by one page.
-    expect(notebookSections(TUTORIAL_DONE).map((s) => s.first)).toEqual([0, 6, 7, 12, 14, 20, 56]);
+    expect(notebookSections(TUTORIAL_DONE).map((s) => s.first)).toEqual([0, 6, 7, 12, 15, 21, 57]);
   });
 
   it('jumps from a contents row to its first page, and back with Contents', () => {
@@ -197,6 +197,11 @@ describe("Granny's notebook", () => {
         PINCH_REMOVES_CM,
         PINCH_COOLDOWN_DAYS,
       ],
+      'Care: Each species': [
+        SPECIES.maple.summerDroughtMultiplier ?? NaN,
+        VITALITY_LOSS_DRY * (SPECIES.maple.summerDroughtMultiplier ?? NaN),
+        SPECIES.pine.springClipDensity ?? NaN,
+      ],
       'Care: What to avoid': [
         VITALITY_LOSS_DRY,
         VITALITY_LOSS_WET,
@@ -220,13 +225,13 @@ describe("Granny's notebook", () => {
     const m = notebookPanel(state, 0);
     expect([m.key, m.title]).toEqual(['notebook', "Granny's Notebook"]);
     expect(notebookHeader(state, 0)).toEqual({
-      indicator: 'Page 1 / 61',
+      indicator: 'Page 1 / 62',
       title: "Water Granny's juniper",
       badge: 'done',
       section: 'tutorial',
     });
     const lines = texts(m);
-    expect(lines.slice(0, 3)).toEqual(["Water Granny's juniper", 'Page 1 / 61', 'done']);
+    expect(lines.slice(0, 3)).toEqual(["Water Granny's juniper", 'Page 1 / 62', 'done']);
     const prompt = lines.indexOf('Quick prompt:');
     expect(lines.slice(3, prompt).join(' ')).toBe(tutorialStepFlavour(TUTORIAL_WATER));
     expect(lines.slice(prompt + 1).join(' ')).toBe(tutorialStepBody(TUTORIAL_WATER));
@@ -237,7 +242,7 @@ describe("Granny's notebook", () => {
     const state = at(TUTORIAL_SKIP_WEEK);
     expect(texts(notebookPanel(state, 2))).toEqual([
       'Train a branch in the 3D viewer',
-      'Page 3 / 61',
+      'Page 3 / 62',
       'not yet',
       'Granny left this page blank for now.',
     ]);
@@ -247,31 +252,31 @@ describe("Granny's notebook", () => {
     const state = at(TUTORIAL_DONE);
     expect(notebookHeader(state, 4).badge).toBe('done');
     expect(notebookHeader(state, 5)).toEqual({
-      indicator: 'Page 6 / 62',
+      indicator: 'Page 6 / 63',
       title: 'All caught up',
       badge: '',
       section: 'tutorial',
     });
     const lines = texts(notebookPanel(state, 5));
-    expect(lines.slice(0, 2)).toEqual(['All caught up', 'Page 6 / 62']);
+    expect(lines.slice(0, 2)).toEqual(['All caught up', 'Page 6 / 63']);
     expect(lines.slice(2).join(' ')).toBe(tutorialStepFlavour(TUTORIAL_DONE));
   });
 
   it('has a Seasons page after the tutorial, with no badge', () => {
     expect(notebookHeader(at(TUTORIAL_WATER), 5)).toEqual({
-      indicator: 'Page 6 / 61',
+      indicator: 'Page 6 / 62',
       title: 'Seasons',
       badge: '',
       section: 'seasons',
     });
     expect(notebookHeader(at(TUTORIAL_DONE), 6)).toEqual({
-      indicator: 'Page 7 / 62',
+      indicator: 'Page 7 / 63',
       title: 'Seasons',
       badge: '',
       section: 'seasons',
     });
     const lines = texts(notebookPanel(at(TUTORIAL_DONE), 6));
-    expect(lines.slice(0, 2)).toEqual(['Seasons', 'Page 7 / 62']);
+    expect(lines.slice(0, 2)).toEqual(['Seasons', 'Page 7 / 63']);
     expect(lines.slice(2).join(' ')).toBe(
       seasonsPageParagraphs()
         .filter((p) => p !== '')
@@ -335,7 +340,7 @@ describe("Granny's notebook", () => {
       'panel-next',
       'panel-contents',
     ]);
-    expect(enabled(notebookPanel(state, 60))).toEqual(['panel-prev', 'panel-contents']);
+    expect(enabled(notebookPanel(state, 61))).toEqual(['panel-prev', 'panel-contents']);
     expect(enabled(notebookPanel(at(TUTORIAL_DONE), 12))).toEqual([
       'panel-prev',
       'panel-next',

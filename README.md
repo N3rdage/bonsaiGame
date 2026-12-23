@@ -101,7 +101,7 @@ The game has sound effects and quiet ambient music, each with its own switch in 
 
 ### Trees
 
-Each tree has a **species** (juniper, maple, pine), an **age** in simulated days, **vitality** (how healthy it is, 0-100), **vigor** (growth speed, 0-100), and a **water level**. Trees also have a complete morphological record: trunk height and girth, a list of branches (each with its own angle, length, girth, and bend), and a record of their training: the most recent 500 clips, prunes and repots, and the wire on each branch. All of this drives the 3D mesh. Species look different too: a juniper has brown bark and small scale-leaf sprays, a maple smooth grey bark and broad leaves, a pine dark bark and narrow needle tufts, in the 3D viewer and in the room's tree sprite.
+Each tree has a **species** (juniper, maple, pine), an **age** in simulated days, **vitality** (how healthy it is, 0-100), **vigor** (growth speed, 0-100), and a **water level**. Trees also have a complete morphological record: trunk height and girth, a list of branches (each with its own angle, length, girth, and bend), and a record of their training: the most recent 500 clips, prunes and repots, and the wire on each branch. All of this drives the 3D mesh. Each species has a care quirk: the juniper is the forgiving starter with none, a maple that runs dry in summer scorches and loses vitality twice as fast (4 a day, not 2), and a spring clip on a pine is candling, which thickens the pads by 0.05 instead of thinning them. Species look different too: a juniper has brown bark and small scale-leaf sprays, a maple smooth grey bark and broad leaves, a pine dark bark and narrow needle tufts, in the 3D viewer and in the room's tree sprite.
 
 ### Time
 
@@ -127,7 +127,7 @@ Training is what separates a growing plant from a *bonsai*. The art of bonsai is
 Pours in 40 water, capped at 100. One pour on a thirsty tree (under 30) lands it in the healthy band of 10 to 90; a second pour on a tree that is still wet pushes it over 90 and waterlogs it. The Water bar in the inspector marks the dry (10) and soaking (90) lines.
 
 #### Clip
-**Shorten a branch by a small amount.** Clipping controls the length and density of a branch. Repeated clipping encourages the branch to thicken and sprout secondary growth near the cut — this is how the bushy, dense canopy of a mature bonsai is formed. Cost: nothing. Each clip thins the foliage of that branch's pads, its own and its twigs', a little; the tree's foliage density is the average of all its pads.
+**Shorten a branch by a small amount.** Clipping controls the length and density of a branch. Repeated clipping encourages the branch to thicken and sprout secondary growth near the cut — this is how the bushy, dense canopy of a mature bonsai is formed. Cost: nothing. Each clip thins the foliage of that branch's pads, its own and its twigs', a little; the tree's foliage density is the average of all its pads. A pine clipped in spring is candled instead: its pads thicken by 0.05.
 
 #### Pinch
 **Pinch a branch's or twig's soft tip.** A pinch takes 0.3 cm off the tip and leaves the foliage as it is. On a trunk branch at least 4 cm long, or a twig long enough for its order (3 cm for a twig on a branch, 2 cm for one on a twig; a twig three orders out never sprouts), with fewer than 4 twigs, it can start a new twig while the species is growing: a 30% chance times the season's growth multiplier, so none while the tree is dormant. Each branch takes one pinch every 7 days; Pinch mode says so when you try sooner. Cost: nothing.
