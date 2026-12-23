@@ -31,8 +31,8 @@ const NOON_REACH = 0.3;
 
 /** Each indoor room's key at any time: the direction toward it (Babylon's frame) and its share of the outdoor sun. */
 const KEYS = [
-  { room: 'shed', toLight: { x: -0.24748, y: 0.92803, z: 0.27841 }, share: 1 },
-  { room: 'lounge', toLight: { x: -0.35777, y: 0.89443, z: 0.26833 }, share: 1 },
+  { room: 'shed', toLight: { x: -0.19518, y: 0.9759, z: 0.09759 }, share: 1 },
+  { room: 'lounge', toLight: { x: -0.34455, y: 0.86137, z: 0.37326 }, share: 1 },
   { room: 'hallway', toLight: { x: -0.35777, y: 0.89443, z: 0.26833 }, share: 0 },
   { room: 'study', toLight: { x: -0.36388, y: 0.90969, z: 0.20013 }, share: 1 },
   { room: 'bedroom', toLight: { x: -0.60823, y: 0.76029, z: 0.22809 }, share: 2 / 3 },
@@ -130,13 +130,15 @@ describe('roomLight', () => {
     }
   });
 
-  it('measures each room glass from its windows and glazed doors', () => {
-    expect(glazing(ROOMS.shed).span).toBe(96);
-    expect(glazing(ROOMS.lounge).span).toBe(128);
+  it('measures each room glass from its outside windows and glazed doors, leaving out the window the shed and the lounge share', () => {
+    expect(glazing(ROOMS.shed).span).toBe(64);
+    expect(glazing(ROOMS.shed).lean).toEqual({ x: 0.5, y: 0.5 });
+    expect(glazing(ROOMS.lounge).span).toBe(96);
     expect(glazing(ROOMS.study).span).toBe(80);
     expect(glazing(ROOMS.bedroom).span).toBe(32);
     expect(glazing(ROOMS.bedroom).lean).toEqual({ x: -1, y: 0 });
-    expect(glazing(ROOMS.lounge).lean).toEqual({ x: 0, y: 0 });
+    expect(glazing(ROOMS.lounge).lean.x).toBe(0);
+    expect(glazing(ROOMS.lounge).lean.y).toBeCloseTo(-1 / 3, 10);
     expect(glazing(ROOMS.study).lean.y).toBeCloseTo(0.2, 10);
   });
 

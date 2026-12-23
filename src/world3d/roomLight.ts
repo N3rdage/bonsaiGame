@@ -6,8 +6,9 @@
  * keyframes do, so there is no jump at dawn, dusk or where the day wraps, and
  * the sun swings from the east in the morning to the west in the evening.
  * A room under a roof keeps the look's one fixed fill (`lookLight()` and
- * `light.ts`) and is keyed through its windows and glazed doors, derived from
- * `Room.windows` and `WINDOW_LINKS`: the key leans in from the walls the glass
+ * `light.ts`) and is keyed through its windows to the outside and its glazed
+ * doors, derived from `Room.windows` and `WINDOW_LINKS` (a window in a wall
+ * shared with another room has no sky behind it and does not count): the key leans in from the walls the glass
  * is in, weighted by span, and slants down onto the floor; its strength
  * follows the glazed span and the outdoor sun's colour and power (so the clock,
  * the season and overcast, and a faint cool moon at night). A room with no
@@ -172,9 +173,23 @@ interface Glazing {
   readonly lean: { readonly x: number; readonly y: number };
 }
 
-/** The span of each of `room`'s windows and glazed doors (`WINDOW_LINKS`), with the wall each is in. */
+/** The windows of `room` (`window.<n>`) in a wall it shares with another room, so with no sky behind them: either end of a room-to-room link. */
+function innerWindows(room: RoomKey): Set<string> {
+  const inner = new Set<string>();
+  for (const link of WINDOW_LINKS) {
+    if (!('neighbourOpening' in link)) continue;
+    if (link.room === room) inner.add(link.opening);
+    if (link.neighbour === room) inner.add(link.neighbourOpening);
+  }
+  return inner;
+}
+
+/** The span of each of `room`'s windows to the outside and its glazed doors (`WINDOW_LINKS`), with the wall each is in. */
 function panes(room: Room): { wall: Wall; span: number }[] {
-  const windows = room.windows.map((w) => ({ wall: w.wall ?? 'N', span: w.w }));
+  const inner = innerWindows(room.key);
+  const windows = room.windows
+    .filter((_, index) => !inner.has(`window.${String(index)}`))
+    .map((w) => ({ wall: w.wall ?? 'N', span: w.w }));
   const doors = WINDOW_LINKS.filter(
     (l) => l.room === room.key && !l.opening.startsWith('window.'),
   ).flatMap((l) => {
