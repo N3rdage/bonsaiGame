@@ -17,6 +17,7 @@ import type { MaterialDefines } from '@babylonjs/core/Materials/materialDefines'
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { LOOK, rampGlsl, type Rgb } from './look';
 import type { Vec3 } from './meshes';
+import { MAX_LAMPS, type LampGlow } from './roomLight';
 
 /** The light every look material reads each time it binds: the renderer owns one and changes it in place. */
 export interface LightState {
@@ -25,9 +26,17 @@ export interface LightState {
   sun: Rgb;
   sky: Rgb;
   ground: Rgb;
+  /** The lit lamps, at most `MAX_LAMPS`: soft point glows added to the lit colour, casting no shadow. */
+  lamps: readonly LampGlow[];
 }
 
 const UNIFORMS = ['vLookToLight', 'vLookSun', 'vLookSky', 'vLookGround'] as const;
+/** Each lamp slot's two vec4s: the position with the reach, and the colour with its fourth float unused. */
+const LAMP_SLOTS = Array.from({ length: MAX_LAMPS }, (_, slot) => ({
+  at: `vLookLamp${String(slot)}At`,
+  colour: `vLookLamp${String(slot)}Colour`,
+}));
+const LAMP_UNIFORMS = LAMP_SLOTS.flatMap(({ at, colour }) => [at, colour]);
 
 class LookPlugin extends MaterialPluginBase {
   constructor(
@@ -50,13 +59,25 @@ class LookPlugin extends MaterialPluginBase {
     fragment: string;
   } {
     return {
-      ubo: UNIFORMS.map((name) => ({ name, size: 3, type: 'vec3' })),
-      fragment: UNIFORMS.map((name) => `uniform vec3 ${name};`).join('\n'),
+      ubo: [
+        ...UNIFORMS.map((name) => ({ name, size: 3, type: 'vec3' })),
+        ...LAMP_UNIFORMS.map((name) => ({ name, size: 4, type: 'vec4' })),
+      ],
+      fragment: [
+        ...UNIFORMS.map((name) => `uniform vec3 ${name};`),
+        ...LAMP_UNIFORMS.map((name) => `uniform vec4 ${name};`),
+      ].join('\n'),
     };
   }
 
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
-    const { toLight, sun, sky, ground } = this.light;
+    const { toLight, sun, sky, ground, lamps } = this.light;
+    LAMP_SLOTS.forEach(({ at, colour }, slot) => {
+      const lamp = lamps[slot];
+      const { x, y, z } = lamp?.position ?? { x: 0, y: 0, z: 0 };
+      uniformBuffer.updateFloat4(at, x, y, z, lamp?.reach ?? 1);
+      uniformBuffer.updateFloat4(colour, ...(lamp?.colour ?? [0, 0, 0]), 0);
+    });
     uniformBuffer.updateFloat3('vLookToLight', toLight.x, toLight.y, toLight.z);
     uniformBuffer.updateFloat3('vLookSun', ...sun);
     uniformBuffer.updateFloat3('vLookSky', ...sky);
@@ -67,11 +88,18 @@ class LookPlugin extends MaterialPluginBase {
   override getCustomCode(shaderType: string): Record<string, string> | null {
     if (shaderType !== 'fragment') return null;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: rampGlsl(),
+      CUSTOM_FRAGMENT_DEFINITIONS: `${rampGlsl()}
+        vec3 lookLamp(vec4 at, vec4 colour, vec3 position, vec3 normal) {
+          vec3 offset = at.xyz - position;
+          float falloff = 1.0 - clamp(length(offset) / at.w, 0.0, 1.0);
+          float facing = clamp(dot(normal, normalize(offset)) * 0.5 + 0.5, 0.0, 1.0);
+          return colour.rgb * (falloff * falloff * facing);
+        }`,
       CUSTOM_FRAGMENT_BEFORE_FOG: `
         vec3 lookN = normalize(normalW);
         vec3 lookFill = mix(vLookGround, vLookSky, lookN.y * 0.5 + 0.5) * mix(${LOOK.shadowFill.toFixed(5)}, 1.0, shadow);
-        color.rgb = baseColor.rgb * diffuseColor * (lookFill + vLookSun * lookRamp(dot(lookN, vLookToLight)) * shadow);`,
+        vec3 lookLamps = ${LAMP_SLOTS.map(({ at, colour }) => `lookLamp(${at}, ${colour}, vPositionW, lookN)`).join(' + ')};
+        color.rgb = baseColor.rgb * diffuseColor * (lookFill + lookLamps + vLookSun * lookRamp(dot(lookN, vLookToLight)) * shadow) + emissiveColor;`,
     };
   }
 }

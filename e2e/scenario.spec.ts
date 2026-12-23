@@ -20,6 +20,14 @@ test('?scenario=garden-dusk lights the back garden by the dusk and the shed thro
   expect(garden?.world3d?.roomLight?.sun[0]).toBeLessThan(0.3);
 });
 
+test('?scenario=bedroom-night wakes in the bedroom by its lit floor lamp', async ({ page }) => {
+  await page.goto('/?scenario=bedroom-night');
+  await page.waitForFunction(() => (window.__bonsai?.world3d?.roomLight?.lamps.count ?? 0) > 0);
+  const hook = await page.evaluate(() => window.__bonsai);
+  expect(hook?.room).toBe('bedroom');
+  expect(hook?.world3d?.roomLight?.lamps.strength).toBeGreaterThan(0.5);
+});
+
 test('?scenario= boots a seeded world without touching saved games', async ({ page }) => {
   await page.goto('/?scenario=juniper-repot-cutting');
   await page.waitForFunction(() => window.__bonsai?.scene === 'world');

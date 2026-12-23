@@ -13,17 +13,24 @@
  * follows the glazed span and the outdoor sun's colour and power (so the clock,
  * the season and overcast, and a faint cool moon at night). A room with no
  * glass gets the fill alone.
+ * The lamps of a room (`LAMPS`, found in its furniture by sheet) are lit at
+ * night: they fade in through dusk and out through dawn on one smooth ramp
+ * over the phase (`lampStrength`), each a soft point glow without shadows
+ * (the look plugin adds them), and the key light's direction turns from the
+ * windows' to the brightest lamp's heading from the room's middle, at low power.
  * Pure: no Babylon import.
  */
 
 import type { Season } from '../sim/seasons';
 import { DAY_PHASE_STARTS, SECONDS_PER_DAY } from '../sim/timeOfDay';
+import { SHEETS } from '../world/assets';
 import { ROOMS } from '../world/gardenRoom';
 import type { Room, RoomKey, Wall } from '../world/shedRoom';
 import { lightDirection, shadowDarkness } from './light';
 import { LIGHT_RIGS, LOOK, lookLight, rigLight, type LightRig, type Rgb } from './look';
 import { toBabylon, type Vec3 } from './meshes';
 import { isOvercast } from './outdoorTint';
+import { furnitureBox, metres } from './plan';
 import { WINDOW_LINKS } from './windowLinkTable';
 
 /** The light of a room at one moment. */
@@ -37,7 +44,37 @@ export interface RoomLight {
   /** Babylon's `ShadowGenerator.darkness`: 0 is black, 1 no shadow. */
   readonly shadowDarkness: number;
   readonly exposure: number;
+  /** The lit lamps of the room shown, brightest first, at most `MAX_LAMPS`; none by day, outdoors or in a room without. */
+  readonly lamps: readonly LampGlow[];
 }
+
+/** A lamp's soft glow: where it shines from in Babylon's frame (metres), its colour with power and strength folded in, and how far it reaches (metres). */
+export interface LampGlow {
+  readonly position: Vec3;
+  readonly colour: Rgb;
+  readonly reach: number;
+}
+
+/** One kind of lamp: the glow's height above the floor and its reach in metres, its colour and its power. */
+export interface LampSpec {
+  readonly height: number;
+  readonly colour: Rgb;
+  readonly power: number;
+  readonly reach: number;
+}
+
+/** The lamps that light a room, by the furniture sheet that draws them. */
+export const LAMPS: ReadonlyMap<string, LampSpec> = new Map([
+  [SHEETS.floorLamp.key, { height: 1.35, colour: [1, 0.82, 0.55], power: 0.9, reach: 3.2 }],
+  [SHEETS.readingLamp.key, { height: 1.25, colour: [1, 0.86, 0.6], power: 0.75, reach: 2.4 }],
+]);
+
+/** The most glows a room shows: the look plugin has a slot for each. */
+export const MAX_LAMPS = 2;
+/** The share of the brightest lamp's colour the night key light takes, so shadows fall away from it softly. */
+export const LAMP_KEY_POWER = 0.3;
+/** The share of its darkness the shadows keep under the lamp key. */
+export const LAMP_SHADOW_SHARE = 0.6;
 
 /** The rooms under the open sky: the gardens, and the greenhouse its glass shows them through. */
 const OUTDOOR_ROOMS: readonly RoomKey[] = ['garden', 'frontGarden', 'greenhouse'];
@@ -101,7 +138,13 @@ function smooth(t: number): number {
 function indoorLight(): RoomLight {
   const d = lightDirection();
   const toLight = toBabylon({ x: -d.x, y: -d.y, z: -d.z });
-  return { toLight, ...lookLight(), shadowDarkness: shadowDarkness(), exposure: LOOK.exposure };
+  return {
+    toLight,
+    ...lookLight(),
+    shadowDarkness: shadowDarkness(),
+    exposure: LOOK.exposure,
+    lamps: [],
+  };
 }
 
 /**
@@ -164,6 +207,7 @@ function outdoorLight(seconds: number, season: Season): RoomLight {
     ground,
     shadowDarkness: darkness,
     exposure: mix(from[1].exposure, to[1].exposure, t),
+    lamps: [],
   };
 }
 
@@ -226,11 +270,93 @@ function windowLight(room: RoomKey, seconds: number, season: Season): RoomLight 
   const x = fixed.toLight.x + toward.x;
   const z = fixed.toLight.z + toward.z;
   const length = Math.hypot(x, fixed.toLight.y, z);
-  return {
+  const windowed: RoomLight = {
     ...fixed,
     toLight: { x: x / length, y: fixed.toLight.y / length, z: z / length },
     sun: [outdoor.sun[0] * share, outdoor.sun[1] * share, outdoor.sun[2] * share],
     shadowDarkness: 1 - (1 - outdoor.shadowDarkness) * share,
+  };
+  return lampLit(windowed, ROOMS[room], lampStrength(seconds));
+}
+
+/**
+ * How lit the lamps are `seconds` into the day, 0 to 1: 0 by day, a smooth ramp up over dusk (0 at
+ * its start, 1 at night's), 1 through the night, and the same ramp down over dawn (1 at its start,
+ * 0 at the day's).
+ */
+export function lampStrength(seconds: number): number {
+  const s = ((seconds % SECONDS_PER_DAY) + SECONDS_PER_DAY) % SECONDS_PER_DAY;
+  const { dawn, day, dusk, night } = DAY_PHASE_STARTS;
+  if (s < day) return 1 - smooth((s - dawn) / (day - dawn));
+  if (s < dusk) return 0;
+  return smooth(Math.min(1, (s - dusk) / (night - dusk)));
+}
+
+/** A lamp standing in a room: its kind and the middle of its footprint in plan metres. */
+interface PlacedLamp {
+  readonly spec: LampSpec;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The lamps in `room`'s furniture, brightest first (the furniture's order among equals), at most `MAX_LAMPS`. */
+function placedLamps(room: Room): PlacedLamp[] {
+  return room.furniture
+    .flatMap((f, index) => {
+      const spec = LAMPS.get(f.sheet.key);
+      if (!spec) return [];
+      const { x0, x1, y0, y1 } = furnitureBox(f, index, room.key);
+      return [{ spec, x: (x0 + x1) / 2, y: (y0 + y1) / 2 }];
+    })
+    .sort((a, b) => b.spec.power - a.spec.power)
+    .slice(0, MAX_LAMPS);
+}
+
+/** The glows of `room`'s lamps at `strength`: where each shines from, in what colour and how far. */
+export function roomLamps(room: Room, strength = 1): LampGlow[] {
+  return placedLamps(room).map(({ spec, x, y }) => ({
+    position: toBabylon({ x, y, z: spec.height }),
+    colour: [
+      spec.colour[0] * spec.power * strength,
+      spec.colour[1] * spec.power * strength,
+      spec.colour[2] * spec.power * strength,
+    ],
+    reach: spec.reach,
+  }));
+}
+
+/**
+ * `light` with `room`'s lamps lit at `strength`. As the strength rises the key light's heading
+ * turns from the windows' to the brightest lamp's from the room's middle (at the look's slant, so
+ * shadows still land on the floor), its colour to that lamp's at `LAMP_KEY_POWER`, and the shadows
+ * soften to `LAMP_SHADOW_SHARE` of their darkness. At night the strength is 1, so the direction is
+ * the lamp's and constant: the shadow frustum is fitted once.
+ */
+function lampLit(light: RoomLight, room: Room, strength: number): RoomLight {
+  const lead = placedLamps(room)[0];
+  if (!lead || strength === 0) return light;
+  const heading = toBabylon({
+    x: lead.x - metres(room.width) / 2,
+    y: lead.y - metres(room.height) / 2,
+    z: 0,
+  });
+  const run = Math.hypot(light.toLight.x, light.toLight.z);
+  const along = Math.hypot(heading.x, heading.z) || 1;
+  const x = mix(light.toLight.x, (heading.x / along) * run, strength);
+  const z = mix(light.toLight.z, (heading.z / along) * run, strength);
+  const length = Math.hypot(x, light.toLight.y, z);
+  const keyColour: Rgb = [
+    lead.spec.colour[0] * LAMP_KEY_POWER,
+    lead.spec.colour[1] * LAMP_KEY_POWER,
+    lead.spec.colour[2] * LAMP_KEY_POWER,
+  ];
+  const softened = 1 - (1 - light.shadowDarkness) * LAMP_SHADOW_SHARE;
+  return {
+    ...light,
+    toLight: { x: x / length, y: light.toLight.y / length, z: z / length },
+    sun: mixRgb(light.sun, keyColour, strength),
+    shadowDarkness: mix(light.shadowDarkness, softened, strength),
+    lamps: roomLamps(room, strength),
   };
 }
 
@@ -256,5 +382,9 @@ export function lightKey(light: RoomLight): string {
     ...[...sun, ...sky, ...ground].map((v) => q(v, 64)),
     q(light.shadowDarkness, 64),
     q(light.exposure, 64),
+    ...light.lamps.flatMap((lamp) => [
+      ...[lamp.position.x, lamp.position.y, lamp.position.z, lamp.reach].map((v) => q(v, 100)),
+      ...lamp.colour.map((v) => q(v, 64)),
+    ]),
   ].join(':');
 }

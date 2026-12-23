@@ -72,7 +72,7 @@ import {
   type Surface,
 } from './paintedSurfaces';
 import { ball, cone, cylinder, roundedBox, torus, type ShapeData } from './shapes';
-import { lightKey, roomLight, sameDirection, type RoomLight } from './roomLight';
+import { lightKey, roomLight, sameDirection, type LampGlow, type RoomLight } from './roomLight';
 import {
   logChange,
   neighbourKeys,
@@ -493,6 +493,10 @@ function washHex(hex: number): Color3 {
 const GLASS_TINT = 0xbcdcd8;
 const GLASS_ALPHA = 0.4;
 
+/** The furniture kinds that are lamps, each on a material of its own whose emissive lights its shade, and how much of the lamp's glow colour that emissive takes. */
+const LAMP_KINDS: ReadonlySet<FurnitureKind> = new Set(['floor_lamp', 'reading_lamp']);
+const SHADE_EMISSIVE = 0.6;
+
 /** The Babylon colour of a palette wash. */
 function washColour(wash: WashKey): Color3 {
   return washHex(PALETTE[wash]);
@@ -606,6 +610,8 @@ export class Renderer {
   private readonly packed = new Set<PackKind>();
   private readonly packAtlases = new Map<PackAtlas, Promise<ImageData>>();
   private readonly packMaterials = new Map<PackMaterialName, StandardMaterial>();
+  /** The lamp kinds' own materials (`LAMP_KINDS`), made with the kind's first model. */
+  private readonly shadeMaterials = new Map<FurnitureKind, StandardMaterial>();
   /** The furniture models in use in the room shown, by kind. */
   private readonly instanced = new Map<FurnitureKind, Instanced>();
   private cut: string[] = [];
@@ -709,6 +715,7 @@ export class Renderer {
         sun: light.sun,
         sky: light.sky,
         ground: light.ground,
+        lamps: light.lamps,
       };
       const sun = new DirectionalLight(
         'sun',
@@ -2088,9 +2095,28 @@ export class Renderer {
     toLight: Vec3;
     sun: [number, number, number];
     shadowDarkness: number;
+    lamps: { count: number; strength: number };
   } {
-    const { toLight, sun, shadowDarkness } = this.lightApplied.light;
-    return { toLight: { ...toLight }, sun: [sun[0], sun[1], sun[2]], shadowDarkness };
+    const { toLight, sun, shadowDarkness, lamps } = this.lightApplied.light;
+    const strength = Math.max(0, ...lamps.map((lamp) => Math.max(...lamp.colour)));
+    return {
+      toLight: { ...toLight },
+      sun: [sun[0], sun[1], sun[2]],
+      shadowDarkness,
+      lamps: { count: lamps.length, strength },
+    };
+  }
+
+  /** Lights the lamp models' shades: their emissive follows the brightest lamp's glow (`SHADE_EMISSIVE` of its colour), changed only when the light's key does. */
+  private glowShades(lamps: readonly LampGlow[]): void {
+    const lead = lamps[0]?.colour ?? [0, 0, 0];
+    for (const material of this.shadeMaterials.values()) {
+      material.emissiveColor.set(
+        lead[0] * SHADE_EMISSIVE,
+        lead[1] * SHADE_EMISSIVE,
+        lead[2] * SHADE_EMISSIVE,
+      );
+    }
   }
 
   /**
@@ -2110,7 +2136,9 @@ export class Renderer {
       sun: light.sun,
       sky: light.sky,
       ground: light.ground,
+      lamps: light.lamps,
     });
+    this.glowShades(light.lamps);
     this.sun.direction.set(-light.toLight.x, -light.toLight.y, -light.toLight.z);
     this.shadows.darkness = light.shadowDarkness;
     this.scene.imageProcessingConfiguration.exposure = light.exposure;
@@ -2572,6 +2600,7 @@ export class Renderer {
     const known = this.models.get(kind);
     if (known) return known;
     const mesh = this.partsMesh(`model.${kind}`, FURNITURE_MODELS[kind].parts, ORIGIN);
+    if (LAMP_KINDS.has(kind)) mesh.material = this.shadeMaterial(kind);
     this.shadows.addShadowCaster(mesh);
     this.ink(mesh);
     // Off until a room shown stands it (`furnish`): with no instances of its own a source mesh draws once, at the origin.
@@ -2583,6 +2612,18 @@ export class Renderer {
       });
     }
     return mesh;
+  }
+
+  /** The lit material of a lamp kind, made once: its emissive is `glowShades`'s to set, from the light now applied. */
+  private shadeMaterial(kind: FurnitureKind): StandardMaterial {
+    const known = this.shadeMaterials.get(kind);
+    if (known) return known;
+    const material = new StandardMaterial(`shade.${kind}`, this.scene);
+    material.specularColor = Color3.Black();
+    lookLit(material, this.lightState);
+    this.shadeMaterials.set(kind, material);
+    this.glowShades(this.lightState.lamps);
+    return material;
   }
 
   /**
@@ -2635,7 +2676,13 @@ export class Renderer {
     vertices.uvs = geometry.uvs;
     vertices.indices = geometry.indices;
     vertices.applyToMesh(mesh);
-    mesh.material = material;
+    if (LAMP_KINDS.has(kind)) {
+      const shade = this.shadeMaterial(kind);
+      shade.diffuseTexture = material.diffuseTexture;
+      mesh.material = shade;
+    } else {
+      mesh.material = material;
+    }
     mesh.isPickable = false;
     mesh.alwaysSelectAsActiveMesh = true;
     this.shadows.addShadowCaster(mesh);
