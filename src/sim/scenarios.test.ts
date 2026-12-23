@@ -80,12 +80,12 @@ describe('scenarios', () => {
     expect(state.tutorialStep).toBe(TUTORIAL_DONE);
   });
 
-  it('garden-dusk is autumn at mid-dusk in the back garden, past the tutorial', () => {
+  it('garden-dusk is autumn at mid-dusk, past the tutorial, starting in the shed', () => {
     const state = SCENARIOS['garden-dusk'].build();
     expect(seasonForDay(state.day)).toBe('autumn');
     expect(timeOfDay(state.timeOfDayS).phase).toBe('dusk');
     expect(state.timeOfDayS).toBe(645);
-    expect(state.room).toBe('garden');
+    expect(state.room).toBe(START_ROOM);
     expect(state.tutorialStep).toBe(TUTORIAL_DONE);
   });
 

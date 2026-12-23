@@ -1,14 +1,23 @@
 import { expect, test } from './drive';
+import { shedToGarden } from './rooms';
 
-test('?scenario=garden-dusk starts in the back garden, lit by the dusk', async ({ page }) => {
+test('?scenario=garden-dusk lights the back garden by the dusk and the shed as always', async ({
+  page,
+}) => {
   await page.goto('/?scenario=garden-dusk');
   await page.waitForFunction(() => window.__bonsai?.scene === 'world');
   await page.waitForFunction(() => window.__bonsai?.world3d?.roomLight != null);
-  const hook = await page.evaluate(() => window.__bonsai);
-  expect(hook?.scenario).toBe('garden-dusk');
-  expect(hook?.season).toBe('autumn');
-  const sun = hook?.world3d?.roomLight?.sun ?? [1, 1, 1];
-  expect(sun[0]).toBeLessThan(0.2);
+  const shed = await page.evaluate(() => window.__bonsai);
+  expect(shed?.scenario).toBe('garden-dusk');
+  expect(shed?.season).toBe('autumn');
+  expect(shed?.room).toBe('shed');
+  expect(shed?.world3d?.roomLight?.sun[0]).toBeCloseTo(0.7, 5);
+
+  await shedToGarden(page);
+  await page.waitForFunction(() => (window.__bonsai?.world3d?.roomLight?.sun[0] ?? 1) < 0.5);
+  const garden = await page.evaluate(() => window.__bonsai);
+  expect(garden?.room).toBe('garden');
+  expect(garden?.world3d?.roomLight?.sun[0]).toBeLessThan(0.3);
 });
 
 test('?scenario= boots a seeded world without touching saved games', async ({ page }) => {

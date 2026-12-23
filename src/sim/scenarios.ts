@@ -161,13 +161,13 @@ export const SCENARIOS = {
     },
   },
   'garden-dusk': {
-    summary: 'A new game in the back garden in autumn at mid-dusk, for the outdoor light.',
+    summary:
+      'A new game in autumn at mid-dusk, for the outdoor light: walk through the shed door to the back garden.',
     build: () => {
       const state = createNewGameState();
       state.tutorialStep = TUTORIAL_DONE;
       state.day = 2 * DAYS_PER_SEASON + 1; // the first day of autumn
       state.timeOfDayS = (DAY_PHASE_STARTS.dusk + DAY_PHASE_STARTS.night) / 2;
-      state.room = 'garden';
       return state;
     },
   },
