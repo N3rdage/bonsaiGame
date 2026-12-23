@@ -17,10 +17,9 @@ import { MIN_TAP_GAP_CSS } from './tapTarget';
 import { createViewerUiState, type ViewerUiState } from './hotspots';
 import {
   ACTION_TOGGLE_WIDTH,
-  FINISH_RIGHT,
+  FINISH_LEFT,
   FINISH_ROW_WIDTH,
   LOOK_BOTTOM,
-  LOOK_ROW_WIDTH,
   LOOK_TOGGLE_WIDTH,
   BUTTON_BORDER,
   BUTTON_FILL,
@@ -476,19 +475,23 @@ describe('the finish toggle on a 824 x 384 landscape phone', () => {
   const toggleTop = height - LOOK_BOTTOM - BUTTON_HEIGHT;
   const cameraBottom = height / 2 + (3 * CAMERA_BUTTON_SIZE + 2 * CAMERA_BUTTON_GAP) / 2;
 
-  it('sits on the look toggle row, left of it, with a tap gap between them', () => {
-    // 'Look:' is about 42 px at 14 px monospace; LOOK_ROW_WIDTH must cover its row.
-    expect(42 + 2 * (MIN_TAP_GAP_CSS + LOOK_TOGGLE_WIDTH)).toBeLessThanOrEqual(LOOK_ROW_WIDTH);
-    const lookLeft = CAMERA_BUTTONS_RIGHT + LOOK_ROW_WIDTH;
-    expect(FINISH_RIGHT - lookLeft).toBeGreaterThanOrEqual(MIN_TAP_GAP_CSS);
+  const finishRight = FINISH_LEFT + FINISH_ROW_WIDTH;
+
+  it('sits at the bottom left, clear of the look toggle at the bottom right', () => {
+    expect(FINISH_LEFT).toBeGreaterThan(0);
+    // 'Look:' is about 42 px at 14 px monospace.
+    const lookLeft =
+      width - CAMERA_BUTTONS_RIGHT - (42 + 2 * (MIN_TAP_GAP_CSS + LOOK_TOGGLE_WIDTH));
+    expect(lookLeft - finishRight).toBeGreaterThanOrEqual(MIN_TAP_GAP_CSS);
   });
 
-  it('stays on screen and clear of the tree chooser column', () => {
-    const left = width - FINISH_RIGHT - FINISH_ROW_WIDTH;
-    expect(left).toBeGreaterThan(0);
-    // The chooser is 96 px wide at the left edge, from the middle of the page up to its bottom.
-    const chooserRight = CAMERA_BUTTONS_RIGHT + 96;
-    expect(left >= chooserRight + MIN_TAP_GAP_CSS || toggleTop >= cameraBottom).toBe(true);
+  it('keeps off the pot in the middle of the page', () => {
+    expect(finishRight).toBeLessThanOrEqual(0.3 * width);
+  });
+
+  it('sits below the tree chooser column at the left edge', () => {
+    // The chooser is centred on the page's height, like the camera column.
+    expect(toggleTop - cameraBottom).toBeGreaterThanOrEqual(MIN_TAP_GAP_CSS);
   });
 
   it('clears the camera column and the help lines', () => {

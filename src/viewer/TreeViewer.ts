@@ -148,13 +148,16 @@ function toGeometry({ positions, normals, colors, uvs }: MeshArrays): BufferGeom
 
 /**
  * The lights' intensities in the Real finish. A physically based diffuse term
- * is albedo / pi, so pi times a factor is that factor of the palette colour:
- * the sun's 0.7 on a face square to it and the sky's 0.3 over every face add
- * to 1, the palette colour itself, so a lit face is never brighter than the
- * palette and a face turned from the sun keeps the sky's share.
+ * is albedo / pi, so pi times a factor is that factor of the palette colour.
+ * The toon ramp never drops below 150 / 255 of the palette (`TOON_RAMP`), so
+ * Real's sky alone gives a face turned from the sun about that much, and the
+ * sun brings a face square to it a little past the palette, as daylight does.
  */
-const REAL_SUN_INTENSITY = 0.7 * Math.PI;
-const REAL_SKY_INTENSITY = 0.3 * Math.PI;
+const REAL_SUN_INTENSITY = 0.9 * Math.PI;
+const REAL_SKY_INTENSITY = 0.6 * Math.PI;
+/** The sky fill's colours: a cool sky above, a warm light ground below, so the underside of a pad is not black. */
+const REAL_SKY_COLOR = 0xdde8ff;
+const REAL_GROUND_COLOR = 0xb0a08a;
 
 /** A palette colour whose bytes reach the screen untouched (see `ensureRenderer`). */
 function rawColor({ r, g, b }: Rgb): Color {
@@ -329,7 +332,11 @@ export class TreeViewer {
     alphaTest: 0.5,
   });
   /** The sky fill Real adds to the sun; hidden while Inked is drawn, whose toon materials it would also light. */
-  private readonly skyLight = new HemisphereLight(0xcfe0ff, 0x5a4a3a, REAL_SKY_INTENSITY);
+  private readonly skyLight = new HemisphereLight(
+    REAL_SKY_COLOR,
+    REAL_GROUND_COLOR,
+    REAL_SKY_INTENSITY,
+  );
   private readonly sunLight = new DirectionalLight(0xffffff, Math.PI);
   /** The ink hull's width in clip units, x and y; set on every resize. */
   private readonly outlineWidth = new Vector2();
@@ -499,6 +506,8 @@ export class TreeViewer {
     // Intensity pi cancels the toon BRDF's 1/pi: the lit band is the palette colour.
     this.sunLight.position.set(LIGHT_DIRECTION.x, LIGHT_DIRECTION.y, LIGHT_DIRECTION.z);
     this.world.add(this.sunLight);
+    // A hemisphere light's sky is toward its position; the scene is z-up.
+    this.skyLight.position.set(0, 0, 1);
     this.skyLight.visible = false;
     this.scene.add(this.skyLight);
 

@@ -144,17 +144,14 @@ export const LOOK_TOGGLE_WIDTH = 64;
 /** Gap between the look toggle's bottom edge and the viewport's: clear of the help line. */
 export const LOOK_BOTTOM = 56;
 /**
- * The look toggle's row, an upper bound: its label, two toggles and the gaps
- * between them ('Look:' at 14 px monospace is about 42 px) with some slack, so
- * the finish toggle clears it whether or not the look toggle shows.
+ * The finish toggle (view mode, junipers): its label and the two finishes, at
+ * the bottom left on the look toggle's row (same bottom), where it stays clear
+ * of the pot in the middle of the page and of the look toggle at the right.
  */
-export const LOOK_ROW_WIDTH = 200;
-
-/** The finish toggle (view mode, junipers): its label and the two finishes, on the look toggle's row (same bottom) and left of it. */
 export const FINISH_LABEL = 'Finish:';
 export const FINISH_TOGGLE_WIDTH = 64;
-/** The finish toggle's right edge, from the viewport's: past the camera column's margin, the look toggle's row and a tap gap. */
-export const FINISH_RIGHT = CAMERA_BUTTONS_RIGHT + LOOK_ROW_WIDTH + MIN_TAP_GAP_CSS;
+/** The finish toggle's left edge, from the viewport's: the camera column's margin, mirrored. */
+export const FINISH_LEFT = CAMERA_BUTTONS_RIGHT;
 /** The finish toggle's row: 'Finish:' at 14 px monospace is about 59 px, plus two toggles and two gaps. */
 export const FINISH_ROW_WIDTH = 59 + 2 * (MIN_TAP_GAP_CSS + FINISH_TOGGLE_WIDTH);
 
@@ -455,7 +452,7 @@ export function toolbarCssVars(): Record<string, string> {
     '--tb-look-width': px(LOOK_TOGGLE_WIDTH),
     '--tb-look-bottom': px(LOOK_BOTTOM),
     '--tb-finish-width': px(FINISH_TOGGLE_WIDTH),
-    '--tb-finish-right': px(FINISH_RIGHT),
+    '--tb-finish-left': px(FINISH_LEFT),
     '--tb-preview-size': px(PREVIEW_BUTTON_SIZE),
     '--tb-preview-gap': px(PREVIEW_BUTTON_GAP),
     '--tb-selected': rgb(SELECTED_OUTLINE),
