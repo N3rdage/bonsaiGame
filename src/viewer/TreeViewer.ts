@@ -149,15 +149,18 @@ function toGeometry({ positions, normals, colors, uvs }: MeshArrays): BufferGeom
 /**
  * The lights' intensities in the Real finish. A physically based diffuse term
  * is albedo / pi, so pi times a factor is that factor of the palette colour.
- * The toon ramp never drops below 150 / 255 of the palette (`TOON_RAMP`), so
- * Real's sky alone gives a face turned from the sun about that much, and the
- * sun brings a face square to it a little past the palette, as daylight does.
+ * The viewer writes its colours to the screen untouched (no sRGB encoding,
+ * see `ensureRenderer`), so a face lit at half strength shows at half its
+ * bytes, which reads as near black; the toon ramp never drops below 150 / 255
+ * of the palette (`TOON_RAMP`). So the sky fill carries most of the light,
+ * bringing a face turned from the sun to about the ramp's middle band, and the
+ * sun adds the modelling on top.
  */
-const REAL_SUN_INTENSITY = 0.9 * Math.PI;
-const REAL_SKY_INTENSITY = 0.6 * Math.PI;
+const REAL_SUN_INTENSITY = 0.55 * Math.PI;
+const REAL_SKY_INTENSITY = 0.95 * Math.PI;
 /** The sky fill's colours: a cool sky above, a warm light ground below, so the underside of a pad is not black. */
-const REAL_SKY_COLOR = 0xdde8ff;
-const REAL_GROUND_COLOR = 0xb0a08a;
+const REAL_SKY_COLOR = 0xe6eeff;
+const REAL_GROUND_COLOR = 0xcdbfa8;
 
 /** A palette colour whose bytes reach the screen untouched (see `ensureRenderer`). */
 function rawColor({ r, g, b }: Rgb): Color {
