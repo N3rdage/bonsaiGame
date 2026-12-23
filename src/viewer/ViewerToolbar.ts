@@ -3,9 +3,11 @@ import { currentInputMode } from '../platform/inputMode';
 import { closeKeyName } from '../world/closeKey';
 import { keyLabel, keyProse } from '../world/keyHints';
 import type { ViewerLook } from './classicLook';
+import { FINISH_BUTTONS, type ViewerFinish } from './finish';
 import type { ViewerMode } from './hotspots';
 import {
   CAMERA_BUTTONS,
+  FINISH_LABEL,
   LOOK_BUTTONS,
   LOOK_LABEL,
   exitLabel,
@@ -49,6 +51,8 @@ export class ViewerToolbar {
   onCamera?: (action: CameraAction) => void;
   /** The tree chooser's ‹ (-1) and › (+1). */
   onChoose?: (delta: -1 | 1) => void;
+  /** The finish toggle's Inked and Real. */
+  onFinish?: (finish: ViewerFinish) => void;
   /** The look toggle's New and Old. */
   onLook?: (look: ViewerLook) => void;
 
@@ -58,12 +62,16 @@ export class ViewerToolbar {
   private readonly help: HTMLDivElement;
   private readonly camera: HTMLDivElement;
   private readonly look: HTMLDivElement;
+  private readonly finish: HTMLDivElement;
   private drawn = '';
   private drawnLook: ViewerLook | undefined;
+  private drawnFinish: ViewerFinish | undefined;
 
   constructor(parent: HTMLElement) {
     this.look = div('');
     this.look.id = 'viewer-look';
+    this.finish = div('');
+    this.finish.id = 'viewer-finish';
     this.bar = document.createElement('div');
     this.bar.id = 'viewer-toolbar';
     this.help = document.createElement('div');
@@ -86,11 +94,11 @@ export class ViewerToolbar {
     this.chooser = div('', previous, this.chooserName, next);
     this.chooser.id = 'viewer-chooser';
     for (const [name, value] of Object.entries(toolbarCssVars())) {
-      for (const el of [this.bar, this.help, this.camera, this.chooser, this.look]) {
+      for (const el of [this.bar, this.help, this.camera, this.chooser, this.look, this.finish]) {
         el.style.setProperty(name, value);
       }
     }
-    parent.append(this.bar, this.help, this.camera, this.chooser, this.look);
+    parent.append(this.bar, this.help, this.camera, this.chooser, this.look, this.finish);
   }
 
   /** Shows the look toggle with `look` selected, or hides it (undefined) when the two looks do not differ or a tool mode is on. */
@@ -106,6 +114,21 @@ export class ViewerToolbar {
       return el;
     });
     this.look.replaceChildren(div('label', LOOK_LABEL), ...buttons);
+  }
+
+  /** Shows the finish toggle with `finish` selected, or hides it (undefined) when the tree has no Real finish or a tool mode is on. */
+  renderFinish(finish: ViewerFinish | undefined): void {
+    this.finish.classList.toggle('open', finish !== undefined);
+    if (finish === undefined || finish === this.drawnFinish) return;
+    this.drawnFinish = finish;
+    const buttons = FINISH_BUTTONS.map(([value, label]) => {
+      const el = button('ui-toggle', label, () => this.onFinish?.(value));
+      el.dataset.finish = value;
+      el.classList.toggle('selected', value === finish);
+      el.setAttribute('aria-pressed', String(value === finish));
+      return el;
+    });
+    this.finish.replaceChildren(div('label', FINISH_LABEL), ...buttons);
   }
 
   /** Shows the tree chooser with `label` between its buttons, or hides it for a tree alone (undefined). */
@@ -159,6 +182,7 @@ export class ViewerToolbar {
     this.camera.inert = inert;
     this.chooser.inert = inert;
     this.look.inert = inert;
+    this.finish.inert = inert;
   }
 
   hide(): void {
@@ -167,6 +191,7 @@ export class ViewerToolbar {
     this.camera.classList.remove('open');
     this.chooser.classList.remove('open');
     this.look.classList.remove('open');
+    this.finish.classList.remove('open');
   }
 
   destroy(): void {
@@ -175,6 +200,7 @@ export class ViewerToolbar {
     this.camera.remove();
     this.chooser.remove();
     this.look.remove();
+    this.finish.remove();
   }
 
   private group({ label, toggleWidth, toggles }: SubRowGroup): HTMLDivElement {

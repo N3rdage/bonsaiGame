@@ -13,9 +13,15 @@ import {
   type RaiseStatus,
 } from '../sim/training';
 import type { BonsaiTree } from '../sim/types';
+import { MIN_TAP_GAP_CSS } from './tapTarget';
 import { createViewerUiState, type ViewerUiState } from './hotspots';
 import {
   ACTION_TOGGLE_WIDTH,
+  FINISH_RIGHT,
+  FINISH_ROW_WIDTH,
+  LOOK_BOTTOM,
+  LOOK_ROW_WIDTH,
+  LOOK_TOGGLE_WIDTH,
   BUTTON_BORDER,
   BUTTON_FILL,
   BUTTON_FILL_HOVER,
@@ -461,5 +467,33 @@ describe('tree chooser', () => {
     expect(cycleIndex(4, 1, 5)).toBe(0);
     expect(cycleIndex(0, -1, 5)).toBe(4);
     expect(cycleIndex(2, -1, 5)).toBe(1);
+  });
+});
+
+describe('the finish toggle on a 824 x 384 landscape phone', () => {
+  const width = 824;
+  const height = 384;
+  const toggleTop = height - LOOK_BOTTOM - BUTTON_HEIGHT;
+  const cameraBottom = height / 2 + (3 * CAMERA_BUTTON_SIZE + 2 * CAMERA_BUTTON_GAP) / 2;
+
+  it('sits on the look toggle row, left of it, with a tap gap between them', () => {
+    // 'Look:' is about 42 px at 14 px monospace; LOOK_ROW_WIDTH must cover its row.
+    expect(42 + 2 * (MIN_TAP_GAP_CSS + LOOK_TOGGLE_WIDTH)).toBeLessThanOrEqual(LOOK_ROW_WIDTH);
+    const lookLeft = CAMERA_BUTTONS_RIGHT + LOOK_ROW_WIDTH;
+    expect(FINISH_RIGHT - lookLeft).toBeGreaterThanOrEqual(MIN_TAP_GAP_CSS);
+  });
+
+  it('stays on screen and clear of the tree chooser column', () => {
+    const left = width - FINISH_RIGHT - FINISH_ROW_WIDTH;
+    expect(left).toBeGreaterThan(0);
+    // The chooser is 96 px wide at the left edge, from the middle of the page up to its bottom.
+    const chooserRight = CAMERA_BUTTONS_RIGHT + 96;
+    expect(left >= chooserRight + MIN_TAP_GAP_CSS || toggleTop >= cameraBottom).toBe(true);
+  });
+
+  it('clears the camera column and the help lines', () => {
+    expect(toggleTop - cameraBottom).toBeGreaterThanOrEqual(MIN_TAP_GAP_CSS);
+    const helpTop = height - HELP_WIRE_FROM_BOTTOM;
+    expect(helpTop).toBeGreaterThanOrEqual(toggleTop + BUTTON_HEIGHT);
   });
 });

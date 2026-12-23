@@ -427,6 +427,8 @@ interface BonsaiViewerHook {
   readonly potShape: string;
   /** The look the tree and foliage meshes are drawn in: 'new' (the tree as it is) or 'old' (one foliage value, no twigs on twigs; view mode only). */
   readonly look: 'new' | 'old';
+  /** The finish the meshes are drawn in: 'real' only for a juniper while the setting asks for it, else 'inked'. */
+  readonly finish: 'inked' | 'real';
   readonly renders: number;
   /** `tree.revision` the current tree mesh was built from, or -1 when closed. */
   readonly revision: number;

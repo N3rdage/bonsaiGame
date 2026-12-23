@@ -33,6 +33,7 @@ describe('audio', () => {
       sound: true,
       music: false,
       timeSpeed: 1,
+      viewerFinish: 'inked',
     };
     expect([audioAllowed(settings, 'sound'), audioAllowed(settings, 'music')]).toEqual([
       true,

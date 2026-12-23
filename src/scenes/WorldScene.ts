@@ -177,6 +177,7 @@ import {
 import { GAME_HEIGHT, GAME_WIDTH, logicalToCss, type CssRect } from '../world/resolution';
 import type { UiMetrics } from '../world/uiScale';
 import { crispText, fitCamera, hitArea, sceneUi, setHitArea } from './crisp';
+import { saveSettings } from '../platform/settings';
 import { fullscreenState, onFullscreenChange, toggleSetting } from './settings';
 import { CameraGesture, WHEEL_ZOOM_PER_UNIT, cameraRig, pressRoute } from '../world3d/camera';
 import { DOOR_RULES, doorWalkedInto } from '../world3d/doorWalk';
@@ -622,6 +623,11 @@ export class WorldScene extends Phaser.Scene {
 
     this.viewer = new TreeViewer(document.body);
     this.viewer.onRender = this.publishHook;
+    this.viewer.readFinish = () => this.ctx.settings.viewerFinish;
+    this.viewer.onFinish = (finish) => {
+      this.ctx.settings.viewerFinish = finish;
+      saveSettings(this.ctx.settingsStorage, this.ctx.settings);
+    };
     this.viewer.onSound = (key) => {
       this.sfx.play(key);
     };

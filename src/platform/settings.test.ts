@@ -25,6 +25,7 @@ describe('settings', () => {
       sound: true,
       music: true,
       timeSpeed: 1,
+      viewerFinish: 'inked',
     });
     expect(loadSettings(new MemorySettingsStorage())).toEqual(DEFAULT_SETTINGS);
   });
@@ -37,6 +38,7 @@ describe('settings', () => {
       sound: false,
       music: true,
       timeSpeed: 4,
+      viewerFinish: 'real',
     };
     saveSettings(storage, settings);
     expect(JSON.parse(storage.text ?? '')).toEqual(settings);
@@ -47,6 +49,7 @@ describe('settings', () => {
       sound: true,
       music: false,
       timeSpeed: 1,
+      viewerFinish: 'inked',
     };
     saveSettings(storage, quiet);
     expect(loadSettings(storage)).toEqual(quiet);
@@ -59,6 +62,7 @@ describe('settings', () => {
       sound: true,
       music: true,
       timeSpeed: 1,
+      viewerFinish: 'inked',
     });
   });
 
@@ -77,6 +81,7 @@ describe('settings', () => {
       'music',
       'sound',
       'timeSpeed',
+      'viewerFinish',
       'weather',
     ]);
   });
@@ -93,6 +98,7 @@ describe('settings', () => {
         sound: true,
         music: false,
         timeSpeed: 4,
+        viewerFinish: 'inked',
       });
       saveSettings(storage, loaded);
       expect(JSON.parse(storage.text ?? '')).toEqual(loaded);
@@ -109,6 +115,18 @@ describe('settings', () => {
     const settings = loadSettings(new MemorySettingsStorage());
     settings.weather = false;
     expect(DEFAULT_SETTINGS.weather).toBe(true);
+  });
+
+  it('saves and loads the viewer finish and rejects anything else', () => {
+    for (const viewerFinish of ['inked', 'real'] as const) {
+      const storage = new MemorySettingsStorage();
+      saveSettings(storage, { ...DEFAULT_SETTINGS, viewerFinish });
+      expect(loadSettings(storage).viewerFinish).toBe(viewerFinish);
+    }
+    for (const bad of ['Real', 'toon', 1, true, null]) {
+      const text = JSON.stringify({ viewerFinish: bad });
+      expect(loadSettings(new MemorySettingsStorage(text)).viewerFinish).toBe('inked');
+    }
   });
 
   it('saves and loads the time speeds 1, 2 and 4 and rejects anything else', () => {

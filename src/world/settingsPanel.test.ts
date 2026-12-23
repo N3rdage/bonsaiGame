@@ -30,6 +30,7 @@ describe('settings panel', () => {
         sound: false,
         music: false,
         timeSpeed: 2,
+        viewerFinish: 'inked',
       },
       { available: true, active: true },
     );

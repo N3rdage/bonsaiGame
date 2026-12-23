@@ -6,11 +6,13 @@ import {
   DirectionalLight,
   Float32BufferAttribute,
   Group,
+  HemisphereLight,
   LinearFilter,
   LinearMipmapLinearFilter,
   LinearSRGBColorSpace,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
   MeshToonMaterial,
   MirroredRepeatWrapping,
   NearestFilter,
@@ -65,6 +67,7 @@ import backdropUrl from './backdrop.png';
 import barkUrl from './bark.png';
 import leafCardsUrl from './leafCards.png';
 import { classicTree, looksDiffer, type ViewerLook } from './classicLook';
+import { finishDrawn, offersFinishToggle, type ViewerFinish } from './finish';
 import { buildFoliageMesh } from './foliageMesh';
 import { forestMesh, matesOf, offsetFrom } from './forest';
 import {
@@ -142,6 +145,16 @@ function toGeometry({ positions, normals, colors, uvs }: MeshArrays): BufferGeom
   geometry.setIndex(new BufferAttribute(bothWindings(positions.length / 3), 1));
   return geometry;
 }
+
+/**
+ * The lights' intensities in the Real finish. A physically based diffuse term
+ * is albedo / pi, so pi times a factor is that factor of the palette colour:
+ * the sun's 0.7 on a face square to it and the sky's 0.3 over every face add
+ * to 1, the palette colour itself, so a lit face is never brighter than the
+ * palette and a face turned from the sun keeps the sky's share.
+ */
+const REAL_SUN_INTENSITY = 0.7 * Math.PI;
+const REAL_SKY_INTENSITY = 0.3 * Math.PI;
 
 /** A palette colour whose bytes reach the screen untouched (see `ensureRenderer`). */
 function rawColor({ r, g, b }: Rgb): Color {
@@ -245,6 +258,10 @@ export class TreeViewer {
   onRender?: () => void;
   /** Called when a training action changed the tree: `snip` for a clip, pinch or prune, `wire` for wiring on or off. */
   onSound?: (key: SoundKey) => void;
+  /** The saved finish setting, read each time a tree is shown. */
+  readFinish?: () => ViewerFinish;
+  /** Called when the finish toggle chose a finish: the caller saves it. */
+  onFinish?: (finish: ViewerFinish) => void;
 
   private readonly canvas: HTMLCanvasElement;
   private readonly hotspotLayer: HTMLDivElement;
@@ -287,6 +304,33 @@ export class TreeViewer {
     gradientMap: this.gradient,
     alphaTest: 0.5,
   });
+  // The Real finish: the same vertex colours and textures, physically based
+  // shading, and no ink hulls. Roughness and metalness stand for a glazed pot,
+  // bark, dead wood and rock, and leaf cards.
+  private readonly realPotMaterial = new MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.5,
+    metalness: 0,
+  });
+  private readonly realBarkMaterial = new MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.9,
+    metalness: 0,
+  });
+  private readonly realBareMaterial = new MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.9,
+    metalness: 0,
+  });
+  private readonly realFoliageMaterial = new MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.8,
+    metalness: 0,
+    alphaTest: 0.5,
+  });
+  /** The sky fill Real adds to the sun; hidden while Inked is drawn, whose toon materials it would also light. */
+  private readonly skyLight = new HemisphereLight(0xcfe0ff, 0x5a4a3a, REAL_SKY_INTENSITY);
+  private readonly sunLight = new DirectionalLight(0xffffff, Math.PI);
   /** The ink hull's width in clip units, x and y; set on every resize. */
   private readonly outlineWidth = new Vector2();
   private readonly outlineMaterial = new ShaderMaterial({
@@ -350,6 +394,10 @@ export class TreeViewer {
   private ui: ViewerUiState = createViewerUiState();
   /** Which look the meshes are drawn in: the tree as it is, or its old look. View-only: the toggle is offered in view mode alone, and tools never see the old copy. */
   private look: ViewerLook = 'new';
+  /** The finish the setting asks for; Real is drawn only for a tree that has one (`finishDrawn`). Kept across tool modes, read from the setting on every show. */
+  private finishSetting: ViewerFinish = 'inked';
+  /** The finish the pot mesh was built in. */
+  private potFinish: ViewerFinish = 'inked';
   /** How the last pinch went, for the help line; cleared on a mode change and on open. */
   private lastPinch: PinchStatus | undefined;
   /** Why the last trunk bend was refused, for the help line; cleared by the next hotspot click, a mode change and open. */
@@ -415,6 +463,9 @@ export class TreeViewer {
     this.toolbar.onLook = (look) => {
       this.setLook(look);
     };
+    this.toolbar.onFinish = (finish) => {
+      this.setFinish(finish);
+    };
     this.toolbar.onExit = () => {
       this.close();
     };
@@ -446,9 +497,10 @@ export class TreeViewer {
     this.scene.add(this.world);
     // In the mirrored group, so LIGHT_DIRECTION is in the tree's own space.
     // Intensity pi cancels the toon BRDF's 1/pi: the lit band is the palette colour.
-    const light = new DirectionalLight(0xffffff, Math.PI);
-    light.position.set(LIGHT_DIRECTION.x, LIGHT_DIRECTION.y, LIGHT_DIRECTION.z);
-    this.world.add(light);
+    this.sunLight.position.set(LIGHT_DIRECTION.x, LIGHT_DIRECTION.y, LIGHT_DIRECTION.z);
+    this.world.add(this.sunLight);
+    this.skyLight.visible = false;
+    this.scene.add(this.skyLight);
 
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
     this.canvas.addEventListener('pointermove', this.onPointerMove);
@@ -633,9 +685,9 @@ export class TreeViewer {
     this.lastRaise = undefined;
     this.pendingWireRemoval = -1;
     this.disposeMeshes();
-    this.pot = this.inked(toGeometry(buildPotGeometry(pot.tier, pot.shape)), this.potMaterial);
-    this.pot.position.set(this.potAt.x, this.potAt.y, 0);
-    this.world.add(this.pot);
+    // A notebook preview is always Inked: it has no toggle to undo the setting.
+    this.finishSetting = this.previewing ? 'inked' : (this.readFinish?.() ?? 'inked');
+    this.rebuildPotMesh(tree);
     this.tree = tree;
     this.season = season;
     this.rebuildTreeMesh(tree);
@@ -679,6 +731,14 @@ export class TreeViewer {
   setLook(look: ViewerLook): void {
     if (look === this.look || this.ui.mode !== 'view') return;
     this.look = look;
+    this.requestRender();
+  }
+
+  /** Draws a juniper in `finish` and reports it to be saved; the toolbar offers it in view mode alone. */
+  setFinish(finish: ViewerFinish): void {
+    if (finish === this.finishSetting || this.ui.mode !== 'view') return;
+    this.finishSetting = finish;
+    this.onFinish?.(finish);
     this.requestRender();
   }
 
@@ -732,6 +792,12 @@ export class TreeViewer {
     this.bareMaterial.dispose();
     this.barkMaterial.dispose();
     this.foliageMaterial.dispose();
+    this.realPotMaterial.dispose();
+    this.realBarkMaterial.dispose();
+    this.realBareMaterial.dispose();
+    this.realFoliageMaterial.dispose();
+    this.skyLight.dispose();
+    this.sunLight.dispose();
     this.outlineMaterial.dispose();
     this.groundMaterial.dispose();
     this.backdropMaterial.dispose();
@@ -770,6 +836,7 @@ export class TreeViewer {
       foliageReady: this.texturesReady,
       mode: this.ui.mode,
       look: this.look,
+      finish: this.drawnFinish(this.tree),
       wireAction: this.ui.wireAction,
       pruneAction: this.ui.pruneAction,
       bendDir: this.ui.bendDir,
@@ -809,11 +876,37 @@ export class TreeViewer {
     return true;
   }
 
-  /** A toon mesh with its ink hull as a child, sharing its geometry. */
-  private inked(geometry: BufferGeometry, material: MeshToonMaterial): Mesh {
+  /** The finish drawn for `tree`: the setting, where the tree's species has that finish. */
+  private drawnFinish(tree: BonsaiTree | undefined): ViewerFinish {
+    return tree ? finishDrawn(this.finishSetting, tree.speciesKey) : 'inked';
+  }
+
+  /** A toon mesh with its ink hull as a child, sharing its geometry; in Real, the plain `real` mesh with no hull. */
+  private inked(
+    geometry: BufferGeometry,
+    material: MeshToonMaterial,
+    real: MeshStandardMaterial,
+    finish: ViewerFinish,
+  ): Mesh {
+    if (finish === 'real') return new Mesh(geometry, real);
     const mesh = new Mesh(geometry, material);
     mesh.add(new Mesh(geometry, this.outlineMaterial));
     return mesh;
+  }
+
+  /** Replaces the pot mesh with one built in the finish drawn for `tree`. */
+  private rebuildPotMesh(tree: BonsaiTree): void {
+    this.disposeMesh(this.pot);
+    const { tier, shape } = this.potShown;
+    this.potFinish = this.drawnFinish(tree);
+    this.pot = this.inked(
+      toGeometry(buildPotGeometry(tier, shape)),
+      this.potMaterial,
+      this.realPotMaterial,
+      this.potFinish,
+    );
+    this.pot.position.set(this.potAt.x, this.potAt.y, 0);
+    this.world.add(this.pot);
   }
 
   private disposeMesh(mesh: Mesh | undefined): void {
@@ -842,12 +935,15 @@ export class TreeViewer {
 
   /** Replaces the tree mesh with one built from the tree as it is now. */
   private rebuildTreeMesh(tree: BonsaiTree): void {
+    const finish = this.drawnFinish(tree);
     this.disposeMesh(this.treeMesh);
     this.treeMesh = this.inked(
       toGeometry(
         forestMesh(tree, this.mates, (t) => buildTreeMesh(this.drawnAs(t), this.meshOptions), tree),
       ),
       this.barkMaterial,
+      this.realBarkMaterial,
+      finish,
     );
     this.world.add(this.treeMesh);
     // Dead wood is bare: toon-lit vertex colour with no bark texture.
@@ -855,6 +951,8 @@ export class TreeViewer {
     this.deadWoodMesh = this.inked(
       toGeometry(forestMesh(tree, this.mates, (t) => buildDeadWoodMesh(this.drawnAs(t)), tree)),
       this.bareMaterial,
+      this.realBareMaterial,
+      finish,
     );
     this.world.add(this.deadWoodMesh);
     // The rock under each tree planted over one, bare grey like dead wood.
@@ -862,16 +960,19 @@ export class TreeViewer {
     this.rockMesh = this.inked(
       toGeometry(forestMesh(tree, this.mates, buildRockMesh, tree)),
       this.bareMaterial,
+      this.realBareMaterial,
+      finish,
     );
     this.world.add(this.rockMesh);
     this.builtRevision = tree.revision;
     this.builtKey = this.drawnKey(tree);
   }
 
-  /** Each drawn tree's id and revision: an edit to any tree in the pot changes it. */
+  /** Each drawn tree's id and revision, with the look and finish drawn: an edit to any tree in the pot, or a change of either, changes it. */
   private drawnKey(tree: BonsaiTree): string {
+    const finish = this.drawnFinish(tree);
     return [tree, ...this.mates]
-      .map((t) => `${String(t.id)}:${String(t.revision)}:${this.look}`)
+      .map((t) => `${String(t.id)}:${String(t.revision)}:${this.look}:${finish}`)
       .join(',');
   }
 
@@ -883,11 +984,12 @@ export class TreeViewer {
   /** Replaces the foliage mesh with one built from the tree as it is now, in `season`. */
   private rebuildFoliageMesh(tree: BonsaiTree, season: Season): void {
     this.disposeMesh(this.foliageMesh);
+    const real = this.drawnFinish(tree) === 'real';
     this.foliageMesh = new Mesh(
       toGeometry(
         forestMesh(tree, this.mates, (t) => buildFoliageMesh(this.drawnAs(t), season), tree),
       ),
-      this.foliageMaterial,
+      real ? this.realFoliageMaterial : this.foliageMaterial,
     );
     this.world.add(this.foliageMesh);
     this.foliageBuilt = { key: this.drawnKey(tree), season };
@@ -921,10 +1023,14 @@ export class TreeViewer {
     backdrop.minFilter = LinearFilter;
     backdrop.generateMipmaps = false;
     this.textures.push(foliage, bark, ground, backdrop);
-    this.foliageMaterial.map = foliage;
-    this.foliageMaterial.needsUpdate = true;
-    this.barkMaterial.map = bark;
-    this.barkMaterial.needsUpdate = true;
+    for (const material of [this.foliageMaterial, this.realFoliageMaterial]) {
+      material.map = foliage;
+      material.needsUpdate = true;
+    }
+    for (const material of [this.barkMaterial, this.realBarkMaterial]) {
+      material.map = bark;
+      material.needsUpdate = true;
+    }
     this.groundMaterial.map = ground;
     this.groundMaterial.needsUpdate = true;
     // The slab is a square the texture's cut-out disc is drawn on, in the
@@ -1020,7 +1126,12 @@ export class TreeViewer {
       this.frame = undefined;
       this.wheelHandled = false;
       if (!this.drawn || !this.renderer) return;
+      if (this.tree && this.drawnFinish(this.tree) !== this.potFinish)
+        this.rebuildPotMesh(this.tree);
       if (this.tree && this.drawnKey(this.tree) !== this.builtKey) this.rebuildTreeMesh(this.tree);
+      const real = this.drawnFinish(this.tree) === 'real';
+      this.skyLight.visible = real;
+      this.sunLight.intensity = real ? REAL_SUN_INTENSITY : Math.PI;
       const built = this.foliageBuilt;
       if (
         this.tree &&
@@ -1049,6 +1160,9 @@ export class TreeViewer {
         this.toolbar.renderChooser(
           at < 0 ? undefined : chooserLabel(this.tree, at, this.forestTrees.length),
           model.height,
+        );
+        this.toolbar.renderFinish(
+          offersFinishToggle(this.ui.mode, this.tree.speciesKey) ? this.finishSetting : undefined,
         );
         this.toolbar.renderLook(
           this.ui.mode === 'view' && looksDiffer(this.tree) ? this.look : undefined,
