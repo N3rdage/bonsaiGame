@@ -89,11 +89,11 @@ describe('scenarios', () => {
     expect(state.tutorialStep).toBe(TUTORIAL_DONE);
   });
 
-  it('lounge-night is autumn at night in the lounge, past the tutorial', () => {
-    const state = SCENARIOS['lounge-night'].build();
+  it('bedroom-night is autumn at night in the bedroom, past the tutorial', () => {
+    const state = SCENARIOS['bedroom-night'].build();
     expect(seasonForDay(state.day)).toBe('autumn');
     expect(timeOfDay(state.timeOfDayS).phase).toBe('night');
-    expect(state.room).toBe('lounge');
+    expect(state.room).toBe('bedroom');
     expect(state.tutorialStep).toBe(TUTORIAL_DONE);
   });
 
