@@ -230,6 +230,41 @@ describe('the Real finish textures', () => {
     return x;
   }
 
+  /** The mean absolute difference, per channel in 0 to 1, between two lines of texels given as offsets of their first texel and their step. */
+  function lineGap(
+    png: ReturnType<typeof readPng>,
+    a: { start: number; step: number },
+    b: { start: number; step: number },
+    count: number,
+  ): number {
+    let sum = 0;
+    for (let i = 0; i < count; i++) {
+      for (let c = 0; c < png.channels; c++) {
+        const p = (a.start + i * a.step) * png.channels + c;
+        const q = (b.start + i * b.step) * png.channels + c;
+        sum += Math.abs((png.data[p] ?? 0) - (png.data[q] ?? 0));
+      }
+    }
+    return sum / (count * png.channels) / 255;
+  }
+
+  it.each(['./realBark.png', './realBarkNormal.png'])(
+    'tiles %s: its opposite edges meet as neighbours do',
+    (file) => {
+      const png = readPng(here(file));
+      const { width, height } = png;
+      const columns = (x: number) => ({ start: x, step: width });
+      const rows = (y: number) => ({ start: y * width, step: 1 });
+      // Plain RepeatWrapping puts the last column beside the first, the bottom row beside the top.
+      const seamX = lineGap(png, columns(0), columns(width - 1), height);
+      const seamY = lineGap(png, rows(0), rows(height - 1), width);
+      const insideX = lineGap(png, columns(width / 2), columns(width / 2 + 1), height);
+      const insideY = lineGap(png, rows(height / 2), rows(height / 2 + 1), width);
+      expect(seamX).toBeLessThanOrEqual(Math.max(insideX * 1.5, 0.02));
+      expect(seamY).toBeLessThanOrEqual(Math.max(insideY * 1.5, 0.02));
+    },
+  );
+
   it('lays the slab out as the Inked one, cut out the same way', () => {
     const inked = readPng(here('./ground.png'));
     const real = readPng(here('./realGround.png'));
