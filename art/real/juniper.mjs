@@ -1,0 +1,401 @@
+/* eslint-disable no-console -- reports each texture `npm run art:real` writes. */
+// The 3D viewer's Real finish textures for junipers, generated rather than
+// drawn, written beside the viewer that imports them:
+//   src/viewer/realBark.png       stringy, peeling juniper bark: long fibrous
+//                                 strips along the grain, dark crevices between
+//                                 them, light peeling edges
+//   src/viewer/realBarkNormal.png the tangent-space normal map of the same
+//                                 height field
+//   src/viewer/realLeafCards.png  the leaf atlas (scale, palmate, needle slots
+//                                 side by side, as `leafCards.png`) with a
+//                                 juniper scale spray in each slot, crisp alpha
+//   src/viewer/realGround.png     the round slab the pot stands on, cut out as
+//                                 `ground.png` is, wood with a soft contact
+//                                 shadow under the pot
+//   src/viewer/realBackdrop.png   the surround: soft studio neutral, tiling
+//                                 seamlessly, the mean colour of `backdrop.png`
+// Bark and leaf cards are near neutral and bright (mean about 0.85 of white,
+// a faint warm cast): the viewer tints them with each species' vertex colours.
+// The bark runs its grain down the texture's v axis, the axis along a tube
+// (`treeMesh.ts`). Everything is seeded: a rerun reproduces the PNGs byte for byte.
+
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { writePng } from '../inked/canvas.mjs';
+import { seeded } from '../inked/seeded.mjs';
+
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'viewer');
+
+/** One seed per texture, so adding a texture never moves another's. */
+const SEEDS = {
+  bark: 0x4a1d,
+  leafCards: 0x91c3,
+  ground: 0x2be7,
+  backdrop: 0x58f0,
+};
+
+const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const smooth = (a, b, v) => {
+  const t = clamp((v - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+const byte = (v) => Math.round(clamp(v) * 255);
+/** A faint warm cast on a neutral value, per channel. */
+const WARM = [1, 0.978, 0.935];
+
+/**
+ * Periodic value noise on a `fx` by `fy` lattice over the unit square: it
+ * repeats every 1 in u and v, so anything built from it tiles seamlessly.
+ */
+function noise(rand, fx, fy) {
+  const lattice = Array.from({ length: fx * fy }, () => rand());
+  const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+  return (u, v) => {
+    const x = (((u % 1) + 1) % 1) * fx;
+    const y = (((v % 1) + 1) % 1) * fy;
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const tx = fade(x - x0);
+    const ty = fade(y - y0);
+    const at = (i, j) => lattice[(j % fy) * fx + (i % fx)];
+    const top = at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx;
+    const bottom = at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx;
+    return top * (1 - ty) + bottom * ty;
+  };
+}
+
+/** A field sampled on a `size` square grid, `f(u, v)` at each texel's centre. */
+function sample(size, f) {
+  const field = new Float32Array(size * size);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) field[y * size + x] = f((x + 0.5) / size, (y + 0.5) / size);
+  }
+  return field;
+}
+
+/** Scales `values` in place so their mean is `mean`, then clips to 1; repeated, since the clip lowers the mean. */
+function setMean(values, mean) {
+  for (let pass = 0; pass < 4; pass += 1) {
+    let sum = 0;
+    for (const v of values) sum += v;
+    const k = mean / (sum / values.length);
+    for (let i = 0; i < values.length; i += 1) values[i] = Math.min(1, values[i] * k);
+  }
+}
+
+/** An RGBA canvas from a luminance field and an optional alpha field, with the warm cast. */
+function toCanvas(size, lum, alpha) {
+  const data = new Uint8ClampedArray(size * size * 4);
+  for (let i = 0; i < size * size; i += 1) {
+    for (let c = 0; c < 3; c += 1) data[i * 4 + c] = byte(lum[i] * WARM[c]);
+    data[i * 4 + 3] = alpha ? byte(alpha[i]) : 255;
+  }
+  return { width: size, height: size, data };
+}
+
+// ---------------------------------------------------------------------------
+// Bark
+
+const BARK_SIZE = 256;
+
+/**
+ * The bark's height field in [0, 1] and its albedo luminance. Strips are the
+ * ridges of noise stretched along v: many cells around the tube (u), few
+ * along it. A second, slower noise breaks each strip into lengths whose
+ * ends curl up as light peeling edges.
+ */
+function bark() {
+  const rand = seeded(SEEDS.bark);
+  const strips = noise(rand, 20, 2);
+  const strips1 = noise(rand, 41, 3);
+  const strips2 = noise(rand, 30, 3);
+  const fibres = noise(rand, 90, 5);
+  const breaks = noise(rand, 5, 11);
+  const sway = noise(rand, 3, 2);
+  const mottle = noise(rand, 6, 6);
+
+  const ridge = (n) => 1 - Math.abs(2 * n - 1);
+  const height = new Float32Array(BARK_SIZE * BARK_SIZE);
+  const lum = new Float32Array(BARK_SIZE * BARK_SIZE);
+  for (let y = 0; y < BARK_SIZE; y += 1) {
+    for (let x = 0; x < BARK_SIZE; x += 1) {
+      const u =
+        (x + 0.5) / BARK_SIZE + 0.04 * (sway((x + 0.5) / BARK_SIZE, (y + 0.5) / BARK_SIZE) - 0.5);
+      const v = (y + 0.5) / BARK_SIZE;
+      const r1 = ridge(0.6 * strips(u, v) + 0.4 * strips1(u, v));
+      const r2 = ridge(strips2(u, v));
+      const f = fibres(u, v);
+      const peel = 0.5 + 0.5 * smooth(0.35, 0.75, breaks(u, v));
+      // The strip's body, domed between its two crevices, with finer strands on it.
+      const body = smooth(0.0, 0.3, r1) * (0.62 + 0.38 * r2);
+      const h = clamp(0.2 + 0.62 * body * (0.55 + 0.45 * peel) + 0.18 * f * body);
+      height[y * BARK_SIZE + x] = h;
+      const crevice = 0.3 + 0.7 * smooth(0.0, 0.22, r1);
+      const edge = 0.14 * smooth(0.5, 0.75, r1) * (1 - smooth(0.75, 1, r1)) * peel;
+      const strand = 0.9 + 0.2 * f;
+      const mot = 0.94 + 0.12 * mottle(u, v);
+      lum[y * BARK_SIZE + x] = (0.4 + 0.6 * h + edge) * crevice * strand * mot;
+    }
+  }
+  // Detail spans a fixed band below white, so the mean lands near 0.8 without clipping.
+  let top = 0;
+  for (const v of lum) top = Math.max(top, v);
+  for (let i = 0; i < lum.length; i += 1) lum[i] = 0.2 + 0.8 * (lum[i] / top) ** 1.6;
+  setMean(lum, 0.8);
+  return { height, albedo: toCanvas(BARK_SIZE, lum) };
+}
+
+/** A tangent-space normal map of `height`, wrapping at the edges, +Y up in v as three.js reads it. */
+function normalMap(size, height, strength) {
+  const data = new Uint8ClampedArray(size * size * 4);
+  const at = (x, y) => height[((y + size) % size) * size + ((x + size) % size)];
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dx = ((at(x + 1, y) - at(x - 1, y)) / 2) * strength;
+      // Image rows run down while v runs up.
+      const dy = ((at(x, y - 1) - at(x, y + 1)) / 2) * strength;
+      const len = Math.hypot(dx, dy, 1);
+      const i = (y * size + x) * 4;
+      data[i] = Math.round((-dx / len) * 127.5 + 127.5);
+      data[i + 1] = Math.round((-dy / len) * 127.5 + 127.5);
+      data[i + 2] = Math.round((1 / len) * 127.5 + 127.5);
+      data[i + 3] = 255;
+    }
+  }
+  return { width: size, height: size, data };
+}
+
+// ---------------------------------------------------------------------------
+// Foliage
+
+const CARD = 128;
+const CARDS = 3;
+const SS = 4;
+
+/**
+ * One juniper spray, a card square: a bending stem up the card with side
+ * branches off it, each side branch twigging again, every one clothed in
+ * small overlapping scale lobes. Lobes are domed and lit from the top left,
+ * dark at their rims and where one overlaps the next, drawn base to tip so
+ * the tip scales lie over the ones behind.
+ */
+function sprayCard(rand) {
+  const side = CARD * SS;
+  const lum = new Float32Array(side * side);
+  const cover = new Uint8Array(side * side);
+
+  const light = { x: -0.6, y: -0.8 };
+  /** One scale lobe: an ellipse `rx` along `angle` and `ry` across, centred (cx, cy), in card px. */
+  const lobe = (cx, cy, angle, rx, ry) => {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const reach = Math.max(rx, ry) * SS + 2;
+    const px = cx * SS;
+    const py = cy * SS;
+    const tone = 0.93 + 0.14 * rand();
+    for (let y = Math.max(0, Math.floor(py - reach)); y < Math.min(side, py + reach); y += 1) {
+      for (let x = Math.max(0, Math.floor(px - reach)); x < Math.min(side, px + reach); x += 1) {
+        const dx = (x + 0.5 - px) / SS;
+        const dy = (y + 0.5 - py) / SS;
+        const lx = (dx * cos + dy * sin) / rx;
+        const ly = (-dx * sin + dy * cos) / ry;
+        // A pointed tip: the lobe narrows toward +lx.
+        const d2 = lx * lx + ly * ly * (1 + 0.6 * clamp(lx, 0, 1));
+        if (d2 >= 1) continue;
+        const dome = Math.sqrt(1 - d2);
+        const nx = (lx * cos - ly * sin) * rx;
+        const ny = (lx * sin + ly * cos) * ry;
+        const facing = (nx * light.x + ny * light.y) / Math.hypot(rx, ry);
+        const rim = 0.72 + 0.28 * smooth(0, 0.55, dome);
+        const tucked = 0.72 + 0.28 * smooth(-0.9, 0.3, lx);
+        lum[y * side + x] = tone * (0.55 + 0.3 * dome + 0.22 * facing) * rim * tucked;
+        cover[y * side + x] = 1;
+      }
+    }
+  };
+  /** A stem point: the small woody core the scales cling to. */
+  const wood = (cx, cy, r) => {
+    const px = cx * SS;
+    const py = cy * SS;
+    for (let y = Math.floor(py - r * SS); y <= py + r * SS; y += 1) {
+      for (let x = Math.floor(px - r * SS); x <= px + r * SS; x += 1) {
+        if (Math.hypot(x + 0.5 - px, y + 0.5 - py) > r * SS || x < 0 || y < 0) continue;
+        if (x >= side || y >= side) continue;
+        lum[y * side + x] = 0.5;
+        cover[y * side + x] = 1;
+      }
+    }
+  };
+
+  const STEP = 2;
+  /** A stem from (x, y) heading `angle`, `length` long, curling by `bend` per step, clothed in lobes and twigging. */
+  const branch = (x, y, angle, length, bend, depth) => {
+    const stems = [];
+    let a = angle;
+    for (let s = 0; s * STEP < length; s += 1) {
+      const t = (s * STEP) / length;
+      stems.push({ x, y, a, t });
+      x += Math.cos(a) * STEP;
+      y += Math.sin(a) * STEP;
+      a += bend + (rand() - 0.5) * 0.12;
+    }
+    for (const p of stems) wood(p.x, p.y, 0.9 - 0.4 * p.t);
+    for (const p of stems) {
+      const width = (5.4 - 1.5 * depth) * (0.5 + 0.5 * (1 - p.t));
+      for (const sign of [-1, 1]) {
+        const off = width * 0.55;
+        const jitter = (rand() - 0.5) * 0.9;
+        lobe(
+          p.x + Math.cos(p.a + (sign * Math.PI) / 2) * off + jitter,
+          p.y + Math.sin(p.a + (sign * Math.PI) / 2) * off + jitter,
+          p.a + sign * 0.55,
+          width * 1.35,
+          width * 0.8,
+        );
+      }
+      lobe(p.x, p.y, p.a, width * 1.25, width * 0.85);
+    }
+    const last = stems[stems.length - 1];
+    if (last) lobe(last.x + Math.cos(last.a), last.y + Math.sin(last.a), last.a, 3.2, 2);
+    if (depth >= 2) return;
+    let flip = rand() < 0.5 ? 1 : -1;
+    for (let i = 3; i < stems.length - 2; i += 3 + Math.floor(rand() * 2)) {
+      const p = stems[i];
+      const reach = length * (0.62 - 0.4 * p.t) * (0.8 + 0.4 * rand());
+      if (reach < 7) continue;
+      flip = -flip;
+      branch(p.x, p.y, p.a + flip * (0.75 + 0.35 * rand()), reach, -flip * 0.012, depth + 1);
+    }
+  };
+  branch(CARD * 0.5, CARD - 6, -Math.PI / 2 + 0.05, 104, -0.006, 0);
+
+  // Down to card size: the colour of the covered samples, the coverage as a steep alpha.
+  const out = new Float32Array(CARD * CARD);
+  const alpha = new Float32Array(CARD * CARD);
+  for (let y = 0; y < CARD; y += 1) {
+    for (let x = 0; x < CARD; x += 1) {
+      let sum = 0;
+      let n = 0;
+      for (let j = 0; j < SS; j += 1) {
+        for (let i = 0; i < SS; i += 1) {
+          const k = (y * SS + j) * side + x * SS + i;
+          if (cover[k]) {
+            sum += lum[k];
+            n += 1;
+          }
+        }
+      }
+      out[y * CARD + x] = n > 0 ? sum / n : -1;
+      alpha[y * CARD + x] = clamp((n / (SS * SS) - 0.5) * 4 + 0.5);
+    }
+  }
+  return { lum: out, alpha };
+}
+
+/** The leaf atlas: the one spray in every slot, side by side, near neutral and bright. */
+function leafCards() {
+  const { lum, alpha } = sprayCard(seeded(SEEDS.leafCards));
+  const colour = Float32Array.from(lum, (v) => Math.max(v, 0));
+  let sum = 0;
+  let count = 0;
+  for (let i = 0; i < colour.length; i += 1) {
+    if (alpha[i] > 0.5) {
+      sum += colour[i];
+      count += 1;
+    }
+  }
+  const k = 0.85 / (sum / count);
+  const width = CARD * CARDS;
+  const data = new Uint8ClampedArray(width * CARD * 4);
+  for (let y = 0; y < CARD; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const src = y * CARD + (x % CARD);
+      // Transparent texels carry the card's mean colour, so mipmaps do not fringe dark.
+      const v = lum[src] < 0 ? 0.85 : Math.min(1, colour[src] * k);
+      const i = (y * width + x) * 4;
+      for (let c = 0; c < 3; c += 1) data[i + c] = byte(v * WARM[c]);
+      data[i + 3] = byte(alpha[src]);
+    }
+  }
+  return { width, height: CARD, data };
+}
+
+// ---------------------------------------------------------------------------
+// Slab and backdrop
+
+/** The slab and its shadow in art px, `GROUND_*` and the Inked `GROUND` table of `art/inked/viewer.mjs`, at four art px per logical px. */
+const SLAB = { size: 256, disc: 116, shadow: { cx: 126.64, cy: 137.44, r: 82.04 } };
+
+/** A walnut slab cut out as a disc, its grain running across, with the pot's soft shadow on it. */
+function ground() {
+  const rand = seeded(SEEDS.ground);
+  const { size, disc, shadow } = SLAB;
+  const grain = noise(rand, 3, 24);
+  const fine = noise(rand, 6, 90);
+  const cloud = noise(rand, 4, 4);
+  const lum = new Float32Array(size * size);
+  const alpha = new Float32Array(size * size);
+  const wood = [0.5, 0.36, 0.25];
+  const data = new Uint8ClampedArray(size * size * 4);
+  const mid = size / 2;
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const u = (x + 0.5) / size;
+      const v = (y + 0.5) / size;
+      const r = Math.hypot(x + 0.5 - mid, y + 0.5 - mid);
+      const stripe = 0.5 + 0.5 * Math.sin(v * 70 + 6 * grain(u, v));
+      let tone = 0.74 + 0.18 * grain(u, v) + 0.1 * stripe * fine(u, v) + 0.08 * cloud(u, v);
+      // A rounded edge: a lit bevel, then a dark undercut at the rim.
+      tone *= 1 + 0.16 * smooth(disc - 9, disc - 3, r) - 0.3 * smooth(disc - 3, disc, r);
+      // The pot's shadow: a wide soft pool and a darker core where it sits.
+      const away = Math.hypot(x + 0.5 - shadow.cx, y + 0.5 - shadow.cy) / shadow.r;
+      tone *= 1 - 0.38 * (1 - smooth(0.35, 1.05, away)) - 0.12 * (1 - smooth(0, 0.6, away));
+      lum[y * size + x] = tone;
+      alpha[y * size + x] = clamp(disc + 0.5 - r);
+    }
+  }
+  for (let i = 0; i < size * size; i += 1) {
+    for (let c = 0; c < 3; c += 1) data[i * 4 + c] = byte(lum[i] * wood[c] * 1.4);
+    data[i * 4 + 3] = alpha[i] > 0.5 ? 255 : 0;
+  }
+  return { width: size, height: size, data };
+}
+
+/** The mean colour of `backdrop.png` (`BACKDROP_MEAN_RGB` in `src/viewer/ground.ts`), which the viewer's tint is built on. */
+const BACKDROP_MEAN = [117, 106, 96];
+
+/** Soft studio neutral: broad, gentle tonal drifts and a fine grain, tiling seamlessly, at the Inked backdrop's mean. */
+function backdrop() {
+  const rand = seeded(SEEDS.backdrop);
+  const size = 256;
+  const broad = noise(rand, 2, 2);
+  const mid = noise(rand, 5, 5);
+  const grain = noise(rand, 128, 128);
+  const lum = sample(
+    size,
+    (u, v) => 0.9 + 0.14 * broad(u, v) + 0.06 * mid(u, v) + 0.03 * grain(u, v),
+  );
+  const data = new Uint8ClampedArray(size * size * 4);
+  for (let c = 0; c < 3; c += 1) {
+    let sum = 0;
+    for (const v of lum) sum += v;
+    const k = BACKDROP_MEAN[c] / (sum / lum.length);
+    for (let i = 0; i < size * size; i += 1) data[i * 4 + c] = Math.round(lum[i] * k);
+  }
+  for (let i = 0; i < size * size; i += 1) data[i * 4 + 3] = 255;
+  return { width: size, height: size, data };
+}
+
+const barkTextures = bark();
+const files = [
+  ['realBark.png', barkTextures.albedo],
+  ['realBarkNormal.png', normalMap(BARK_SIZE, barkTextures.height, 7)],
+  ['realLeafCards.png', leafCards()],
+  ['realGround.png', ground()],
+  ['realBackdrop.png', backdrop()],
+];
+for (const [name, canvas] of files) {
+  writePng(join(OUT, name), canvas);
+  console.log(`wrote src/viewer/${name} (${String(canvas.width)} x ${String(canvas.height)})`);
+}

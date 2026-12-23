@@ -17,6 +17,8 @@ The 3D world loads sixteen PNG strips from `public/assets/`, each its variants s
 | `inked/greenhouse.mjs` | `npm run art:greenhouse` | `spr_greenhouse_wall`, the back wall's face from inside (3 variants, 16 x 48) |
 | `inked/viewer.mjs` | `npm run art:viewer` | the 3D viewer's leaf cards (scale, palmate, needle) and bark textures |
 
+`real/juniper.mjs` (`npm run art:real`) is not drawn in Inked: it generates, from seeded noise, the textures of the viewer's Real finish for junipers into `src/viewer/`: `realBark.png` and `realBarkNormal.png` (stringy peeling bark and the normal map of its height field), `realLeafCards.png` (the leaf atlas with a juniper scale spray), `realGround.png` (a wood slab with the pot's soft shadow) and `realBackdrop.png` (a soft studio neutral).
+
 `inked/house.mjs` holds the drawing the house caps and the greenhouse share. Sizes are logical px at 4 sheet px each.
 
 ## Sound, music and models

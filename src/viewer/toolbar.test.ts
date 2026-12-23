@@ -489,12 +489,7 @@ describe('the finish toggle on a 824 x 384 landscape phone', () => {
     expect(finishRight).toBeLessThanOrEqual(0.3 * width);
   });
 
-  it('sits below the tree chooser column at the left edge', () => {
-    // The chooser is centred on the page's height, like the camera column.
-    expect(toggleTop - cameraBottom).toBeGreaterThanOrEqual(MIN_TAP_GAP_CSS);
-  });
-
-  it('clears the camera column and the help lines', () => {
+  it('clears the camera column, centred on the page like the tree chooser, and the help lines', () => {
     expect(toggleTop - cameraBottom).toBeGreaterThanOrEqual(MIN_TAP_GAP_CSS);
     const helpTop = height - HELP_WIRE_FROM_BOTTOM;
     expect(helpTop).toBeGreaterThanOrEqual(toggleTop + BUTTON_HEIGHT);
