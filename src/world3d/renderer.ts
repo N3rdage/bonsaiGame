@@ -72,7 +72,7 @@ import {
   type Surface,
 } from './paintedSurfaces';
 import { ball, cone, cylinder, roundedBox, torus, type ShapeData } from './shapes';
-import { lightDirectionBabylon, shadowDarkness } from './light';
+import { lightKey, roomLight, type RoomLight } from './roomLight';
 import {
   logChange,
   neighbourKeys,
@@ -147,7 +147,7 @@ import { outdoorTint } from './outdoorTint';
 import { isSideYardWindow, sideYardStandIn } from './sideYard';
 import { nearSidePlane, openingHost, standIn, type StandIn } from './standIn';
 import { LOOK, OBJECTS, outlineWidthMetres, unitRgb } from './look';
-import { lookLit } from './lookPlugin';
+import { lookLit, type LightState } from './lookPlugin';
 import { treeMeshData, type WorldMeshData } from './treeMeshes';
 import type { SpotMat, TreeStand } from './trees';
 import { gardenRockAt, gardenRockMeshData } from './gardenRock';
@@ -667,8 +667,10 @@ export class Renderer {
   private season: Season = 'spring';
   /** The outdoor tint last laid on the stand-ins, quantised, as the test hook reads it. */
   private tintShown: { readonly sky: number; readonly light: number } | undefined;
-  /** Toward the sun in Babylon's frame, the direction the ramp reads N.L against. */
-  private readonly toLight: Vec3;
+  /** The light every look material reads, changed in place by `applyLight`; `toLight` is toward the sun in Babylon's frame, the direction the ramp reads N.L against. */
+  private readonly lightState: LightState;
+  /** The light last applied and its quantised key, which the test hook reads. */
+  private lightApplied: { readonly key: string; readonly light: RoomLight };
   /** The ink outline's width in metres: the look's outline width in px at the default camera radius on the canvas as it is sized. */
   private outlineWidth = 0;
   /** What the camera looks at, eased toward the player's middle. */
@@ -696,11 +698,23 @@ export class Renderer {
       this.scene.clearColor = Color4.FromColor3(SURROUND, 1);
       const processing = this.scene.imageProcessingConfiguration;
       processing.isEnabled = true;
-      processing.exposure = LOOK.exposure;
       processing.contrast = LOOK.contrast;
-      const light = lightDirectionBabylon();
-      this.toLight = { x: -light.x, y: -light.y, z: -light.z };
-      const sun = new DirectionalLight('sun', new Vector3(light.x, light.y, light.z), this.scene);
+      // `applyLight` keeps the sun, the shadows' darkness, the exposure and the look's uniforms to the
+      // room shown; the first light is the indoor one, the look's own.
+      const light = roomLight('shed', 0, 'spring');
+      processing.exposure = light.exposure;
+      this.lightApplied = { key: lightKey(light), light };
+      this.lightState = {
+        toLight: light.toLight,
+        sun: light.sun,
+        sky: light.sky,
+        ground: light.ground,
+      };
+      const sun = new DirectionalLight(
+        'sun',
+        new Vector3(-light.toLight.x, -light.toLight.y, -light.toLight.z),
+        this.scene,
+      );
       this.sun = sun;
       // One room at a time is a few metres across and the camera always sees all of it, so a single
       // shadow map covers it at a fine texel size; cascades would only split that map for no gain.
@@ -712,7 +726,7 @@ export class Renderer {
       this.shadows.usePercentageCloserFiltering = true;
       this.shadows.bias = SHADOW_BIAS;
       this.shadows.normalBias = SHADOW_NORMAL_BIAS;
-      this.shadows.darkness = shadowDarkness();
+      this.shadows.darkness = light.shadowDarkness;
       this.camera = new ArcRotateCamera(
         'camera',
         cameraRig.alpha,
@@ -723,14 +737,14 @@ export class Renderer {
       );
       this.colourMaterial = new StandardMaterial('colours', this.scene);
       this.colourMaterial.specularColor = Color3.Black();
-      lookLit(this.colourMaterial, this.toLight);
+      lookLit(this.colourMaterial, this.lightState);
       this.glassMaterial = new StandardMaterial('glass', this.scene);
       this.glassMaterial.diffuseColor = washHex(GLASS_TINT);
       this.glassMaterial.specularColor = Color3.Black();
       this.glassMaterial.alpha = GLASS_ALPHA;
       // Glass never hides what lies behind it from the depth test: the stand-in is drawn after the room.
       this.glassMaterial.disableDepthWrite = true;
-      lookLit(this.glassMaterial, this.toLight);
+      lookLit(this.glassMaterial, this.lightState);
       this.barMaterial = new StandardMaterial('glazing.bars', this.scene);
       this.barMaterial.disableLighting = true;
       this.barMaterial.emissiveColor = new Color3(...unitRgb(LOOK.ink));
@@ -745,7 +759,7 @@ export class Renderer {
       this.maskMaterial.stencil.opStencilDepthPass = Constants.REPLACE;
       this.standInMaterial = new StandardMaterial('glass.standIn', this.scene);
       this.standInMaterial.specularColor = Color3.Black();
-      lookLit(this.standInMaterial, this.toLight);
+      lookLit(this.standInMaterial, this.lightState);
       this.standInMaterial.stencil.enabled = true;
       this.standInMaterial.stencil.func = Constants.EQUAL;
       this.standInMaterial.stencil.funcRef = GLASS_STENCIL;
@@ -1052,7 +1066,11 @@ export class Renderer {
           z: -Math.min(...boxes.map((b) => b.y0)),
         },
       },
-      lightDirectionBabylon(),
+      {
+        x: -this.lightState.toLight.x,
+        y: -this.lightState.toLight.y,
+        z: -this.lightState.toLight.z,
+      },
     );
     const { sun } = this;
     sun.position.set(frustum.position.x, frustum.position.y, frustum.position.z);
@@ -1153,6 +1171,7 @@ export class Renderer {
     this.rock = this.layRock(room, this.rock, undefined, true);
     this.sky(weather);
     this.season = season;
+    if (this.applyLight() && this.shown) this.fitShadows(this.shown.plan);
     this.tintStandIns();
     const plan = playerFeet(px);
     const now = performance.now();
@@ -1732,7 +1751,7 @@ export class Renderer {
     const material = new StandardMaterial(`wash.${wash}`, this.scene);
     material.diffuseColor = washColour(wash);
     material.specularColor = Color3.Black();
-    lookLit(material, this.toLight);
+    lookLit(material, this.lightState);
     this.materials.set(wash, material);
     return material;
   }
@@ -1773,6 +1792,7 @@ export class Renderer {
     this.shown = set;
     for (const { mesh } of set.furniture) mesh.setEnabled(false);
     this.room = room.key;
+    this.applyLight();
     this.fitShadows(set.plan);
     this.setHotspots(room, set.plan);
     return built;
@@ -2061,6 +2081,42 @@ export class Renderer {
   /** Sets the day clock's seconds, which the stand-ins' sky and light follow (outdoorTint.ts). */
   setTimeOfDay(seconds: number): void {
     this.timeOfDayS = seconds;
+  }
+
+  /** The light in use, as the test hook reads it. */
+  roomLightHook(): {
+    toLight: Vec3;
+    sun: [number, number, number];
+    shadowDarkness: number;
+  } {
+    const { toLight, sun, shadowDarkness } = this.lightApplied.light;
+    return { toLight: { ...toLight }, sun: [sun[0], sun[1], sun[2]], shadowDarkness };
+  }
+
+  /**
+   * Sets the world's one light to the shown room's (roomLight.ts) for the clock and the season. The
+   * light is quantised (`lightKey`), so the look's state, the sun, the shadows and the exposure are
+   * touched only when a step of it changes. Returns true when the sun's direction moved, so the caller
+   * refits the shadow frustum, which is built from it.
+   */
+  private applyLight(): boolean {
+    const light = roomLight(this.room ?? 'shed', this.timeOfDayS, this.season);
+    const key = lightKey(light);
+    if (key === this.lightApplied.key) return false;
+    const before = this.lightState.toLight;
+    const after = light.toLight;
+    const turned = before.x !== after.x || before.y !== after.y || before.z !== after.z;
+    this.lightApplied = { key, light };
+    Object.assign(this.lightState, {
+      toLight: light.toLight,
+      sun: light.sun,
+      sky: light.sky,
+      ground: light.ground,
+    });
+    this.sun.direction.set(-light.toLight.x, -light.toLight.y, -light.toLight.z);
+    this.shadows.darkness = light.shadowDarkness;
+    this.scene.imageProcessingConfiguration.exposure = light.exposure;
+    return turned;
   }
 
   /** The outdoor tint last laid on the stand-ins (sky hex and light), undefined before the first frame. */
@@ -2400,7 +2456,7 @@ export class Renderer {
     // depth precision and any angle.
     material.zOffset = ART_DEPTH_OFFSET;
     material.zOffsetUnits = ART_DEPTH_OFFSET;
-    lookLit(material, this.toLight);
+    lookLit(material, this.lightState);
     return material;
   }
 
@@ -2614,7 +2670,7 @@ export class Renderer {
       Texture.TRILINEAR_SAMPLINGMODE,
     );
     material.specularColor = Color3.Black();
-    lookLit(material, this.toLight);
+    lookLit(material, this.lightState);
     return material;
   }
 

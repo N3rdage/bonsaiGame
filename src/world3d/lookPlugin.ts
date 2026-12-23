@@ -15,15 +15,24 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import type { MaterialDefines } from '@babylonjs/core/Materials/materialDefines';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
-import { LOOK, lookLight, rampGlsl } from './look';
+import { LOOK, rampGlsl, type Rgb } from './look';
 import type { Vec3 } from './meshes';
+
+/** The light every look material reads each time it binds: the renderer owns one and changes it in place. */
+export interface LightState {
+  /** The unit vector toward the sun in Babylon's frame. */
+  toLight: Vec3;
+  sun: Rgb;
+  sky: Rgb;
+  ground: Rgb;
+}
 
 const UNIFORMS = ['vLookToLight', 'vLookSun', 'vLookSky', 'vLookGround'] as const;
 
 class LookPlugin extends MaterialPluginBase {
   constructor(
     material: Material,
-    private readonly toLight: Vec3,
+    private readonly light: LightState,
   ) {
     super(material, 'Look', 200, { LOOK: false }, true, true);
   }
@@ -47,8 +56,8 @@ class LookPlugin extends MaterialPluginBase {
   }
 
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
-    const { sun, sky, ground } = lookLight();
-    uniformBuffer.updateFloat3('vLookToLight', this.toLight.x, this.toLight.y, this.toLight.z);
+    const { toLight, sun, sky, ground } = this.light;
+    uniformBuffer.updateFloat3('vLookToLight', toLight.x, toLight.y, toLight.z);
     uniformBuffer.updateFloat3('vLookSun', ...sun);
     uniformBuffer.updateFloat3('vLookSky', ...sky);
     uniformBuffer.updateFloat3('vLookGround', ...ground);
@@ -67,7 +76,7 @@ class LookPlugin extends MaterialPluginBase {
   }
 }
 
-/** Lights `material` with the look; `toLight` is the unit vector toward the sun in Babylon's frame. */
-export function lookLit(material: Material, toLight: Vec3): void {
-  new LookPlugin(material, toLight);
+/** Lights `material` with the look, reading `light` as it stands at each draw. */
+export function lookLit(material: Material, light: LightState): void {
+  new LookPlugin(material, light);
 }
