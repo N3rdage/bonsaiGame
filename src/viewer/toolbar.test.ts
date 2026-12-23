@@ -13,9 +13,14 @@ import {
   type RaiseStatus,
 } from '../sim/training';
 import type { BonsaiTree } from '../sim/types';
+import { MIN_TAP_GAP_CSS } from './tapTarget';
 import { createViewerUiState, type ViewerUiState } from './hotspots';
 import {
   ACTION_TOGGLE_WIDTH,
+  FINISH_LEFT,
+  FINISH_ROW_WIDTH,
+  LOOK_BOTTOM,
+  LOOK_TOGGLE_WIDTH,
   BUTTON_BORDER,
   BUTTON_FILL,
   BUTTON_FILL_HOVER,
@@ -461,5 +466,37 @@ describe('tree chooser', () => {
     expect(cycleIndex(4, 1, 5)).toBe(0);
     expect(cycleIndex(0, -1, 5)).toBe(4);
     expect(cycleIndex(2, -1, 5)).toBe(1);
+  });
+});
+
+describe('the finish toggle on a 824 x 384 landscape phone', () => {
+  const width = 824;
+  const height = 384;
+  const toggleTop = height - LOOK_BOTTOM - BUTTON_HEIGHT;
+  const cameraBottom = height / 2 + (3 * CAMERA_BUTTON_SIZE + 2 * CAMERA_BUTTON_GAP) / 2;
+
+  const finishRight = FINISH_LEFT + FINISH_ROW_WIDTH;
+
+  it('sits at the bottom left, clear of the look toggle at the bottom right', () => {
+    expect(FINISH_LEFT).toBeGreaterThan(0);
+    // 'Look:' is about 42 px at 14 px monospace.
+    const lookLeft =
+      width - CAMERA_BUTTONS_RIGHT - (42 + 2 * (MIN_TAP_GAP_CSS + LOOK_TOGGLE_WIDTH));
+    expect(lookLeft - finishRight).toBeGreaterThanOrEqual(MIN_TAP_GAP_CSS);
+  });
+
+  it('keeps off the pot in the middle of the page', () => {
+    expect(finishRight).toBeLessThanOrEqual(0.3 * width);
+  });
+
+  it('sits below the tree chooser column at the left edge', () => {
+    // The chooser is centred on the page's height, like the camera column.
+    expect(toggleTop - cameraBottom).toBeGreaterThanOrEqual(MIN_TAP_GAP_CSS);
+  });
+
+  it('clears the camera column and the help lines', () => {
+    expect(toggleTop - cameraBottom).toBeGreaterThanOrEqual(MIN_TAP_GAP_CSS);
+    const helpTop = height - HELP_WIRE_FROM_BOTTOM;
+    expect(helpTop).toBeGreaterThanOrEqual(toggleTop + BUTTON_HEIGHT);
   });
 });

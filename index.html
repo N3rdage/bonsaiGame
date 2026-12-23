@@ -152,8 +152,9 @@
       #viewer-chooser.open {
         display: flex;
       }
-      /* The look toggle, bottom right above the help line: Look: New | Old. */
-      #viewer-look {
+      /* The look toggle, bottom right above the help line: Look: New | Old; the finish toggle, Finish: Inked | Real, on its row to the left. */
+      #viewer-look,
+      #viewer-finish {
         position: fixed;
         right: var(--tb-camera-right);
         bottom: var(--tb-look-bottom);
@@ -163,15 +164,18 @@
         gap: var(--tb-subrow-gap);
         font: 14px monospace;
       }
-      #viewer-look.open {
+      #viewer-look.open,
+      #viewer-finish.open {
         display: flex;
       }
-      #viewer-look .label {
+      #viewer-look .label,
+      #viewer-finish .label {
         color: var(--tb-label);
         text-shadow: 0 0 3px var(--tb-bg);
         white-space: nowrap;
       }
-      #viewer-look .ui-toggle {
+      #viewer-look .ui-toggle,
+      #viewer-finish .ui-toggle {
         box-sizing: border-box;
         width: var(--tb-look-width);
         height: var(--tb-button-height);
@@ -182,12 +186,21 @@
         font: inherit;
         cursor: pointer;
       }
-      #viewer-look .ui-toggle:hover {
+      #viewer-look .ui-toggle:hover,
+      #viewer-finish .ui-toggle:hover {
         background: var(--tb-toggle-hover);
       }
-      #viewer-look .ui-toggle.selected {
+      #viewer-look .ui-toggle.selected,
+      #viewer-finish .ui-toggle.selected {
         background: var(--tb-fill);
         color: var(--tb-text);
+      }
+      #viewer-finish {
+        right: auto;
+        left: var(--tb-finish-left);
+      }
+      #viewer-finish .ui-toggle {
+        width: var(--tb-finish-width);
       }
       #viewer-chooser .chooser-name {
         max-width: 100%;

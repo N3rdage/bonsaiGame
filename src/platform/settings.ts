@@ -7,6 +7,7 @@
  */
 
 import { parseTimeSpeed, type TimeSpeed } from '../sim/timeOfDay';
+import { parseViewerFinish, type ViewerFinish } from '../viewer/finish';
 
 export interface Settings {
   fullscreen: boolean;
@@ -17,6 +18,8 @@ export interface Settings {
   music: boolean;
   /** The day clock's speed (1x, 2x or 4x). Per machine: a save never carries it. */
   timeSpeed: TimeSpeed;
+  /** The tree viewer's finish for junipers: Inked (toon, ink hulls) or Real (physically based shading). Per machine: a save never carries it. */
+  viewerFinish: ViewerFinish;
 }
 
 /** init_settings: windowed, weather particles on; sound and music on (the prototype had no mixer). */
@@ -26,6 +29,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   sound: true,
   music: true,
   timeSpeed: 1,
+  viewerFinish: 'inked',
 };
 
 /** Where the settings text lives; read gives undefined when there is none or it cannot be read. */
@@ -56,11 +60,12 @@ export function loadSettings(storage: SettingsStorage): Settings {
     if (typeof value === 'boolean') settings[key] = value;
   }
   settings.timeSpeed = parseTimeSpeed(stored.timeSpeed) ?? DEFAULT_SETTINGS.timeSpeed;
+  settings.viewerFinish = parseViewerFinish(stored.viewerFinish) ?? DEFAULT_SETTINGS.viewerFinish;
   return settings;
 }
 
 /** save_settings. */
 export function saveSettings(storage: SettingsStorage, settings: Settings): void {
-  const { fullscreen, weather, sound, music, timeSpeed } = settings;
-  storage.write(JSON.stringify({ fullscreen, weather, sound, music, timeSpeed }));
+  const { fullscreen, weather, sound, music, timeSpeed, viewerFinish } = settings;
+  storage.write(JSON.stringify({ fullscreen, weather, sound, music, timeSpeed, viewerFinish }));
 }
