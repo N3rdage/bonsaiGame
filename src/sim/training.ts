@@ -17,6 +17,7 @@ import {
   deadBranchCount,
   inSubtreeOf,
   markDirty,
+  thickenFoliage,
   thinFoliage,
 } from './tree';
 import { TUTORIAL_TRAIN, tutorialAdvanceIf } from './tutorial';
@@ -128,7 +129,8 @@ export function activeWireForBranch(tree: BonsaiTree, branchId: number): WireRec
 
 /**
  * Shorten a branch by `amountCm` (minimum length 1 cm); thins the pads it carries
- * (`thinFoliage`) by 0.05 unless it is dead wood.
+ * (`thinFoliage`) by 0.05 unless it is dead wood; a spring Clip on a species with
+ * `springClipDensity` (pine candling) thickens them instead.
  */
 export function clipBranch(
   tree: BonsaiTree,
@@ -140,7 +142,14 @@ export function clipBranch(
   if (branchId < 0 || branch === undefined) return false;
 
   branch.length = Math.max(1, branch.length - amountCm);
-  if (!branch.dead) thinFoliage(tree, 0.05, branchId);
+  if (!branch.dead) {
+    const candling = getSpecies(tree.speciesKey).springClipDensity;
+    if (candling !== undefined && seasonForDay(state.day) === 'spring') {
+      thickenFoliage(tree, candling, branchId);
+    } else {
+      thinFoliage(tree, 0.05, branchId);
+    }
+  }
 
   appendToLog(tree.clipsHistory, { branchId, day: state.day, amount: amountCm });
 

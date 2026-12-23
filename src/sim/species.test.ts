@@ -21,6 +21,15 @@ describe('SPECIES', () => {
     expect(SPECIES.maple.seasonsActive).not.toContain('winter');
   });
 
+  it('gives the pine its candling and the maple its scorch, and the juniper neither', () => {
+    expect(SPECIES.pine.springClipDensity).toBe(0.05);
+    expect(SPECIES.maple.summerDroughtMultiplier).toBe(2);
+    expect(SPECIES.juniper.springClipDensity).toBeUndefined();
+    expect(SPECIES.juniper.summerDroughtMultiplier).toBeUndefined();
+    expect(SPECIES.maple.springClipDensity).toBeUndefined();
+    expect(SPECIES.pine.summerDroughtMultiplier).toBeUndefined();
+  });
+
   it("pins each species' leaf card", () => {
     expect(SPECIES.juniper.look.leafCard).toBe('scale');
     expect(SPECIES.maple.look.leafCard).toBe('palmate');

@@ -166,6 +166,25 @@ describe('treeDailyTick', () => {
     expect(tree.vitality).toBeCloseTo(expected, 10);
   });
 
+  it.each([
+    ['juniper', SUMMER, 0, 98],
+    ['pine', SUMMER, 0, 98],
+    ['maple', SUMMER, 0, 96],
+    ['maple', SUMMER, 1, 98],
+    ['maple', 1, 0, 98],
+    ['maple', SUMMER + 28, 0, 98],
+  ] as const)(
+    'a dry %s on day %d, soil tier %d, goes 100 to %d',
+    (species, day, soil, expected) => {
+      const { state, tree } = fixture(day);
+      tree.speciesKey = species;
+      tree.waterLevel = 5;
+      ownPot(state, tree).soil = soil;
+      treeDailyTick(tree, state, true, NEVER);
+      expect(tree.vitality).toBeCloseTo(expected, 10);
+    },
+  );
+
   it('in-band water recovers 0.3 vitality, capped at 100', () => {
     const { state, tree } = fixture(SUMMER);
     tree.vitality = 50;

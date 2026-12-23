@@ -82,7 +82,7 @@ export function scoringNotes(): ScoringNote[] {
     },
     {
       label: 'Foliage',
-      text: `How full the green is. Between ${String(FOLIAGE_BAND.lo)} and ${String(FOLIAGE_BAND.hi)} is healthy. Thinner looks sparse, thicker looks smothered, and I like a crown that is full but airy. Clipping thins it, and so does pruning. It counts the same as the other plain marks.`,
+      text: `How full the green is. Between ${String(FOLIAGE_BAND.lo)} and ${String(FOLIAGE_BAND.hi)} is healthy. Thinner looks sparse, thicker looks smothered, and I like a crown that is full but airy. Clipping thins it, and so does pruning; only a pine clipped in spring thickens instead. It counts the same as the other plain marks.`,
     },
     {
       label: STYLE_NOTE_LABEL,

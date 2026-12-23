@@ -69,6 +69,7 @@ export const SPECIES: Record<SpeciesKey, Species> = {
       autumn: '#d25a28', // leafRed: iconic fiery red (matches leafColor)
       winter: undefined, // deciduous, drop foliage entirely
     },
+    summerDroughtMultiplier: 2,
   },
   pine: {
     key: 'pine',
@@ -96,6 +97,7 @@ export const SPECIES: Record<SpeciesKey, Species> = {
       autumn: '#508068', // pineSummer
       winter: '#40685a', // pineWinter: slightly darker cool tone
     },
+    springClipDensity: 0.05,
   },
 };
 

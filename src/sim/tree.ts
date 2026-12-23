@@ -290,13 +290,19 @@ export function growFoliage(tree: BonsaiTree, amount: number): void {
  * no branch of the tree bears a pad. Without it, every pad.
  */
 export function thinFoliage(tree: BonsaiTree, amount: number, branchId?: number): void {
-  const holders =
-    branchId === undefined
-      ? foliageHolders(tree)
-      : foliagePads(tree)[0] === tree.trunk
-        ? [tree.trunk]
-        : tree.branches.filter((b) => inSubtreeOf(tree, b, branchId));
-  for (const h of holders) h.foliage = Math.max(0, h.foliage - amount);
+  for (const h of padsOf(tree, branchId)) h.foliage = Math.max(0, h.foliage - amount);
+}
+
+/** Thicken pads by `amount`, never above 1; `branchId` picks the pads as `thinFoliage` does. */
+export function thickenFoliage(tree: BonsaiTree, amount: number, branchId?: number): void {
+  for (const h of padsOf(tree, branchId)) h.foliage = Math.min(1, h.foliage + amount);
+}
+
+function padsOf(tree: BonsaiTree, branchId?: number): FoliageHolder[] {
+  if (branchId === undefined) return foliageHolders(tree);
+  return foliagePads(tree)[0] === tree.trunk
+    ? [tree.trunk]
+    : tree.branches.filter((b) => inSubtreeOf(tree, b, branchId));
 }
 
 /**
