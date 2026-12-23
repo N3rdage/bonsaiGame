@@ -72,7 +72,7 @@ import {
   type Surface,
 } from './paintedSurfaces';
 import { ball, cone, cylinder, roundedBox, torus, type ShapeData } from './shapes';
-import { lightKey, roomLight, type RoomLight } from './roomLight';
+import { lightKey, roomLight, sameDirection, type RoomLight } from './roomLight';
 import {
   logChange,
   neighbourKeys,
@@ -2103,9 +2103,7 @@ export class Renderer {
     const light = roomLight(this.room ?? 'shed', this.timeOfDayS, this.season);
     const key = lightKey(light);
     if (key === this.lightApplied.key) return false;
-    const before = this.lightState.toLight;
-    const after = light.toLight;
-    const turned = before.x !== after.x || before.y !== after.y || before.z !== after.z;
+    const turned = !sameDirection(this.lightState.toLight, light.toLight);
     this.lightApplied = { key, light };
     Object.assign(this.lightState, {
       toLight: light.toLight,
