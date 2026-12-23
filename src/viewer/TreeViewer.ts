@@ -1043,8 +1043,17 @@ export class TreeViewer {
       for (const texture of loaded) texture.dispose();
       return;
     }
-    const [foliage, bark, ground, backdrop, realFoliage, realBark, realBarkNormal] = loaded;
-    const [, , , , , , , realGround, realBackdrop] = loaded;
+    const [
+      foliage,
+      bark,
+      ground,
+      backdrop,
+      realFoliage,
+      realBark,
+      realBarkNormal,
+      realGround,
+      realBackdrop,
+    ] = loaded;
     // Texture bytes pass through untouched, like the palette colours, and
     // scale smoothly, as Inked art always does, through mipmaps, so the ink
     // does not sparkle at the size the viewer shows it. The bark repeats
