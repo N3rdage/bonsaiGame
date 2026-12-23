@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SETTINGS,
   loadSettings,
+  parseViewerFinish,
   saveSettings,
   type Settings,
   type SettingsStorage,
@@ -148,5 +149,15 @@ describe('settings', () => {
     expect(loaded).not.toHaveProperty('avatarScale');
     saveSettings(stored, loaded);
     expect(JSON.parse(stored.text ?? '')).not.toHaveProperty('avatarScale');
+  });
+});
+
+describe('parseViewerFinish', () => {
+  it('parses only the two finishes', () => {
+    expect(parseViewerFinish('real')).toBe('real');
+    expect(parseViewerFinish('inked')).toBe('inked');
+    for (const bad of ['Real', 1, null, undefined, true]) {
+      expect(parseViewerFinish(bad)).toBeUndefined();
+    }
   });
 });

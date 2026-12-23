@@ -3,7 +3,8 @@ import { currentInputMode } from '../platform/inputMode';
 import { closeKeyName } from '../world/closeKey';
 import { keyLabel, keyProse } from '../world/keyHints';
 import type { ViewerLook } from './classicLook';
-import { FINISH_BUTTONS, type ViewerFinish } from './finish';
+import type { ViewerFinish } from '../platform/settings';
+import { FINISH_BUTTONS } from './finish';
 import type { ViewerMode } from './hotspots';
 import {
   CAMERA_BUTTONS,

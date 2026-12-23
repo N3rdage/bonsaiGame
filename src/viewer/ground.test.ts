@@ -215,6 +215,60 @@ describe('the backdrop', () => {
   });
 });
 
+describe('the Real finish textures', () => {
+  /** The mean of channel `c` over the texels, 0 to 1. */
+  function meanOf(png: ReturnType<typeof readPng>, c: number): number {
+    let sum = 0;
+    for (let i = 0; i < png.data.length; i += png.channels) sum += png.data[i + c] ?? 0;
+    return sum / (png.width * png.height) / 255;
+  }
+
+  /** The column where the slab's cut-out disc ends along the middle row. */
+  function slabEdge(png: ReturnType<typeof readPng>): number {
+    let x = png.width / 2;
+    while ((png.data[((png.height / 2) * png.width + x) * 4 + 3] ?? 0) > 0) x += 1;
+    return x;
+  }
+
+  it('lays the slab out as the Inked one, cut out the same way', () => {
+    const inked = readPng(here('./ground.png'));
+    const real = readPng(here('./realGround.png'));
+    expect([real.width, real.height, real.channels]).toEqual([inked.width, inked.height, 4]);
+    expect(real.data[3]).toBe(0);
+    const centre = ((real.height / 2) * real.width + real.width / 2) * 4 + 3;
+    expect(real.data[centre]).toBe(255);
+    // The Inked disc wobbles a few art px; the Real one is a true circle.
+    expect(Math.abs(slabEdge(real) - slabEdge(inked))).toBeLessThanOrEqual(4);
+  });
+
+  it('lands its backdrop on the Inked one mean, at the same size', () => {
+    const png = readPng(here('./realBackdrop.png'));
+    expect([png.width, png.height]).toEqual([BACKDROP_TEXTURE_PX, BACKDROP_TEXTURE_PX]);
+    const [r, g, b] = [0, 1, 2].map((c) => Math.round(meanOf(png, c) * 255));
+    expect({ r, g, b }).toEqual(BACKDROP_MEAN_RGB);
+  });
+
+  it('keeps the bark and the leaf cards near neutral and bright for the vertex tint', () => {
+    for (const file of ['./realBark.png', './realLeafCards.png']) {
+      const png = readPng(here(file));
+      const means = [0, 1, 2].map((c) => meanOf(png, c));
+      expect(Math.min(...means)).toBeGreaterThan(0.7);
+      expect(Math.max(...means) - Math.min(...means)).toBeLessThan(0.1);
+    }
+  });
+
+  it('draws the leaf atlas as large as the Inked one and the normal map as the bark', () => {
+    const atlas = readPng(here('./leafCards.png'));
+    const cards = readPng(here('./realLeafCards.png'));
+    expect([cards.width, cards.height]).toEqual([atlas.width, atlas.height]);
+    const bark = readPng(here('./realBark.png'));
+    const normal = readPng(here('./realBarkNormal.png'));
+    expect([normal.width, normal.height]).toEqual([bark.width, bark.height]);
+    // A tangent-space normal points mostly out of the surface.
+    expect(meanOf(normal, 2)).toBeGreaterThan(0.9);
+  });
+});
+
 /** Whether world point `p` (tree space; the mirror does not change what fits) lies inside the view of `cam` at `aspect`. */
 function inView(cam: OrbitCamera, aspect: number, p: Vec3): boolean {
   const eye = cameraEye(cam);

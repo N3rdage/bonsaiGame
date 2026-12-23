@@ -7,7 +7,14 @@
  */
 
 import { parseTimeSpeed, type TimeSpeed } from '../sim/timeOfDay';
-import { parseViewerFinish, type ViewerFinish } from '../viewer/finish';
+
+/** The finish the tree viewer shades in: Inked is the toon ramp with ink hulls, Real is physically based shading. */
+export type ViewerFinish = 'inked' | 'real';
+
+/** A stored value as a finish, or undefined when it is not one. */
+export function parseViewerFinish(value: unknown): ViewerFinish | undefined {
+  return value === 'inked' || value === 'real' ? value : undefined;
+}
 
 export interface Settings {
   fullscreen: boolean;

@@ -66,8 +66,14 @@ import {
 import backdropUrl from './backdrop.png';
 import barkUrl from './bark.png';
 import leafCardsUrl from './leafCards.png';
+import realBackdropUrl from './realBackdrop.png';
+import realBarkUrl from './realBark.png';
+import realBarkNormalUrl from './realBarkNormal.png';
+import realGroundUrl from './realGround.png';
+import realLeafCardsUrl from './realLeafCards.png';
 import { classicTree, looksDiffer, type ViewerLook } from './classicLook';
-import { finishDrawn, offersFinishToggle, type ViewerFinish } from './finish';
+import type { ViewerFinish } from '../platform/settings';
+import { finishDrawn, offersFinishToggle } from './finish';
 import { buildFoliageMesh } from './foliageMesh';
 import { forestMesh, matesOf, offsetFrom } from './forest';
 import {
@@ -379,6 +385,9 @@ export class TreeViewer {
   private backdrop: Mesh | undefined;
   /** True once the leaf cards, the bark, the ground and the backdrop textures are all bound. */
   private texturesReady = false;
+  /** The slab and backdrop textures of each finish, once loaded; `surfaceFinish` is the one bound. */
+  private surfaceTextures: Record<ViewerFinish, { ground: Texture; backdrop: Texture }> | undefined;
+  private surfaceFinish: ViewerFinish = 'inked';
   private readonly textures: Texture[] = [];
   private pot: Mesh | undefined;
   private tree: BonsaiTree | undefined;
@@ -529,6 +538,11 @@ export class TreeViewer {
       loader.loadAsync(barkUrl),
       loader.loadAsync(groundUrl),
       loader.loadAsync(backdropUrl),
+      loader.loadAsync(realLeafCardsUrl),
+      loader.loadAsync(realBarkUrl),
+      loader.loadAsync(realBarkNormalUrl),
+      loader.loadAsync(realGroundUrl),
+      loader.loadAsync(realBackdropUrl),
     ]).then(this.onTexturesLoaded, (err: unknown) => {
       console.warn('3D viewer: could not load its textures.', err);
     });
@@ -1012,43 +1026,81 @@ export class TreeViewer {
     this.foliageBuilt = { key: this.drawnKey(tree), season };
   }
 
-  private readonly onTexturesLoaded = ([foliage, bark, ground, backdrop]: [
-    Texture,
-    Texture,
-    Texture,
-    Texture,
-  ]): void => {
+  private readonly onTexturesLoaded = (
+    loaded: [
+      foliage: Texture,
+      bark: Texture,
+      ground: Texture,
+      backdrop: Texture,
+      realFoliage: Texture,
+      realBark: Texture,
+      realBarkNormal: Texture,
+      realGround: Texture,
+      realBackdrop: Texture,
+    ],
+  ): void => {
     if (this.destroyed) {
-      for (const texture of [foliage, bark, ground, backdrop]) texture.dispose();
+      for (const texture of loaded) texture.dispose();
       return;
     }
+    const [
+      foliage,
+      bark,
+      ground,
+      backdrop,
+      realFoliage,
+      realBark,
+      realBarkNormal,
+      realGround,
+      realBackdrop,
+    ] = loaded;
     // Texture bytes pass through untouched, like the palette colours, and
     // scale smoothly, as Inked art always does, through mipmaps, so the ink
-    // does not sparkle at the size the viewer shows it. The bark repeats
-    // mirrored, so it tiles without a seam (`ringU`).
-    for (const texture of [foliage, bark, ground, backdrop]) {
+    // does not sparkle at the size the viewer shows it. The Inked bark repeats
+    // mirrored, so it tiles without a seam (`ringU`). The Real bark is drawn
+    // from periodic noise, so it repeats plainly: a mirrored tile would flip the
+    // normal map's slopes and light its ridges as grooves.
+    for (const texture of loaded) {
       texture.colorSpace = NoColorSpace;
       texture.magFilter = LinearFilter;
       texture.minFilter = LinearMipmapLinearFilter;
     }
     bark.wrapS = MirroredRepeatWrapping;
     bark.wrapT = MirroredRepeatWrapping;
+    for (const texture of [realBark, realBarkNormal]) {
+      texture.wrapS = RepeatWrapping;
+      texture.wrapT = RepeatWrapping;
+    }
     // The backdrop is one grain period, so it repeats without a seam; it is
     // shown a texel to a pixel, so it needs no mipmaps.
-    backdrop.wrapS = RepeatWrapping;
-    backdrop.wrapT = RepeatWrapping;
-    backdrop.minFilter = LinearFilter;
-    backdrop.generateMipmaps = false;
-    this.textures.push(foliage, bark, ground, backdrop);
-    for (const material of [this.foliageMaterial, this.realFoliageMaterial]) {
-      material.map = foliage;
+    for (const texture of [backdrop, realBackdrop]) {
+      texture.wrapS = RepeatWrapping;
+      texture.wrapT = RepeatWrapping;
+      texture.minFilter = LinearFilter;
+      texture.generateMipmaps = false;
+    }
+    this.textures.push(...loaded);
+    this.foliageMaterial.map = foliage;
+    this.barkMaterial.map = bark;
+    // The Real bark's normal map comes from the same height field as its
+    // albedo; three.js derives the tangent frame in the shader from the
+    // tubes' UVs, so the geometry carries no tangents.
+    this.realFoliageMaterial.map = realFoliage;
+    this.realBarkMaterial.map = realBark;
+    this.realBarkMaterial.normalMap = realBarkNormal;
+    for (const material of [
+      this.foliageMaterial,
+      this.barkMaterial,
+      this.realFoliageMaterial,
+      this.realBarkMaterial,
+    ]) {
       material.needsUpdate = true;
     }
-    for (const material of [this.barkMaterial, this.realBarkMaterial]) {
-      material.map = bark;
-      material.needsUpdate = true;
-    }
-    this.groundMaterial.map = ground;
+    this.surfaceTextures = {
+      inked: { ground, backdrop },
+      real: { ground: realGround, backdrop: realBackdrop },
+    };
+    this.applySurfaceTextures('inked');
     this.groundMaterial.needsUpdate = true;
     // The slab is a square the texture's cut-out disc is drawn on, in the
     // mirrored world like the pot, so `ground.ts` maps it in the tree's own space.
@@ -1064,7 +1116,6 @@ export class TreeViewer {
     );
     this.world.add(this.ground);
     // Without the texture the renderer's clear colour, the surround itself, stands in.
-    this.backdropMap.value = backdrop;
     this.backdrop = new Mesh(new PlaneGeometry(2, 2), this.backdropMaterial);
     this.backdrop.frustumCulled = false;
     this.backdrop.renderOrder = -2;
@@ -1072,6 +1123,15 @@ export class TreeViewer {
     this.texturesReady = true;
     if (this.drawn) this.requestRender();
   };
+
+  /** The slab and the surround's textures for `finish`: the Inked art or the Real finish's own. */
+  private applySurfaceTextures(finish: ViewerFinish): void {
+    const textures = this.surfaceTextures?.[finish];
+    if (!textures) return;
+    this.groundMaterial.map = textures.ground;
+    this.backdropMap.value = textures.backdrop;
+    this.surfaceFinish = finish;
+  }
 
   private updateUi(change: Partial<ViewerUiState>): void {
     const next = { ...this.ui, ...change };
@@ -1147,6 +1207,9 @@ export class TreeViewer {
         this.rebuildPotMesh(this.tree);
       if (this.tree && this.drawnKey(this.tree) !== this.builtKey) this.rebuildTreeMesh(this.tree);
       const real = this.drawnFinish(this.tree) === 'real';
+      if (real !== (this.surfaceFinish === 'real')) {
+        this.applySurfaceTextures(real ? 'real' : 'inked');
+      }
       this.skyLight.visible = real;
       this.sunLight.intensity = real ? REAL_SUN_INTENSITY : Math.PI;
       const built = this.foliageBuilt;

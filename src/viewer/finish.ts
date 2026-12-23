@@ -4,10 +4,9 @@
  * based shading, offered for junipers only. Pure: no three.js import.
  */
 
+import type { ViewerFinish } from '../platform/settings';
 import type { SpeciesKey } from '../sim/types';
 import type { ViewerMode } from './hotspots';
-
-export type ViewerFinish = 'inked' | 'real';
 
 /** The finishes in the toggle's order, each with its button label. */
 export const FINISH_BUTTONS: readonly (readonly [ViewerFinish, string])[] = [
@@ -37,9 +36,4 @@ export function finishDrawn(setting: ViewerFinish, species: readonly SpeciesKey[
 /** Whether the finish toggle shows: in view mode, for a pot that can be drawn Real. */
 export function offersFinishToggle(mode: ViewerMode, species: readonly SpeciesKey[]): boolean {
   return mode === 'view' && potOffersReal(species);
-}
-
-/** A stored value as a finish, or undefined when it is not one. */
-export function parseViewerFinish(value: unknown): ViewerFinish | undefined {
-  return value === 'inked' || value === 'real' ? value : undefined;
 }
