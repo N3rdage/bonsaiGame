@@ -180,6 +180,29 @@ describe('inspector panel model', () => {
     expect(enabled(m)).toEqual(['water', 'fertilise', 'pickup', 'view', ...SUB]);
   });
 
+  it("notes a pine's spring candling and a maple's summer scorch, and no quirk on a juniper", () => {
+    const { state, tree } = starter();
+    state.day = 120; // spring
+    tree.speciesKey = 'pine';
+    expect(texts(inspectorPanel(tree, state, DESKTOP_UI).notes)).toContain(
+      'Candling: a spring clip thickens the pads',
+    );
+    state.day = 150; // summer
+    expect(texts(inspectorPanel(tree, state, DESKTOP_UI).notes)).toEqual([
+      'Repot: requires spring',
+    ]);
+    tree.speciesKey = 'maple';
+    expect(texts(inspectorPanel(tree, state, DESKTOP_UI).notes)).toEqual([
+      'Repot: requires spring',
+      'Scorch: dry loses 4 vitality a day',
+    ]);
+    tree.speciesKey = 'juniper';
+    state.day = 120;
+    expect(texts(inspectorPanel(tree, state, DESKTOP_UI).notes)).not.toContain(
+      'Candling: a spring clip thickens the pads',
+    );
+  });
+
   it('notes dormancy, cooldown and low vigor', () => {
     const { state, tree } = starter();
     state.day = 85; // winter

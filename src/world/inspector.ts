@@ -18,6 +18,7 @@
 
 import { PANEL_STYLE } from '../scenes/textStyle';
 import {
+  VITALITY_LOSS_DRY,
   REPOT_COOLDOWN_DAYS,
   WATER_DRY_BELOW,
   WATER_WET_ABOVE,
@@ -66,7 +67,7 @@ const RIGHT = INSPECTOR_PANEL.x + INSPECTOR_PANEL.w - INSPECTOR_INSET;
 export const INSPECTOR_TOP = INSPECTOR_PANEL.y + INSPECTOR_TITLE_H + 8;
 /** Stat lines in one row each; the narrower layouts split `Pot | Soil` into two. */
 const STAT_ROWS = 5;
-/** At most two notes: dormancy only outside spring, and one repot or low-vigor note. */
+/** At most two notes: dormancy only outside spring, one repot or low-vigor note, or a species' season quirk beside one of them. */
 const NOTE_ROWS = 2;
 /** `Score: N / 100` and the breakdown: six criteria, the style's, the vitality multiplier. */
 const SCORE_ROWS = 9;
@@ -274,6 +275,13 @@ export function inspectorPanel(
     notes.push(`Repot: cooldown - wait ${String(wait)}d`);
   }
   if (tree.vigor <= 30 && repot === 'ok') notes.push('Low vigor - repotting would refresh it');
+  if (species.springClipDensity !== undefined && season === 'spring') {
+    notes.push('Candling: a spring clip thickens the pads');
+  }
+  const scorch = species.summerDroughtMultiplier;
+  if (scorch !== undefined && season === 'summer') {
+    notes.push(`Scorch: dry loses ${String(VITALITY_LOSS_DRY * scorch)} vitality a day`);
+  }
 
   const score = scoreTree(tree, state);
   const bars = (

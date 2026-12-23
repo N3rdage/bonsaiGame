@@ -24,6 +24,7 @@ import {
   WATER_POUR,
   WATER_WET_ABOVE,
 } from '../sim/growth';
+import { SPECIES } from '../sim/species';
 import { WATER_NEEDS_BELOW } from '../sim/tree';
 import { PINCH_COOLDOWN_DAYS, PINCH_REMOVES_CM, PRUNE_SEASONS } from '../sim/training';
 
@@ -82,7 +83,7 @@ export function numbersPages(): NotesPage[] {
     {
       title: "A tree's numbers: Foliage, branches, age",
       paragraphs: [
-        'Foliage thickens as the tree grows. Clipping a branch shortens it and thins the leaves, and they grow back. A crown that is full but not crowded scores best.',
+        'Foliage thickens as the tree grows. Clipping a branch shortens it and thins the leaves, and they grow back (a pine clipped in spring thickens instead; see Each species). A crown that is full but not crowded scores best.',
         '',
         `Branches sprout by themselves until there are ${n(MAX_NATURAL_BRANCHES)}; pruning, only in ${PRUNE_SEASONS.join(' and ')}, cuts one off with its twigs. A branch ${n(TWIG_MIN_PARENT_CM)} cm long grows up to ${n(MAX_TWIGS_PER_BRANCH)} twigs, and its leaves move onto them.`,
         '',
@@ -105,6 +106,16 @@ export function carePages(): NotesPage[] {
         `Repot in ${REPOT_SEASONS.join(' and ')} when its vigor runs low, into a pot of your choice and premium soil if you have it.`,
         '',
         `Prune in ${PRUNE_SEASONS.join(' and ')}. Clip and wire whenever you like. Pinch a tip to take ${n(PINCH_REMOVES_CM)} cm off without thinning the leaves; while it grows, that can start a twig. Each branch takes one pinch in ${n(PINCH_COOLDOWN_DAYS)} days.`,
+      ],
+    },
+    {
+      title: 'Care: Each species',
+      paragraphs: [
+        'Juniper: the forgiving starter, with no quirk. A good first tree.',
+        '',
+        `Maple: in summer a dry maple scorches and loses vitality ${n(SPECIES.maple.summerDroughtMultiplier ?? 1)} times as fast, ${n(VITALITY_LOSS_DRY * (SPECIES.maple.summerDroughtMultiplier ?? 1))} a day. Keep its pot watered.`,
+        '',
+        `Pine: a spring clip on a pine is candling. It thickens the pads by ${n(SPECIES.pine.springClipDensity ?? 0)} instead of thinning them.`,
       ],
     },
     {
