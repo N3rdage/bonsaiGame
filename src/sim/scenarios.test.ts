@@ -13,6 +13,7 @@ import {
 import { SAVE_VERSION, deserializeSave, serializeState } from './save';
 import { seasonForDay } from './seasons';
 import { START_ROOM } from './state';
+import { timeOfDay } from './timeOfDay';
 import { branchBearsPad, branchOrder } from './tree';
 import { TUTORIAL_DONE } from './tutorial';
 
@@ -79,6 +80,15 @@ describe('scenarios', () => {
     expect(state.tutorialStep).toBe(TUTORIAL_DONE);
   });
 
+  it('garden-dusk is autumn at mid-dusk, past the tutorial, starting in the shed', () => {
+    const state = SCENARIOS['garden-dusk'].build();
+    expect(seasonForDay(state.day)).toBe('autumn');
+    expect(timeOfDay(state.timeOfDayS).phase).toBe('dusk');
+    expect(state.timeOfDayS).toBe(645);
+    expect(state.room).toBe(START_ROOM);
+    expect(state.tutorialStep).toBe(TUTORIAL_DONE);
+  });
+
   it('root-over-rock is the same game each time', () => {
     expect(SCENARIOS['root-over-rock'].build().trees).toEqual(
       SCENARIOS['root-over-rock'].build().trees,
@@ -89,6 +99,7 @@ describe('scenarios', () => {
     expect(isScenarioKey('root-over-rock')).toBe(true);
     expect(isScenarioKey('juniper-repot-cutting')).toBe(true);
     expect(isScenarioKey('ramified-juniper')).toBe(true);
+    expect(isScenarioKey('garden-dusk')).toBe(true);
     expect(isScenarioKey('nope')).toBe(false);
     expect(isScenarioKey('toString')).toBe(false);
     expect(isScenarioKey(null)).toBe(false);

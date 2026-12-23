@@ -237,6 +237,7 @@ export class World3d {
       glassView: state ? { ...state.glassView } : { on: true, meshes: 0 },
       windowStandIn: state ? { ...state.windowStandIn } : { meshes: 0 },
       outdoorTint: this.renderer?.outdoorTintState() ?? null,
+      roomLight: this.renderer?.roomLightHook() ?? null,
       throughWindow: state?.throughWindow ?? null,
       throughWindows: state?.throughWindows ?? [],
       throughFurniture: state?.throughFurniture ?? 0,

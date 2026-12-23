@@ -10,7 +10,8 @@ import { repotCheck } from './growth';
 import { markRepotted } from './pots';
 import { inventoryAdd } from './inventory';
 import { plantOverRock } from './rock';
-import { YEAR_LENGTH } from './seasons';
+import { DAYS_PER_SEASON, YEAR_LENGTH } from './seasons';
+import { DAY_PHASE_STARTS } from './timeOfDay';
 import { createNewGameState } from './state';
 import { addBranch, branchBearsPad, markDirty } from './tree';
 import { TUTORIAL_DONE } from './tutorial';
@@ -156,6 +157,17 @@ export const SCENARIOS = {
       inventoryAdd(state.inventory, 'cutting_juniper', 2);
       inventoryAdd(state.inventory, 'pot', 2);
       inventoryAdd(state.inventory, 'rock', 1);
+      return state;
+    },
+  },
+  'garden-dusk': {
+    summary:
+      'A new game in autumn at mid-dusk, for the outdoor light: walk through the shed door to the back garden.',
+    build: () => {
+      const state = createNewGameState();
+      state.tutorialStep = TUTORIAL_DONE;
+      state.day = 2 * DAYS_PER_SEASON + 1; // the first day of autumn
+      state.timeOfDayS = (DAY_PHASE_STARTS.dusk + DAY_PHASE_STARTS.night) / 2;
       return state;
     },
   },

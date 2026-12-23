@@ -7,7 +7,8 @@
  * the ink and the image processing.
  */
 
-type Rgb = readonly [number, number, number];
+/** A colour as 0..1 channels. */
+export type Rgb = readonly [number, number, number];
 
 /** A 0xRRGGBB colour as 0..1 channels. */
 export function unitRgb(hex: number): Rgb {
@@ -160,13 +161,65 @@ export const BODY_PALETTE = {
   boots: { cell: [3, 2], light: 0x7a4e30, dark: 0x3e2616 },
 } as const;
 
-/** The light's colours as the shader takes them: 0..1 triples, power folded in. */
-export function lookLight(): { sun: Rgb; sky: Rgb; ground: Rgb } {
+/** A light rig: the sun, the hemisphere fill and the exposure at one moment of the outdoor day. */
+export interface LightRig {
+  /** The sun's colour, 0xRRGGBB, and its power. */
+  readonly sun: number;
+  readonly sunPower: number;
+  readonly skyFill: number;
+  readonly groundFill: number;
+  readonly fillPower: number;
+  readonly exposure: number;
+}
+
+/** The outdoor rigs the day clock blends between (`roomLight.ts`): the day is the look itself. */
+export const LIGHT_RIGS = {
+  day: {
+    sun: LOOK.sun,
+    sunPower: LOOK.sunPower,
+    skyFill: LOOK.skyFill,
+    groundFill: LOOK.groundFill,
+    fillPower: LOOK.fillPower,
+    exposure: LOOK.exposure,
+  },
+  dawn: {
+    sun: 0xffc89a,
+    sunPower: 0.35,
+    skyFill: 0x9a8ab8,
+    groundFill: 0x6a5070,
+    fillPower: LOOK.fillPower,
+    exposure: 1.0,
+  },
+  dusk: {
+    sun: 0xff9a78,
+    sunPower: 0.16,
+    skyFill: 0x4a5490,
+    groundFill: 0x3a2448,
+    fillPower: LOOK.fillPower,
+    exposure: 1.0,
+  },
+  night: {
+    sun: 0x8aa0d8,
+    sunPower: 0.12,
+    skyFill: 0x2a3a6a,
+    groundFill: 0x1e1e34,
+    fillPower: LOOK.fillPower,
+    exposure: 0.95,
+  },
+} as const satisfies Record<string, LightRig>;
+
+/** The colours of `rig` as the shader takes them: 0..1 triples, power folded in. */
+export function rigLight(rig: LightRig): { sun: Rgb; sky: Rgb; ground: Rgb } {
   return {
-    sun: scaled(unitRgb(LOOK.sun), LOOK.sunPower),
-    sky: scaled(unitRgb(LOOK.skyFill), LOOK.fillPower),
-    ground: scaled(unitRgb(LOOK.groundFill), LOOK.fillPower),
+    sun: scaled(unitRgb(rig.sun), rig.sunPower),
+    sky: scaled(unitRgb(rig.skyFill), rig.fillPower),
+    ground: scaled(unitRgb(rig.groundFill), rig.fillPower),
   };
+}
+
+/** The look's own light colours as the shader takes them: 0..1 triples, power folded in. */
+export function lookLight(): { sun: Rgb; sky: Rgb; ground: Rgb } {
+  return rigLight(LIGHT_RIGS.day);
 }
 
 /** A GLSL float literal of `value`. */

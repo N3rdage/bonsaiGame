@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { LOOK, OBJECTS, SURFACES, lookLight, outlineWidthMetres, rampGlsl, unitRgb } from './look';
+import {
+  LIGHT_RIGS,
+  LOOK,
+  OBJECTS,
+  SURFACES,
+  lookLight,
+  outlineWidthMetres,
+  rampGlsl,
+  rigLight,
+  unitRgb,
+} from './look';
 
 describe('LOOK', () => {
   it('pins the painterly numbers', () => {
@@ -39,6 +49,48 @@ describe('lookLight', () => {
     expect(sky[2]).toBeCloseTo((0xd4 / 255) * 0.5);
     expect(ground[0]).toBeCloseTo((0x7a / 255) * 0.5);
     expect(ground[1]).toBeCloseTo((0x5a / 255) * 0.5);
+  });
+});
+
+describe('LIGHT_RIGS', () => {
+  it('pins the outdoor rigs', () => {
+    expect(LIGHT_RIGS.day).toEqual({
+      sun: LOOK.sun,
+      sunPower: LOOK.sunPower,
+      skyFill: LOOK.skyFill,
+      groundFill: LOOK.groundFill,
+      fillPower: LOOK.fillPower,
+      exposure: LOOK.exposure,
+    });
+    expect(LIGHT_RIGS.dawn).toEqual({
+      sun: 0xffc89a,
+      sunPower: 0.35,
+      skyFill: 0x9a8ab8,
+      groundFill: 0x6a5070,
+      fillPower: 0.5,
+      exposure: 1.0,
+    });
+    expect(LIGHT_RIGS.dusk).toEqual({
+      sun: 0xff9a78,
+      sunPower: 0.16,
+      skyFill: 0x4a5490,
+      groundFill: 0x3a2448,
+      fillPower: 0.5,
+      exposure: 1.0,
+    });
+    expect(LIGHT_RIGS.night).toEqual({
+      sun: 0x8aa0d8,
+      sunPower: 0.12,
+      skyFill: 0x2a3a6a,
+      groundFill: 0x1e1e34,
+      fillPower: 0.5,
+      exposure: 0.95,
+    });
+  });
+
+  it('folds a rig into shader colours, the day rig being lookLight', () => {
+    expect(rigLight(LIGHT_RIGS.day)).toEqual(lookLight());
+    expect(rigLight(LIGHT_RIGS.dusk).sun[0]).toBeCloseTo(0.16);
   });
 });
 
