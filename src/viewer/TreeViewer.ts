@@ -3,6 +3,8 @@ import {
   BufferGeometry,
   Color,
   DataTexture,
+  Box3,
+  CircleGeometry,
   DirectionalLight,
   Float32BufferAttribute,
   Group,
@@ -17,12 +19,14 @@ import {
   MirroredRepeatWrapping,
   NearestFilter,
   NoColorSpace,
+  PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
   RedFormat,
   RepeatWrapping,
   Scene,
   ShaderMaterial,
+  ShadowMaterial,
   TextureLoader,
   Vector2,
   Vector3,
@@ -80,10 +84,12 @@ import {
   BACKDROP_CSS_PX_PER_TEXEL,
   BACKDROP_TEXTURE_PX,
   GROUND_HALF,
+  GROUND_RADIUS,
   backdropTint,
   groundZ,
 } from './ground';
 import groundUrl from './ground.png';
+import { SHADOW_LIFT, SHADOW_MAP_SIZE, SHADOW_OPACITY, shadowFit } from './shadow';
 import {
   HOTSPOT_ALPHA,
   HOTSPOT_ALPHA_HOVER,
@@ -382,6 +388,15 @@ export class TreeViewer {
     });
   })();
   private ground: Mesh | undefined;
+  /** The Real finish's shadow receiver: a clear disc on the slab that shows only what the sun's shadow map darkens. */
+  private shadowCatcher: Mesh | undefined;
+  private readonly shadowCatcherMaterial = new ShadowMaterial({
+    opacity: SHADOW_OPACITY,
+    transparent: true,
+    depthWrite: false,
+  });
+  /** True while the shadow map is out of date: a mesh was rebuilt or moved, or Real was just chosen. */
+  private shadowStale = true;
   private backdrop: Mesh | undefined;
   /** True once the leaf cards, the bark, the ground and the backdrop textures are all bound. */
   private texturesReady = false;
@@ -518,6 +533,8 @@ export class TreeViewer {
     // Intensity pi cancels the toon BRDF's 1/pi: the lit band is the palette colour.
     this.sunLight.position.set(LIGHT_DIRECTION.x, LIGHT_DIRECTION.y, LIGHT_DIRECTION.z);
     this.world.add(this.sunLight);
+    this.world.add(this.sunLight.target);
+    this.sunLight.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
     // A hemisphere light's sky is toward its position; the scene is z-up.
     this.skyLight.position.set(0, 0, 1);
     this.skyLight.visible = false;
@@ -695,7 +712,10 @@ export class TreeViewer {
     // The shown tree stays at the origin (its hotspots and camera assume it);
     // the pot, its ground and shadow, and the other trees in it move instead.
     this.potAt = offsetFrom(tree);
-    this.ground?.position.set(this.potAt.x, this.potAt.y, groundZ(pot.tier, pot.shape));
+    const slabZ = groundZ(pot.tier, pot.shape);
+    this.ground?.position.set(this.potAt.x, this.potAt.y, slabZ);
+    this.shadowCatcher?.position.set(this.potAt.x, this.potAt.y, slabZ + SHADOW_LIFT);
+    this.shadowStale = true;
     this.home = { x: 0, y: 0, z: targetZForTree(tree) };
     this.panBounds = panBoundsForTree(
       tree,
@@ -828,6 +848,8 @@ export class TreeViewer {
     this.groundMaterial.dispose();
     this.backdropMaterial.dispose();
     this.ground?.geometry.dispose();
+    this.shadowCatcher?.geometry.dispose();
+    this.shadowCatcherMaterial.dispose();
     this.backdrop?.geometry.dispose();
     this.gradient.dispose();
     for (const texture of this.textures) texture.dispose();
@@ -889,6 +911,10 @@ export class TreeViewer {
     try {
       // No MSAA: the prototype drew without it, and it is the main cross-machine pixel variation.
       this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: false });
+      // The map is drawn only while Real is, and only when a mesh changed: the sun is fixed in the tree's space.
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = PCFShadowMap;
+      this.renderer.shadowMap.autoUpdate = false;
     } catch (err) {
       this.rendererFailed = true;
       console.warn('3D viewer unavailable: could not create a WebGL renderer.', err);
@@ -976,6 +1002,7 @@ export class TreeViewer {
       this.realBarkMaterial,
       finish,
     );
+    this.treeMesh.castShadow = true;
     this.world.add(this.treeMesh);
     // Dead wood is bare: toon-lit vertex colour with no bark texture.
     this.disposeMesh(this.deadWoodMesh);
@@ -985,6 +1012,7 @@ export class TreeViewer {
       this.realBareMaterial,
       finish,
     );
+    this.deadWoodMesh.castShadow = true;
     this.world.add(this.deadWoodMesh);
     // The rock under each tree planted over one, bare grey like dead wood.
     this.disposeMesh(this.rockMesh);
@@ -994,9 +1022,11 @@ export class TreeViewer {
       this.realBareMaterial,
       finish,
     );
+    this.rockMesh.castShadow = true;
     this.world.add(this.rockMesh);
     this.builtRevision = tree.revision;
     this.builtKey = this.drawnKey(tree);
+    this.shadowStale = true;
   }
 
   /** Each drawn tree's id and revision, with the look and finish drawn: an edit to any tree in the pot, or a change of either, changes it. */
@@ -1022,7 +1052,9 @@ export class TreeViewer {
       ),
       real ? this.realFoliageMaterial : this.foliageMaterial,
     );
+    this.foliageMesh.castShadow = true;
     this.world.add(this.foliageMesh);
+    this.shadowStale = true;
     this.foliageBuilt = { key: this.drawnKey(tree), season };
   }
 
@@ -1115,6 +1147,19 @@ export class TreeViewer {
       groundZ(this.potShown.tier, this.potShown.shape),
     );
     this.world.add(this.ground);
+    this.shadowCatcher = new Mesh(
+      new CircleGeometry(GROUND_RADIUS, 48),
+      this.shadowCatcherMaterial,
+    );
+    this.shadowCatcher.receiveShadow = true;
+    this.shadowCatcher.renderOrder = -1;
+    this.shadowCatcher.visible = false;
+    this.shadowCatcher.position.set(
+      this.potAt.x,
+      this.potAt.y,
+      groundZ(this.potShown.tier, this.potShown.shape) + SHADOW_LIFT,
+    );
+    this.world.add(this.shadowCatcher);
     // Without the texture the renderer's clear colour, the surround itself, stands in.
     this.backdrop = new Mesh(new PlaneGeometry(2, 2), this.backdropMaterial);
     this.backdrop.frustumCulled = false;
@@ -1123,6 +1168,34 @@ export class TreeViewer {
     this.texturesReady = true;
     if (this.drawn) this.requestRender();
   };
+
+  /** Points the sun's shadow camera at the tree and the slab and asks for the map to be drawn again. */
+  private fitSunShadow(): void {
+    const slab = this.shadowCatcher;
+    if (!slab || !this.renderer) return;
+    const { x, y, z } = slab.position;
+    const box = new Box3(
+      new Vector3(x - GROUND_RADIUS, y - GROUND_RADIUS, z),
+      new Vector3(x + GROUND_RADIUS, y + GROUND_RADIUS, z),
+    );
+    for (const mesh of [this.treeMesh, this.deadWoodMesh, this.rockMesh, this.foliageMesh]) {
+      mesh?.geometry.computeBoundingBox();
+      if (mesh?.geometry.boundingBox) box.union(mesh.geometry.boundingBox);
+    }
+    const fit = shadowFit(box.min, box.max);
+    this.sunLight.position.set(fit.position.x, fit.position.y, fit.position.z);
+    this.sunLight.target.position.set(fit.target.x, fit.target.y, fit.target.z);
+    const camera = this.sunLight.shadow.camera;
+    camera.left = -fit.half;
+    camera.right = fit.half;
+    camera.top = fit.half;
+    camera.bottom = -fit.half;
+    camera.near = fit.near;
+    camera.far = fit.far;
+    camera.updateProjectionMatrix();
+    this.renderer.shadowMap.needsUpdate = true;
+    this.shadowStale = false;
+  }
 
   /** The slab and the surround's textures for `finish`: the Inked art or the Real finish's own. */
   private applySurfaceTextures(finish: ViewerFinish): void {
@@ -1211,6 +1284,9 @@ export class TreeViewer {
         this.applySurfaceTextures(real ? 'real' : 'inked');
       }
       this.skyLight.visible = real;
+      if (this.sunLight.castShadow !== real) this.shadowStale = true;
+      this.sunLight.castShadow = real;
+      if (this.shadowCatcher) this.shadowCatcher.visible = real;
       this.sunLight.intensity = real ? REAL_SUN_INTENSITY : Math.PI;
       const built = this.foliageBuilt;
       if (
@@ -1220,6 +1296,7 @@ export class TreeViewer {
       ) {
         this.rebuildFoliageMesh(this.tree, this.season);
       }
+      if (real && this.shadowStale) this.fitSunShadow();
       this.frameCamera();
       placeCamera(this.camera, this.cam);
       this.renderer.render(this.scene, this.camera);
