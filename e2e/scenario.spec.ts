@@ -1,7 +1,7 @@
 import { expect, test } from './drive';
 import { shedToGarden } from './rooms';
 
-test('?scenario=garden-dusk lights the back garden by the dusk and the shed as always', async ({
+test('?scenario=garden-dusk lights the back garden by the dusk and the shed through its windows by the same dusk', async ({
   page,
 }) => {
   await page.goto('/?scenario=garden-dusk');
@@ -11,7 +11,7 @@ test('?scenario=garden-dusk lights the back garden by the dusk and the shed as a
   expect(shed?.scenario).toBe('garden-dusk');
   expect(shed?.season).toBe('autumn');
   expect(shed?.room).toBe('shed');
-  expect(shed?.world3d?.roomLight?.sun[0]).toBeCloseTo(0.7, 5);
+  expect(shed?.world3d?.roomLight?.sun[0]).toBeLessThan(0.3);
 
   await shedToGarden(page);
   await page.waitForFunction(() => (window.__bonsai?.world3d?.roomLight?.sun[0] ?? 1) < 0.5);
