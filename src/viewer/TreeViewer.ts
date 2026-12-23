@@ -75,6 +75,7 @@ import realBarkUrl from './realBark.png';
 import realBarkNormalUrl from './realBarkNormal.png';
 import realGroundUrl from './realGround.png';
 import realLeafCardsUrl from './realLeafCards.png';
+import realSoilUrl from './realSoil.png';
 import { classicTree, looksDiffer, type ViewerLook } from './classicLook';
 import type { ViewerFinish } from '../platform/settings';
 import { finishDrawn, offersFinishToggle } from './finish';
@@ -560,6 +561,7 @@ export class TreeViewer {
       loader.loadAsync(realBarkNormalUrl),
       loader.loadAsync(realGroundUrl),
       loader.loadAsync(realBackdropUrl),
+      loader.loadAsync(realSoilUrl),
     ]).then(this.onTexturesLoaded, (err: unknown) => {
       console.warn('3D viewer: could not load its textures.', err);
     });
@@ -996,7 +998,16 @@ export class TreeViewer {
     this.disposeMesh(this.treeMesh);
     this.treeMesh = this.inked(
       toGeometry(
-        forestMesh(tree, this.mates, (t) => buildTreeMesh(this.drawnAs(t), this.meshOptions), tree),
+        forestMesh(
+          tree,
+          this.mates,
+          (t) =>
+            buildTreeMesh(this.drawnAs(t), {
+              ...this.meshOptions,
+              crossSectionBranches: finish === 'real',
+            }),
+          tree,
+        ),
       ),
       this.barkMaterial,
       this.realBarkMaterial,
@@ -1007,7 +1018,14 @@ export class TreeViewer {
     // Dead wood is bare: toon-lit vertex colour with no bark texture.
     this.disposeMesh(this.deadWoodMesh);
     this.deadWoodMesh = this.inked(
-      toGeometry(forestMesh(tree, this.mates, (t) => buildDeadWoodMesh(this.drawnAs(t)), tree)),
+      toGeometry(
+        forestMesh(
+          tree,
+          this.mates,
+          (t) => buildDeadWoodMesh(this.drawnAs(t), finish === 'real'),
+          tree,
+        ),
+      ),
       this.bareMaterial,
       this.realBareMaterial,
       finish,
@@ -1069,6 +1087,7 @@ export class TreeViewer {
       realBarkNormal: Texture,
       realGround: Texture,
       realBackdrop: Texture,
+      realSoil: Texture,
     ],
   ): void => {
     if (this.destroyed) {
@@ -1085,6 +1104,7 @@ export class TreeViewer {
       realBarkNormal,
       realGround,
       realBackdrop,
+      realSoil,
     ] = loaded;
     // Texture bytes pass through untouched, like the palette colours, and
     // scale smoothly, as Inked art always does, through mipmaps, so the ink
@@ -1120,11 +1140,15 @@ export class TreeViewer {
     this.realFoliageMaterial.map = realFoliage;
     this.realBarkMaterial.map = realBark;
     this.realBarkMaterial.normalMap = realBarkNormal;
+    // The pot's map is the soil: only the soil's vertices carry UVs, and the
+    // texture is white at (0, 0), where every other vertex of the pot samples.
+    this.realPotMaterial.map = realSoil;
     for (const material of [
       this.foliageMaterial,
       this.barkMaterial,
       this.realFoliageMaterial,
       this.realBarkMaterial,
+      this.realPotMaterial,
     ]) {
       material.needsUpdate = true;
     }

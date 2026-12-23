@@ -14,8 +14,12 @@
 //                                 shadow under the pot
 //   src/viewer/realBackdrop.png   the surround: soft studio neutral, tiling
 //                                 seamlessly, the mean colour of `backdrop.png`
-// Bark and leaf cards are near neutral and bright (mean about 0.85 of white,
-// a faint warm cast): the viewer tints them with each species' vertex colours.
+//   src/viewer/realSoil.png       the pot's soil: crumbly warm brown earth with
+//                                 pale grit, mapped as an inscribed circle, white
+//                                 outside it
+// Bark is near neutral and bright (mean about 0.8 of white, a faint warm cast)
+// and the leaf cards a darker 0.5, shaded inside each spray: the viewer tints
+// them with each species' vertex colours.
 // The bark runs its grain down the texture's v axis, the axis along a tube
 // (`treeMesh.ts`). Everything is seeded: a rerun reproduces the PNGs byte for byte.
 
@@ -33,6 +37,7 @@ const SEEDS = {
   leafCards: 0x91c3,
   ground: 0x2be7,
   backdrop: 0x58f0,
+  soil: 0x3c75,
 };
 
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -170,6 +175,8 @@ function normalMap(size, height, strength) {
 // Foliage
 
 const CARD = 128;
+/** The leaf cards' mean luminance over their covered texels: a deep green once tinted. */
+const LEAF_MEAN = 0.5;
 const CARDS = 3;
 const SS = 4;
 
@@ -187,13 +194,15 @@ function sprayCard(rand) {
 
   const light = { x: -0.6, y: -0.8 };
   /** One scale lobe: an ellipse `rx` along `angle` and `ry` across, centred (cx, cy), in card px. */
-  const lobe = (cx, cy, angle, rx, ry) => {
+  const lobe = (cx, cy, angle, rx, ry, shade = 1) => {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const reach = Math.max(rx, ry) * SS + 2;
     const px = cx * SS;
     const py = cy * SS;
-    const tone = 0.93 + 0.14 * rand();
+    // Lit toward the card's top and the spray's tips, shaded toward its base and stem.
+    const tone =
+      (0.9 + 0.2 * rand()) * (0.62 + 0.38 * smooth(CARD * 0.95, CARD * 0.05, cy)) * shade;
     for (let y = Math.max(0, Math.floor(py - reach)); y < Math.min(side, py + reach); y += 1) {
       for (let x = Math.max(0, Math.floor(px - reach)); x < Math.min(side, px + reach); x += 1) {
         const dx = (x + 0.5 - px) / SS;
@@ -207,8 +216,8 @@ function sprayCard(rand) {
         const nx = (lx * cos - ly * sin) * rx;
         const ny = (lx * sin + ly * cos) * ry;
         const facing = (nx * light.x + ny * light.y) / Math.hypot(rx, ry);
-        const rim = 0.72 + 0.28 * smooth(0, 0.55, dome);
-        const tucked = 0.72 + 0.28 * smooth(-0.9, 0.3, lx);
+        const rim = 0.55 + 0.45 * smooth(0, 0.55, dome);
+        const tucked = 0.55 + 0.45 * smooth(-0.9, 0.3, lx);
         lum[y * side + x] = tone * (0.55 + 0.3 * dome + 0.22 * facing) * rim * tucked;
         cover[y * side + x] = 1;
       }
@@ -228,7 +237,7 @@ function sprayCard(rand) {
     }
   };
 
-  const STEP = 2;
+  const STEP = 1.5;
   /** A stem from (x, y) heading `angle`, `length` long, curling by `bend` per step, clothed in lobes and twigging. */
   const branch = (x, y, angle, length, bend, depth) => {
     const stems = [];
@@ -242,7 +251,10 @@ function sprayCard(rand) {
     }
     for (const p of stems) wood(p.x, p.y, 0.9 - 0.4 * p.t);
     for (const p of stems) {
-      const width = (5.4 - 1.5 * depth) * (0.5 + 0.5 * (1 - p.t));
+      const width = (3.6 - 0.9 * depth) * (0.5 + 0.5 * (1 - p.t));
+      // The inner stems sit in shade, the outer twigs catch the light.
+      const shade = 0.72 + 0.14 * depth + 0.14 * p.t;
+      if (rand() < 0.12) continue;
       for (const sign of [-1, 1]) {
         const off = width * 0.55;
         const jitter = (rand() - 0.5) * 0.9;
@@ -252,12 +264,13 @@ function sprayCard(rand) {
           p.a + sign * 0.55,
           width * 1.35,
           width * 0.8,
+          shade,
         );
       }
-      lobe(p.x, p.y, p.a, width * 1.25, width * 0.85);
+      lobe(p.x, p.y, p.a, width * 1.25, width * 0.85, shade);
     }
     const last = stems[stems.length - 1];
-    if (last) lobe(last.x + Math.cos(last.a), last.y + Math.sin(last.a), last.a, 3.2, 2);
+    if (last) lobe(last.x + Math.cos(last.a), last.y + Math.sin(last.a), last.a, 2.4, 1.5);
     if (depth >= 2) return;
     let flip = rand() < 0.5 ? 1 : -1;
     for (let i = 3; i < stems.length - 2; i += 3 + Math.floor(rand() * 2)) {
@@ -305,14 +318,14 @@ function leafCards() {
       count += 1;
     }
   }
-  const k = 0.85 / (sum / count);
+  const k = LEAF_MEAN / (sum / count);
   const width = CARD * CARDS;
   const data = new Uint8ClampedArray(width * CARD * 4);
   for (let y = 0; y < CARD; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const src = y * CARD + (x % CARD);
       // Transparent texels carry the card's mean colour, so mipmaps do not fringe dark.
-      const v = lum[src] < 0 ? 0.85 : Math.min(1, colour[src] * k);
+      const v = lum[src] < 0 ? LEAF_MEAN : Math.min(1, colour[src] * k);
       const i = (y * width + x) * 4;
       for (let c = 0; c < 3; c += 1) data[i + c] = byte(v * WARM[c]);
       data[i + 3] = byte(alpha[src]);
@@ -362,6 +375,39 @@ function ground() {
   return { width: size, height: size, data };
 }
 
+/**
+ * The pot's soil, mapped onto the soil disc as a circle inscribed in the
+ * square (`potGeometry.ts`): crumbly earth, darker clods and pale grit. It
+ * multiplies the soil's vertex colour, so it is a warm brown a little under
+ * white. Outside the circle it is plain white: every other vertex of the pot
+ * samples texel (0, 0) with the same map, and must come out untouched.
+ */
+function soil() {
+  const rand = seeded(SEEDS.soil);
+  const size = 128;
+  const clods = noise(rand, 6, 6);
+  const crumb = noise(rand, 24, 24);
+  const grain = noise(rand, 64, 64);
+  const grit = noise(rand, 48, 48);
+  const earth = [1, 0.8, 0.62];
+  const data = new Uint8ClampedArray(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const u = (x + 0.5) / size;
+      const v = (y + 0.5) / size;
+      const outside = Math.hypot(u - 0.5, v - 0.5) > 0.54;
+      const speck = smooth(0.82, 0.92, grit(u, v));
+      const tone = 0.5 + 0.3 * clods(u, v) + 0.25 * crumb(u, v) + 0.15 * grain(u, v) + 0.3 * speck;
+      const i = (y * size + x) * 4;
+      for (let c = 0; c < 3; c += 1) {
+        data[i + c] = outside ? 255 : byte(tone * (speck > 0.5 ? 1 : earth[c]) * 0.85);
+      }
+      data[i + 3] = 255;
+    }
+  }
+  return { width: size, height: size, data };
+}
+
 /** The mean colour of `backdrop.png` (`BACKDROP_MEAN_RGB` in `src/viewer/ground.ts`), which the viewer's tint is built on. */
 const BACKDROP_MEAN = [117, 106, 96];
 
@@ -394,6 +440,7 @@ const files = [
   ['realLeafCards.png', leafCards()],
   ['realGround.png', ground()],
   ['realBackdrop.png', backdrop()],
+  ['realSoil.png', soil()],
 ];
 for (const [name, canvas] of files) {
   writePng(join(OUT, name), canvas);

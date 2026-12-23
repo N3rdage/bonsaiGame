@@ -283,12 +283,38 @@ describe('the Real finish textures', () => {
     expect({ r, g, b }).toEqual(BACKDROP_MEAN_RGB);
   });
 
-  it('keeps the bark and the leaf cards near neutral and bright for the vertex tint', () => {
-    for (const file of ['./realBark.png', './realLeafCards.png']) {
+  it('keeps the bark bright and the leaf cards a darker half, both near neutral, for the vertex tint', () => {
+    for (const [file, lo, hi] of [
+      ['./realBark.png', 0.7, 1],
+      ['./realLeafCards.png', 0.42, 0.58],
+    ] as const) {
       const png = readPng(here(file));
       const means = [0, 1, 2].map((c) => meanOf(png, c));
-      expect(Math.min(...means)).toBeGreaterThan(0.7);
+      expect(Math.min(...means)).toBeGreaterThan(lo);
+      expect(Math.max(...means)).toBeLessThan(hi);
       expect(Math.max(...means) - Math.min(...means)).toBeLessThan(0.1);
+    }
+  });
+
+  it('breaks the leaf spray up: a third or more of the card is open', () => {
+    const cards = readPng(here('./realLeafCards.png'));
+    let open = 0;
+    for (let i = 3; i < cards.data.length; i += 4) if ((cards.data[i] ?? 0) < 128) open += 1;
+    expect(open / (cards.width * cards.height)).toBeGreaterThan(0.33);
+  });
+
+  it('makes the soil an earthy brown, and white at texel (0, 0) and outside its circle', () => {
+    const soil = readPng(here('./realSoil.png'));
+    const [r = 0, g = 0, b = 0] = [0, 1, 2].map((c) => meanOf(soil, c));
+    expect(r).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(b);
+    expect(r).toBeLessThan(0.8);
+    for (const [x, y] of [
+      [0, 0],
+      [soil.width - 1, soil.height - 1],
+    ] as const) {
+      const i = (y * soil.width + x) * soil.channels;
+      expect([soil.data[i], soil.data[i + 1], soil.data[i + 2]]).toEqual([255, 255, 255]);
     }
   });
 

@@ -341,6 +341,49 @@ describe('ring helpers', () => {
   });
 });
 
+describe('branch rings in the Real finish', () => {
+  /** The starter's first branch turned level, and the vertical span of its first segment. */
+  function levelBranchHeight(crossSectionBranches: boolean): number {
+    const tree = starterTree();
+    const branch = tree.branches[0];
+    if (!branch) throw new Error('starter has no branch 0');
+    const rise = (): number =>
+      [0, 0.25, 0.5, 0.75, 1].reduce(
+        (sum, t) => sum + Math.abs(branchFrameAt(tree, branch, t).tangent.z),
+        0,
+      );
+    let best = Infinity;
+    let bestV = 0;
+    for (let v = -90; v <= 90; v += 1) {
+      branch.bendV = v;
+      if (rise() < best) {
+        best = rise();
+        bestV = v;
+      }
+    }
+    branch.bendV = bestV;
+    const bare = buildTreeMesh({ ...tree, branches: [] });
+    const mesh = buildTreeMesh({ ...tree, branches: [branch] }, { crossSectionBranches });
+    const zs: number[] = [];
+    const first = bare.positions.length / 3;
+    for (let v = first; v < first + BRANCH_RING_SEGMENTS * 6; v++) {
+      zs.push(mesh.positions[v * 3 + 2] ?? 0);
+    }
+    return Math.max(...zs) - Math.min(...zs);
+  }
+
+  it('keeps a level branch round seen from the side, where flat rings leave it a ribbon', () => {
+    expect(levelBranchHeight(true)).toBeGreaterThan(levelBranchHeight(false) * 2);
+  });
+
+  it('builds the same triangles either way', () => {
+    const tree = starterTree();
+    expect(buildTreeMesh(tree, { crossSectionBranches: true }).positions).toHaveLength(
+      buildTreeMesh(tree).positions.length,
+    );
+  });
+});
+
 describe('buildTreeMesh', () => {
   it('builds the starter: 20 trunk segments x 10 x 2 + 4 branches x 6 x 6 x 2 = 688 triangles', () => {
     // 25 cm -> arc 1.0 display units -> max(8, floor(1.0 * 20)) = 20 segments.
