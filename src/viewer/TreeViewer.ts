@@ -45,7 +45,7 @@ import {
   type PinchStatus,
   type RaiseStatus,
 } from '../sim/training';
-import type { BonsaiTree, GameState, Vec3 } from '../sim/types';
+import type { BonsaiTree, GameState, SpeciesKey, Vec3 } from '../sim/types';
 import {
   FAR,
   FOV_DEGREES,
@@ -876,9 +876,14 @@ export class TreeViewer {
     return true;
   }
 
-  /** The finish drawn for `tree`: the setting, where the tree's species has that finish. */
+  /** The finish drawn for `tree` and its mates: the setting, where every tree in the pot has that finish. */
   private drawnFinish(tree: BonsaiTree | undefined): ViewerFinish {
-    return tree ? finishDrawn(this.finishSetting, tree.speciesKey) : 'inked';
+    return tree ? finishDrawn(this.finishSetting, this.potSpecies(tree)) : 'inked';
+  }
+
+  /** The species of `tree` and of every mate drawn with it. */
+  private potSpecies(tree: BonsaiTree): SpeciesKey[] {
+    return [tree, ...this.mates].map((t) => t.speciesKey);
   }
 
   /** A toon mesh with its ink hull as a child, sharing its geometry; in Real, the plain `real` mesh with no hull. */
@@ -1162,7 +1167,9 @@ export class TreeViewer {
           model.height,
         );
         this.toolbar.renderFinish(
-          offersFinishToggle(this.ui.mode, this.tree.speciesKey) ? this.finishSetting : undefined,
+          offersFinishToggle(this.ui.mode, this.potSpecies(this.tree))
+            ? this.finishSetting
+            : undefined,
         );
         this.toolbar.renderLook(
           this.ui.mode === 'view' && looksDiffer(this.tree) ? this.look : undefined,
