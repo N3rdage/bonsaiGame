@@ -983,6 +983,23 @@ test.describe('viewer actions', () => {
     expect(errors).toEqual([]);
   });
 
+  test('draws the ramified juniper in the Real finish from the Finish toggle', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/?scenario=ramified-juniper');
+    await page.waitForFunction(() => window.__bonsai?.scene === 'world' && window.__bonsai.ready);
+    await openByRoute(page);
+    await page.waitForFunction(
+      () => window.__bonsai?.viewer?.open === true && window.__bonsai.viewer.foliageReady,
+    );
+    expect(await page.evaluate(() => window.__bonsai?.viewer?.finish)).toBe('inked');
+    await press(page, '#viewer-finish [data-finish="real"]');
+    await page.waitForFunction(() => window.__bonsai?.viewer?.finish === 'real');
+    await setMode(page, 'wire');
+    await expect(page.locator('#viewer-finish')).toBeHidden();
+    expect(await page.evaluate(() => window.__bonsai?.viewer?.finish)).toBe('real');
+    expect(errors).toEqual([]);
+  });
+
   test('offers no Look toggle on a young tree', async ({ page }) => {
     await openViewer(page, '/');
     await expect(page.locator('#viewer-look')).toBeHidden();
