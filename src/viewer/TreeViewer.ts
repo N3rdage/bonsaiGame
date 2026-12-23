@@ -1056,16 +1056,20 @@ export class TreeViewer {
     ] = loaded;
     // Texture bytes pass through untouched, like the palette colours, and
     // scale smoothly, as Inked art always does, through mipmaps, so the ink
-    // does not sparkle at the size the viewer shows it. The bark repeats
-    // mirrored, so it tiles without a seam (`ringU`).
+    // does not sparkle at the size the viewer shows it. The Inked bark repeats
+    // mirrored, so it tiles without a seam (`ringU`). The Real bark is drawn
+    // from periodic noise, so it repeats plainly: a mirrored tile would flip the
+    // normal map's slopes and light its ridges as grooves.
     for (const texture of loaded) {
       texture.colorSpace = NoColorSpace;
       texture.magFilter = LinearFilter;
       texture.minFilter = LinearMipmapLinearFilter;
     }
-    for (const texture of [bark, realBark, realBarkNormal]) {
-      texture.wrapS = MirroredRepeatWrapping;
-      texture.wrapT = MirroredRepeatWrapping;
+    bark.wrapS = MirroredRepeatWrapping;
+    bark.wrapT = MirroredRepeatWrapping;
+    for (const texture of [realBark, realBarkNormal]) {
+      texture.wrapS = RepeatWrapping;
+      texture.wrapT = RepeatWrapping;
     }
     // The backdrop is one grain period, so it repeats without a seam; it is
     // shown a texel to a pixel, so it needs no mipmaps.
