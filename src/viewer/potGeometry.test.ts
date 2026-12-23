@@ -77,6 +77,19 @@ describe('buildPotGeometry (obj_viewer_3d _draw_pot)', () => {
     expect(pot.uvs.length).toBe((pot.positions.length / 3) * 2);
   });
 
+  it('maps the soil disc onto the inscribed circle of the texture, and every other vertex to (0, 0)', () => {
+    const pot = buildPotGeometry(0);
+    const first = (TRIANGLES_PER_SEGMENT - 1) * 3;
+    expect([pot.uvs[first * 2], pot.uvs[first * 2 + 1]]).toEqual([0.5, 0.5]);
+    expect(pot.uvs[(first + 1) * 2]).toBeCloseTo(1, 10);
+    expect(pot.uvs[(first + 1) * 2 + 1]).toBeCloseTo(0.5, 10);
+    let mapped = 0;
+    for (let v = 0; v < pot.positions.length / 3; v++) {
+      if (pot.uvs[v * 2] !== 0 || pot.uvs[v * 2 + 1] !== 0) mapped += 1;
+    }
+    expect(mapped).toBe((tier0Triangles / TRIANGLES_PER_SEGMENT) * 3);
+  });
+
   it('adds four feet to the fancy pot', () => {
     const pot = buildPotGeometry(1);
     expect(pot.positions.length).toBe((tier0Triangles + FOOT_COUNT * TRIANGLES_PER_FOOT) * 3 * 3);

@@ -358,15 +358,29 @@ export function branchBaseRadius(tree: BonsaiTree, branch: Branch): number {
   return drawn;
 }
 
-function buildBranchBark(list: TriangleList, tree: BonsaiTree, branch: Branch, bark: Rgb): void {
+function buildBranchBark(
+  list: TriangleList,
+  tree: BonsaiTree,
+  branch: Branch,
+  bark: Rgb,
+  crossSection: boolean,
+): void {
   const tube = new Tube(list, bark);
   const base = branchBaseRadius(tree, branch);
+  let basis: RingBasis | undefined;
   for (let i = 0; i <= BRANCH_SEGMENTS; i++) {
     const t = i / BRANCH_SEGMENTS;
     const r = branchRadiusAt(branch, t, base);
-    // Flat rings (the prototype's shape), shaded radial to the branch's tangent.
     const { pos, tangent } = branchFrameAt(tree, branch, t);
-    const ring = buildRing(pos, r, BRANCH_RING_SEGMENTS);
+    // Flat rings (the prototype's shape), shaded radial to the branch's tangent;
+    // or rings square to the branch, which keep a level branch round seen side on.
+    let ring: Vec3[];
+    if (crossSection) {
+      basis = basis ? transportBasis(basis.u, tangent) : referenceBasis(tangent);
+      ring = buildRingWithBasis(pos, r, BRANCH_RING_SEGMENTS, basis.u, basis.v);
+    } else {
+      ring = buildRing(pos, r, BRANCH_RING_SEGMENTS);
+    }
     tube.ring(pos, ring, tubeNormals(ring, pos, tangent));
   }
 }
@@ -545,6 +559,13 @@ export interface TreeMeshOptions {
    * inspector.
    */
   readonly trunkWire?: boolean;
+  /**
+   * Cut each branch's rings square to the branch, not flat. The flat rings are
+   * the Inked finish's, where the ink hull gives a level branch its width; a
+   * level branch of them is a ribbon with no height, which vanishes edge on
+   * where nothing draws a hull.
+   */
+  readonly crossSectionBranches?: boolean;
 }
 
 /** Radius of a trunk coil's wire, as a fraction of the trunk's base radius. */
@@ -600,7 +621,7 @@ export function buildTreeMesh(tree: BonsaiTree, options: TreeMeshOptions = {}): 
   buildRoots(list, tree, bark.trunk);
   for (const branch of tree.branches) {
     if (branch.dead) continue;
-    buildBranchBark(list, tree, branch, bark.branch);
+    buildBranchBark(list, tree, branch, bark.branch, options.crossSectionBranches === true);
     if (branch.wired) addWireCoil(list, tree, branch);
   }
   if (options.trunkWire === true) addTrunkWireCoil(list, tree);
@@ -612,10 +633,10 @@ export function buildTreeMesh(tree: BonsaiTree, options: TreeMeshOptions = {}): 
  * tubes as live branches, drawn without the bark texture so they read bare
  * and bleached. Empty when the tree has no dead wood.
  */
-export function buildDeadWoodMesh(tree: BonsaiTree): MeshArrays {
+export function buildDeadWoodMesh(tree: BonsaiTree, crossSectionBranches = false): MeshArrays {
   const list = new TriangleList();
   for (const branch of tree.branches) {
-    if (branch.dead) buildBranchBark(list, tree, branch, DEAD_WOOD_RGB);
+    if (branch.dead) buildBranchBark(list, tree, branch, DEAD_WOOD_RGB, crossSectionBranches);
   }
   return list.build();
 }

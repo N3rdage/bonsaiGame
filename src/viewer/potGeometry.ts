@@ -158,9 +158,9 @@ export function buildPotGeometry(tier: PotTier, shape: PotShape = 'round'): Mesh
     list.vertex(rb2, pal.rim, r2);
     list.vertex(ro2, pal.rim, r2);
 
-    list.vertex({ x: 0, y: 0, z: dims.soilZ }, SOIL_RGB, UP);
-    list.vertex(ring(c1, s1, dims.rSoil, dims.soilZ), SOIL_RGB, UP);
-    list.vertex(ring(c2, s2, dims.rSoil, dims.soilZ), SOIL_RGB, UP);
+    list.vertex({ x: 0, y: 0, z: dims.soilZ }, SOIL_RGB, UP, 0.5, 0.5);
+    list.vertex(ring(c1, s1, dims.rSoil, dims.soilZ), SOIL_RGB, UP, 0.5 + 0.5 * c1, 0.5 + 0.5 * s1);
+    list.vertex(ring(c2, s2, dims.rSoil, dims.soilZ), SOIL_RGB, UP, 0.5 + 0.5 * c2, 0.5 + 0.5 * s2);
   }
 
   if (tier === 1) {
