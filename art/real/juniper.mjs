@@ -8,7 +8,9 @@
 //                                 height field
 //   src/viewer/realLeafCards.png  the leaf atlas (scale, palmate, needle slots
 //                                 side by side, as `leafCards.png`) with a
-//                                 juniper scale spray in each slot, crisp alpha
+//                                 juniper whipcord spray in each slot: thin,
+//                                 separate cords of tiny scales, forking, with
+//                                 open air between them, crisp alpha
 //   src/viewer/realGround.png     the round slab the pot stands on, cut out as
 //                                 `ground.png` is, wood with a soft contact
 //                                 shadow under the pot
@@ -17,11 +19,12 @@
 //   src/viewer/realPot.png        the pot atlas, in quarters: the soil (crumbly warm
 //                                 brown earth with pale grit, an inscribed circle),
 //                                 fired clay (fine grain, gentle mottle) and glaze
-//                                 (near uniform); the clay and glaze near white
+//                                 (near uniform, in both top quarters); the clay
+//                                 and glaze near white
 //   src/viewer/realPotRoughness.png the same layout as roughness (G channel): clay
 //                                 about 0.9, soil 1, glaze about 0.25
 // Bark is near neutral and bright (mean about 0.8 of white, a faint warm cast)
-// and the leaf cards a darker 0.5, shaded inside each spray: the viewer tints
+// and the leaf cards a darker 0.5, shaded along each cord: the viewer tints
 // them with each species' vertex colours.
 // The bark runs its grain down the texture's v axis, the axis along a tube
 // (`treeMesh.ts`). Everything is seeded: a rerun reproduces the PNGs byte for byte.
@@ -184,12 +187,17 @@ const LEAF_MEAN = 0.5;
 const CARDS = 3;
 const SS = 4;
 
+/** Whipcords rising from the card's foot, each of them a separate rope with no stem joining them. */
+const CORDS = 12;
+
 /**
- * One juniper spray, a card square: a bending stem up the card with side
- * branches off it, each side branch twigging again, every one clothed in
- * small overlapping scale lobes. Lobes are domed and lit from the top left,
- * dark at their rims and where one overlaps the next, drawn base to tip so
- * the tip scales lie over the ones behind.
+ * One juniper whipcord spray, a card square: `CORDS` thin, separate cords
+ * rising from along the card's foot and fanning a little, each a narrow rope
+ * of tiny overlapping scales that thins to its tip and forks once or twice,
+ * with clear air between the cords. Scales are domed and lit from the top
+ * left, dark at their rims and where one tucks under the next, drawn base to
+ * tip so the tip scales lie over the ones behind; a cord is darker at its
+ * foot, inside the pad, than at its lit tip.
  */
 function sprayCard(rand) {
   const side = CARD * SS;
@@ -227,65 +235,70 @@ function sprayCard(rand) {
       }
     }
   };
-  /** A stem point: the small woody core the scales cling to. */
-  const wood = (cx, cy, r) => {
-    const px = cx * SS;
-    const py = cy * SS;
-    for (let y = Math.floor(py - r * SS); y <= py + r * SS; y += 1) {
-      for (let x = Math.floor(px - r * SS); x <= px + r * SS; x += 1) {
-        if (Math.hypot(x + 0.5 - px, y + 0.5 - py) > r * SS || x < 0 || y < 0) continue;
-        if (x >= side || y >= side) continue;
-        lum[y * side + x] = 0.5;
-        cover[y * side + x] = 1;
-      }
-    }
-  };
-
-  const STEP = 1.5;
-  /** A stem from (x, y) heading `angle`, `length` long, curling by `bend` per step, clothed in lobes and twigging. */
-  const branch = (x, y, angle, length, bend, depth) => {
-    const stems = [];
+  const STEP = 1.1;
+  /**
+   * A cord from (x, y) heading `angle`, `length` long, curling by `bend` per
+   * step: a rope of small scales either side of its line in turn, `width`
+   * across at its foot and thinning to its tip, forking once or twice.
+   */
+  const cord = (x, y, angle, length, bend, width, shade, depth) => {
+    const steps = [];
     let a = angle;
     for (let s = 0; s * STEP < length; s += 1) {
-      const t = (s * STEP) / length;
-      stems.push({ x, y, a, t });
+      steps.push({ x, y, a, t: (s * STEP) / length });
       x += Math.cos(a) * STEP;
       y += Math.sin(a) * STEP;
-      a += bend + (rand() - 0.5) * 0.12;
+      a += bend + (rand() - 0.5) * 0.1;
     }
-    for (const p of stems) wood(p.x, p.y, 0.9 - 0.4 * p.t);
-    for (const p of stems) {
-      const width = (3.6 - 0.9 * depth) * (0.5 + 0.5 * (1 - p.t));
-      // The inner stems sit in shade, the outer twigs catch the light.
-      const shade = 0.72 + 0.14 * depth + 0.14 * p.t;
-      if (rand() < 0.12) continue;
-      for (const sign of [-1, 1]) {
-        const off = width * 0.55;
-        const jitter = (rand() - 0.5) * 0.9;
-        lobe(
-          p.x + Math.cos(p.a + (sign * Math.PI) / 2) * off + jitter,
-          p.y + Math.sin(p.a + (sign * Math.PI) / 2) * off + jitter,
-          p.a + sign * 0.55,
-          width * 1.35,
-          width * 0.8,
-          shade,
-        );
-      }
-      lobe(p.x, p.y, p.a, width * 1.25, width * 0.85, shade);
-    }
-    const last = stems[stems.length - 1];
-    if (last) lobe(last.x + Math.cos(last.a), last.y + Math.sin(last.a), last.a, 2.4, 1.5);
+    steps.forEach((p, i) => {
+      const w = width * (1 - 0.45 * p.t);
+      const sign = i % 2 === 0 ? 1 : -1;
+      const off = w * 0.22;
+      lobe(
+        p.x + Math.cos(p.a + (sign * Math.PI) / 2) * off,
+        p.y + Math.sin(p.a + (sign * Math.PI) / 2) * off,
+        p.a + sign * 0.35,
+        w * 0.75,
+        w * 0.42,
+        shade * (0.86 + 0.14 * p.t),
+      );
+    });
     if (depth >= 2) return;
-    let flip = rand() < 0.5 ? 1 : -1;
-    for (let i = 3; i < stems.length - 2; i += 3 + Math.floor(rand() * 2)) {
-      const p = stems[i];
-      const reach = length * (0.62 - 0.4 * p.t) * (0.8 + 0.4 * rand());
-      if (reach < 7) continue;
-      flip = -flip;
-      branch(p.x, p.y, p.a + flip * (0.75 + 0.35 * rand()), reach, -flip * 0.012, depth + 1);
+    const forks = depth === 0 ? 2 + Math.floor(rand() * 2) : 1 + (rand() < 0.4 ? 1 : 0);
+    let side = rand() < 0.5 ? -1 : 1;
+    for (let f = 0; f < forks; f += 1) {
+      const p = steps[Math.floor(steps.length * (0.2 + 0.5 * rand()))];
+      if (!p) continue;
+      side = -side;
+      const turn = side * (0.4 + 0.4 * rand());
+      const reach = length * (1 - p.t) * (0.6 + 0.4 * rand());
+      if (reach < 6) continue;
+      cord(
+        p.x,
+        p.y,
+        p.a + turn,
+        reach,
+        -turn * 0.01,
+        width * (1 - 0.45 * p.t) * 0.85,
+        shade,
+        depth + 1,
+      );
     }
   };
-  branch(CARD * 0.5, CARD - 6, -Math.PI / 2 + 0.05, 104, -0.006, 0);
+  for (let i = 0; i < CORDS; i += 1) {
+    const at = (i + 0.2 + 0.6 * rand()) / CORDS;
+    const angle = -Math.PI / 2 + (at - 0.5) * 1.4 + (rand() - 0.5) * 0.5;
+    cord(
+      CARD * (0.1 + 0.8 * at),
+      CARD * (0.55 + 0.44 * rand()),
+      angle,
+      CARD * (0.32 + 0.23 * rand()),
+      (rand() - 0.5) * 0.02,
+      4.2 + 0.8 * rand(),
+      0.85 + 0.15 * rand(),
+      0,
+    );
+  }
 
   // Down to card size: the colour of the covered samples, the coverage as a steep alpha.
   const out = new Float32Array(CARD * CARD);
@@ -418,13 +431,14 @@ const POT_REGION = 128;
  * The pot atlas and its roughness map, `POT_UV_REGIONS` in
  * `src/viewer/potGeometry.ts` (v up, so image rows run top to bottom as the
  * glaze, then the soil and the clay): the soil bottom left, the clay bottom
- * right, the glaze top left, the top right empty. Both maps tile their clay and
- * glaze periodically, so the grain wraps around the pot. The albedo is near
- * white, a neutral that multiplies the pot's vertex colours, so any pot colour
- * works. Clay is a fine matt grain under a gentle low-frequency mottle
- * (about 8% either way) and rough, about 0.9; glaze is nearly uniform,
- * smooth, about 0.25; soil is rough, 1. three.js reads the roughness from the
- * G channel.
+ * right, the glaze top left, and the glaze again top right, a region no pot
+ * maps but the glaze's mipmaps sample beside it, so its roughness never
+ * blends with an empty region's. Both maps tile their clay and glaze
+ * periodically, so the grain wraps around the pot. The albedo is near white, a
+ * neutral that multiplies the pot's vertex colours, so any pot colour works.
+ * Clay is a fine matt grain under a gentle low-frequency mottle (about 8%
+ * either way) and rough, about 0.9; glaze is nearly uniform, smooth, about
+ * 0.25; soil is rough, 1. three.js reads the roughness from the G channel.
  */
 function pot() {
   const size = POT_REGION * 2;
@@ -455,10 +469,13 @@ function pot() {
   ]);
   const sheen = noise(rand, 3, 3);
   const ripple = noise(rand, 8, 8);
-  fill(0, 0, (u, v) => [
+  const glaze = (u, v) => [
     0.97 + 0.04 * (sheen(u, v) - 0.5) + 0.01 * (ripple(u, v) - 0.5),
     0.25 + 0.04 * (ripple(u, v) - 0.5),
-  ]);
+  ];
+  fill(0, 0, glaze);
+  // The unused top right repeats the glaze, so a small pot's mipmaps blend glaze with glaze there.
+  fill(POT_REGION, 0, glaze);
 
   const earth = soil();
   for (let y = 0; y < POT_REGION; y += 1) {

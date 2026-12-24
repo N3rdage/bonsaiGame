@@ -21,13 +21,13 @@
  * nothing here reads a day counter.
  *
  * The Real finish builds each leaf as a tuft instead (`tufts`): the leaf keeps
- * its place and shading normal, but becomes `TUFT_CARDS` small cards of uneven
- * size, each offset a little from the leaf's centre, turned and tilted a
- * different way and showing its own seeded, possibly mirrored sub-window of
- * the leaf card's slot, so a pad reads as many small sprays with a broken
- * outline and small gaps rather than rows of parallel leaves. The tuft's
- * randomness comes from a second stream per leaf, so the leaves' places are
- * those of the Inked build.
+ * its place and shading normal, but becomes `TUFT_CARDS` narrow cards crossed
+ * along their length, each folded into a shallow V and showing its own seeded,
+ * possibly mirrored strip of the leaf card's slot, so no card is seen as one
+ * flat plane from any side. Vertex colours darken toward the branch's
+ * centreline and the pad's underside (`tuftShade`), so a pad has a shadowed
+ * inside behind its lit outer twigs. The tuft's randomness comes from a
+ * second stream per leaf, so the leaves' places are those of the Inked build.
  */
 
 import type { BonsaiTree, Branch, LeafCard, SpeciesLook, Vec3 } from '../sim/types';
@@ -56,32 +56,46 @@ export const PAD_LEAVES_PER_CM_PER_DENSITY = 5;
 export const PAD_LEAF_CAP = 120;
 /** Two crossed quads of two triangles each. */
 export const VERTICES_PER_LEAF = 12;
-/** Cards in one tuft (Real finish): each leaf becomes this many small cards. */
-export const TUFT_CARDS = 4;
-/** Vertices of one tuft card: a quad of two triangles. */
-export const VERTICES_PER_TUFT_CARD = 6;
+/** Cards in one tuft (Real finish): each leaf becomes this many narrow cards, crossed along their length. */
+export const TUFT_CARDS = 2;
+/** Vertices of one tuft card: two quads of two triangles, the card folded along its length. */
+export const VERTICES_PER_TUFT_CARD = 12;
 /** A tuft card's smallest and largest size, as a multiple of `TUFT_SIZE`. */
-export const TUFT_SIZE_MIN = 0.55;
-export const TUFT_SIZE_MAX = 1.25;
+export const TUFT_SIZE_MIN = 0.8;
+export const TUFT_SIZE_MAX = 1.2;
 /**
- * A tuft card's half-size at multiple 1, as a fraction of the leaf's half-size,
- * before it is cut to its window. The mean card area at the multiples above is
- * 0.85 of a multiple-1 card and a mean window keeps 0.6 of it, so the tuft's
- * four cards cover about two thirds of the two crossed quads of the leaf it
- * replaces (4 * 0.8^2 * 0.85 * 0.6 is 1.3 against 2): finer sprays with gaps
- * between them.
+ * A tuft card's half-length at multiple 1, as a fraction of the leaf's
+ * half-size, before it is cut to its window. Its half-width is the window's
+ * share of the same size, stretched by the leaf aspect, so a card is a narrow
+ * strip of the spray, about twice as long as it is wide.
  */
-export const TUFT_SIZE = 0.8;
-/** Each card sits within this many leaf half-sizes of the leaf's centre, on every axis. */
-export const TUFT_OFFSET = 1;
-/** A card's pitch and roll are drawn from plus or minus this, in degrees; its yaw about vertical from the full turn. */
+export const TUFT_SIZE = 1.25;
+/** A tuft's centre sits within this many leaf half-sizes of the leaf's centre, on every axis. */
+export const TUFT_OFFSET = 0.5;
+/** A tuft's pitch and roll are drawn from plus or minus this, in degrees; its yaw about vertical from the full turn. */
 export const TUFT_TILT_DEG = 40;
 /**
- * The smallest share of the leaf card's slot, across and down, a tuft card
- * shows; it shows a random window at least this big, and is cut to the same
- * share of its size, so the spray keeps its scale on every card.
+ * How far each half of a tuft card folds back from flat, in degrees: the card
+ * is a shallow V along its length, so no card is ever seen as one plane.
  */
-export const TUFT_WINDOW_MIN = 0.55;
+export const TUFT_FOLD_DEG = 35;
+/**
+ * The share of the leaf card's slot a tuft card shows across (a narrow strip,
+ * from `TUFT_WINDOW_ACROSS_MIN` to `TUFT_WINDOW_ACROSS_MAX`) and down (from
+ * `TUFT_WINDOW_DOWN_MIN` to all of it); the card is cut to the same share of
+ * its size, so the spray keeps its scale on every card.
+ */
+export const TUFT_WINDOW_ACROSS_MIN = 0.4;
+export const TUFT_WINDOW_ACROSS_MAX = 0.6;
+export const TUFT_WINDOW_DOWN_MIN = 0.75;
+/**
+ * Depth inside a pad: a tuft vertex's colour is scaled from `TUFT_SHADE_INNER`
+ * on the branch's centreline up to 1 at the edge of the leaf scatter
+ * (`LEAF_SPREAD` across, half that up and down), and below the centreline it
+ * loses up to `TUFT_SHADE_UNDER` more, so a pad is darker inside and beneath.
+ */
+export const TUFT_SHADE_INNER = 0.5;
+export const TUFT_SHADE_UNDER = 0.25;
 /** Seeds a leaf's tuft stream: the branch's foliage seed times this plus the leaf's index. */
 export const TUFT_SEED_STRIDE = 7919;
 
@@ -239,11 +253,31 @@ function rotate(v: Vec3, pitch: number, roll: number, yaw: number): Vec3 {
 }
 
 /**
- * One leaf as a tuft: `TUFT_CARDS` cards drawn from `rng` (the leaf's own
- * stream), each of its own size (a multiple of `TUFT_SIZE` of the leaf's
- * half-size `s`, stretched by `aspect` across), offset from the leaf's centre
- * `c`, turned and tilted, and showing a seeded sub-window of the leaf `card`'s
- * slot, mirrored or not, and cut to the window's share of its size. Every card takes the shading normal `n`.
+ * How dark a tuft vertex at `p` is drawn, as a multiple of the leaf colour,
+ * with `axis` the branch's centreline point its leaf was scattered from:
+ * `TUFT_SHADE_INNER` on the centreline, 1 at the scatter's edge and beyond,
+ * and up to `TUFT_SHADE_UNDER` less below the centreline.
+ */
+export function tuftShade(p: Vec3, axis: Vec3): number {
+  const dx = (p.x - axis.x) / LEAF_SPREAD;
+  const dy = (p.y - axis.y) / LEAF_SPREAD;
+  const dz = (p.z - axis.z) / (LEAF_SPREAD * 0.5);
+  const out = Math.min(1, Math.hypot(dx, dy, dz));
+  const under = Math.min(1, Math.max(0, -dz));
+  return (TUFT_SHADE_INNER + (1 - TUFT_SHADE_INNER) * out) * (1 - TUFT_SHADE_UNDER * under);
+}
+
+/**
+ * One leaf as a tuft: `TUFT_CARDS` narrow cards drawn from `rng` (the leaf's
+ * own stream), sharing one centre near the leaf's centre `c` and one turn and
+ * tilt, the second card turned a right angle about the first's length so the
+ * two cross. Each card is folded along its length into a shallow V
+ * (`TUFT_FOLD_DEG` a side), is its own length (a multiple of `TUFT_SIZE` of
+ * the leaf's half-size `s`) and shows a seeded narrow strip of the leaf
+ * `card`'s slot, mirrored or not, cut to the strip's share of its size and
+ * stretched by `aspect` across. Every vertex takes the shading normal `n` and
+ * the leaf colour `col` darkened by `tuftShade` from `axis`, the centreline
+ * point the leaf was scattered from.
  */
 export function addTuft(
   list: TriangleList,
@@ -254,43 +288,69 @@ export function addTuft(
   n: Vec3,
   card: LeafCard,
   rng: SeededRandom,
+  axis: Vec3 = c,
 ): void {
   const slot = LEAF_CARDS.indexOf(card);
   const tilt = (TUFT_TILT_DEG * Math.PI) / 180;
+  const fold = (TUFT_FOLD_DEG * Math.PI) / 180;
+  const centre = {
+    x: c.x + rng.range(-1, 1) * TUFT_OFFSET * s,
+    y: c.y + rng.range(-1, 1) * TUFT_OFFSET * s,
+    z: c.z + rng.range(-1, 1) * TUFT_OFFSET * s,
+  };
+  const yaw = rng.range(0, 2 * Math.PI);
+  const pitch = rng.range(-tilt, tilt);
+  const roll = rng.range(-tilt, tilt);
   for (let k = 0; k < TUFT_CARDS; k++) {
     const half = s * TUFT_SIZE * rng.range(TUFT_SIZE_MIN, TUFT_SIZE_MAX);
-    const centre = {
-      x: c.x + rng.range(-1, 1) * TUFT_OFFSET * s,
-      y: c.y + rng.range(-1, 1) * TUFT_OFFSET * s,
-      z: c.z + rng.range(-1, 1) * TUFT_OFFSET * s,
-    };
-    const yaw = rng.range(0, 2 * Math.PI);
-    const pitch = rng.range(-tilt, tilt);
-    const roll = rng.range(-tilt, tilt);
-    const fu = rng.range(TUFT_WINDOW_MIN, 1);
-    const fv = rng.range(TUFT_WINDOW_MIN, 1);
+    const fu = rng.range(TUFT_WINDOW_ACROSS_MIN, TUFT_WINDOW_ACROSS_MAX);
+    const fv = rng.range(TUFT_WINDOW_DOWN_MIN, 1);
     const u0 = rng.range(0, 1 - fu);
     const v0 = rng.range(0, 1 - fv);
     const flipU = rng.next() < 0.5;
     const flipV = rng.next() < 0.5;
     const w = aspect * half * fu;
     const h = half * fv;
-    const [p1, p2, p3, p4] = [
-      { x: -w, y: 0, z: -h },
-      { x: w, y: 0, z: -h },
-      { x: w, y: 0, z: h },
-      { x: -w, y: 0, z: h },
-    ].map((p) => {
-      const r = rotate(p, pitch, roll, yaw);
+    // The edges fold back by `fold`; the card is shifted forward by half that depth so it stays centred.
+    const ex = w * Math.cos(fold);
+    const ey = w * Math.sin(fold) * 0.5;
+    const turn = (k * Math.PI) / 2;
+    const corner = (x: number, z: number, edge: boolean): Vec3 => {
+      const y = edge ? ey : -ey;
+      const local = {
+        x: x * Math.cos(turn) - y * Math.sin(turn),
+        y: x * Math.sin(turn) + y * Math.cos(turn),
+        z,
+      };
+      const r = rotate(local, pitch, roll, yaw);
       return { x: centre.x + r.x, y: centre.y + r.y, z: centre.z + r.z };
-    });
-    if (!p1 || !p2 || !p3 || !p4) continue;
-    [p1, p2, p3, p1, p3, p4].forEach((p, i) => {
-      const [u, v] = UV[i] ?? [0, 0];
-      const su = u0 + fu * (flipU ? 1 - u : u);
-      const sv = v0 + fv * (flipV ? 1 - v : v);
-      list.vertex(p, col, n, (slot + su) / LEAF_CARDS.length, sv);
-    });
+    };
+    // Across the card: the left edge, the fold, the right edge, at u 0, 0.5, 1 of its strip.
+    const across = [
+      { x: -ex, edge: true, u: 0 },
+      { x: 0, edge: false, u: 0.5 },
+      { x: ex, edge: true, u: 1 },
+    ] as const;
+    for (let q = 0; q < 2; q++) {
+      const a = across[q];
+      const b = across[q + 1];
+      if (!a || !b) continue;
+      const quad = [
+        { p: corner(a.x, -h, a.edge), u: a.u, v: 0 },
+        { p: corner(b.x, -h, b.edge), u: b.u, v: 0 },
+        { p: corner(b.x, h, b.edge), u: b.u, v: 1 },
+        { p: corner(a.x, h, a.edge), u: a.u, v: 1 },
+      ];
+      for (const i of [0, 1, 2, 0, 2, 3]) {
+        const at = quad[i];
+        if (!at) continue;
+        const su = u0 + fu * (flipU ? 1 - at.u : at.u);
+        const sv = v0 + fv * (flipV ? 1 - at.v : at.v);
+        const shade = tuftShade(at.p, axis);
+        const tinted = { r: col.r * shade, g: col.g * shade, b: col.b * shade };
+        list.vertex(at.p, tinted, n, (slot + su) / LEAF_CARDS.length, sv);
+      }
+    }
   }
 }
 
@@ -333,7 +393,7 @@ export function addFoliagePad(
     const n = leafNormal({ x: ox, y: oy, z: oz });
     if (tufts) {
       const tuftRng = seededRandom(foliageSeed(tree, branch) * TUFT_SEED_STRIDE + i);
-      addTuft(list, c, size, look.leafAspect, col, n, look.leafCard, tuftRng);
+      addTuft(list, c, size, look.leafAspect, col, n, look.leafCard, tuftRng, centre);
     } else {
       addLeaf(list, c, size, look.leafAspect, col, n, look.leafCard);
     }

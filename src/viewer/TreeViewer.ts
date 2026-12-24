@@ -14,12 +14,14 @@ import {
   LinearSRGBColorSpace,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   MeshToonMaterial,
   MirroredRepeatWrapping,
   NearestFilter,
   NoColorSpace,
   PCFShadowMap,
+  PMREMGenerator,
   PerspectiveCamera,
   PlaneGeometry,
   RedFormat,
@@ -33,6 +35,7 @@ import {
   WebGLRenderer,
   type Texture,
 } from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { SoundKey } from '../platform/audio';
 import { trunkShapeOf } from '../sim/tree';
 import { potOf, trunkBendRefusal, type PotView, type WireRefusal } from '../sim/pots';
@@ -175,6 +178,12 @@ const REAL_SKY_INTENSITY = 0.95 * Math.PI;
 /** The sky fill's colours: a cool sky above, a warm light ground below, so the underside of a pad is not black. */
 const REAL_SKY_COLOR = 0xe6eeff;
 const REAL_GROUND_COLOR = 0xcdbfa8;
+/** The roughness of the Real glaze's clear coat: near glassy, so it shows crisp reflections of the studio room. */
+const REAL_GLAZE_COAT_ROUGHNESS = 0.1;
+/** How strongly the studio room lights and reflects in the Real glaze, kept low so the pot's colour stays its palette colour. */
+const REAL_GLAZE_ENV_INTENSITY = 0.35;
+/** The blur the studio room is prefiltered with, in radians: soft-edged windows on the glaze, as a studio's diffusers give. */
+const REAL_GLAZE_ROOM_BLUR = 0.04;
 
 /** A palette colour whose bytes reach the screen untouched (see `ensureRenderer`). */
 function rawColor({ r, g, b }: Rgb): Color {
@@ -326,12 +335,23 @@ export class TreeViewer {
   });
   // The Real finish: the same vertex colours and textures, physically based
   // shading, and no ink hulls. Roughness and metalness stand for a pot (its
-  // roughness map sets clay against glaze), bark, dead wood and rock, and leaf
-  // cards.
+  // roughness map sets clay against glaze), the glazed pot, bark, dead wood
+  // and rock, and leaf cards.
   private readonly realPotMaterial = new MeshStandardMaterial({
     vertexColors: true,
     roughness: 1,
     metalness: 0,
+  });
+  // The glazed (tier 1) pot alone: the same maps under a clear glassy coat,
+  // reflecting a soft studio room (`ensureRenderer`), so it reads as glazed
+  // from any side, not only where the sun's highlight falls.
+  private readonly realGlazeMaterial = new MeshPhysicalMaterial({
+    vertexColors: true,
+    roughness: 1,
+    metalness: 0,
+    clearcoat: 1,
+    clearcoatRoughness: REAL_GLAZE_COAT_ROUGHNESS,
+    envMapIntensity: REAL_GLAZE_ENV_INTENSITY,
   });
   private readonly realBarkMaterial = new MeshStandardMaterial({
     vertexColors: true,
@@ -844,6 +864,8 @@ export class TreeViewer {
     this.barkMaterial.dispose();
     this.foliageMaterial.dispose();
     this.realPotMaterial.dispose();
+    this.realGlazeMaterial.dispose();
+    this.realGlazeMaterial.envMap?.dispose();
     this.realBarkMaterial.dispose();
     this.realBareMaterial.dispose();
     this.realFoliageMaterial.dispose();
@@ -930,6 +952,12 @@ export class TreeViewer {
     // The prototype's viewer room (rm_viewer_3d) cleared to black; Inked's
     // dark surround keeps the toolbar's light labels legible over it.
     this.renderer.setClearColor(rawColor(SURROUND_RGB));
+    // The studio room the Real glaze reflects, prefiltered once; no other material reads it.
+    const pmrem = new PMREMGenerator(this.renderer);
+    const room = new RoomEnvironment();
+    this.realGlazeMaterial.envMap = pmrem.fromScene(room, REAL_GLAZE_ROOM_BLUR).texture;
+    room.dispose();
+    pmrem.dispose();
     return true;
   }
 
@@ -964,7 +992,7 @@ export class TreeViewer {
     this.pot = this.inked(
       toGeometry(buildPotGeometry(tier, shape, { real: this.potFinish === 'real' })),
       this.potMaterial,
-      this.realPotMaterial,
+      tier === 1 ? this.realGlazeMaterial : this.realPotMaterial,
       this.potFinish,
     );
     this.pot.position.set(this.potAt.x, this.potAt.y, 0);
@@ -1154,14 +1182,17 @@ export class TreeViewer {
     // vertex carrying UVs into its own region (`potGeometry.ts`); the albedo is
     // near white, so the vertex colours still give the pot its hue. The roughness
     // map has the same layout, rough clay and smooth glaze.
-    this.realPotMaterial.map = realPot;
-    this.realPotMaterial.roughnessMap = realPotRoughness;
+    for (const material of [this.realPotMaterial, this.realGlazeMaterial]) {
+      material.map = realPot;
+      material.roughnessMap = realPotRoughness;
+    }
     for (const material of [
       this.foliageMaterial,
       this.barkMaterial,
       this.realFoliageMaterial,
       this.realBarkMaterial,
       this.realPotMaterial,
+      this.realGlazeMaterial,
     ]) {
       material.needsUpdate = true;
     }
