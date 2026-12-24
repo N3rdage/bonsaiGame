@@ -6,9 +6,9 @@
 //                                 them, light peeling edges
 //   src/viewer/realBarkNormal.png the tangent-space normal map of the same
 //                                 height field
-//   src/viewer/realMapleBark.png  smooth, fine-grained maple bark: faint fine
+//   src/viewer/realMapleBark.png  smooth, fine-grained maple bark: faint
 //                                 streaks along the grain, short lenticel marks
-//                                 across it, a gentle mottle
+//                                 across it, lighter and darker patches
 //   src/viewer/realMapleBarkNormal.png its normal map, gentler than the juniper's
 //   src/viewer/realLeafCards.png  the leaf atlas (scale, palmate, needle slots
 //                                 side by side, as `leafCards.png`): the
@@ -210,12 +210,12 @@ function mapleBark() {
         const dv = wrap(v - m.v) / m.thick;
         lenticel = Math.max(lenticel, clamp(1 - du * du - dv * dv));
       }
-      const h = clamp(0.5 + 0.25 * streak + 0.12 * (fine(u, v) - 0.5) + 0.25 * lenticel);
+      const h = clamp(0.5 + 0.4 * streak + 0.12 * (fine(u, v) - 0.5) + 0.3 * lenticel);
       height[y * BARK_SIZE + x] = h;
       const tone =
-        (0.9 + 0.12 * (mottle(u, v) - 0.5) + 0.08 * (patches(u, v) - 0.5)) *
-        (1 + 0.1 * streak + 0.05 * (fine(u, v) - 0.5)) *
-        (1 - 0.22 * lenticel);
+        (0.9 + 0.36 * (mottle(u, v) - 0.5) + 0.24 * (patches(u, v) - 0.5)) *
+        (1 + 0.55 * streak + 0.1 * (fine(u, v) - 0.5)) *
+        (1 - 0.3 * lenticel);
       lum[y * BARK_SIZE + x] = tone;
     }
   }
@@ -772,7 +772,7 @@ const files = [
   ['realBark.png', barkTextures.albedo],
   ['realBarkNormal.png', normalMap(BARK_SIZE, barkTextures.height, 7)],
   ['realMapleBark.png', mapleBarkTextures.albedo],
-  ['realMapleBarkNormal.png', normalMap(BARK_SIZE, mapleBarkTextures.height, 3)],
+  ['realMapleBarkNormal.png', normalMap(BARK_SIZE, mapleBarkTextures.height, 5)],
   ['realLeafCards.png', leafCards()],
   ['realGround.png', ground()],
   ['realBackdrop.png', backdrop()],
