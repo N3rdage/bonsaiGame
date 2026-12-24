@@ -179,6 +179,17 @@ export function wallNormal(c: number, s: number, shape: PotShape = 'round'): Vec
   return unit({ x: hx * depth, y: s * depth, z: -(rTop - rBot) * Math.hypot(hx, s) });
 }
 
+/**
+ * The Real glazed pot's inner wall normal along the unit `radial`: inward, and
+ * tipped up because the inner wall narrows from the rim to the soil.
+ */
+export function innerWallNormal(
+  radial: Vec3,
+  { rTop, rSoil, soilZ }: { rTop: number; rSoil: number; soilZ: number },
+): Vec3 {
+  return unit({ x: radial.x * soilZ, y: radial.y * soilZ, z: rTop - rSoil });
+}
+
 /** The four feet of a fancy pot, hanging from its base. */
 function addFeet(
   list: TriangleList,
@@ -312,6 +323,26 @@ function buildRealPotGeometry(tier: PotTier, shape: PotShape): MeshArrays {
         on(hi, c2, s2, radial2, lu2),
         on(lo, c2, s2, radial2, lu2),
       );
+    }
+
+    if (tier === 1) {
+      // The glaze's inner wall, from the rim down to the soil, facing in and up toward the sky, so it takes the shade colour to light to celadon.
+      const it1 = ring(c1, s1, dims.rTop, 0);
+      const it2 = ring(c2, s2, dims.rTop, 0);
+      const ib1 = ring(c1, s1, dims.rSoil, dims.soilZ);
+      const ib2 = ring(c2, s2, dims.rSoil, dims.soilZ);
+      const m1 = innerWallNormal(radial1, dims);
+      const m2 = innerWallNormal(radial2, dims);
+      for (const [p, n, lu, lv] of [
+        [it1, m1, lu1, 1],
+        [ib2, m2, lu2, 0.9],
+        [it2, m2, lu2, 1],
+        [it1, m1, lu1, 1],
+        [ib1, m1, lu1, 0.9],
+        [ib2, m2, lu2, 0.9],
+      ] as const) {
+        list.vertex(p, pal.bodyLine, n, ...onPot(lu, lv));
+      }
     }
 
     list.vertex({ x: 0, y: 0, z: dims.soilZ }, SOIL_RGB, UP, ...onSoil(0.5, 0.5));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PotShape, Vec3 } from '../sim/types';
-import { potPalette, realRim, type Rgb } from './potPalette';
+import { REAL_CELADON_RIM, potPalette, realRim, type Rgb } from './potPalette';
 import {
   POT_ATLAS_PX,
   POT_REGION_GUTTER_PX,
@@ -23,6 +23,7 @@ import {
   TRIANGLES_PER_FOOT,
   TRIANGLES_PER_SEGMENT,
   buildPotGeometry,
+  innerWallNormal,
   potDisplayDims,
   wallNormal,
 } from './potGeometry';
@@ -332,7 +333,10 @@ describe('the Real pot', () => {
     expect(REAL_POT_SEGMENTS).toBeGreaterThan(POT_SEGMENTS);
     expect(triangles).toBeGreaterThan(tier0Triangles);
     const fancy = buildPotGeometry(1, 'round', REAL);
-    expect(fancy.positions.length / 9).toBe(triangles + FOOT_COUNT * TRIANGLES_PER_FOOT);
+    // The glaze adds its inner wall, 2 a segment.
+    expect(fancy.positions.length / 9).toBe(
+      triangles + 2 * REAL_POT_SEGMENTS + FOOT_COUNT * TRIANGLES_PER_FOOT,
+    );
   });
 
   it('turns the rim in smaller steps than the Inked pot’s right angle', () => {
@@ -395,15 +399,61 @@ describe('the Real pot', () => {
     expect(Math.max(...wallU)).toBeCloseTo(clay.u1 - g, 9);
   });
 
-  it.each([0, 1] as const)(
-    'lifts the rim from the body colour, softer than the Inked wash (tier %i)',
-    (tier) => {
-      const { body, rim } = potPalette(tier);
-      const lifted = realRim(tier);
-      for (const c of ['r', 'g', 'b'] as const) {
-        expect(lifted[c]).toBeGreaterThan(body[c]);
-        expect(lifted[c]).toBeLessThanOrEqual(rim[c]);
+  it('lifts the clay rim from the body colour, softer than the Inked wash', () => {
+    const { body, rim } = potPalette(0);
+    const lifted = realRim(0);
+    for (const c of ['r', 'g', 'b'] as const) {
+      expect(lifted[c]).toBeGreaterThan(body[c]);
+      expect(lifted[c]).toBeLessThanOrEqual(rim[c]);
+    }
+  });
+
+  it('gives the glaze a deeper celadon rim than its body, still green, so it does not light to pale mint', () => {
+    expect(REAL_CELADON_RIM).toEqual({ r: 80, g: 122, b: 104 });
+    expect(realRim(1)).toEqual(REAL_CELADON_RIM);
+    const { body } = potPalette(1);
+    for (const c of ['r', 'g', 'b'] as const) expect(REAL_CELADON_RIM[c]).toBeLessThan(body[c]);
+    expect(REAL_CELADON_RIM.g).toBeGreaterThan(REAL_CELADON_RIM.b);
+    expect(REAL_CELADON_RIM.b).toBeGreaterThan(REAL_CELADON_RIM.r);
+    const pot = buildPotGeometry(1, 'round', REAL);
+    let rimVertices = 0;
+    for (let v = 0; v < pot.positions.length / 3; v++) {
+      const p = positionAt(pot, v);
+      if (Math.hypot(p.x, p.y) > POT_R_TOP + 1e-6 && p.z > -POT_LIP_H - 1e-9) {
+        rimVertices += 1;
+        expectColor(colorAt(pot, v), REAL_CELADON_RIM);
       }
+    }
+    expect(rimVertices).toBeGreaterThan(0);
+  });
+
+  it.each(POT_SHAPES)(
+    'lines the glazed %s pot from the rim to the soil in its celadon shade, facing in and up',
+    (shape) => {
+      const dims = potDisplayDims(shape);
+      /** Whether vertex `v`'s normal faces back toward the pot's axis and tips up, as no outer surface does. */
+      const facesIn = (mesh: MeshArrays, v: number): boolean => {
+        const p = positionAt(mesh, v);
+        const n = normalAt(mesh, v);
+        return (
+          p.z > dims.soilZ - 1e-6 && p.x * n.x + p.y * n.y < -1e-9 && n.z > 1e-9 && n.z < 0.999
+        );
+      };
+      const pot = buildPotGeometry(1, shape, REAL);
+      let inner = 0;
+      for (let v = 0; v < pot.positions.length / 3; v++) {
+        if (!facesIn(pot, v)) continue;
+        inner += 1;
+        const z = positionAt(pot, v).z;
+        expect(Math.abs(z) < 1e-6 || Math.abs(z - dims.soilZ) < 1e-6).toBe(true);
+        expectColor(colorAt(pot, v), potPalette(1).bodyLine);
+      }
+      expect(inner).toBe(REAL_POT_SEGMENTS * 6);
+      const n = innerWallNormal({ x: 1, y: 0, z: 0 }, dims);
+      expect(n.x).toBeLessThan(0);
+      expect(n.z).toBeGreaterThan(0);
+      const clay = buildPotGeometry(0, shape, REAL);
+      for (let v = 0; v < clay.positions.length / 3; v++) expect(facesIn(clay, v)).toBe(false);
     },
   );
 
