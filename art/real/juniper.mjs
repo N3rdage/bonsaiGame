@@ -1,16 +1,23 @@
 /* eslint-disable no-console -- reports each texture `npm run art:real` writes. */
-// The 3D viewer's Real finish textures for junipers, generated rather than
-// drawn, written beside the viewer that imports them:
+// The 3D viewer's Real finish textures for junipers and maples, generated
+// rather than drawn, written beside the viewer that imports them:
 //   src/viewer/realBark.png       stringy, peeling juniper bark: long fibrous
 //                                 strips along the grain, dark crevices between
 //                                 them, light peeling edges
 //   src/viewer/realBarkNormal.png the tangent-space normal map of the same
 //                                 height field
+//   src/viewer/realMapleBark.png  smooth, fine-grained maple bark: faint fine
+//                                 streaks along the grain, short lenticel marks
+//                                 across it, a gentle mottle
+//   src/viewer/realMapleBarkNormal.png its normal map, gentler than the juniper's
 //   src/viewer/realLeafCards.png  the leaf atlas (scale, palmate, needle slots
-//                                 side by side, as `leafCards.png`) with a
-//                                 juniper whipcord spray in each slot: thin,
-//                                 separate cords of tiny scales, forking, with
-//                                 open air between them, crisp alpha
+//                                 side by side, as `leafCards.png`): a juniper
+//                                 whipcord spray in the scale and needle slots
+//                                 (thin, separate cords of tiny scales, forking,
+//                                 with open air between them) and small maple
+//                                 leaves in the palmate slot (five pointed lobes
+//                                 each, on thin petioles, three to a half card,
+//                                 clear of the middle column), crisp alpha
 //   src/viewer/realGround.png     the round slab the pot stands on, cut out as
 //                                 `ground.png` is, wood with a soft contact
 //                                 shadow under the pot
@@ -24,7 +31,7 @@
 //   src/viewer/realPotRoughness.png the same layout as roughness (G channel): clay
 //                                 about 0.9, soil 1, glaze about 0.25
 // Bark is near neutral and bright (mean about 0.8 of white, a faint warm cast)
-// and the leaf cards a darker 0.5, shaded along each cord: the viewer tints
+// and the leaf cards a darker 0.5, shaded along each cord or leaf: the viewer tints
 // them with each species' vertex colours.
 // The bark runs its grain down the texture's v axis, the axis along a tube
 // (`treeMesh.ts`). Everything is seeded: a rerun reproduces the PNGs byte for byte.
@@ -408,8 +415,16 @@ function mapleCard(rand) {
   const cover = new Uint8Array(side * side);
   /** Writes `tone(x, y)` (card px) where `inside(x, y)` holds, within the box around (cx, cy) of half-size `reach`. */
   const paint = (cx, cy, reach, inside, tone) => {
-    for (let y = Math.max(0, Math.floor((cy - reach) * SS)); y < Math.min(side, (cy + reach) * SS); y += 1) {
-      for (let x = Math.max(0, Math.floor((cx - reach) * SS)); x < Math.min(side, (cx + reach) * SS); x += 1) {
+    for (
+      let y = Math.max(0, Math.floor((cy - reach) * SS));
+      y < Math.min(side, (cy + reach) * SS);
+      y += 1
+    ) {
+      for (
+        let x = Math.max(0, Math.floor((cx - reach) * SS));
+        x < Math.min(side, (cx + reach) * SS);
+        x += 1
+      ) {
         const px = (x + 0.5) / SS;
         const py = (y + 0.5) / SS;
         if (!inside(px, py)) continue;
@@ -449,7 +464,13 @@ function mapleCard(rand) {
       const sx = cx + (dir.x / dirLen) * s + 0.08 * stalk * t * t * Math.sign(lean);
       const sy = cy + (dir.y / dirLen) * s;
       const r = 0.75 - 0.2 * t;
-      paint(sx, sy, 1, (x, y) => Math.hypot(x - sx, y - sy) < r, () => 0.34 * tone);
+      paint(
+        sx,
+        sy,
+        1,
+        (x, y) => Math.hypot(x - sx, y - sy) < r,
+        () => 0.34 * tone,
+      );
     }
     MAPLE_LOBES.forEach((share, k) => {
       const a = angle + (k - 2) * MAPLE_LOBE_SPREAD + (rand() - 0.5) * 0.12;
@@ -459,7 +480,11 @@ function mapleCard(rand) {
       const teeth = 5 + 2 * rand();
       /** The lobe's half-width at a share `f` of its length: narrow at the centre, widest a third out, pointed at the tip, toothed. */
       const halfWidth = (f) =>
-        width * 1.6 * Math.sqrt(clamp(f + 0.04)) * (1 - f) ** 1.15 * (1 + 0.09 * Math.sin(f * teeth * 2 * Math.PI));
+        width *
+        1.6 *
+        Math.sqrt(clamp(f + 0.04)) *
+        (1 - f) ** 1.15 *
+        (1 + 0.09 * Math.sin(f * teeth * 2 * Math.PI));
       const local = (x, y) => {
         const dx = x - cx;
         const dy = y - cy;
@@ -482,7 +507,8 @@ function mapleCard(rand) {
           const fold = 1 + 0.1 * facing * Math.abs(across);
           const stem = 0.72 + 0.28 * smooth(0, 0.55, f);
           const midrib = Math.abs(b) < 0.35 ? 0.82 : 1;
-          const vein = Math.abs(Math.abs(b) - (l - length * 0.25) * 0.55) < 0.25 && f > 0.25 ? 0.9 : 1;
+          const vein =
+            Math.abs(Math.abs(b) - (l - length * 0.25) * 0.55) < 0.25 && f > 0.25 ? 0.9 : 1;
           const rim = 0.9 + 0.1 * smooth(1, 0.7, Math.abs(across));
           return tone * fold * stem * midrib * vein * rim;
         },
