@@ -26,6 +26,17 @@ export interface PotPalette {
   highlight?: Rgb;
 }
 
+/**
+ * The Real finish's rim colour: the body colour lifted a little (a twelfth of
+ * the way to white), softer than the Inked rim wash, which the physically
+ * based light would turn into a bright band.
+ */
+export function realRim(tier: PotTier): Rgb {
+  const { body } = potPalette(tier);
+  const lift = (c: number): number => Math.round(c + (255 - c) * 0.08);
+  return rgb(lift(body.r), lift(body.g), lift(body.b));
+}
+
 /** Soil surface colour: `soil`. */
 export const SOIL_RGB: Rgb = { r: 120, g: 96, b: 78 };
 

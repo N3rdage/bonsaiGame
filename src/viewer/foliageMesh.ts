@@ -19,6 +19,15 @@
  * picks the card, stretches the quads (leaf aspect) and scales leaf size and count, all 1 for
  * the juniper, which is the prototype's leaf. The season is an input:
  * nothing here reads a day counter.
+ *
+ * The Real finish builds each leaf as a tuft instead (`tufts`): the leaf keeps
+ * its place and shading normal, but becomes `TUFT_CARDS` small cards of uneven
+ * size, each offset a little from the leaf's centre, turned and tilted a
+ * different way and showing its own seeded, possibly mirrored sub-window of
+ * the leaf card's slot, so a pad reads as many small sprays with a broken
+ * outline and small gaps rather than rows of parallel leaves. The tuft's
+ * randomness comes from a second stream per leaf, so the leaves' places are
+ * those of the Inked build.
  */
 
 import type { BonsaiTree, Branch, LeafCard, SpeciesLook, Vec3 } from '../sim/types';
@@ -28,7 +37,7 @@ import { getSpecies, speciesSeasonalColor } from '../sim/species';
 import { branchBearsPad, trunkBranches } from '../sim/tree';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
-import { seededRandom } from './seededRandom';
+import { seededRandom, type SeededRandom } from './seededRandom';
 
 /** Leaves per cluster: floor(base + density * per-density). */
 export const LEAF_COUNT_BASE = 4;
@@ -47,6 +56,34 @@ export const PAD_LEAVES_PER_CM_PER_DENSITY = 5;
 export const PAD_LEAF_CAP = 120;
 /** Two crossed quads of two triangles each. */
 export const VERTICES_PER_LEAF = 12;
+/** Cards in one tuft (Real finish): each leaf becomes this many small cards. */
+export const TUFT_CARDS = 4;
+/** Vertices of one tuft card: a quad of two triangles. */
+export const VERTICES_PER_TUFT_CARD = 6;
+/** A tuft card's smallest and largest size, as a multiple of `TUFT_SIZE`. */
+export const TUFT_SIZE_MIN = 0.55;
+export const TUFT_SIZE_MAX = 1.25;
+/**
+ * A tuft card's half-size at multiple 1, as a fraction of the leaf's half-size,
+ * before it is cut to its window. The mean card area at the multiples above is
+ * 0.85 of a multiple-1 card and a mean window keeps 0.6 of it, so the tuft's
+ * four cards cover about two thirds of the two crossed quads of the leaf it
+ * replaces (4 * 0.8^2 * 0.85 * 0.6 is 1.3 against 2): finer sprays with gaps
+ * between them.
+ */
+export const TUFT_SIZE = 0.8;
+/** Each card sits within this many leaf half-sizes of the leaf's centre, on every axis. */
+export const TUFT_OFFSET = 1;
+/** A card's pitch and roll are drawn from plus or minus this, in degrees; its yaw about vertical from the full turn. */
+export const TUFT_TILT_DEG = 40;
+/**
+ * The smallest share of the leaf card's slot, across and down, a tuft card
+ * shows; it shows a random window at least this big, and is cut to the same
+ * share of its size, so the spray keeps its scale on every card.
+ */
+export const TUFT_WINDOW_MIN = 0.55;
+/** Seeds a leaf's tuft stream: the branch's foliage seed times this plus the leaf's index. */
+export const TUFT_SEED_STRIDE = 7919;
 
 /** Parses a `#rrggbb` colour into 0..255 channels. */
 export function hexToRgb(hex: string): Rgb {
@@ -188,6 +225,75 @@ export function addLeaf(
   );
 }
 
+/** Rotates `v` by pitch about x, then roll about y, then yaw about z (all radians). */
+function rotate(v: Vec3, pitch: number, roll: number, yaw: number): Vec3 {
+  const y1 = v.y * Math.cos(pitch) - v.z * Math.sin(pitch);
+  const z1 = v.y * Math.sin(pitch) + v.z * Math.cos(pitch);
+  const x2 = v.x * Math.cos(roll) + z1 * Math.sin(roll);
+  const z2 = -v.x * Math.sin(roll) + z1 * Math.cos(roll);
+  return {
+    x: x2 * Math.cos(yaw) - y1 * Math.sin(yaw),
+    y: x2 * Math.sin(yaw) + y1 * Math.cos(yaw),
+    z: z2,
+  };
+}
+
+/**
+ * One leaf as a tuft: `TUFT_CARDS` cards drawn from `rng` (the leaf's own
+ * stream), each of its own size (a multiple of `TUFT_SIZE` of the leaf's
+ * half-size `s`, stretched by `aspect` across), offset from the leaf's centre
+ * `c`, turned and tilted, and showing a seeded sub-window of the leaf `card`'s
+ * slot, mirrored or not, and cut to the window's share of its size. Every card takes the shading normal `n`.
+ */
+export function addTuft(
+  list: TriangleList,
+  c: Vec3,
+  s: number,
+  aspect: number,
+  col: Rgb,
+  n: Vec3,
+  card: LeafCard,
+  rng: SeededRandom,
+): void {
+  const slot = LEAF_CARDS.indexOf(card);
+  const tilt = (TUFT_TILT_DEG * Math.PI) / 180;
+  for (let k = 0; k < TUFT_CARDS; k++) {
+    const half = s * TUFT_SIZE * rng.range(TUFT_SIZE_MIN, TUFT_SIZE_MAX);
+    const centre = {
+      x: c.x + rng.range(-1, 1) * TUFT_OFFSET * s,
+      y: c.y + rng.range(-1, 1) * TUFT_OFFSET * s,
+      z: c.z + rng.range(-1, 1) * TUFT_OFFSET * s,
+    };
+    const yaw = rng.range(0, 2 * Math.PI);
+    const pitch = rng.range(-tilt, tilt);
+    const roll = rng.range(-tilt, tilt);
+    const fu = rng.range(TUFT_WINDOW_MIN, 1);
+    const fv = rng.range(TUFT_WINDOW_MIN, 1);
+    const u0 = rng.range(0, 1 - fu);
+    const v0 = rng.range(0, 1 - fv);
+    const flipU = rng.next() < 0.5;
+    const flipV = rng.next() < 0.5;
+    const w = aspect * half * fu;
+    const h = half * fv;
+    const [p1, p2, p3, p4] = [
+      { x: -w, y: 0, z: -h },
+      { x: w, y: 0, z: -h },
+      { x: w, y: 0, z: h },
+      { x: -w, y: 0, z: h },
+    ].map((p) => {
+      const r = rotate(p, pitch, roll, yaw);
+      return { x: centre.x + r.x, y: centre.y + r.y, z: centre.z + r.z };
+    });
+    if (!p1 || !p2 || !p3 || !p4) continue;
+    [p1, p2, p3, p1, p3, p4].forEach((p, i) => {
+      const [u, v] = UV[i] ?? [0, 0];
+      const su = u0 + fu * (flipU ? 1 - u : u);
+      const sv = v0 + fv * (flipV ? 1 - v : v);
+      list.vertex(p, col, n, (slot + su) / LEAF_CARDS.length, sv);
+    });
+  }
+}
+
 /** How far the leaf normals lean up from the pad's centreline, in display units: the tops of pads catch the light. */
 export const LEAF_NORMAL_LIFT = LEAF_SPREAD * 0.5;
 
@@ -212,6 +318,7 @@ export function addFoliagePad(
   count: number,
   col: Rgb,
   look: SpeciesLook,
+  tufts = false,
 ): void {
   const rng = seededRandom(foliageSeed(tree, branch));
   const size = leafHalfSize(branch.foliage, look.leafSizeScale);
@@ -223,20 +330,28 @@ export function addFoliagePad(
     const oy = rng.range(-LEAF_SPREAD, LEAF_SPREAD);
     const oz = rng.range(-LEAF_SPREAD * 0.5, LEAF_SPREAD * 0.5);
     const c = { x: centre.x + ox, y: centre.y + oy, z: centre.z + oz };
-    addLeaf(
-      list,
-      c,
-      size,
-      look.leafAspect,
-      col,
-      leafNormal({ x: ox, y: oy, z: oz }),
-      look.leafCard,
-    );
+    const n = leafNormal({ x: ox, y: oy, z: oz });
+    if (tufts) {
+      const tuftRng = seededRandom(foliageSeed(tree, branch) * TUFT_SEED_STRIDE + i);
+      addTuft(list, c, size, look.leafAspect, col, n, look.leafCard, tuftRng);
+    } else {
+      addLeaf(list, c, size, look.leafAspect, col, n, look.leafCard);
+    }
   }
 }
 
-/** Every pad for `season`, each by its own foliage within the tree's leaf budget; empty when the species is bare that season. */
-export function buildFoliageMesh(tree: BonsaiTree, season: Season): MeshArrays {
+/** How a foliage mesh is built. */
+export interface FoliageOptions {
+  /** Build each leaf as a tuft of small uneven cards (the Real finish) rather than two crossed quads. */
+  readonly tufts?: boolean;
+}
+
+/** Every pad for `season` (its leaves as tufts when `options.tufts`), each by its own foliage within the tree's leaf budget; empty when the species is bare that season. */
+export function buildFoliageMesh(
+  tree: BonsaiTree,
+  season: Season,
+  options: FoliageOptions = {},
+): MeshArrays {
   const list = new TriangleList();
   const species = getSpecies(tree.speciesKey);
   const hex = speciesSeasonalColor(species, season);
@@ -248,7 +363,7 @@ export function buildFoliageMesh(tree: BonsaiTree, season: Season): MeshArrays {
     treeLeafBudget(tree),
   );
   pads.forEach((branch, i) => {
-    addFoliagePad(list, tree, branch, counts[i] ?? 0, col, species.look);
+    addFoliagePad(list, tree, branch, counts[i] ?? 0, col, species.look, options.tufts === true);
   });
   return list.build();
 }

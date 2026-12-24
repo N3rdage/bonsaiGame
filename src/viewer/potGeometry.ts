@@ -14,7 +14,7 @@ import { DISPLAY_SCALE } from '../sim/geometry';
 import { POT_DIMENSIONS } from '../sim/pots';
 import { dcos, dsin } from '../sim/vec3';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
-import { SOIL_RGB, potPalette, type Rgb } from './potPalette';
+import { SOIL_RGB, potPalette, realRim, type Rgb } from './potPalette';
 
 /** A pot shape's dimensions in display units (cm to metres, times DISPLAY_SCALE); `aspect` is a ratio. */
 export interface PotDisplayDims {
@@ -59,6 +59,49 @@ export const POT_SEGMENTS = 28;
 export const FOOT_HALF = ROUND.footHalf;
 export const FOOT_H = ROUND.footH;
 
+/** The Real pot's segments around: enough that the rim reads as a circle. */
+export const REAL_POT_SEGMENTS = 72;
+/** Quarter-turn steps the Real rim's rounded outer edge is cut into. */
+export const REAL_RIM_BEVEL_STEPS = 3;
+/** `realPot.png`'s side in texels. */
+export const POT_ATLAS_PX = 256;
+
+/** A rectangle of the Real pot texture, in uv (v up). */
+export interface PotUvRegion {
+  u0: number;
+  v0: number;
+  u1: number;
+  v1: number;
+}
+
+/**
+ * Where each surface of the Real pot sits in `realPot.png` (and
+ * `realPotRoughness.png`, the same layout): the soil bottom left, the fired
+ * clay of the unglazed pot bottom right and the glaze of the fancy pot top
+ * left. The wall, rim, base and feet run u around the pot and v down it, so
+ * the grain wraps.
+ */
+export const POT_UV_REGIONS: Readonly<Record<'soil' | 'clay' | 'glaze', PotUvRegion>> = {
+  soil: { u0: 0, v0: 0, u1: 0.5, v1: 0.5 },
+  clay: { u0: 0.5, v0: 0, u1: 1, v1: 0.5 },
+  glaze: { u0: 0, v0: 0.5, u1: 0.5, v1: 1 },
+};
+
+/** The uv at fraction (lu, lv) across `region`, a half texel in from its edges so filtering stays inside it. */
+function regionUv(region: PotUvRegion, lu: number, lv: number): [number, number] {
+  const inset = 0.5 / POT_ATLAS_PX;
+  return [
+    region.u0 + inset + lu * (region.u1 - region.u0 - 2 * inset),
+    region.v0 + inset + lv * (region.v1 - region.v0 - 2 * inset),
+  ];
+}
+
+/** Options for `buildPotGeometry`. */
+export interface PotGeometryOptions {
+  /** The Real finish: more segments, a rounded rim and UVs into the pot texture. */
+  real?: boolean;
+}
+
 /** Body wall 2 + base cap 1 + rim annulus 2 + rim band 2 + soil 1. */
 export const TRIANGLES_PER_SEGMENT = 8;
 /** Four side quads and a base quad; the top face abuts the pot. */
@@ -75,6 +118,7 @@ function box(
   h: number,
   side: Rgb,
   base: Rgb,
+  region?: PotUvRegion,
 ): void {
   const z1 = topZ - h;
   const a = { x: cx - half, y: cy - half, z: topZ };
@@ -85,11 +129,30 @@ function box(
   const b2 = { ...b, z: z1 };
   const c2 = { ...c, z: z1 };
   const d2 = { ...d, z: z1 };
-  list.quad(a, b, b2, a2, side, { x: 0, y: -1, z: 0 });
-  list.quad(b, c, c2, b2, side, { x: 1, y: 0, z: 0 });
-  list.quad(c, d, d2, c2, side, { x: 0, y: 1, z: 0 });
-  list.quad(d, a, a2, d2, side, { x: -1, y: 0, z: 0 });
-  list.quad(a2, b2, c2, d2, base, DOWN);
+  const faces: [Vec3, Vec3, Vec3, Vec3, Rgb, Vec3][] = [
+    [a, b, b2, a2, side, { x: 0, y: -1, z: 0 }],
+    [b, c, c2, b2, side, { x: 1, y: 0, z: 0 }],
+    [c, d, d2, c2, side, { x: 0, y: 1, z: 0 }],
+    [d, a, a2, d2, side, { x: -1, y: 0, z: 0 }],
+    [a2, b2, c2, d2, base, DOWN],
+  ];
+  for (const [p1, p2, p3, p4, colour, n] of faces) {
+    if (!region) {
+      list.quad(p1, p2, p3, p4, colour, n);
+      continue;
+    }
+    // Each face shows the middle of the region.
+    const uv1 = regionUv(region, 0.3, 0.7);
+    const uv2 = regionUv(region, 0.7, 0.7);
+    const uv3 = regionUv(region, 0.7, 0.3);
+    const uv4 = regionUv(region, 0.3, 0.3);
+    list.vertex(p1, colour, n, ...uv1);
+    list.vertex(p2, colour, n, ...uv2);
+    list.vertex(p3, colour, n, ...uv3);
+    list.vertex(p1, colour, n, ...uv1);
+    list.vertex(p3, colour, n, ...uv3);
+    list.vertex(p4, colour, n, ...uv4);
+  }
 }
 
 const UP: Vec3 = { x: 0, y: 0, z: 1 };
@@ -105,7 +168,166 @@ export function wallNormal(c: number, s: number, shape: PotShape = 'round'): Vec
   return unit({ x: hx * depth, y: s * depth, z: -(rTop - rBot) * Math.hypot(hx, s) });
 }
 
-export function buildPotGeometry(tier: PotTier, shape: PotShape = 'round'): MeshArrays {
+/** The four feet of a fancy pot, hanging from its base. */
+function addFeet(
+  list: TriangleList,
+  dims: PotDisplayDims,
+  side: Rgb,
+  base: Rgb,
+  region?: PotUvRegion,
+): void {
+  const fr = dims.rBot * 0.62;
+  for (let f = 0; f < FOOT_COUNT; f++) {
+    const fa = 45 + f * 90;
+    box(
+      list,
+      dcos(fa) * fr,
+      dsin(fa) * fr * dims.aspect,
+      -dims.depth,
+      dims.footHalf,
+      dims.footH,
+      side,
+      base,
+      region,
+    );
+  }
+}
+
+type Vertex = [Vec3, Vec3, [number, number]];
+
+/**
+ * The Real pot: the same shape as the Inked one, cut finer, with the rim's
+ * outer edge rounded off and every surface mapped into its region of the pot
+ * texture. The wall's colours and normals are the Inked pot's; the rim is the
+ * body colour lifted (`realRim`).
+ */
+function buildRealPotGeometry(tier: PotTier, shape: PotShape): MeshArrays {
+  const pal = potPalette(tier);
+  const rimColour = realRim(tier);
+  const dims = potDisplayDims(shape);
+  const { aspect } = dims;
+  const ring = (c: number, s: number, r: number, z: number): Vec3 => ({
+    x: c * r,
+    y: s * r * aspect,
+    z,
+  });
+  const list = new TriangleList();
+  const rOuter = dims.rTop + dims.lip;
+  const bevel = 0.6 * Math.min(dims.lip, dims.lipH);
+  const surface = POT_UV_REGIONS[tier === 1 ? 'glaze' : 'clay'];
+  const onPot = (lu: number, lv: number): [number, number] => regionUv(surface, lu, lv);
+  const onSoil = (lu: number, lv: number): [number, number] =>
+    regionUv(POT_UV_REGIONS.soil, lu, lv);
+  const N = REAL_POT_SEGMENTS;
+
+  // The rim's profile from where the top face starts to turn, over the rounded
+  // edge and down the band: ring radius, height, the normal's outward and
+  // upward parts, and the v.
+  const profile: { r: number; z: number; out: number; up: number; lv: number }[] = [];
+  for (let k = 0; k <= REAL_RIM_BEVEL_STEPS; k++) {
+    const t = (k / REAL_RIM_BEVEL_STEPS) * (Math.PI / 2);
+    profile.push({
+      r: rOuter - bevel + bevel * Math.sin(t),
+      z: -bevel + bevel * Math.cos(t),
+      out: Math.sin(t),
+      up: Math.cos(t),
+      lv: 1 - 0.08 * (k / REAL_RIM_BEVEL_STEPS),
+    });
+  }
+  profile.push({ r: rOuter, z: -dims.lipH, out: 1, up: 0, lv: 0.88 });
+
+  const quad = (p1: Vertex, p2: Vertex, p3: Vertex, p4: Vertex): void => {
+    for (const [p, n, [u, v]] of [p1, p2, p3, p1, p3, p4]) list.vertex(p, rimColour, n, u, v);
+  };
+
+  for (let i = 0; i < N; i++) {
+    const a1 = (i / N) * 360;
+    const a2 = ((i + 1) / N) * 360;
+    const c1 = dcos(a1);
+    const s1 = dsin(a1);
+    const c2 = dcos(a2);
+    const s2 = dsin(a2);
+    const lu1 = i / N;
+    const lu2 = (i + 1) / N;
+
+    const wt1 = ring(c1, s1, dims.rTop, 0);
+    const wt2 = ring(c2, s2, dims.rTop, 0);
+    const wb1 = ring(c1, s1, dims.rBot, -dims.depth);
+    const wb2 = ring(c2, s2, dims.rBot, -dims.depth);
+    const n1 = wallNormal(c1, s1, shape);
+    const n2 = wallNormal(c2, s2, shape);
+    list.vertex(wt1, pal.body, n1, ...onPot(lu1, 0.85));
+    list.vertex(wt2, pal.body, n2, ...onPot(lu2, 0.85));
+    list.vertex(wb2, pal.bodyLine, n2, ...onPot(lu2, 0.25));
+    list.vertex(wt1, pal.body, n1, ...onPot(lu1, 0.85));
+    list.vertex(wb2, pal.bodyLine, n2, ...onPot(lu2, 0.25));
+    list.vertex(wb1, pal.bodyLine, n1, ...onPot(lu1, 0.25));
+
+    list.vertex({ x: 0, y: 0, z: -dims.depth }, pal.bodyLine, DOWN, ...onPot((lu1 + lu2) / 2, 0.1));
+    list.vertex(wb1, pal.bodyLine, DOWN, ...onPot(lu1, 0.25));
+    list.vertex(wb2, pal.bodyLine, DOWN, ...onPot(lu2, 0.25));
+
+    // The rim: the top face out to where the edge starts to turn, then one
+    // strip per profile step, the normal sweeping from up to outward.
+    const radial1 = aspect === 1 ? { x: c1, y: s1, z: 0 } : unit({ x: c1 * aspect, y: s1, z: 0 });
+    const radial2 = aspect === 1 ? { x: c2, y: s2, z: 0 } : unit({ x: c2 * aspect, y: s2, z: 0 });
+    const on = (
+      p: (typeof profile)[number],
+      c: number,
+      s: number,
+      radial: Vec3,
+      lu: number,
+    ): Vertex => [
+      ring(c, s, p.r, p.z),
+      unit({ x: radial.x * p.out, y: radial.y * p.out, z: p.up }),
+      onPot(lu, p.lv),
+    ];
+    const first = profile[0];
+    if (first) {
+      quad(
+        [wt1, UP, onPot(lu1, 1)],
+        on(first, c1, s1, radial1, lu1),
+        on(first, c2, s2, radial2, lu2),
+        [wt2, UP, onPot(lu2, 1)],
+      );
+    }
+    for (let k = 1; k < profile.length; k++) {
+      const lo = profile[k - 1];
+      const hi = profile[k];
+      if (!lo || !hi) continue;
+      quad(
+        on(lo, c1, s1, radial1, lu1),
+        on(hi, c1, s1, radial1, lu1),
+        on(hi, c2, s2, radial2, lu2),
+        on(lo, c2, s2, radial2, lu2),
+      );
+    }
+
+    list.vertex({ x: 0, y: 0, z: dims.soilZ }, SOIL_RGB, UP, ...onSoil(0.5, 0.5));
+    list.vertex(
+      ring(c1, s1, dims.rSoil, dims.soilZ),
+      SOIL_RGB,
+      UP,
+      ...onSoil(0.5 + 0.5 * c1, 0.5 + 0.5 * s1),
+    );
+    list.vertex(
+      ring(c2, s2, dims.rSoil, dims.soilZ),
+      SOIL_RGB,
+      UP,
+      ...onSoil(0.5 + 0.5 * c2, 0.5 + 0.5 * s2),
+    );
+  }
+
+  if (tier === 1) addFeet(list, dims, pal.body, pal.bodyLine, surface);
+  return list.build();
+}
+
+export function buildPotGeometry(
+  tier: PotTier,
+  shape: PotShape = 'round',
+  { real = false }: PotGeometryOptions = {},
+): MeshArrays {
+  if (real) return buildRealPotGeometry(tier, shape);
   const pal = potPalette(tier);
   const dims = potDisplayDims(shape);
   const { aspect } = dims;
@@ -163,22 +385,7 @@ export function buildPotGeometry(tier: PotTier, shape: PotShape = 'round'): Mesh
     list.vertex(ring(c2, s2, dims.rSoil, dims.soilZ), SOIL_RGB, UP, 0.5 + 0.5 * c2, 0.5 + 0.5 * s2);
   }
 
-  if (tier === 1) {
-    const fr = dims.rBot * 0.62;
-    for (let f = 0; f < FOOT_COUNT; f++) {
-      const fa = 45 + f * 90;
-      box(
-        list,
-        dcos(fa) * fr,
-        dsin(fa) * fr * aspect,
-        -dims.depth,
-        dims.footHalf,
-        dims.footH,
-        pal.body,
-        pal.bodyLine,
-      );
-    }
-  }
+  if (tier === 1) addFeet(list, dims, pal.body, pal.bodyLine);
 
   return list.build();
 }
