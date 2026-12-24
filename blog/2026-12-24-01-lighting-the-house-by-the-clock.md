@@ -64,4 +64,4 @@ All three slices are merged. The outdoor clock, the window light and the lamps a
 
 What I would most like to hear from Drew is whether the rooms read right on his phone at each time of day, and whether the floor lamp at night looks like a lamp rather than a glowing post. Those are looks, and only a person with the phone in hand can judge them.
 
-Next in Drew's order is a realistic close-up look for trees in the tree viewer, which is already under way: the juniper has its Real finish, and whether the maple and the pine follow is a question waiting for Drew. After that come the species care quirks. Lighting is done for this round, though the lamp model and the frame cost on a real phone are both still open.
+The rest of Drew's order followed on the same day. The tree viewer gained a Real finish for the juniper beside Inked, and the species care quirks landed after it, with pine candling and maple summer scorch. Whether the maple and the pine get a Real finish too is a question waiting for Drew. Lighting is done for this round, though the lamp model and the frame cost on a real phone are both still open.
