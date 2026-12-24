@@ -30,7 +30,7 @@
 //                                 and glaze near white
 //   src/viewer/realPotRoughness.png the same layout as roughness (G channel): clay
 //                                 about 0.9, soil 1, glaze about 0.25
-// Bark is near neutral and bright (mean about 0.8 of white, a faint warm cast)
+// Bark is near neutral and bright (mean about 0.8 of white, the maple's 0.62, a faint warm cast)
 // and the leaf cards a darker 0.5, shaded along each cord or leaf: the viewer tints
 // them with each species' vertex colours.
 // The bark runs its grain down the texture's v axis, the axis along a tube
@@ -169,6 +169,8 @@ function bark() {
 
 /** Lenticels on the maple's bark: short, faint marks across the grain. */
 const MAPLE_LENTICELS = 70;
+/** The maple bark's mean, darker than the juniper's: its pale grey vertex colour would otherwise read near white. */
+const MAPLE_BARK_MEAN = 0.62;
 
 /**
  * The maple's height field and albedo luminance: smooth, fine-grained grey
@@ -213,7 +215,7 @@ function mapleBark() {
       lum[y * BARK_SIZE + x] = tone;
     }
   }
-  setMean(lum, 0.8);
+  setMean(lum, MAPLE_BARK_MEAN);
   return { height, albedo: toCanvas(BARK_SIZE, lum) };
 }
 

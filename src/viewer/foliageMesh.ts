@@ -139,14 +139,14 @@ export const AUTUMN_VALUE_MAX = 1.1;
 
 /**
  * One leaf's autumn colour, drawn from `rng` (its own colour stream): `col`
- * mixed up to most of the way toward `AUTUMN_ORANGE` or toward
+ * mixed up to 60% of the way toward `AUTUMN_ORANGE` or toward
  * `AUTUMN_CRIMSON`, then darkened or lightened between `AUTUMN_VALUE_MIN` and
  * `AUTUMN_VALUE_MAX`.
  */
 export function autumnLeafColour(col: Rgb, rng: SeededRandom): Rgb {
   const drift = rng.range(-1, 1);
   const toward = drift < 0 ? AUTUMN_CRIMSON : AUTUMN_ORANGE;
-  const t = Math.abs(drift) * 0.8;
+  const t = Math.abs(drift) * 0.6;
   const value = rng.range(AUTUMN_VALUE_MIN, AUTUMN_VALUE_MAX);
   const mix = (a: number, b: number): number => Math.min(255, (a + (b - a) * t) * value);
   return { r: mix(col.r, toward.r), g: mix(col.g, toward.g), b: mix(col.b, toward.b) };
