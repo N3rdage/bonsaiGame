@@ -135,6 +135,15 @@ export const SCENARIOS = {
       'The ramified start as a maple grown from seed: the same trunk, branches, twigs and uneven pads, for the viewer finishes.',
     build: () => ramifiedState('maple'),
   },
+  'ramified-maple-winter': {
+    summary:
+      'The ramified maple on the first day of winter, bare, for the Real finish fine twigs and bark.',
+    build: () => {
+      const state = ramifiedState('maple');
+      state.day += 3 * DAYS_PER_SEASON; // the first day of winter
+      return state;
+    },
+  },
   'root-over-rock': {
     summary: "Granny's juniper planted over a rock, its roots grown down the rock and partly bare.",
     build: rootOverRockState,
