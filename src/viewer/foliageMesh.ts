@@ -28,9 +28,11 @@
  * centreline and the pad's underside (`tuftShade`), so a pad has a shadowed
  * inside behind its lit outer twigs. The tuft's randomness comes from a
  * second stream per leaf, so the leaves' places are those of the Inked build.
+ * A maple's Real autumn leaves each turn their own shade (`autumnLeafColour`)
+ * from a third stream per leaf, which leaves the tufts' shapes as they are.
  */
 
-import type { BonsaiTree, Branch, LeafCard, SpeciesLook, Vec3 } from '../sim/types';
+import type { BonsaiTree, Branch, LeafCard, SpeciesKey, SpeciesLook, Vec3 } from '../sim/types';
 import { DISPLAY_SCALE, branchPoint } from '../sim/geometry';
 import type { Season } from '../sim/seasons';
 import { getSpecies, speciesSeasonalColor } from '../sim/species';
@@ -89,6 +91,37 @@ export const TUFT_WINDOW_ACROSS_MIN = 0.4;
 export const TUFT_WINDOW_ACROSS_MAX = 0.6;
 export const TUFT_WINDOW_DOWN_MIN = 0.75;
 /**
+ * The palmate card shows whole: its maple leaves sit in its two halves, clear
+ * of the middle column the card folds along, so each half holds its few small
+ * leaves at its own angle and no strip cuts a leaf through. Its cards are
+ * drawn at `size` of a strip card's length: a whole card is about twice as
+ * wide as a strip, so this keeps the transparent area each one draws down.
+ */
+export const TUFT_WINDOW_WHOLE: TuftWindow = { acrossMin: 1, acrossMax: 1, downMin: 1, size: 0.85 };
+/**
+ * The share of a slot a tuft card shows across (from `acrossMin` to
+ * `acrossMax`) and down (from `downMin` to all of it), and the card's length
+ * as a multiple of `TUFT_SIZE`'s.
+ */
+export interface TuftWindow {
+  readonly acrossMin: number;
+  readonly acrossMax: number;
+  readonly downMin: number;
+  readonly size: number;
+}
+const TUFT_WINDOW_STRIP: TuftWindow = {
+  acrossMin: TUFT_WINDOW_ACROSS_MIN,
+  acrossMax: TUFT_WINDOW_ACROSS_MAX,
+  downMin: TUFT_WINDOW_DOWN_MIN,
+  size: 1,
+};
+/** Each leaf card's tuft window: a narrow strip of the juniper's spray, the maple's card whole. */
+export const TUFT_WINDOWS: Readonly<Record<LeafCard, TuftWindow>> = {
+  scale: TUFT_WINDOW_STRIP,
+  palmate: TUFT_WINDOW_WHOLE,
+  needle: TUFT_WINDOW_STRIP,
+};
+/**
  * Depth inside a pad: a tuft vertex's colour is scaled from `TUFT_SHADE_INNER`
  * on the branch's centreline up to 1 at the edge of the leaf scatter
  * (`LEAF_SPREAD` across, half that up and down), and below the centreline it
@@ -98,6 +131,42 @@ export const TUFT_SHADE_INNER = 0.5;
 export const TUFT_SHADE_UNDER = 0.25;
 /** Seeds a leaf's tuft stream: the branch's foliage seed times this plus the leaf's index. */
 export const TUFT_SEED_STRIDE = 7919;
+/** Mixed into a leaf's tuft seed for its autumn colour stream, so its colour never moves its tuft's shape. */
+export const AUTUMN_SEED_SALT = 0x5bd1e995;
+/** The species whose leaves turn each its own shade in autumn, in the Real finish. */
+export const AUTUMN_VARIED_SPECIES: readonly SpeciesKey[] = ['maple'];
+/** The autumn reds a leaf turns toward from its species' colour, anywhere from scarlet to crimson. */
+export const AUTUMN_SCARLET: Rgb = { r: 236, g: 40, b: 22 };
+export const AUTUMN_CRIMSON: Rgb = { r: 200, g: 18, b: 40 };
+/** The few leaves that turn orange instead, and how far: from half to most of the way. */
+export const AUTUMN_ORANGE: Rgb = { r: 240, g: 124, b: 28 };
+export const AUTUMN_ORANGE_SHARE = 0.15;
+/** A leaf's autumn value is scaled by a seeded factor between these: bright, never brown. */
+export const AUTUMN_VALUE_MIN = 0.95;
+export const AUTUMN_VALUE_MAX = 1.2;
+
+/**
+ * One leaf's autumn colour, drawn from `rng` (its own colour stream): `col`
+ * mixed 60 to 100% of the way toward a red between `AUTUMN_SCARLET` and
+ * `AUTUMN_CRIMSON`, or, for `AUTUMN_ORANGE_SHARE` of leaves, 50 to 80% toward
+ * `AUTUMN_ORANGE`, then scaled between `AUTUMN_VALUE_MIN` and
+ * `AUTUMN_VALUE_MAX`, at most 255.
+ */
+export function autumnLeafColour(col: Rgb, rng: SeededRandom): Rgb {
+  const orange = rng.next() < AUTUMN_ORANGE_SHARE;
+  const red = rng.next();
+  const toward: Rgb = orange
+    ? AUTUMN_ORANGE
+    : {
+        r: AUTUMN_SCARLET.r + (AUTUMN_CRIMSON.r - AUTUMN_SCARLET.r) * red,
+        g: AUTUMN_SCARLET.g + (AUTUMN_CRIMSON.g - AUTUMN_SCARLET.g) * red,
+        b: AUTUMN_SCARLET.b + (AUTUMN_CRIMSON.b - AUTUMN_SCARLET.b) * red,
+      };
+  const t = orange ? rng.range(0.5, 0.8) : rng.range(0.6, 1);
+  const value = rng.range(AUTUMN_VALUE_MIN, AUTUMN_VALUE_MAX);
+  const mix = (a: number, b: number): number => Math.min(255, (a + (b - a) * t) * value);
+  return { r: mix(col.r, toward.r), g: mix(col.g, toward.g), b: mix(col.b, toward.b) };
+}
 
 /** Parses a `#rrggbb` colour into 0..255 channels. */
 export function hexToRgb(hex: string): Rgb {
@@ -273,8 +342,9 @@ export function tuftShade(p: Vec3, axis: Vec3): number {
  * tilt, the second card turned a right angle about the first's length so the
  * two cross. Each card is folded along its length into a shallow V
  * (`TUFT_FOLD_DEG` a side), is its own length (a multiple of `TUFT_SIZE` of
- * the leaf's half-size `s`) and shows a seeded narrow strip of the leaf
- * `card`'s slot, mirrored or not, cut to the strip's share of its size and
+ * the leaf's half-size `s`) and shows a seeded window of the leaf `card`'s
+ * slot (`TUFT_WINDOWS`: a narrow strip, or the whole card), mirrored or not,
+ * cut to the window's share of its size and
  * stretched by `aspect` across. Every vertex takes the shading normal `n` and
  * the leaf colour `col` darkened by `tuftShade` from `axis`, the centreline
  * point the leaf was scattered from.
@@ -291,6 +361,7 @@ export function addTuft(
   axis: Vec3 = c,
 ): void {
   const slot = LEAF_CARDS.indexOf(card);
+  const strip = TUFT_WINDOWS[card];
   const tilt = (TUFT_TILT_DEG * Math.PI) / 180;
   const fold = (TUFT_FOLD_DEG * Math.PI) / 180;
   const centre = {
@@ -302,9 +373,9 @@ export function addTuft(
   const pitch = rng.range(-tilt, tilt);
   const roll = rng.range(-tilt, tilt);
   for (let k = 0; k < TUFT_CARDS; k++) {
-    const half = s * TUFT_SIZE * rng.range(TUFT_SIZE_MIN, TUFT_SIZE_MAX);
-    const fu = rng.range(TUFT_WINDOW_ACROSS_MIN, TUFT_WINDOW_ACROSS_MAX);
-    const fv = rng.range(TUFT_WINDOW_DOWN_MIN, 1);
+    const half = s * TUFT_SIZE * strip.size * rng.range(TUFT_SIZE_MIN, TUFT_SIZE_MAX);
+    const fu = rng.range(strip.acrossMin, strip.acrossMax);
+    const fv = rng.range(strip.downMin, 1);
     const u0 = rng.range(0, 1 - fu);
     const v0 = rng.range(0, 1 - fv);
     const flipU = rng.next() < 0.5;
@@ -369,7 +440,8 @@ export function leafNormal(o: Vec3): Vec3 {
 /**
  * One branch's pad of `count` leaves, sized by the branch's own foliage:
  * seeded leaves along its outer half, each scattered around the centreline
- * (wider than tall) and shaded by its offset from it.
+ * (wider than tall) and shaded by its offset from it. With `varied` (tufts
+ * only), each leaf takes its own `autumnLeafColour`.
  */
 export function addFoliagePad(
   list: TriangleList,
@@ -379,6 +451,7 @@ export function addFoliagePad(
   col: Rgb,
   look: SpeciesLook,
   tufts = false,
+  varied = false,
 ): void {
   const rng = seededRandom(foliageSeed(tree, branch));
   const size = leafHalfSize(branch.foliage, look.leafSizeScale);
@@ -392,8 +465,12 @@ export function addFoliagePad(
     const c = { x: centre.x + ox, y: centre.y + oy, z: centre.z + oz };
     const n = leafNormal({ x: ox, y: oy, z: oz });
     if (tufts) {
-      const tuftRng = seededRandom(foliageSeed(tree, branch) * TUFT_SEED_STRIDE + i);
-      addTuft(list, c, size, look.leafAspect, col, n, look.leafCard, tuftRng, centre);
+      const tuftSeed = foliageSeed(tree, branch) * TUFT_SEED_STRIDE + i;
+      const leafCol = varied
+        ? autumnLeafColour(col, seededRandom(tuftSeed ^ AUTUMN_SEED_SALT))
+        : col;
+      const tuftRng = seededRandom(tuftSeed);
+      addTuft(list, c, size, look.leafAspect, leafCol, n, look.leafCard, tuftRng, centre);
     } else {
       addLeaf(list, c, size, look.leafAspect, col, n, look.leafCard);
     }
@@ -422,8 +499,10 @@ export function buildFoliageMesh(
     pads.map((b) => padLeafCount(b.length, b.foliage, species.look.leafCountScale)),
     treeLeafBudget(tree),
   );
+  const tufts = options.tufts === true;
+  const varied = tufts && season === 'autumn' && AUTUMN_VARIED_SPECIES.includes(species.key);
   pads.forEach((branch, i) => {
-    addFoliagePad(list, tree, branch, counts[i] ?? 0, col, species.look, options.tufts === true);
+    addFoliagePad(list, tree, branch, counts[i] ?? 0, col, species.look, tufts, varied);
   });
   return list.build();
 }

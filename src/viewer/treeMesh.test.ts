@@ -44,6 +44,8 @@ import {
   ringNormals,
   ringU,
   speciesBark,
+  realSpeciesBark,
+  REAL_BRANCH_FROM_TRUNK,
   stitchRings,
   transportBasis,
   tubeNormals,
@@ -156,6 +158,17 @@ describe('tree mesh constants (scr_bonsai_mesh build_trunk / build_branch)', () 
       trunk: { r: 112, g: 74, b: 58 },
       branch: { r: 128, g: 88, b: 68 },
     });
+  });
+
+  it("draws a Real maple's branches in its trunk's grey, darkened, and every other species as it is", () => {
+    expect(REAL_BRANCH_FROM_TRUNK).toEqual({ maple: 0.85 });
+    expect(realSpeciesBark('juniper')).toEqual(speciesBark('juniper'));
+    expect(realSpeciesBark('pine')).toEqual(speciesBark('pine'));
+    const maple = realSpeciesBark('maple');
+    expect(maple.trunk).toEqual(speciesBark('maple').trunk);
+    expect(maple.branch.r).toBeCloseTo(150 * 0.85, 9);
+    expect(maple.branch.g).toBeCloseTo(146 * 0.85, 9);
+    expect(maple.branch.b).toBeCloseTo(136 * 0.85, 9);
   });
 
   it('match the prototype wire (add_wire_coil / add_wire_anchor), in Inked ink brown', () => {

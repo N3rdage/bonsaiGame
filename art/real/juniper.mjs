@@ -1,16 +1,23 @@
 /* eslint-disable no-console -- reports each texture `npm run art:real` writes. */
-// The 3D viewer's Real finish textures for junipers, generated rather than
-// drawn, written beside the viewer that imports them:
+// The 3D viewer's Real finish textures for junipers and maples, generated
+// rather than drawn, written beside the viewer that imports them:
 //   src/viewer/realBark.png       stringy, peeling juniper bark: long fibrous
 //                                 strips along the grain, dark crevices between
 //                                 them, light peeling edges
 //   src/viewer/realBarkNormal.png the tangent-space normal map of the same
 //                                 height field
+//   src/viewer/realMapleBark.png  smooth, fine-grained maple bark: faint fine
+//                                 streaks along the grain, short lenticel marks
+//                                 across it, a gentle mottle
+//   src/viewer/realMapleBarkNormal.png its normal map, gentler than the juniper's
 //   src/viewer/realLeafCards.png  the leaf atlas (scale, palmate, needle slots
-//                                 side by side, as `leafCards.png`) with a
-//                                 juniper whipcord spray in each slot: thin,
-//                                 separate cords of tiny scales, forking, with
-//                                 open air between them, crisp alpha
+//                                 side by side, as `leafCards.png`): a juniper
+//                                 whipcord spray in the scale and needle slots
+//                                 (thin, separate cords of tiny scales, forking,
+//                                 with open air between them) and small maple
+//                                 leaves in the palmate slot (five pointed lobes
+//                                 each, on thin petioles, three to a half card,
+//                                 clear of the middle column), crisp alpha
 //   src/viewer/realGround.png     the round slab the pot stands on, cut out as
 //                                 `ground.png` is, wood with a soft contact
 //                                 shadow under the pot
@@ -23,8 +30,8 @@
 //                                 and glaze near white
 //   src/viewer/realPotRoughness.png the same layout as roughness (G channel): clay
 //                                 about 0.9, soil 1, glaze about 0.25
-// Bark is near neutral and bright (mean about 0.8 of white, a faint warm cast)
-// and the leaf cards a darker 0.5, shaded along each cord: the viewer tints
+// Bark is near neutral and bright (mean about 0.8 of white, the maple's 0.62, a faint warm cast)
+// and the leaf cards a darker 0.5, shaded along each cord or leaf: the viewer tints
 // them with each species' vertex colours.
 // The bark runs its grain down the texture's v axis, the axis along a tube
 // (`treeMesh.ts`). Everything is seeded: a rerun reproduces the PNGs byte for byte.
@@ -45,6 +52,8 @@ const SEEDS = {
   backdrop: 0x58f0,
   soil: 0x3c75,
   pot: 0x7a21,
+  mapleBark: 0x6e0b,
+  mapleLeaves: 0x1f9d,
 };
 
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -155,6 +164,58 @@ function bark() {
   for (const v of lum) top = Math.max(top, v);
   for (let i = 0; i < lum.length; i += 1) lum[i] = 0.2 + 0.8 * (lum[i] / top) ** 1.6;
   setMean(lum, 0.8);
+  return { height, albedo: toCanvas(BARK_SIZE, lum) };
+}
+
+/** Lenticels on the maple's bark: short, faint marks across the grain. */
+const MAPLE_LENTICELS = 70;
+/** The maple bark's mean, darker than the juniper's: its pale grey vertex colour would otherwise read near white. */
+const MAPLE_BARK_MEAN = 0.62;
+
+/**
+ * The maple's height field and albedo luminance: smooth, fine-grained grey
+ * bark, nearly flat. Fine, faint streaks run along v, broken into short
+ * lengths; lenticels are short, slightly raised marks across the grain (u),
+ * a little darker; a gentle, slow mottle gives lighter and darker patches.
+ */
+function mapleBark() {
+  const rand = seeded(SEEDS.mapleBark);
+  const streaks = noise(rand, 64, 4);
+  const fine = noise(rand, 128, 16);
+  const breaks = noise(rand, 16, 24);
+  const mottle = noise(rand, 5, 4);
+  const patches = noise(rand, 11, 9);
+  const marks = Array.from({ length: MAPLE_LENTICELS }, () => ({
+    u: rand(),
+    v: rand(),
+    half: 0.012 + 0.02 * rand(),
+    thick: 0.0025 + 0.002 * rand(),
+  }));
+  /** The shortest way from a to b on the unit circle. */
+  const wrap = (d) => d - Math.round(d);
+  const height = new Float32Array(BARK_SIZE * BARK_SIZE);
+  const lum = new Float32Array(BARK_SIZE * BARK_SIZE);
+  for (let y = 0; y < BARK_SIZE; y += 1) {
+    for (let x = 0; x < BARK_SIZE; x += 1) {
+      const u = (x + 0.5) / BARK_SIZE;
+      const v = (y + 0.5) / BARK_SIZE;
+      const streak = (streaks(u, v) - 0.5) * smooth(0.3, 0.7, breaks(u, v));
+      let lenticel = 0;
+      for (const m of marks) {
+        const du = wrap(u - m.u) / m.half;
+        const dv = wrap(v - m.v) / m.thick;
+        lenticel = Math.max(lenticel, clamp(1 - du * du - dv * dv));
+      }
+      const h = clamp(0.5 + 0.25 * streak + 0.12 * (fine(u, v) - 0.5) + 0.25 * lenticel);
+      height[y * BARK_SIZE + x] = h;
+      const tone =
+        (0.9 + 0.12 * (mottle(u, v) - 0.5) + 0.08 * (patches(u, v) - 0.5)) *
+        (1 + 0.1 * streak + 0.05 * (fine(u, v) - 0.5)) *
+        (1 - 0.22 * lenticel);
+      lum[y * BARK_SIZE + x] = tone;
+    }
+  }
+  setMean(lum, MAPLE_BARK_MEAN);
   return { height, albedo: toCanvas(BARK_SIZE, lum) };
 }
 
@@ -300,7 +361,15 @@ function sprayCard(rand) {
     );
   }
 
-  // Down to card size: the colour of the covered samples, the coverage as a steep alpha.
+  return downsample(lum, cover);
+}
+
+/**
+ * Down to card size from `SS` samples a texel: the colour of the covered
+ * samples (-1 where none is), the coverage as a steep alpha.
+ */
+function downsample(lum, cover) {
+  const side = CARD * SS;
   const out = new Float32Array(CARD * CARD);
   const alpha = new Float32Array(CARD * CARD);
   for (let y = 0; y < CARD; y += 1) {
@@ -323,9 +392,136 @@ function sprayCard(rand) {
   return { lum: out, alpha };
 }
 
-/** The leaf atlas: the one spray in every slot, side by side, near neutral and bright. */
-function leafCards() {
-  const { lum, alpha } = sprayCard(seeded(SEEDS.leafCards));
+/** Maple leaves on one card, in each half of it: the tuft folds its cards down the middle, between the halves. */
+const MAPLE_LEAVES_PER_HALF = 3;
+/** The clear column down the card's middle, in card px either side of it, where the fold runs. */
+const MAPLE_FOLD_GAP = 4;
+/** Each lobe's length as a share of the leaf's: the middle one longest, the outer pair shortest. */
+const MAPLE_LOBES = [0.62, 0.86, 1, 0.86, 0.62];
+/** The angle between neighbouring lobes, in radians. */
+const MAPLE_LOBE_SPREAD = 0.78;
+
+/**
+ * Small Japanese maple leaves, a card square: `MAPLE_LEAVES_PER_HALF` in each
+ * half, each at its own angle and size with open air between them, and none
+ * across the middle column, where a tuft card folds. A leaf is five separate
+ * pointed, finely toothed lobes cut nearly to its centre, on a thin petiole
+ * that runs down toward the card's foot. Each lobe is folded a little along
+ * its midrib, one side lit from the top left, and darker toward the stem, with
+ * a faint midrib and a vein or two either side. Leaves differ a little in
+ * tone; the vertex colour gives them their hue.
+ */
+function mapleCard(rand) {
+  const side = CARD * SS;
+  const lum = new Float32Array(side * side);
+  const cover = new Uint8Array(side * side);
+  /** Writes `tone(x, y)` (card px) where `inside(x, y)` holds, within the box around (cx, cy) of half-size `reach`. */
+  const paint = (cx, cy, reach, inside, tone) => {
+    for (
+      let y = Math.max(0, Math.floor((cy - reach) * SS));
+      y < Math.min(side, (cy + reach) * SS);
+      y += 1
+    ) {
+      for (
+        let x = Math.max(0, Math.floor((cx - reach) * SS));
+        x < Math.min(side, (cx + reach) * SS);
+        x += 1
+      ) {
+        const px = (x + 0.5) / SS;
+        const py = (y + 0.5) / SS;
+        if (!inside(px, py)) continue;
+        lum[y * side + x] = tone(px, py);
+        cover[y * side + x] = 1;
+      }
+    }
+  };
+
+  const placed = [];
+  for (let half = 0; half < 2; half += 1) {
+    const x0 = half === 0 ? 4 : CARD / 2 + MAPLE_FOLD_GAP;
+    const x1 = half === 0 ? CARD / 2 - MAPLE_FOLD_GAP : CARD - 4;
+    let leaves = 0;
+    for (let attempt = 0; attempt < 400 && leaves < MAPLE_LEAVES_PER_HALF; attempt += 1) {
+      const size = CARD * (0.14 + 0.06 * rand());
+      const cx = x0 + 0.85 * size + rand() * (x1 - x0 - 1.7 * size);
+      const cy = size + rand() * (CARD * 0.86 - size);
+      // Lobes point up, each leaf turned its own way.
+      const angle = -Math.PI / 2 + (rand() - 0.5) * 1.3;
+      if (placed.some((p) => Math.hypot(p.cx - cx, p.cy - cy) < (p.size + size) * 0.9)) continue;
+      placed.push({ cx, cy, size, angle, tone: 0.86 + 0.24 * rand() });
+      leaves += 1;
+    }
+  }
+
+  const light = { x: -0.6, y: -0.8 };
+  for (const leaf of placed) {
+    const { cx, cy, size, angle, tone } = leaf;
+    // The petiole: a thin, slightly curved stalk from the leaf's centre down toward the card's foot.
+    const stalk = size * (0.7 + 0.4 * rand());
+    const lean = (rand() - 0.5) * 0.6;
+    const dir = { x: -Math.cos(angle) + lean, y: -Math.sin(angle) };
+    const dirLen = Math.hypot(dir.x, dir.y);
+    for (let s = 0; s <= stalk; s += 0.25) {
+      const t = s / stalk;
+      const sx = cx + (dir.x / dirLen) * s + 0.08 * stalk * t * t * Math.sign(lean);
+      const sy = cy + (dir.y / dirLen) * s;
+      const r = 0.75 - 0.2 * t;
+      paint(
+        sx,
+        sy,
+        1,
+        (x, y) => Math.hypot(x - sx, y - sy) < r,
+        () => 0.34 * tone,
+      );
+    }
+    MAPLE_LOBES.forEach((share, k) => {
+      const a = angle + (k - 2) * MAPLE_LOBE_SPREAD + (rand() - 0.5) * 0.12;
+      const length = size * share * (0.92 + 0.16 * rand());
+      const width = length * 0.32;
+      const along = { x: Math.cos(a), y: Math.sin(a) };
+      const teeth = 5 + 2 * rand();
+      /** The lobe's half-width at a share `f` of its length: narrow at the centre, widest a third out, pointed at the tip, toothed. */
+      const halfWidth = (f) =>
+        width *
+        1.6 *
+        Math.sqrt(clamp(f + 0.04)) *
+        (1 - f) ** 1.15 *
+        (1 + 0.09 * Math.sin(f * teeth * 2 * Math.PI));
+      const local = (x, y) => {
+        const dx = x - cx;
+        const dy = y - cy;
+        return { a: dx * along.x + dy * along.y, b: -dx * along.y + dy * along.x };
+      };
+      paint(
+        cx,
+        cy,
+        length + 1,
+        (x, y) => {
+          const { a: l, b } = local(x, y);
+          return l > -0.5 && l < length && Math.abs(b) < halfWidth(clamp(l / length));
+        },
+        (x, y) => {
+          const { a: l, b } = local(x, y);
+          const f = clamp(l / length);
+          const across = b / Math.max(0.3, halfWidth(f));
+          // The lobe's two halves face a little apart about the midrib: one toward the light.
+          const facing = Math.sign(b) * (-along.y * light.x + along.x * light.y);
+          const fold = 1 + 0.1 * facing * Math.abs(across);
+          const stem = 0.72 + 0.28 * smooth(0, 0.55, f);
+          const midrib = Math.abs(b) < 0.35 ? 0.82 : 1;
+          const vein =
+            Math.abs(Math.abs(b) - (l - length * 0.25) * 0.55) < 0.25 && f > 0.25 ? 0.9 : 1;
+          const rim = 0.9 + 0.1 * smooth(1, 0.7, Math.abs(across));
+          return tone * fold * stem * midrib * vein * rim;
+        },
+      );
+    });
+  }
+  return downsample(lum, cover);
+}
+
+/** `card`'s luminance scaled so its covered texels average `LEAF_MEAN`, as atlas bytes for one slot's column `x` of row `y`. */
+function cardSampler({ lum, alpha }) {
   const colour = Float32Array.from(lum, (v) => Math.max(v, 0));
   let sum = 0;
   let count = 0;
@@ -336,16 +532,30 @@ function leafCards() {
     }
   }
   const k = LEAF_MEAN / (sum / count);
+  return (x, y) => {
+    const src = y * CARD + x;
+    // Transparent texels carry the card's mean colour, so mipmaps do not fringe dark.
+    return [lum[src] < 0 ? LEAF_MEAN : Math.min(1, colour[src] * k), alpha[src]];
+  };
+}
+
+/**
+ * The leaf atlas, near neutral: the juniper's spray in the scale and needle
+ * slots and the maple's leaves in the palmate slot, each card scaled to the
+ * same mean.
+ */
+function leafCards() {
+  const spray = cardSampler(sprayCard(seeded(SEEDS.leafCards)));
+  const maple = cardSampler(mapleCard(seeded(SEEDS.mapleLeaves)));
+  const slots = [spray, maple, spray];
   const width = CARD * CARDS;
   const data = new Uint8ClampedArray(width * CARD * 4);
   for (let y = 0; y < CARD; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      const src = y * CARD + (x % CARD);
-      // Transparent texels carry the card's mean colour, so mipmaps do not fringe dark.
-      const v = lum[src] < 0 ? LEAF_MEAN : Math.min(1, colour[src] * k);
+      const [v, a] = slots[Math.floor(x / CARD)](x % CARD, y);
       const i = (y * width + x) * 4;
       for (let c = 0; c < 3; c += 1) data[i + c] = byte(v * WARM[c]);
-      data[i + 3] = byte(alpha[src]);
+      data[i + 3] = byte(a);
     }
   }
   return { width, height: CARD, data };
@@ -521,9 +731,12 @@ function backdrop() {
 
 const barkTextures = bark();
 const potTextures = pot();
+const mapleBarkTextures = mapleBark();
 const files = [
   ['realBark.png', barkTextures.albedo],
   ['realBarkNormal.png', normalMap(BARK_SIZE, barkTextures.height, 7)],
+  ['realMapleBark.png', mapleBarkTextures.albedo],
+  ['realMapleBarkNormal.png', normalMap(BARK_SIZE, mapleBarkTextures.height, 3)],
   ['realLeafCards.png', leafCards()],
   ['realGround.png', ground()],
   ['realBackdrop.png', backdrop()],

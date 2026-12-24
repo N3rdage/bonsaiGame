@@ -13,6 +13,7 @@ import {
   markDirty,
   setFoliage,
 } from '../sim/tree';
+import type { Season } from '../sim/seasons';
 import type { BonsaiTree, Branch, Vec3 } from '../sim/types';
 import {
   LEAF_COUNT_BASE,
@@ -36,6 +37,11 @@ import {
   TUFT_WINDOW_ACROSS_MIN,
   TUFT_WINDOW_DOWN_MIN,
   TUFT_OFFSET,
+  TUFT_WINDOWS,
+  TUFT_WINDOW_WHOLE,
+  AUTUMN_CRIMSON,
+  AUTUMN_VALUE_MIN,
+  autumnLeafColour,
   VERTICES_PER_LEAF,
   VERTICES_PER_TUFT_CARD,
   addLeaf,
@@ -646,5 +652,81 @@ describe('Real-finish tufts', () => {
     const triangles = (mesh: MeshArrays): number => mesh.positions.length / 9;
     expect(triangles(buildFoliageMesh(juniper, 'summer'))).toBe(1244);
     expect(triangles(buildFoliageMesh(juniper, 'summer', { tufts: true }))).toBe(2488);
+  });
+});
+
+describe('the maple in the Real finish', () => {
+  const maple = SCENARIOS['ramified-maple'].build().trees[0];
+  if (!maple) throw new Error('no tree');
+  const real = (season: Season): MeshArrays => buildFoliageMesh(maple, season, { tufts: true });
+  const triangles = (mesh: MeshArrays): number => mesh.positions.length / 9;
+  /** Each leaf's first vertex colour divided out of its tuft shade: the leaf's own colour. */
+  const leafColours = (mesh: MeshArrays): string[] => {
+    const per = TUFT_CARDS * VERTICES_PER_TUFT_CARD;
+    const out: string[] = [];
+    for (let v = 0; v < mesh.colors.length / 3; v += per) {
+      const [r = 0, g = 0, b = 0] = [0, 1, 2].map((c) => mesh.colors[v * 3 + c] ?? 0);
+      out.push(`${(r / g).toFixed(4)}:${(b / g).toFixed(4)}`);
+    }
+    return out;
+  };
+
+  it('builds the same foliage twice, of tufts in the palmate slot, each card shown whole', () => {
+    const summer = real('summer');
+    expect(Array.from(real('summer').positions)).toEqual(Array.from(summer.positions));
+    expect(Array.from(real('summer').colors)).toEqual(Array.from(summer.colors));
+    expect(triangles(summer)).toBe(2 * triangles(buildFoliageMesh(maple, 'summer')));
+    const slot = LEAF_CARDS.indexOf('palmate');
+    for (let k = 0; k < summer.positions.length / 3; k += VERTICES_PER_TUFT_CARD) {
+      const us = uvsOf(summer, k, VERTICES_PER_TUFT_CARD).map(
+        ([u = NaN]) => u * LEAF_CARDS.length - slot,
+      );
+      expect(Math.min(...us)).toBeCloseTo(0, 6);
+      expect(Math.max(...us)).toBeCloseTo(1, 6);
+    }
+    expect(TUFT_WINDOWS.palmate).toEqual(TUFT_WINDOW_WHOLE);
+    expect(TUFT_WINDOW_WHOLE).toEqual({ acrossMin: 1, acrossMax: 1, downMin: 1, size: 0.85 });
+    expect(TUFT_WINDOWS.scale).toEqual({
+      acrossMin: TUFT_WINDOW_ACROSS_MIN,
+      acrossMax: TUFT_WINDOW_ACROSS_MAX,
+      downMin: TUFT_WINDOW_DOWN_MIN,
+      size: 1,
+    });
+  });
+
+  it('has no leaf geometry at all in winter', () => {
+    expect(triangles(real('winter'))).toBe(0);
+  });
+
+  it('turns each leaf its own seeded shade in autumn, in the same places as summer', () => {
+    const autumn = real('autumn');
+    expect(Array.from(real('autumn').colors)).toEqual(Array.from(autumn.colors));
+    expect(Array.from(autumn.positions)).toEqual(Array.from(real('summer').positions));
+    const shades = leafColours(autumn);
+    expect(new Set(shades).size).toBeGreaterThan(shades.length * 0.9);
+    expect(new Set(leafColours(real('summer'))).size).toBe(1);
+    expect(new Set(leafColours(buildFoliageMesh(maple, 'autumn'))).size).toBe(1);
+  });
+
+  it('turns most autumn leaves scarlet to crimson and a few orange, bright', () => {
+    const red = hexToRgb('#d25a28');
+    const colours = Array.from({ length: 400 }, (_, i) => autumnLeafColour(red, seededRandom(i)));
+    const orange = colours.filter((c) => c.g > red.g).length;
+    expect(orange).toBeGreaterThan(colours.length * 0.08);
+    expect(orange).toBeLessThan(colours.length * 0.25);
+    expect(colours.filter((c) => c.g < red.g * 0.6).length).toBeGreaterThan(colours.length * 0.7);
+    for (const c of colours) {
+      expect(c.r).toBeLessThanOrEqual(255);
+      expect(c.r).toBeGreaterThanOrEqual(AUTUMN_CRIMSON.r * AUTUMN_VALUE_MIN - 1e-6);
+      expect(c.r).toBeGreaterThan(1.6 * c.g);
+    }
+    expect(autumnLeafColour(red, seededRandom(5))).toEqual(autumnLeafColour(red, seededRandom(5)));
+  });
+
+  it('leaves the juniper autumn Real foliage one colour', () => {
+    const juniper = SCENARIOS['ramified-juniper'].build().trees[0];
+    if (!juniper) throw new Error('no tree');
+    const autumn = buildFoliageMesh(juniper, 'autumn', { tufts: true });
+    expect(new Set(leafColours(autumn)).size).toBe(1);
   });
 });

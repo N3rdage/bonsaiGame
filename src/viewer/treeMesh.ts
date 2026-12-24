@@ -73,6 +73,23 @@ export function speciesBark(key: SpeciesKey): Bark {
   return { trunk: hexToRgb(look.trunkBark), branch: hexToRgb(look.branchBark) };
 }
 
+/**
+ * The Real finish's branch bark, as a multiple of the trunk's colour, for a
+ * species whose branches it draws its own way: the maple's pale branch grey
+ * reads near white under Real's lighting on thin tubes, so its branches take
+ * the trunk's grey a little darkened, which lights to about the trunk's value.
+ */
+export const REAL_BRANCH_FROM_TRUNK: Partial<Record<SpeciesKey, number>> = { maple: 0.85 };
+
+/** The species' bark colours in the Real finish: `speciesBark`, with the branches of `REAL_BRANCH_FROM_TRUNK` species from the trunk's. */
+export function realSpeciesBark(key: SpeciesKey): Bark {
+  const bark = speciesBark(key);
+  const k = REAL_BRANCH_FROM_TRUNK[key];
+  if (k === undefined) return bark;
+  const { r, g, b } = bark.trunk;
+  return { trunk: bark.trunk, branch: { r: r * k, g: g * k, b: b * k } };
+}
+
 function lerp(a: number, b: number, f: number): number {
   return a + (b - a) * f;
 }
@@ -566,6 +583,8 @@ export interface TreeMeshOptions {
    * where nothing draws a hull.
    */
   readonly crossSectionBranches?: boolean;
+  /** Draw in these bark colours rather than the species' own (`realSpeciesBark` in the Real finish). */
+  readonly bark?: Bark;
 }
 
 /** Radius of a trunk coil's wire, as a fraction of the trunk's base radius. */
@@ -611,12 +630,12 @@ export function addTrunkWireCoil(list: TriangleList, tree: BonsaiTree): void {
 
 /**
  * The trunk, its roots over a rock, then each live branch in order (bark, then its wire if wired), as
- * one triangle list, in the species' bark colours; with `trunkWire`, the
+ * one triangle list, in the species' bark colours (or `options.bark`); with `trunkWire`, the
  * trunk's coil last. Dead wood is `buildDeadWoodMesh`'s.
  */
 export function buildTreeMesh(tree: BonsaiTree, options: TreeMeshOptions = {}): MeshArrays {
   const list = new TriangleList();
-  const bark = speciesBark(tree.speciesKey);
+  const bark = options.bark ?? speciesBark(tree.speciesKey);
   buildTrunk(list, tree, bark.trunk);
   buildRoots(list, tree, bark.trunk);
   for (const branch of tree.branches) {

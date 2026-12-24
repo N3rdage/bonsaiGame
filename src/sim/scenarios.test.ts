@@ -80,6 +80,18 @@ describe('scenarios', () => {
     expect(state.tutorialStep).toBe(TUTORIAL_DONE);
   });
 
+  it('ramified-maple is the ramified start as a maple grown from seed', () => {
+    const juniper = SCENARIOS['ramified-juniper'].build().trees[0];
+    const state = SCENARIOS['ramified-maple'].build();
+    const tree = state.trees[0];
+    if (tree === undefined || juniper === undefined) throw new Error('no tree');
+    expect(tree.speciesKey).toBe('maple');
+    expect(tree.origin).toBe('seed');
+    expect(tree.trunk).toEqual(juniper.trunk);
+    expect(tree.branches).toEqual(juniper.branches);
+    expect(state.tutorialStep).toBe(TUTORIAL_DONE);
+  });
+
   it('garden-dusk is autumn at mid-dusk, past the tutorial, starting in the shed', () => {
     const state = SCENARIOS['garden-dusk'].build();
     expect(seasonForDay(state.day)).toBe('autumn');
@@ -107,6 +119,7 @@ describe('scenarios', () => {
     expect(isScenarioKey('root-over-rock')).toBe(true);
     expect(isScenarioKey('juniper-repot-cutting')).toBe(true);
     expect(isScenarioKey('ramified-juniper')).toBe(true);
+    expect(isScenarioKey('ramified-maple')).toBe(true);
     expect(isScenarioKey('garden-dusk')).toBe(true);
     expect(isScenarioKey('nope')).toBe(false);
     expect(isScenarioKey('toString')).toBe(false);
