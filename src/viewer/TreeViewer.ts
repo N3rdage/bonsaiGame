@@ -178,10 +178,12 @@ const REAL_SKY_INTENSITY = 0.95 * Math.PI;
 /** The sky fill's colours: a cool sky above, a warm light ground below, so the underside of a pad is not black. */
 const REAL_SKY_COLOR = 0xe6eeff;
 const REAL_GROUND_COLOR = 0xcdbfa8;
+/** How strong the Real glaze's clear coat is, 0 to 1: half, so it shines without darkening the glaze it covers where it is seen edge on. */
+const REAL_GLAZE_COAT = 0.5;
 /** The roughness of the Real glaze's clear coat: near glassy, so it shows crisp reflections of the studio room. */
 const REAL_GLAZE_COAT_ROUGHNESS = 0.1;
 /** How strongly the studio room lights and reflects in the Real glaze, kept low so the pot's colour stays its palette colour. */
-const REAL_GLAZE_ENV_INTENSITY = 0.35;
+const REAL_GLAZE_ENV_INTENSITY = 0.3;
 /** The blur the studio room is prefiltered with, in radians: soft-edged windows on the glaze, as a studio's diffusers give. */
 const REAL_GLAZE_ROOM_BLUR = 0.04;
 
@@ -349,7 +351,7 @@ export class TreeViewer {
     vertexColors: true,
     roughness: 1,
     metalness: 0,
-    clearcoat: 1,
+    clearcoat: REAL_GLAZE_COAT,
     clearcoatRoughness: REAL_GLAZE_COAT_ROUGHNESS,
     envMapIntensity: REAL_GLAZE_ENV_INTENSITY,
   });
