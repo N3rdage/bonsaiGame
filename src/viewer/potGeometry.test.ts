@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { PotShape, Vec3 } from '../sim/types';
 import { potPalette, realRim, type Rgb } from './potPalette';
 import {
+  POT_ATLAS_PX,
+  POT_REGION_GUTTER_PX,
   POT_UV_REGIONS,
+  regionUv,
   REAL_POT_SEGMENTS,
   REAL_RIM_BEVEL_STEPS,
   type PotUvRegion,
@@ -296,11 +299,26 @@ describe('pot shapes', () => {
 describe('the Real pot', () => {
   const REAL = { real: true } as const;
   const UPWARD: Vec3 = { x: 0, y: 0, z: 1 };
+  /** Whether vertex `v`'s uv lies at least the gutter inside `r`. */
   const inRegion = (mesh: MeshArrays, v: number, r: PotUvRegion): boolean => {
     const u = mesh.uvs[v * 2] ?? NaN;
     const w = mesh.uvs[v * 2 + 1] ?? NaN;
-    return u >= r.u0 && u <= r.u1 && w >= r.v0 && w <= r.v1;
+    const g = POT_REGION_GUTTER_PX / POT_ATLAS_PX - 1e-9;
+    return u >= r.u0 + g && u <= r.u1 - g && w >= r.v0 + g && w <= r.v1 - g;
   };
+
+  it('keeps a 4-texel gutter inside each region, reaching it at the region’s corners', () => {
+    expect(POT_REGION_GUTTER_PX).toBe(4);
+    const g = POT_REGION_GUTTER_PX / POT_ATLAS_PX;
+    for (const r of Object.values(POT_UV_REGIONS)) {
+      const [u0, v0] = regionUv(r, 0, 0);
+      const [u1, v1] = regionUv(r, 1, 1);
+      expect(u0).toBeCloseTo(r.u0 + g, 12);
+      expect(v0).toBeCloseTo(r.v0 + g, 12);
+      expect(u1).toBeCloseTo(r.u1 - g, 12);
+      expect(v1).toBeCloseTo(r.v1 - g, 12);
+    }
+  });
   const isSoil = (mesh: MeshArrays, v: number, shape: PotShape): boolean =>
     Math.abs(positionAt(mesh, v).z - potDisplayDims(shape).soilZ) < 1e-6 &&
     normalAt(mesh, v).z > 0.999;
@@ -372,8 +390,9 @@ describe('the Real pot', () => {
         wallU.push(pot.uvs[v * 2] ?? NaN);
       }
     }
-    expect(Math.min(...wallU)).toBeLessThan(clay.u0 + 0.01);
-    expect(Math.max(...wallU)).toBeGreaterThan(clay.u1 - 0.01);
+    const g = POT_REGION_GUTTER_PX / POT_ATLAS_PX;
+    expect(Math.min(...wallU)).toBeCloseTo(clay.u0 + g, 9);
+    expect(Math.max(...wallU)).toBeCloseTo(clay.u1 - g, 9);
   });
 
   it.each([0, 1] as const)(

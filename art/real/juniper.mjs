@@ -432,8 +432,9 @@ const POT_REGION = 128;
  * `src/viewer/potGeometry.ts` (v up, so image rows run top to bottom as the
  * glaze, then the soil and the clay): the soil bottom left, the clay bottom
  * right, the glaze top left, and the glaze again top right, a region no pot
- * maps but the glaze's mipmaps sample beside it, so its roughness never
- * blends with an empty region's. Both maps tile their clay and glaze
+ * maps. Every pot uv stays `POT_REGION_GUTTER_PX` (4 texels) inside its
+ * region, so filtering keeps to that region down to mip level 3 and no surface
+ * picks up a neighbour's colour or roughness at viewer sizes. Both maps tile their clay and glaze
  * periodically, so the grain wraps around the pot. The albedo is near white, a
  * neutral that multiplies the pot's vertex colours, so any pot colour works.
  * Clay is a fine matt grain under a gentle low-frequency mottle (about 8%
@@ -474,7 +475,7 @@ function pot() {
     0.25 + 0.04 * (ripple(u, v) - 0.5),
   ];
   fill(0, 0, glaze);
-  // The unused top right repeats the glaze, so a small pot's mipmaps blend glaze with glaze there.
+  // The unused top right repeats the glaze, so the atlas has no empty region for the smallest mips to blend in.
   fill(POT_REGION, 0, glaze);
 
   const earth = soil();
