@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DISPLAY_SCALE, branchPoint } from '../sim/geometry';
 import { createNewGameState } from '../sim/state';
+import { SCENARIOS } from '../sim/scenarios';
 import { SPECIES } from '../sim/species';
 import {
   FOLIAGE_MIN_ORIGIN_FRACTION,
@@ -25,10 +26,20 @@ import {
   PAD_LEAVES_PER_CM_PER_DENSITY,
   PAD_START,
   TUFT_CARDS,
+  TUFT_FOLD_DEG,
+  TUFT_SHADE_INNER,
+  TUFT_SHADE_UNDER,
+  TUFT_SIZE,
+  TUFT_SIZE_MAX,
+  TUFT_SIZE_MIN,
+  TUFT_WINDOW_ACROSS_MAX,
+  TUFT_WINDOW_ACROSS_MIN,
+  TUFT_WINDOW_DOWN_MIN,
   TUFT_OFFSET,
   VERTICES_PER_LEAF,
   VERTICES_PER_TUFT_CARD,
   addLeaf,
+  addTuft,
   buildFoliageMesh,
   foliageSeed,
   hexToRgb,
@@ -36,9 +47,11 @@ import {
   leafHalfSize,
   leafNormal,
   padLeafCount,
+  tuftShade,
   LEAF_CARDS,
 } from './foliageMesh';
 import { TriangleList, type MeshArrays } from './meshArrays';
+import { seededRandom } from './seededRandom';
 
 function starterTree(): BonsaiTree {
   const tree = createNewGameState().trees[0];
@@ -501,31 +514,71 @@ describe('Real-finish tufts', () => {
     expect(Array.from(off.uvs)).toEqual(Array.from(inked.uvs));
   });
 
-  it('has leaves x cards per tuft x 6 vertices', () => {
-    expect(leaves).toBeGreaterThan(0);
-    expect(real.positions.length / 3).toBe(leaves * TUFT_CARDS * VERTICES_PER_TUFT_CARD);
+  it('pins the tuft numbers', () => {
+    expect([TUFT_CARDS, VERTICES_PER_TUFT_CARD, TUFT_SIZE, TUFT_SIZE_MIN, TUFT_SIZE_MAX]).toEqual([
+      2, 12, 1.25, 0.8, 1.2,
+    ]);
+    expect([TUFT_OFFSET, TUFT_FOLD_DEG]).toEqual([0.5, 35]);
+    expect([TUFT_WINDOW_ACROSS_MIN, TUFT_WINDOW_ACROSS_MAX, TUFT_WINDOW_DOWN_MIN]).toEqual([
+      0.4, 0.6, 0.75,
+    ]);
+    expect([TUFT_SHADE_INNER, TUFT_SHADE_UNDER]).toEqual([0.5, 0.25]);
   });
 
-  it('keeps every leaf where it was, its tuft within the offset of the Inked centre', () => {
+  it('has leaves x cards per tuft x 12 vertices, as many triangles as the Inked leaves had twice over', () => {
+    expect(leaves).toBeGreaterThan(0);
+    expect(real.positions.length / 3).toBe(leaves * TUFT_CARDS * VERTICES_PER_TUFT_CARD);
+    expect(real.positions.length).toBe(inked.positions.length * 2);
+  });
+
+  it('keeps every leaf where it was, its tuft within the offset and its cards of the Inked centre', () => {
     const per = TUFT_CARDS * VERTICES_PER_TUFT_CARD;
     const size = leafHalfSize(firstBranch(tree).foliage);
     for (let i = 0; i < leaves; i++) {
       const c = meanOf(inked, i * VERTICES_PER_LEAF, VERTICES_PER_LEAF);
       const t = meanOf(real, i * per, per);
-      const reach = TUFT_OFFSET * size + 1e-6;
+      // The fold moves a card's mean off its centre by at most a quarter of its half-width.
+      const reach =
+        (TUFT_OFFSET + TUFT_SIZE * TUFT_SIZE_MAX * TUFT_WINDOW_ACROSS_MAX) * size + 1e-6;
       expect(Math.abs(t.x - c.x)).toBeLessThanOrEqual(reach);
       expect(Math.abs(t.y - c.y)).toBeLessThanOrEqual(reach);
       expect(Math.abs(t.z - c.z)).toBeLessThanOrEqual(reach);
     }
   });
 
-  it('keeps each leaf shading normal and colour', () => {
+  it('keeps each leaf shading normal, and its colour no brighter than the leaf colour', () => {
     const per = TUFT_CARDS * VERTICES_PER_TUFT_CARD;
     for (let i = 0; i < leaves; i++) {
       const n = normalAt(inked, i * VERTICES_PER_LEAF);
       for (let v = i * per; v < (i + 1) * per; v++) expect(normalAt(real, v)).toEqual(n);
     }
-    expect(Array.from(real.colors.slice(0, 3))).toEqual(Array.from(inked.colors.slice(0, 3)));
+    const green = inked.colors[1] ?? NaN;
+    let darker = 0;
+    for (let v = 0; v < real.colors.length / 3; v++) {
+      const g = real.colors[v * 3 + 1] ?? NaN;
+      expect(g).toBeLessThanOrEqual(green + 1e-6);
+      expect(g).toBeGreaterThanOrEqual(green * TUFT_SHADE_INNER * (1 - TUFT_SHADE_UNDER) - 1e-6);
+      if (g < green * 0.8) darker++;
+    }
+    expect(darker).toBeGreaterThan(0);
+  });
+
+  it('folds every card: its two halves never lie in one plane', () => {
+    for (let k = 0; k < leaves * TUFT_CARDS; k++) {
+      const at = (i: number): Vec3 => positionAt(real, k * VERTICES_PER_TUFT_CARD + i);
+      // The left half's corners 0, 1, 2 and the right half's far edge corner 7.
+      const [a, b, c, d] = [at(0), at(1), at(2), at(7)];
+      const u = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
+      const v = { x: c.x - a.x, y: c.y - a.y, z: c.z - a.z };
+      const nrm = {
+        x: u.y * v.z - u.z * v.y,
+        y: u.z * v.x - u.x * v.z,
+        z: u.x * v.y - u.y * v.x,
+      };
+      const len = Math.hypot(nrm.x, nrm.y, nrm.z);
+      const off = Math.abs(nrm.x * (d.x - a.x) + nrm.y * (d.y - a.y) + nrm.z * (d.z - a.z)) / len;
+      expect(off).toBeGreaterThan(Math.hypot(u.x, u.y, u.z) * 0.5);
+    }
   });
 
   it('keeps every UV inside the leaf card slot, and varies the windows', () => {
@@ -551,5 +604,47 @@ describe('Real-finish tufts', () => {
       sizes.add(Math.round(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) * 1e5));
     }
     expect(sizes.size).toBeGreaterThan(leaves);
+  });
+
+  it('shows a narrow strip of the card on each tuft card, the fold at its middle', () => {
+    const list = new TriangleList();
+    const col = { r: 100, g: 150, b: 50 };
+    const n = { x: 0, y: 0, z: 1 };
+    const c = { x: 0, y: 0, z: 0 };
+    addTuft(list, c, 1, 1, col, n, 'needle', seededRandom(3));
+    const mesh = list.build();
+    const slot = LEAF_CARDS.indexOf('needle');
+    for (let k = 0; k < TUFT_CARDS; k++) {
+      const us = uvsOf(mesh, k * VERTICES_PER_TUFT_CARD, VERTICES_PER_TUFT_CARD).map(
+        ([u = NaN]) => u * LEAF_CARDS.length - slot,
+      );
+      const width = Math.max(...us) - Math.min(...us);
+      expect(width).toBeGreaterThanOrEqual(TUFT_WINDOW_ACROSS_MIN - 1e-6);
+      expect(width).toBeLessThanOrEqual(TUFT_WINDOW_ACROSS_MAX + 1e-6);
+      expect(Math.min(...us)).toBeGreaterThanOrEqual(-1e-6);
+      expect(Math.max(...us)).toBeLessThanOrEqual(1 + 1e-6);
+      // The fold's vertices sit at the strip's middle u.
+      expect(us[1]).toBeCloseTo((Math.max(...us) + Math.min(...us)) / 2, 6);
+    }
+  });
+
+  it('shades a tuft darker toward the centreline and below it', () => {
+    const axis = { x: 0, y: 0, z: 0 };
+    expect(tuftShade(axis, axis)).toBe(TUFT_SHADE_INNER);
+    expect(tuftShade({ x: LEAF_SPREAD, y: 0, z: 0 }, axis)).toBe(1);
+    expect(tuftShade({ x: 2 * LEAF_SPREAD, y: 0, z: 0 }, axis)).toBe(1);
+    expect(tuftShade({ x: 0, y: 0, z: LEAF_SPREAD * 0.5 }, axis)).toBe(1);
+    expect(tuftShade({ x: 0, y: 0, z: -LEAF_SPREAD * 0.5 }, axis)).toBe(1 - TUFT_SHADE_UNDER);
+    const half = tuftShade({ x: LEAF_SPREAD * 0.5, y: 0, z: 0 }, axis);
+    expect(half).toBeCloseTo(TUFT_SHADE_INNER + (1 - TUFT_SHADE_INNER) * 0.5, 12);
+  });
+
+  it('keeps the ramified juniper summer Real foliage at 2488 triangles, twice its Inked 1244', () => {
+    const state = SCENARIOS['ramified-juniper'].build();
+    const juniper = state.trees[0];
+    if (!juniper) throw new Error('no tree');
+    const triangles = (mesh: MeshArrays): number => mesh.positions.length / 9;
+    expect(triangles(buildFoliageMesh(juniper, 'summer'))).toBe(1244);
+    expect(triangles(buildFoliageMesh(juniper, 'summer', { tufts: true }))).toBe(2488);
   });
 });

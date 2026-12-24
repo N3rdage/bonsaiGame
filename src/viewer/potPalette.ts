@@ -27,8 +27,8 @@ export interface PotPalette {
 }
 
 /**
- * The Real finish's rim colour: the body colour lifted a little (a twelfth of
- * the way to white), softer than the Inked rim wash, which the physically
+ * The Real finish's rim colour: the body colour lifted a little (8% of the
+ * way to white), softer than the Inked rim wash, which the physically
  * based light would turn into a bright band.
  */
 export function realRim(tier: PotTier): Rgb {

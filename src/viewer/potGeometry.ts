@@ -78,8 +78,9 @@ export interface PotUvRegion {
  * Where each surface of the Real pot sits in `realPot.png` (and
  * `realPotRoughness.png`, the same layout): the soil bottom left, the fired
  * clay of the unglazed pot bottom right and the glaze of the fancy pot top
- * left. The wall, rim, base and feet run u around the pot and v down it, so
- * the grain wraps.
+ * left; the top right, which nothing maps, repeats the glaze. The wall, rim,
+ * base and feet run u around the pot and v down it, so the grain wraps, and
+ * every uv stays `POT_REGION_GUTTER_PX` inside its region.
  */
 export const POT_UV_REGIONS: Readonly<Record<'soil' | 'clay' | 'glaze', PotUvRegion>> = {
   soil: { u0: 0, v0: 0, u1: 0.5, v1: 0.5 },
@@ -87,9 +88,19 @@ export const POT_UV_REGIONS: Readonly<Record<'soil' | 'clay' | 'glaze', PotUvReg
   glaze: { u0: 0, v0: 0.5, u1: 0.5, v1: 1 },
 };
 
-/** The uv at fraction (lu, lv) across `region`, a half texel in from its edges so filtering stays inside it. */
-function regionUv(region: PotUvRegion, lu: number, lv: number): [number, number] {
-  const inset = 0.5 / POT_ATLAS_PX;
+/**
+ * The gutter, in atlas texels, between a Real pot region's edge and the UVs
+ * mapped into it. A mip level k sample reads half a level-k texel, 2^(k-1)
+ * atlas texels, around its uv, so a 4-texel gutter keeps every sample inside
+ * its own region down to level 3, where one texel spans 8 atlas texels and a
+ * 128-texel region is 16 texels across: clay, glaze and soil never pick up a
+ * neighbour's colour or roughness at the sizes the viewer draws a pot.
+ */
+export const POT_REGION_GUTTER_PX = 4;
+
+/** The uv at fraction (lu, lv) across `region`, `POT_REGION_GUTTER_PX` in from its edges. */
+export function regionUv(region: PotUvRegion, lu: number, lv: number): [number, number] {
+  const inset = POT_REGION_GUTTER_PX / POT_ATLAS_PX;
   return [
     region.u0 + inset + lu * (region.u1 - region.u0 - 2 * inset),
     region.v0 + inset + lv * (region.v1 - region.v0 - 2 * inset),
