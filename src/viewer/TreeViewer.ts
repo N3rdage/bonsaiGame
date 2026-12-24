@@ -136,7 +136,12 @@ import {
   type ToolbarModel,
   type ToolbarToggle,
 } from './toolbar';
-import { buildDeadWoodMesh, buildTreeMesh, type TreeMeshOptions } from './treeMesh';
+import {
+  buildDeadWoodMesh,
+  buildTreeMesh,
+  realSpeciesBark,
+  type TreeMeshOptions,
+} from './treeMesh';
 import { frameViewport, placeCamera } from './threeCamera';
 import {
   INK_RGB,
@@ -1049,6 +1054,7 @@ export class TreeViewer {
             buildTreeMesh(this.drawnAs(t), {
               ...this.meshOptions,
               crossSectionBranches: finish === 'real',
+              ...(finish === 'real' ? { bark: realSpeciesBark(t.speciesKey) } : {}),
             }),
           tree,
         ),

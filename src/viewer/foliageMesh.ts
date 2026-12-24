@@ -93,28 +93,33 @@ export const TUFT_WINDOW_DOWN_MIN = 0.75;
 /**
  * The palmate card shows whole: its maple leaves sit in its two halves, clear
  * of the middle column the card folds along, so each half holds its few small
- * leaves at its own angle and no strip cuts a leaf through.
+ * leaves at its own angle and no strip cuts a leaf through. Its cards are
+ * drawn at `size` of a strip card's length: a whole card is about twice as
+ * wide as a strip, so this keeps the transparent area each one draws down.
  */
-export const TUFT_WINDOW_WHOLE: TuftWindow = { acrossMin: 1, acrossMax: 1, downMin: 1 };
-/** The share of a slot a tuft card shows across (from `acrossMin` to `acrossMax`) and down (from `downMin` to all of it). */
+export const TUFT_WINDOW_WHOLE: TuftWindow = { acrossMin: 1, acrossMax: 1, downMin: 1, size: 0.85 };
+/**
+ * The share of a slot a tuft card shows across (from `acrossMin` to
+ * `acrossMax`) and down (from `downMin` to all of it), and the card's length
+ * as a multiple of `TUFT_SIZE`'s.
+ */
 export interface TuftWindow {
   readonly acrossMin: number;
   readonly acrossMax: number;
   readonly downMin: number;
+  readonly size: number;
 }
+const TUFT_WINDOW_STRIP: TuftWindow = {
+  acrossMin: TUFT_WINDOW_ACROSS_MIN,
+  acrossMax: TUFT_WINDOW_ACROSS_MAX,
+  downMin: TUFT_WINDOW_DOWN_MIN,
+  size: 1,
+};
 /** Each leaf card's tuft window: a narrow strip of the juniper's spray, the maple's card whole. */
 export const TUFT_WINDOWS: Readonly<Record<LeafCard, TuftWindow>> = {
-  scale: {
-    acrossMin: TUFT_WINDOW_ACROSS_MIN,
-    acrossMax: TUFT_WINDOW_ACROSS_MAX,
-    downMin: TUFT_WINDOW_DOWN_MIN,
-  },
+  scale: TUFT_WINDOW_STRIP,
   palmate: TUFT_WINDOW_WHOLE,
-  needle: {
-    acrossMin: TUFT_WINDOW_ACROSS_MIN,
-    acrossMax: TUFT_WINDOW_ACROSS_MAX,
-    downMin: TUFT_WINDOW_DOWN_MIN,
-  },
+  needle: TUFT_WINDOW_STRIP,
 };
 /**
  * Depth inside a pad: a tuft vertex's colour is scaled from `TUFT_SHADE_INNER`
@@ -130,23 +135,34 @@ export const TUFT_SEED_STRIDE = 7919;
 export const AUTUMN_SEED_SALT = 0x5bd1e995;
 /** The species whose leaves turn each its own shade in autumn, in the Real finish. */
 export const AUTUMN_VARIED_SPECIES: readonly SpeciesKey[] = ['maple'];
-/** The autumn shades a leaf drifts toward from its species' colour: orange one way, crimson the other. */
-export const AUTUMN_ORANGE: Rgb = { r: 232, g: 136, b: 38 };
-export const AUTUMN_CRIMSON: Rgb = { r: 168, g: 26, b: 38 };
-/** A leaf's autumn value is scaled by a seeded factor between these. */
-export const AUTUMN_VALUE_MIN = 0.8;
-export const AUTUMN_VALUE_MAX = 1.1;
+/** The autumn reds a leaf turns toward from its species' colour, anywhere from scarlet to crimson. */
+export const AUTUMN_SCARLET: Rgb = { r: 236, g: 40, b: 22 };
+export const AUTUMN_CRIMSON: Rgb = { r: 200, g: 18, b: 40 };
+/** The few leaves that turn orange instead, and how far: from half to most of the way. */
+export const AUTUMN_ORANGE: Rgb = { r: 240, g: 124, b: 28 };
+export const AUTUMN_ORANGE_SHARE = 0.15;
+/** A leaf's autumn value is scaled by a seeded factor between these: bright, never brown. */
+export const AUTUMN_VALUE_MIN = 0.95;
+export const AUTUMN_VALUE_MAX = 1.2;
 
 /**
  * One leaf's autumn colour, drawn from `rng` (its own colour stream): `col`
- * mixed up to 60% of the way toward `AUTUMN_ORANGE` or toward
- * `AUTUMN_CRIMSON`, then darkened or lightened between `AUTUMN_VALUE_MIN` and
- * `AUTUMN_VALUE_MAX`.
+ * mixed 60 to 100% of the way toward a red between `AUTUMN_SCARLET` and
+ * `AUTUMN_CRIMSON`, or, for `AUTUMN_ORANGE_SHARE` of leaves, 50 to 80% toward
+ * `AUTUMN_ORANGE`, then scaled between `AUTUMN_VALUE_MIN` and
+ * `AUTUMN_VALUE_MAX`, at most 255.
  */
 export function autumnLeafColour(col: Rgb, rng: SeededRandom): Rgb {
-  const drift = rng.range(-1, 1);
-  const toward = drift < 0 ? AUTUMN_CRIMSON : AUTUMN_ORANGE;
-  const t = Math.abs(drift) * 0.6;
+  const orange = rng.next() < AUTUMN_ORANGE_SHARE;
+  const red = rng.next();
+  const toward: Rgb = orange
+    ? AUTUMN_ORANGE
+    : {
+        r: AUTUMN_SCARLET.r + (AUTUMN_CRIMSON.r - AUTUMN_SCARLET.r) * red,
+        g: AUTUMN_SCARLET.g + (AUTUMN_CRIMSON.g - AUTUMN_SCARLET.g) * red,
+        b: AUTUMN_SCARLET.b + (AUTUMN_CRIMSON.b - AUTUMN_SCARLET.b) * red,
+      };
+  const t = orange ? rng.range(0.5, 0.8) : rng.range(0.6, 1);
   const value = rng.range(AUTUMN_VALUE_MIN, AUTUMN_VALUE_MAX);
   const mix = (a: number, b: number): number => Math.min(255, (a + (b - a) * t) * value);
   return { r: mix(col.r, toward.r), g: mix(col.g, toward.g), b: mix(col.b, toward.b) };
@@ -357,7 +373,7 @@ export function addTuft(
   const pitch = rng.range(-tilt, tilt);
   const roll = rng.range(-tilt, tilt);
   for (let k = 0; k < TUFT_CARDS; k++) {
-    const half = s * TUFT_SIZE * rng.range(TUFT_SIZE_MIN, TUFT_SIZE_MAX);
+    const half = s * TUFT_SIZE * strip.size * rng.range(TUFT_SIZE_MIN, TUFT_SIZE_MAX);
     const fu = rng.range(strip.acrossMin, strip.acrossMax);
     const fv = rng.range(strip.downMin, 1);
     const u0 = rng.range(0, 1 - fu);

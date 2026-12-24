@@ -685,10 +685,12 @@ describe('the maple in the Real finish', () => {
       expect(Math.max(...us)).toBeCloseTo(1, 6);
     }
     expect(TUFT_WINDOWS.palmate).toEqual(TUFT_WINDOW_WHOLE);
+    expect(TUFT_WINDOW_WHOLE).toEqual({ acrossMin: 1, acrossMax: 1, downMin: 1, size: 0.85 });
     expect(TUFT_WINDOWS.scale).toEqual({
       acrossMin: TUFT_WINDOW_ACROSS_MIN,
       acrossMax: TUFT_WINDOW_ACROSS_MAX,
       downMin: TUFT_WINDOW_DOWN_MIN,
+      size: 1,
     });
   });
 
@@ -706,14 +708,17 @@ describe('the maple in the Real finish', () => {
     expect(new Set(leafColours(buildFoliageMesh(maple, 'autumn'))).size).toBe(1);
   });
 
-  it('mixes an autumn leaf toward orange or crimson, within the value range', () => {
+  it('turns most autumn leaves scarlet to crimson and a few orange, bright', () => {
     const red = hexToRgb('#d25a28');
-    const colours = Array.from({ length: 200 }, (_, i) => autumnLeafColour(red, seededRandom(i)));
-    expect(colours.some((c) => c.g > red.g + 20)).toBe(true);
-    expect(colours.some((c) => c.g < red.g - 20)).toBe(true);
+    const colours = Array.from({ length: 400 }, (_, i) => autumnLeafColour(red, seededRandom(i)));
+    const orange = colours.filter((c) => c.g > red.g).length;
+    expect(orange).toBeGreaterThan(colours.length * 0.08);
+    expect(orange).toBeLessThan(colours.length * 0.25);
+    expect(colours.filter((c) => c.g < red.g * 0.6).length).toBeGreaterThan(colours.length * 0.7);
     for (const c of colours) {
       expect(c.r).toBeLessThanOrEqual(255);
       expect(c.r).toBeGreaterThanOrEqual(AUTUMN_CRIMSON.r * AUTUMN_VALUE_MIN - 1e-6);
+      expect(c.r).toBeGreaterThan(1.6 * c.g);
     }
     expect(autumnLeafColour(red, seededRandom(5))).toEqual(autumnLeafColour(red, seededRandom(5)));
   });
