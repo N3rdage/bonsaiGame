@@ -27,11 +27,19 @@ export interface PotPalette {
 }
 
 /**
- * The Real finish's rim colour: the body colour lifted a little (8% of the
- * way to white), softer than the Inked rim wash, which the physically
- * based light would turn into a bright band.
+ * The Real glazed celadon pot's rim: a deeper celadon than the body, because
+ * the rim faces the sun and the sky and carries the glaze's clear coat, which
+ * together lift it toward white; lit, it reads as the body's celadon.
+ */
+export const REAL_CELADON_RIM: Rgb = { r: 80, g: 122, b: 104 };
+
+/**
+ * The Real finish's rim colour. Clay: the body colour lifted a little (8% of
+ * the way to white), softer than the Inked rim wash, which the physically
+ * based light would turn into a bright band. Glaze: `REAL_CELADON_RIM`.
  */
 export function realRim(tier: PotTier): Rgb {
+  if (tier === 1) return REAL_CELADON_RIM;
   const { body } = potPalette(tier);
   const lift = (c: number): number => Math.round(c + (255 - c) * 0.08);
   return rgb(lift(body.r), lift(body.g), lift(body.b));
