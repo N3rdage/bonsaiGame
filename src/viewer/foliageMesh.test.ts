@@ -53,6 +53,8 @@ import {
   leafHalfSize,
   leafNormal,
   padLeafCount,
+  REAL_SEASON_COLOURS,
+  realSeasonalColour,
   tuftShade,
   LEAF_CARDS,
 } from './foliageMesh';
@@ -721,6 +723,21 @@ describe('the maple in the Real finish', () => {
       expect(c.r).toBeGreaterThan(1.6 * c.g);
     }
     expect(autumnLeafColour(red, seededRandom(5))).toEqual(autumnLeafColour(red, seededRandom(5)));
+  });
+
+  it('lifts the summer green in Real only, keeping each pad darker inside', () => {
+    expect(REAL_SEASON_COLOURS).toEqual({ maple: { summer: '#66a25e' } });
+    expect(realSeasonalColour('maple', 'summer')).toBe('#66a25e');
+    expect(realSeasonalColour('maple', 'spring')).toBe('#9cb454');
+    expect(realSeasonalColour('maple', 'winter')).toBeUndefined();
+    expect(realSeasonalColour('juniper', 'summer')).toBe(SPECIES.juniper.seasonal.summer);
+    const greens = (mesh: MeshArrays): number[] =>
+      Array.from({ length: mesh.colors.length / 3 }, (_, v) => mesh.colors[v * 3 + 1] ?? 0);
+    const inked = greens(buildFoliageMesh(maple, 'summer'));
+    expect(Math.max(...inked)).toBeCloseTo(0x7e / 255, 5);
+    const lifted = greens(real('summer'));
+    expect(Math.max(...lifted)).toBeCloseTo(0xa2 / 255, 5);
+    expect(Math.min(...lifted)).toBeLessThan(0.6 * Math.max(...lifted));
   });
 
   it('leaves the juniper autumn Real foliage one colour', () => {

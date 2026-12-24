@@ -85,6 +85,7 @@ import realPotRoughnessUrl from './realPotRoughness.png';
 import { classicTree, looksDiffer, type ViewerLook } from './classicLook';
 import type { ViewerFinish } from '../platform/settings';
 import { finishDrawn, offersFinishToggle } from './finish';
+import { buildSeasonTwigMesh } from './fineTwigs';
 import { buildFoliageMesh } from './foliageMesh';
 import { forestMesh, matesOf, offsetFrom } from './forest';
 import {
@@ -452,6 +453,8 @@ export class TreeViewer {
   private deadWoodMesh: Mesh | undefined;
   private rockMesh: Mesh | undefined;
   private foliageMesh: Mesh | undefined;
+  /** The Real finish's fine twigs (`fineTwigs.ts`), built with the foliage, as they show only while the tree is bare. */
+  private twigMesh: Mesh | undefined;
   /** `tree.revision` the current tree mesh was built from, -1 when none. */
   private builtRevision = -1;
   /** The id and revision of every tree drawn, the shown tree and its mates, the meshes were built from; '' when none. */
@@ -1029,11 +1032,13 @@ export class TreeViewer {
     this.disposeMesh(this.deadWoodMesh);
     this.disposeMesh(this.rockMesh);
     this.disposeMesh(this.foliageMesh);
+    this.disposeMesh(this.twigMesh);
     this.pot = undefined;
     this.treeMesh = undefined;
     this.deadWoodMesh = undefined;
     this.rockMesh = undefined;
     this.foliageMesh = undefined;
+    this.twigMesh = undefined;
     this.tree = undefined;
     this.season = undefined;
     this.builtRevision = -1;
@@ -1127,6 +1132,18 @@ export class TreeViewer {
     );
     this.foliageMesh.castShadow = true;
     this.world.add(this.foliageMesh);
+    this.disposeMesh(this.twigMesh);
+    this.twigMesh = undefined;
+    if (real) {
+      this.twigMesh = new Mesh(
+        toGeometry(
+          forestMesh(tree, this.mates, (t) => buildSeasonTwigMesh(this.drawnAs(t), season), tree),
+        ),
+        tree.speciesKey === 'maple' ? this.realMapleBarkMaterial : this.realBarkMaterial,
+      );
+      this.twigMesh.castShadow = true;
+      this.world.add(this.twigMesh);
+    }
     this.shadowStale = true;
     this.foliageBuilt = { key: this.drawnKey(tree), season };
   }
@@ -1272,7 +1289,13 @@ export class TreeViewer {
       new Vector3(x - GROUND_RADIUS, y - GROUND_RADIUS, z),
       new Vector3(x + GROUND_RADIUS, y + GROUND_RADIUS, z),
     );
-    for (const mesh of [this.treeMesh, this.deadWoodMesh, this.rockMesh, this.foliageMesh]) {
+    for (const mesh of [
+      this.treeMesh,
+      this.deadWoodMesh,
+      this.rockMesh,
+      this.foliageMesh,
+      this.twigMesh,
+    ]) {
       mesh?.geometry.computeBoundingBox();
       if (mesh?.geometry.boundingBox) box.union(mesh.geometry.boundingBox);
     }

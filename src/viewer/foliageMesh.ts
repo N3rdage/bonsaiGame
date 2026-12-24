@@ -483,6 +483,21 @@ export interface FoliageOptions {
   readonly tufts?: boolean;
 }
 
+/**
+ * The Real finish's own leaf colours where the species table's would read too
+ * dark under its lighting: the maple's deep summer green is near black against
+ * the dark backdrop, so Real lifts it a little. `tuftShade` still darkens each
+ * pad's inside, so the leaves separate.
+ */
+export const REAL_SEASON_COLOURS: Partial<Record<SpeciesKey, Partial<Record<Season, string>>>> = {
+  maple: { summer: '#66a25e' },
+};
+
+/** A species' leaf colour in `season` in the Real finish: its `REAL_SEASON_COLOURS` entry, else the species table's. */
+export function realSeasonalColour(key: SpeciesKey, season: Season): string | undefined {
+  return REAL_SEASON_COLOURS[key]?.[season] ?? speciesSeasonalColor(getSpecies(key), season);
+}
+
 /** Every pad for `season` (its leaves as tufts when `options.tufts`), each by its own foliage within the tree's leaf budget; empty when the species is bare that season. */
 export function buildFoliageMesh(
   tree: BonsaiTree,
@@ -491,7 +506,10 @@ export function buildFoliageMesh(
 ): MeshArrays {
   const list = new TriangleList();
   const species = getSpecies(tree.speciesKey);
-  const hex = speciesSeasonalColor(species, season);
+  const tufts = options.tufts === true;
+  const hex = tufts
+    ? realSeasonalColour(species.key, season)
+    : speciesSeasonalColor(species, season);
   if (hex === undefined) return list.build();
   const col = hexToRgb(hex);
   const pads = tree.branches.filter((b) => branchBearsPad(tree, b));
@@ -499,7 +517,6 @@ export function buildFoliageMesh(
     pads.map((b) => padLeafCount(b.length, b.foliage, species.look.leafCountScale)),
     treeLeafBudget(tree),
   );
-  const tufts = options.tufts === true;
   const varied = tufts && season === 'autumn' && AUTUMN_VARIED_SPECIES.includes(species.key);
   pads.forEach((branch, i) => {
     addFoliagePad(list, tree, branch, counts[i] ?? 0, col, species.look, tufts, varied);

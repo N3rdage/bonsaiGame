@@ -92,6 +92,13 @@ describe('scenarios', () => {
     expect(state.tutorialStep).toBe(TUTORIAL_DONE);
   });
 
+  it('ramified-maple-winter is the ramified maple on the first day of winter', () => {
+    const state = SCENARIOS['ramified-maple-winter'].build();
+    expect(seasonForDay(state.day)).toBe('winter');
+    expect(seasonForDay(state.day - 1)).toBe('autumn');
+    expect(state.trees).toEqual(SCENARIOS['ramified-maple'].build().trees);
+  });
+
   it('garden-dusk is autumn at mid-dusk, past the tutorial, starting in the shed', () => {
     const state = SCENARIOS['garden-dusk'].build();
     expect(seasonForDay(state.day)).toBe('autumn');
