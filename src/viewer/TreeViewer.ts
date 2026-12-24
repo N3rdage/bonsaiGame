@@ -807,7 +807,7 @@ export class TreeViewer {
     this.requestRender();
   }
 
-  /** Draws a juniper in `finish` and reports it to be saved; the toolbar offers it in view mode alone. */
+  /** Draws the pot in `finish` and reports it to be saved; the toolbar offers it in view mode alone. */
   setFinish(finish: ViewerFinish): void {
     if (finish === this.finishSetting || this.ui.mode !== 'view') return;
     this.finishSetting = finish;

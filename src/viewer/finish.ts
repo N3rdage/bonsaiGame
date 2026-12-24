@@ -1,7 +1,7 @@
 /**
  * The viewer's second choice besides its look: the finish the same tree model
  * is shaded in. Inked is the toon ramp with ink hulls; Real is physically
- * based shading, offered for junipers only. Pure: no three.js import.
+ * based shading, offered for junipers and maples. Pure: no three.js import.
  */
 
 import type { ViewerFinish } from '../platform/settings';
@@ -16,16 +16,18 @@ export const FINISH_BUTTONS: readonly (readonly [ViewerFinish, string])[] = [
 
 /** Whether `species` has a Real finish to offer. */
 export function offersRealFinish(species: SpeciesKey): boolean {
-  return species === 'juniper';
+  return species === 'juniper' || species === 'maple';
 }
 
 /**
  * Whether a pot whose trees are of `species` (the shown tree and its mates)
- * can be drawn Real: the pot's trees are drawn as one mesh, so every one of
- * them must have the finish, and any other species keeps the pot Inked.
+ * can be drawn Real: the pot's trees are drawn as one mesh in one species'
+ * textures, so they must all be one species, and one that has the finish; a
+ * mixed pot keeps Inked.
  */
 export function potOffersReal(species: readonly SpeciesKey[]): boolean {
-  return species.length > 0 && species.every(offersRealFinish);
+  const [first] = species;
+  return first !== undefined && offersRealFinish(first) && species.every((s) => s === first);
 }
 
 /** The finish drawn for a pot of `species` when the setting asks for `setting`: Real only where it is offered. */

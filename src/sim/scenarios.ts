@@ -15,7 +15,8 @@ import { DAY_PHASE_STARTS } from './timeOfDay';
 import { createNewGameState } from './state';
 import { addBranch, branchBearsPad, markDirty } from './tree';
 import { TUTORIAL_DONE } from './tutorial';
-import type { GameState, Rock } from './types';
+import { getSpecies } from './species';
+import type { GameState, Rock, SpeciesKey } from './types';
 
 export interface Scenario {
   readonly summary: string;
@@ -57,7 +58,7 @@ function rootOverRockState(): GameState {
   return state;
 }
 
-/** The mature juniper of the ramified start: 4 years old, 30 cm tall, 26 mm through. */
+/** The mature tree of the ramified starts: 4 years old, 30 cm tall, 26 mm through. */
 export const SCENARIO_RAMIFIED_AGE_YEARS = 4;
 export const SCENARIO_RAMIFIED_HEIGHT_CM = 30;
 export const SCENARIO_RAMIFIED_GIRTH_MM = 26;
@@ -92,13 +93,19 @@ const RAMIFIED_TWIGS: readonly (readonly [number, number, number, number])[] = [
   [3, 5, 330, 5], // order 1
 ];
 
-/** A new game whose starter juniper is mature: grown thick, branched out to twigs on twigs, its pads uneven. */
-function ramifiedJuniperState(): GameState {
+/**
+ * A new game whose starter tree, made a `species` grown the way that species
+ * can be (a maple from seed), is mature: grown thick, branched out to twigs
+ * on twigs, its pads uneven.
+ */
+function ramifiedState(species: SpeciesKey): GameState {
   const state = createNewGameState();
   state.tutorialStep = TUTORIAL_DONE;
   state.day = SCENARIO_RAMIFIED_AGE_YEARS * YEAR_LENGTH + 1;
   const tree = state.trees[0];
   if (tree === undefined) throw new Error('a new game has no starter tree');
+  tree.speciesKey = species;
+  if (!getSpecies(species).propagation.includes(tree.origin)) tree.origin = 'seed';
   tree.ageDays = SCENARIO_RAMIFIED_AGE_YEARS * YEAR_LENGTH;
   tree.trunk.heightCm = SCENARIO_RAMIFIED_HEIGHT_CM;
   tree.trunk.girthMm = SCENARIO_RAMIFIED_GIRTH_MM;
@@ -121,7 +128,12 @@ export const SCENARIOS = {
   'ramified-juniper': {
     summary:
       'A mature juniper with trunk branches, twigs down to order 3 and uneven pad foliage, for comparing the viewer looks.',
-    build: ramifiedJuniperState,
+    build: () => ramifiedState('juniper'),
+  },
+  'ramified-maple': {
+    summary:
+      'The ramified start as a maple grown from seed: the same trunk, branches, twigs and uneven pads, for the viewer finishes.',
+    build: () => ramifiedState('maple'),
   },
   'root-over-rock': {
     summary: "Granny's juniper planted over a rock, its roots grown down the rock and partly bare.",
