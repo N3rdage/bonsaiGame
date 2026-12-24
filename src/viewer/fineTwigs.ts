@@ -5,8 +5,8 @@
  * The sim's branches end where its pads sit, so a deciduous tree in winter
  * would show only those few straight tubes. Each branch that bears a pad
  * (`branchBearsPad`) gets a seeded spray of fine twigs drawn from its outer
- * half (where the pad's leaves sit in other seasons): `perPad` twigs leave the
- * branch at alternating sides, each forks `forks` times into two, shorter and
+ * part (`from` out to the tip, about where the pad's leaves sit in other
+ * seasons): `perPad` twigs leave the branch at alternating sides, each forks `forks` times into two, shorter and
  * thinner at each fork, and the last tips may carry a small bud. They are
  * drawing only: derived from the tree as it is, never stored, never scored,
  * and identical on every build (the seed is the pad's `foliageSeed` salted).
@@ -23,7 +23,7 @@ import { branchFrameAt } from '../sim/geometry';
 import type { Season } from '../sim/seasons';
 import { getSpecies, speciesSeasonalColor } from '../sim/species';
 import { branchBearsPad } from '../sim/tree';
-import { PAD_START, foliageSeed } from './foliageMesh';
+import { foliageSeed } from './foliageMesh';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
 import { seededRandom, type SeededRandom } from './seededRandom';
@@ -46,8 +46,12 @@ export interface FineTwigBud {
 
 /** One species' fine twigs. Lengths and radii are display units; angles are degrees. */
 export interface FineTwigParams {
-  /** Twigs leaving each pad-bearing branch, spread evenly along its outer half. */
+  /** Twigs leaving each pad-bearing branch, spread evenly from `from` out to its tip. */
   readonly perPad: number;
+  /** Where along the branch (0 at its base, 1 at its tip) the first twigs leave it. */
+  readonly from: number;
+  /** Each twig starts this many of its base radii back inside the branch or twig it grows from, so the join reads grown, not stuck on. */
+  readonly sink: number;
   /** Times each twig forks into two, so a spray is `forks + 1` orders deep. */
   readonly forks: number;
   /** A first twig's length. */
@@ -72,9 +76,11 @@ export interface FineTwigParams {
   readonly bud?: FineTwigBud;
 }
 
-/** The maple's: three twigs a pad, each forking twice into slim, upswept pairs, with small red-brown buds. */
+/** The maple's: six twigs a pad from 0.3 of the branch out, each forking twice into slim, upswept pairs, with small russet buds. */
 export const MAPLE_FINE_TWIGS: FineTwigParams = {
-  perPad: 3,
+  perPad: 6,
+  from: 0.3,
+  sink: 2,
   forks: 2,
   length: 0.06,
   lengthFalloff: 0.68,
@@ -85,7 +91,7 @@ export const MAPLE_FINE_TWIGS: FineTwigParams = {
   forkDeg: 28,
   liftDeg: 25,
   ringSegments: 3,
-  bud: { length: 0.008, radius: 1.8, colour: { r: 118, g: 58, b: 46 } },
+  bud: { length: 0.008, radius: 1.8, colour: { r: 100, g: 64, b: 46 } },
 };
 
 /** The species that draw fine twigs in the Real finish, with their shapes. */
@@ -94,7 +100,7 @@ export const FINE_TWIGS: Partial<Record<SpeciesKey, FineTwigParams>> = { maple: 
 /** Mixed into a pad's foliage seed for its twigs' stream, so they never share the leaves' numbers. */
 export const TWIG_SEED_SALT = 0x2c1b3c6d;
 
-/** One straight, tapered twig: `from` to `to`, radius `r0` to `r1`; `tip` when nothing forks from it. */
+/** One straight, tapered twig: `from` (sunk `sink` base radii into its parent) to `to`, radius `r0` to `r1`; `tip` when nothing forks from it. */
 export interface TwigSegment {
   readonly from: Vec3;
   readonly to: Vec3;
@@ -140,7 +146,7 @@ function grow(
 ): void {
   const to = add(from, dir, length);
   const r1 = Math.max(p.minRadius, r0 * p.taper);
-  out.push({ from, to, r0, r1, tip: forksLeft === 0 });
+  out.push({ from: add(from, dir, -p.sink * r0), to, r0, r1, tip: forksLeft === 0 });
   if (forksLeft === 0) return;
   // The fork's plane: a seeded roll about the parent's heading.
   const { u, v } = referenceBasis(dir);
@@ -161,9 +167,9 @@ function branchTwigs(tree: BonsaiTree, branch: Branch, p: FineTwigParams): TwigS
   const base = branchBaseRadius(tree, branch);
   let sideSign = rng.next() < 0.5 ? 1 : -1;
   for (let k = 0; k < p.perPad; k++) {
-    // Stratified from the pad's start out to the tip; the last starts at the tip itself.
+    // Stratified from `from` out to the tip; the last starts at the tip itself.
     const t =
-      k === p.perPad - 1 ? 1 : PAD_START + (1 - PAD_START) * ((k + rng.range(0.2, 0.8)) / p.perPad);
+      k === p.perPad - 1 ? 1 : p.from + (1 - p.from) * ((k + rng.range(0.2, 0.8)) / (p.perPad - 1));
     const { pos, tangent } = branchFrameAt(tree, branch, t);
     const flat = cross(tangent, UP);
     const side = Math.hypot(flat.x, flat.y, flat.z) > 0.05 ? unit(flat) : { x: 1, y: 0, z: 0 };

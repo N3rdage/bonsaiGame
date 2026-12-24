@@ -10,6 +10,7 @@ import {
   buildFineTwigMesh,
   buildSeasonTwigMesh,
   fineTwigSegments,
+  type TwigSegment,
 } from './fineTwigs';
 import { LEAF_SPREAD } from './foliageMesh';
 import { realSpeciesBark } from './treeMesh';
@@ -20,7 +21,14 @@ function ramified(key: 'ramified-maple' | 'ramified-juniper'): BonsaiTree {
   return tree;
 }
 
-const near = (a: Vec3, b: Vec3): boolean => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 1e-9;
+/** Whether a twig starts `sink` of its base radii back inside the joint at `at`, on its own line. */
+const sunkAt = (s: TwigSegment, at: Vec3): boolean => {
+  const d = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  const back = MAPLE_FINE_TWIGS.sink * s.r0;
+  return (
+    Math.abs(d(s.from, at) - back) < 1e-9 && Math.abs(d(s.from, s.to) - back - d(at, s.to)) < 1e-9
+  );
+};
 
 describe('fine twigs', () => {
   const maple = ramified('ramified-maple');
@@ -48,9 +56,9 @@ describe('fine twigs', () => {
     pads.forEach((branch, i) => {
       const firsts = segments.slice(i * perPad, (i + 1) * perPad).filter((_, k) => k % spray === 0);
       expect(firsts).toHaveLength(p.perPad);
-      expect(
-        near(firsts.at(-1)?.from ?? { x: 0, y: 0, z: 0 }, branchFrameAt(maple, branch, 1).pos),
-      ).toBe(true);
+      const tipTwig = firsts.at(-1);
+      if (!tipTwig) throw new Error('no tip twig');
+      expect(sunkAt(tipTwig, branchFrameAt(maple, branch, 1).pos)).toBe(true);
       for (const s of firsts) {
         expect(Math.hypot(s.to.x - s.from.x, s.to.y - s.from.y, s.to.z - s.from.z)).toBeLessThan(
           LEAF_SPREAD,
@@ -79,7 +87,7 @@ describe('fine twigs', () => {
     // Depth first: a twig, its first fork, that fork's first fork (a tip).
     const [first, fork, last] = segments;
     if (!first || !fork || !last) throw new Error('no twigs');
-    expect(near(fork.from, first.to)).toBe(true);
+    expect(sunkAt(fork, first.to)).toBe(true);
     expect(fork.r0).toBe(first.r1);
     const len = (s: typeof first): number =>
       Math.hypot(s.to.x - s.from.x, s.to.y - s.from.y, s.to.z - s.from.z);

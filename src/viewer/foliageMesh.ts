@@ -490,7 +490,7 @@ export interface FoliageOptions {
  * pad's inside, so the leaves separate.
  */
 export const REAL_SEASON_COLOURS: Partial<Record<SpeciesKey, Partial<Record<Season, string>>>> = {
-  maple: { summer: '#5a9454' },
+  maple: { summer: '#66a25e' },
 };
 
 /** A species' leaf colour in `season` in the Real finish: its `REAL_SEASON_COLOURS` entry, else the species table's. */

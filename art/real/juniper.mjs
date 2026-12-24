@@ -210,11 +210,11 @@ function mapleBark() {
         const dv = wrap(v - m.v) / m.thick;
         lenticel = Math.max(lenticel, clamp(1 - du * du - dv * dv));
       }
-      const h = clamp(0.5 + 0.4 * streak + 0.12 * (fine(u, v) - 0.5) + 0.3 * lenticel);
+      const h = clamp(0.5 + 0.32 * streak + 0.12 * (fine(u, v) - 0.5) + 0.3 * lenticel);
       height[y * BARK_SIZE + x] = h;
       const tone =
         (0.9 + 0.36 * (mottle(u, v) - 0.5) + 0.24 * (patches(u, v) - 0.5)) *
-        (1 + 0.55 * streak + 0.1 * (fine(u, v) - 0.5)) *
+        (1 + 0.38 * streak + 0.1 * (fine(u, v) - 0.5)) *
         (1 - 0.3 * lenticel);
       lum[y * BARK_SIZE + x] = tone;
     }
