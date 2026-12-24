@@ -32,7 +32,14 @@ import {
   potShadow,
   shadowOffset,
 } from './ground';
-import { FOOT_H, POT_DEPTH, POT_R_TOP } from './potGeometry';
+import {
+  FOOT_H,
+  POT_ATLAS_PX,
+  POT_DEPTH,
+  POT_R_TOP,
+  POT_UV_REGIONS,
+  type PotUvRegion,
+} from './potGeometry';
 import { LIGHT_DIRECTION, SURROUND_RGB } from './toon';
 
 const here = (file: string): string => new URL(file, import.meta.url).pathname;
@@ -303,19 +310,69 @@ describe('the Real finish textures', () => {
     expect(open / (cards.width * cards.height)).toBeGreaterThan(0.33);
   });
 
-  it('makes the soil an earthy brown, and white at texel (0, 0) and outside its circle', () => {
-    const soil = readPng(here('./realSoil.png'));
-    const [r = 0, g = 0, b = 0] = [0, 1, 2].map((c) => meanOf(soil, c));
+  /** The mean of channel `c` over the pot atlas region `r` (uv, v up), 0 to 1, and its spread (standard deviation). */
+  function regionStats(
+    png: ReturnType<typeof readPng>,
+    r: PotUvRegion,
+    c: number,
+  ): { mean: number; spread: number } {
+    const values: number[] = [];
+    for (
+      let y = Math.round((1 - r.v1) * png.height);
+      y < Math.round((1 - r.v0) * png.height);
+      y++
+    ) {
+      for (let x = Math.round(r.u0 * png.width); x < Math.round(r.u1 * png.width); x++) {
+        values.push((png.data[(y * png.width + x) * png.channels + c] ?? 0) / 255);
+      }
+    }
+    const mean = values.reduce((a, v) => a + v, 0) / values.length;
+    const spread = Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / values.length);
+    return { mean, spread };
+  }
+
+  it('makes the pot soil an earthy brown, white outside its circle', () => {
+    const atlas = readPng(here('./realPot.png'));
+    const [r = 0, g = 0, b = 0] = [0, 1, 2].map(
+      (c) => regionStats(atlas, POT_UV_REGIONS.soil, c).mean,
+    );
     expect(r).toBeGreaterThan(g);
     expect(g).toBeGreaterThan(b);
     expect(r).toBeLessThan(0.8);
-    for (const [x, y] of [
-      [0, 0],
-      [soil.width - 1, soil.height - 1],
+    // The soil's bottom left corner, outside its circle.
+    const i = (atlas.height - 1) * atlas.width * atlas.channels;
+    expect([atlas.data[i], atlas.data[i + 1], atlas.data[i + 2]]).toEqual([255, 255, 255]);
+  });
+
+  it('keeps the pot atlas near white and neutral where the clay and glaze are, so vertex colours give the hue', () => {
+    const atlas = readPng(here('./realPot.png'));
+    expect([atlas.width, atlas.height]).toEqual([POT_ATLAS_PX, POT_ATLAS_PX]);
+    for (const [region, lo, hi, spreadLo, spreadHi] of [
+      [POT_UV_REGIONS.clay, 0.9, 0.96, 0.025, 0.06],
+      [POT_UV_REGIONS.glaze, 0.95, 1, 0.002, 0.02],
     ] as const) {
-      const i = (y * soil.width + x) * soil.channels;
-      expect([soil.data[i], soil.data[i + 1], soil.data[i + 2]]).toEqual([255, 255, 255]);
+      const stats = [0, 1, 2].map((c) => regionStats(atlas, region, c));
+      for (const { mean, spread } of stats) {
+        expect(mean).toBeGreaterThan(lo);
+        expect(mean).toBeLessThan(hi);
+        expect(spread).toBeGreaterThan(spreadLo);
+        expect(spread).toBeLessThan(spreadHi);
+      }
+      expect(stats[0]?.mean).toBeCloseTo(stats[2]?.mean ?? 0, 9);
     }
+  });
+
+  it('makes the clay rough, the soil rougher and the glaze smooth', () => {
+    const rough = readPng(here('./realPotRoughness.png'));
+    const clay = regionStats(rough, POT_UV_REGIONS.clay, 1);
+    const glaze = regionStats(rough, POT_UV_REGIONS.glaze, 1);
+    const soil = regionStats(rough, POT_UV_REGIONS.soil, 1);
+    expect(clay.mean).toBeGreaterThan(0.87);
+    expect(clay.mean).toBeLessThan(0.93);
+    expect(glaze.mean).toBeGreaterThan(0.22);
+    expect(glaze.mean).toBeLessThan(0.3);
+    expect(soil.mean).toBe(1);
+    expect(clay.spread).toBeGreaterThan(0);
   });
 
   it('draws the leaf atlas as large as the Inked one and the normal map as the bark', () => {

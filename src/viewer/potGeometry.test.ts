@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Vec3 } from '../sim/types';
-import type { Rgb } from './potPalette';
+import type { PotShape, Vec3 } from '../sim/types';
+import { potPalette, realRim, type Rgb } from './potPalette';
 import {
+  POT_UV_REGIONS,
+  REAL_POT_SEGMENTS,
+  REAL_RIM_BEVEL_STEPS,
+  type PotUvRegion,
   FOOT_COUNT,
   FOOT_H,
   FOOT_HALF,
@@ -286,5 +290,105 @@ describe('pot shapes', () => {
     expect(n.x).toBeCloseTo(0, 12);
     expect(n.y).toBeGreaterThan(0);
     expect(n.z).toBeLessThan(0);
+  });
+});
+
+describe('the Real pot', () => {
+  const REAL = { real: true } as const;
+  const UPWARD: Vec3 = { x: 0, y: 0, z: 1 };
+  const inRegion = (mesh: MeshArrays, v: number, r: PotUvRegion): boolean => {
+    const u = mesh.uvs[v * 2] ?? NaN;
+    const w = mesh.uvs[v * 2 + 1] ?? NaN;
+    return u >= r.u0 && u <= r.u1 && w >= r.v0 && w <= r.v1;
+  };
+  const isSoil = (mesh: MeshArrays, v: number, shape: PotShape): boolean =>
+    Math.abs(positionAt(mesh, v).z - potDisplayDims(shape).soilZ) < 1e-6 &&
+    normalAt(mesh, v).z > 0.999;
+
+  it('is cut finer than the Inked pot, with the rim in steps', () => {
+    const real = buildPotGeometry(0, 'round', REAL);
+    const triangles = real.positions.length / 9;
+    // Wall 2, base 1, top face 2, the rim's bevel steps and band, soil 1.
+    const perSegment = 2 + 1 + 2 + 2 * (REAL_RIM_BEVEL_STEPS + 1) + 1;
+    expect(triangles).toBe(REAL_POT_SEGMENTS * perSegment);
+    expect(REAL_POT_SEGMENTS).toBeGreaterThan(POT_SEGMENTS);
+    expect(triangles).toBeGreaterThan(tier0Triangles);
+    const fancy = buildPotGeometry(1, 'round', REAL);
+    expect(fancy.positions.length / 9).toBe(triangles + FOOT_COUNT * TRIANGLES_PER_FOOT);
+  });
+
+  it('turns the rim in smaller steps than the Inked pot’s right angle', () => {
+    /** The largest angle, in degrees, between the normals one after another down the rim at angle 0. */
+    const steepest = (mesh: MeshArrays): number => {
+      const byHeight = new Map<string, Vec3>();
+      for (let v = 0; v < mesh.positions.length / 3; v++) {
+        const p = positionAt(mesh, v);
+        const rim = Math.abs(p.y) < 1e-9 && p.x > POT_R_TOP + 1e-9 && p.z > -POT_LIP_H - 1e-9;
+        const n = normalAt(mesh, v);
+        if (rim) byHeight.set(n.z.toFixed(6), n);
+      }
+      const sorted = [...byHeight.values()].sort((a, b) => b.z - a.z);
+      let worst = 0;
+      for (let i = 1; i < sorted.length; i++) {
+        const a = sorted[i - 1] ?? UPWARD;
+        const b = sorted[i] ?? UPWARD;
+        worst = Math.max(worst, (Math.acos(a.x * b.x + a.y * b.y + a.z * b.z) * 180) / Math.PI);
+      }
+      return worst;
+    };
+    expect(steepest(buildPotGeometry(0))).toBeCloseTo(90, 3);
+    expect(steepest(buildPotGeometry(0, 'round', REAL))).toBeLessThanOrEqual(
+      90 / REAL_RIM_BEVEL_STEPS + 1e-3,
+    );
+  });
+
+  it.each(([0, 1] as const).flatMap((tier) => POT_SHAPES.map((shape) => [tier, shape] as const)))(
+    'maps tier %i %s into its own region and the soil into the soil',
+    (tier, shape) => {
+      const pot = buildPotGeometry(tier, shape, REAL);
+      const surface = POT_UV_REGIONS[tier === 1 ? 'glaze' : 'clay'];
+      let soilVertices = 0;
+      for (let v = 0; v < pot.positions.length / 3; v++) {
+        if (isSoil(pot, v, shape)) {
+          soilVertices += 1;
+          expect(inRegion(pot, v, POT_UV_REGIONS.soil)).toBe(true);
+        } else {
+          expect(inRegion(pot, v, surface)).toBe(true);
+        }
+        const n = normalAt(pot, v);
+        expect(Math.hypot(n.x, n.y, n.z)).toBeCloseTo(1, 6);
+      }
+      expect(soilVertices).toBe(REAL_POT_SEGMENTS * 3);
+    },
+  );
+
+  it('runs u once around the wall, so the grain wraps', () => {
+    const pot = buildPotGeometry(0, 'round', REAL);
+    const clay = POT_UV_REGIONS.clay;
+    const wallU: number[] = [];
+    for (let v = 0; v < pot.positions.length / 3; v++) {
+      const p = positionAt(pot, v);
+      if (Math.abs(p.z) < 1e-6 && Math.abs(Math.hypot(p.x, p.y) - POT_R_TOP) < 1e-6) {
+        wallU.push(pot.uvs[v * 2] ?? NaN);
+      }
+    }
+    expect(Math.min(...wallU)).toBeLessThan(clay.u0 + 0.01);
+    expect(Math.max(...wallU)).toBeGreaterThan(clay.u1 - 0.01);
+  });
+
+  it.each([0, 1] as const)(
+    'lifts the rim from the body colour, softer than the Inked wash (tier %i)',
+    (tier) => {
+      const { body, rim } = potPalette(tier);
+      const lifted = realRim(tier);
+      for (const c of ['r', 'g', 'b'] as const) {
+        expect(lifted[c]).toBeGreaterThan(body[c]);
+        expect(lifted[c]).toBeLessThanOrEqual(rim[c]);
+      }
+    },
+  );
+
+  it('leaves the Inked pot alone: real: false is the pot with no options', () => {
+    expect(buildPotGeometry(1, 'oval', { real: false })).toEqual(buildPotGeometry(1, 'oval'));
   });
 });

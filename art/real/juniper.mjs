@@ -14,9 +14,12 @@
 //                                 shadow under the pot
 //   src/viewer/realBackdrop.png   the surround: soft studio neutral, tiling
 //                                 seamlessly, the mean colour of `backdrop.png`
-//   src/viewer/realSoil.png       the pot's soil: crumbly warm brown earth with
-//                                 pale grit, mapped as an inscribed circle, white
-//                                 outside it
+//   src/viewer/realPot.png        the pot atlas, in quarters: the soil (crumbly warm
+//                                 brown earth with pale grit, an inscribed circle),
+//                                 fired clay (fine grain, gentle mottle) and glaze
+//                                 (near uniform); the clay and glaze near white
+//   src/viewer/realPotRoughness.png the same layout as roughness (G channel): clay
+//                                 about 0.9, soil 1, glaze about 0.25
 // Bark is near neutral and bright (mean about 0.8 of white, a faint warm cast)
 // and the leaf cards a darker 0.5, shaded inside each spray: the viewer tints
 // them with each species' vertex colours.
@@ -38,6 +41,7 @@ const SEEDS = {
   ground: 0x2be7,
   backdrop: 0x58f0,
   soil: 0x3c75,
+  pot: 0x7a21,
 };
 
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -376,15 +380,14 @@ function ground() {
 }
 
 /**
- * The pot's soil, mapped onto the soil disc as a circle inscribed in the
- * square (`potGeometry.ts`): crumbly earth, darker clods and pale grit. It
- * multiplies the soil's vertex colour, so it is a warm brown a little under
- * white. Outside the circle it is plain white: every other vertex of the pot
- * samples texel (0, 0) with the same map, and must come out untouched.
+ * The pot's soil, mapped onto the soil disc as a circle inscribed in its
+ * square region of the pot atlas (`potGeometry.ts`): crumbly earth, darker
+ * clods and pale grit. It multiplies the soil's vertex colour, so it is a warm
+ * brown a little under white. Outside the circle it is plain white.
  */
 function soil() {
   const rand = seeded(SEEDS.soil);
-  const size = 128;
+  const size = POT_REGION;
   const clods = noise(rand, 6, 6);
   const crumb = noise(rand, 24, 24);
   const grain = noise(rand, 64, 64);
@@ -406,6 +409,71 @@ function soil() {
     }
   }
   return { width: size, height: size, data };
+}
+
+/** A region of the pot atlas, in texels square; the atlas is two by two of them. */
+const POT_REGION = 128;
+
+/**
+ * The pot atlas and its roughness map, `POT_UV_REGIONS` in
+ * `src/viewer/potGeometry.ts` (v up, so image rows run top to bottom as the
+ * glaze, then the soil and the clay): the soil bottom left, the clay bottom
+ * right, the glaze top left, the top right empty. Both maps tile their clay and
+ * glaze periodically, so the grain wraps around the pot. The albedo is near
+ * white, a neutral that multiplies the pot's vertex colours, so any pot colour
+ * works. Clay is a fine matt grain under a gentle low-frequency mottle
+ * (about 8% either way) and rough, about 0.9; glaze is nearly uniform,
+ * smooth, about 0.25; soil is rough, 1. three.js reads the roughness from the
+ * G channel.
+ */
+function pot() {
+  const size = POT_REGION * 2;
+  const albedo = new Uint8ClampedArray(size * size * 4).fill(255);
+  const roughness = new Uint8ClampedArray(size * size * 4).fill(255);
+  /** Fills the region whose top left texel is (x0, y0) with `f(u, v)` as [albedo, roughness]. */
+  const fill = (x0, y0, f) => {
+    for (let y = 0; y < POT_REGION; y += 1) {
+      for (let x = 0; x < POT_REGION; x += 1) {
+        const [a, r] = f((x + 0.5) / POT_REGION, (y + 0.5) / POT_REGION);
+        const i = ((y0 + y) * size + x0 + x) * 4;
+        for (let c = 0; c < 3; c += 1) {
+          albedo[i + c] = byte(a);
+          roughness[i + c] = byte(r);
+        }
+      }
+    }
+  };
+
+  const rand = seeded(SEEDS.pot);
+  const mottle = noise(rand, 4, 4);
+  const cloud = noise(rand, 12, 12);
+  const grain = noise(rand, 64, 64);
+  const fleck = noise(rand, 96, 96);
+  fill(POT_REGION, POT_REGION, (u, v) => [
+    0.93 + 0.14 * (mottle(u, v) - 0.5) + 0.06 * (cloud(u, v) - 0.5) + 0.07 * (grain(u, v) - 0.5),
+    0.9 + 0.08 * (fleck(u, v) - 0.5),
+  ]);
+  const sheen = noise(rand, 3, 3);
+  const ripple = noise(rand, 8, 8);
+  fill(0, 0, (u, v) => [
+    0.97 + 0.04 * (sheen(u, v) - 0.5) + 0.01 * (ripple(u, v) - 0.5),
+    0.25 + 0.04 * (ripple(u, v) - 0.5),
+  ]);
+
+  const earth = soil();
+  for (let y = 0; y < POT_REGION; y += 1) {
+    for (let x = 0; x < POT_REGION; x += 1) {
+      const from = (y * POT_REGION + x) * 4;
+      const to = ((POT_REGION + y) * size + x) * 4;
+      albedo.set(earth.data.subarray(from, from + 4), to);
+      // Rough, matt earth.
+      roughness.set([255, 255, 255, 255], to);
+    }
+  }
+  return {
+    albedo: { width: size, height: size, data: albedo },
+    roughness: { width: size, height: size, data: roughness },
+  };
 }
 
 /** The mean colour of `backdrop.png` (`BACKDROP_MEAN_RGB` in `src/viewer/ground.ts`), which the viewer's tint is built on. */
@@ -434,13 +502,15 @@ function backdrop() {
 }
 
 const barkTextures = bark();
+const potTextures = pot();
 const files = [
   ['realBark.png', barkTextures.albedo],
   ['realBarkNormal.png', normalMap(BARK_SIZE, barkTextures.height, 7)],
   ['realLeafCards.png', leafCards()],
   ['realGround.png', ground()],
   ['realBackdrop.png', backdrop()],
-  ['realSoil.png', soil()],
+  ['realPot.png', potTextures.albedo],
+  ['realPotRoughness.png', potTextures.roughness],
 ];
 for (const [name, canvas] of files) {
   writePng(join(OUT, name), canvas);
