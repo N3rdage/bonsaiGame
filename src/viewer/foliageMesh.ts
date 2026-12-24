@@ -57,24 +57,30 @@ export const PAD_LEAF_CAP = 120;
 /** Two crossed quads of two triangles each. */
 export const VERTICES_PER_LEAF = 12;
 /** Cards in one tuft (Real finish): each leaf becomes this many small cards. */
-export const TUFT_CARDS = 3;
+export const TUFT_CARDS = 4;
 /** Vertices of one tuft card: a quad of two triangles. */
 export const VERTICES_PER_TUFT_CARD = 6;
 /** A tuft card's smallest and largest size, as a multiple of `TUFT_SIZE`. */
 export const TUFT_SIZE_MIN = 0.55;
 export const TUFT_SIZE_MAX = 1.25;
 /**
- * A tuft card's half-size at multiple 1, as a fraction of the leaf's half-size.
- * The mean card area at the multiples above is 0.85 of a multiple-1 card, so
- * the tuft's three cards cover about the area of the two crossed quads of the
- * leaf it replaces: 3 * 0.88^2 * 0.85 is 2.
+ * A tuft card's half-size at multiple 1, as a fraction of the leaf's half-size,
+ * before it is cut to its window. The mean card area at the multiples above is
+ * 0.85 of a multiple-1 card and a mean window keeps 0.6 of it, so the tuft's
+ * four cards cover about two thirds of the two crossed quads of the leaf it
+ * replaces (4 * 0.8^2 * 0.85 * 0.6 is 1.3 against 2): finer sprays with gaps
+ * between them.
  */
-export const TUFT_SIZE = 0.88;
+export const TUFT_SIZE = 0.8;
 /** Each card sits within this many leaf half-sizes of the leaf's centre, on every axis. */
 export const TUFT_OFFSET = 1;
 /** A card's pitch and roll are drawn from plus or minus this, in degrees; its yaw about vertical from the full turn. */
 export const TUFT_TILT_DEG = 40;
-/** The smallest share of the leaf card's slot, across and down, a tuft card shows; it shows a random window at least this big. */
+/**
+ * The smallest share of the leaf card's slot, across and down, a tuft card
+ * shows; it shows a random window at least this big, and is cut to the same
+ * share of its size, so the spray keeps its scale on every card.
+ */
 export const TUFT_WINDOW_MIN = 0.55;
 /** Seeds a leaf's tuft stream: the branch's foliage seed times this plus the leaf's index. */
 export const TUFT_SEED_STRIDE = 7919;
@@ -237,7 +243,7 @@ function rotate(v: Vec3, pitch: number, roll: number, yaw: number): Vec3 {
  * stream), each of its own size (a multiple of `TUFT_SIZE` of the leaf's
  * half-size `s`, stretched by `aspect` across), offset from the leaf's centre
  * `c`, turned and tilted, and showing a seeded sub-window of the leaf `card`'s
- * slot, mirrored or not. Every card takes the shading normal `n`.
+ * slot, mirrored or not, and cut to the window's share of its size. Every card takes the shading normal `n`.
  */
 export function addTuft(
   list: TriangleList,
@@ -267,12 +273,13 @@ export function addTuft(
     const v0 = rng.range(0, 1 - fv);
     const flipU = rng.next() < 0.5;
     const flipV = rng.next() < 0.5;
-    const w = aspect * half;
+    const w = aspect * half * fu;
+    const h = half * fv;
     const [p1, p2, p3, p4] = [
-      { x: -w, y: 0, z: -half },
-      { x: w, y: 0, z: -half },
-      { x: w, y: 0, z: half },
-      { x: -w, y: 0, z: half },
+      { x: -w, y: 0, z: -h },
+      { x: w, y: 0, z: -h },
+      { x: w, y: 0, z: h },
+      { x: -w, y: 0, z: h },
     ].map((p) => {
       const r = rotate(p, pitch, roll, yaw);
       return { x: centre.x + r.x, y: centre.y + r.y, z: centre.z + r.z };
