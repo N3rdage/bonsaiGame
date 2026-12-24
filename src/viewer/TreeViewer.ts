@@ -1066,7 +1066,12 @@ export class TreeViewer {
     const real = this.drawnFinish(tree) === 'real';
     this.foliageMesh = new Mesh(
       toGeometry(
-        forestMesh(tree, this.mates, (t) => buildFoliageMesh(this.drawnAs(t), season), tree),
+        forestMesh(
+          tree,
+          this.mates,
+          (t) => buildFoliageMesh(this.drawnAs(t), season, { tufts: real }),
+          tree,
+        ),
       ),
       real ? this.realFoliageMaterial : this.foliageMaterial,
     );

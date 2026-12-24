@@ -24,7 +24,10 @@ import {
   PAD_LEAVES_PER_CM_BASE,
   PAD_LEAVES_PER_CM_PER_DENSITY,
   PAD_START,
+  TUFT_CARDS,
+  TUFT_OFFSET,
   VERTICES_PER_LEAF,
+  VERTICES_PER_TUFT_CARD,
   addLeaf,
   buildFoliageMesh,
   foliageSeed,
@@ -465,5 +468,88 @@ describe('leaf cards', () => {
     expect(LEAF_CARDS).toEqual(['scale', 'palmate', 'needle']);
     const cards = Object.values(SPECIES).map((s) => s.look.leafCard);
     expect(new Set(cards).size).toBe(3);
+  });
+});
+
+describe('Real-finish tufts', () => {
+  const tree = oneBranchTree(5, 0.6);
+  const inked = buildFoliageMesh(tree, 'summer');
+  const real = buildFoliageMesh(tree, 'summer', { tufts: true });
+  const leaves = inked.positions.length / 3 / VERTICES_PER_LEAF;
+
+  function meanOf(mesh: MeshArrays, first: number, n: number): Vec3 {
+    const sum = { x: 0, y: 0, z: 0 };
+    for (let v = first; v < first + n; v++) {
+      const p = positionAt(mesh, v);
+      sum.x += p.x;
+      sum.y += p.y;
+      sum.z += p.z;
+    }
+    return { x: sum.x / n, y: sum.y / n, z: sum.z / n };
+  }
+
+  it('builds the same tree to the same tufts twice, and differently from Inked', () => {
+    const again = buildFoliageMesh(tree, 'summer', { tufts: true });
+    expect(Array.from(again.positions)).toEqual(Array.from(real.positions));
+    expect(Array.from(again.uvs)).toEqual(Array.from(real.uvs));
+    expect(real.positions.length).not.toBe(inked.positions.length);
+  });
+
+  it('builds the Inked mesh when the option is off', () => {
+    const off = buildFoliageMesh(tree, 'summer', { tufts: false });
+    expect(Array.from(off.positions)).toEqual(Array.from(inked.positions));
+    expect(Array.from(off.uvs)).toEqual(Array.from(inked.uvs));
+  });
+
+  it('has leaves x cards per tuft x 6 vertices', () => {
+    expect(leaves).toBeGreaterThan(0);
+    expect(real.positions.length / 3).toBe(leaves * TUFT_CARDS * VERTICES_PER_TUFT_CARD);
+  });
+
+  it('keeps every leaf where it was, its tuft within the offset of the Inked centre', () => {
+    const per = TUFT_CARDS * VERTICES_PER_TUFT_CARD;
+    const size = leafHalfSize(firstBranch(tree).foliage);
+    for (let i = 0; i < leaves; i++) {
+      const c = meanOf(inked, i * VERTICES_PER_LEAF, VERTICES_PER_LEAF);
+      const t = meanOf(real, i * per, per);
+      const reach = TUFT_OFFSET * size + 1e-6;
+      expect(Math.abs(t.x - c.x)).toBeLessThanOrEqual(reach);
+      expect(Math.abs(t.y - c.y)).toBeLessThanOrEqual(reach);
+      expect(Math.abs(t.z - c.z)).toBeLessThanOrEqual(reach);
+    }
+  });
+
+  it('keeps each leaf shading normal and colour', () => {
+    const per = TUFT_CARDS * VERTICES_PER_TUFT_CARD;
+    for (let i = 0; i < leaves; i++) {
+      const n = normalAt(inked, i * VERTICES_PER_LEAF);
+      for (let v = i * per; v < (i + 1) * per; v++) expect(normalAt(real, v)).toEqual(n);
+    }
+    expect(Array.from(real.colors.slice(0, 3))).toEqual(Array.from(inked.colors.slice(0, 3)));
+  });
+
+  it('keeps every UV inside the leaf card slot, and varies the windows', () => {
+    const slot = LEAF_CARDS.indexOf(SPECIES.juniper.look.leafCard);
+    const us = new Set<number>();
+    for (let v = 0; v < real.positions.length / 3; v++) {
+      const u = (real.uvs[v * 2] ?? NaN) * LEAF_CARDS.length;
+      const w = real.uvs[v * 2 + 1] ?? NaN;
+      expect(u).toBeGreaterThanOrEqual(slot - 1e-6);
+      expect(u).toBeLessThanOrEqual(slot + 1 + 1e-6);
+      expect(w).toBeGreaterThanOrEqual(0);
+      expect(w).toBeLessThanOrEqual(1);
+      us.add(Math.round(u * 1000));
+    }
+    expect(us.size).toBeGreaterThan(10);
+  });
+
+  it('draws cards of uneven size', () => {
+    const sizes = new Set<number>();
+    for (let k = 0; k < leaves * TUFT_CARDS; k++) {
+      const a = positionAt(real, k * VERTICES_PER_TUFT_CARD);
+      const b = positionAt(real, k * VERTICES_PER_TUFT_CARD + 1);
+      sizes.add(Math.round(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) * 1e5));
+    }
+    expect(sizes.size).toBeGreaterThan(leaves);
   });
 });
