@@ -11,10 +11,13 @@
 //                                 across it, a gentle mottle
 //   src/viewer/realMapleBarkNormal.png its normal map, gentler than the juniper's
 //   src/viewer/realLeafCards.png  the leaf atlas (scale, palmate, needle slots
-//                                 side by side, as `leafCards.png`): a juniper
-//                                 whipcord spray in the scale and needle slots
-//                                 (thin, separate cords of tiny scales, forking,
-//                                 with open air between them) and small maple
+//                                 side by side, as `leafCards.png`): the
+//                                 juniper's whipcord in the scale slot (tight
+//                                 bunches of short cords of tiny scales, each
+//                                 curling back toward its bunch), a whipcord
+//                                 spray in the needle slot (thin, separate
+//                                 longer cords, forking, with open air between
+//                                 them) and small maple
 //                                 leaves in the palmate slot (five pointed lobes
 //                                 each, on thin petioles, three to a half card,
 //                                 clear of the middle column), crisp alpha
@@ -54,6 +57,7 @@ const SEEDS = {
   pot: 0x7a21,
   mapleBark: 0x6e0b,
   mapleLeaves: 0x1f9d,
+  juniperCords: 0x2d4b,
 };
 
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -250,6 +254,9 @@ const SS = 4;
 
 /** Whipcords rising from the card's foot, each of them a separate rope with no stem joining them. */
 const CORDS = 12;
+/** The juniper's own (scale) slot: bunches of short cords, each bunch from one point, every cord curling as it goes. */
+const BUNCHES = 8;
+const CORDS_PER_BUNCH = 5;
 
 /**
  * One juniper whipcord spray, a card square: `CORDS` thin, separate cords
@@ -258,9 +265,12 @@ const CORDS = 12;
  * with clear air between the cords. Scales are domed and lit from the top
  * left, dark at their rims and where one tucks under the next, drawn base to
  * tip so the tip scales lie over the ones behind; a cord is darker at its
- * foot, inside the pad, than at its lit tip.
+ * foot, inside the pad, than at its lit tip. `curled` draws the juniper's own
+ * card in place of the spread: `BUNCHES` tight bunches of `CORDS_PER_BUNCH`
+ * short cords, each bunch fanning from one point and every cord curling back
+ * toward it, its forks curling the same way, so no cord runs long and straight.
  */
-function sprayCard(rand) {
+function sprayCard(rand, { curled = false } = {}) {
   const side = CARD * SS;
   const lum = new Float32Array(side * side);
   const cover = new Uint8Array(side * side);
@@ -339,13 +349,38 @@ function sprayCard(rand) {
         p.y,
         p.a + turn,
         reach,
-        -turn * 0.01,
+        // A curled cord's forks curl the way it does, a little tighter.
+        curled ? bend * 1.15 : -turn * 0.01,
         width * (1 - 0.45 * p.t) * 0.85,
         shade,
         depth + 1,
       );
     }
   };
+  if (curled) {
+    for (let b = 0; b < BUNCHES; b += 1) {
+      const at = (b + 0.15 + 0.7 * rand()) / BUNCHES;
+      const bx = CARD * (0.08 + 0.84 * at);
+      const by = CARD * (0.35 + 0.6 * ((b * 0.618 + 0.5 * rand()) % 1));
+      const heading = -Math.PI / 2 + (at - 0.5) * 1.2 + (rand() - 0.5) * 0.6;
+      for (let k = 0; k < CORDS_PER_BUNCH; k += 1) {
+        const fan = (k / (CORDS_PER_BUNCH - 1) - 0.5) * 1.3 + (rand() - 0.5) * 0.3;
+        // Each cord curls back toward the bunch it fans out of, so a bunch reads as a loose fist.
+        const curl = (fan >= 0 ? -1 : 1) * (0.07 + 0.05 * rand());
+        cord(
+          bx + (rand() - 0.5) * 5,
+          by + (rand() - 0.5) * 5,
+          heading + fan,
+          CARD * (0.17 + 0.1 * rand()),
+          curl,
+          3 + 0.6 * rand(),
+          0.85 + 0.15 * rand(),
+          1,
+        );
+      }
+    }
+    return downsample(lum, cover);
+  }
   for (let i = 0; i < CORDS; i += 1) {
     const at = (i + 0.2 + 0.6 * rand()) / CORDS;
     const angle = -Math.PI / 2 + (at - 0.5) * 1.4 + (rand() - 0.5) * 0.5;
@@ -545,9 +580,10 @@ function cardSampler({ lum, alpha }) {
  * same mean.
  */
 function leafCards() {
+  const curled = cardSampler(sprayCard(seeded(SEEDS.juniperCords), { curled: true }));
   const spray = cardSampler(sprayCard(seeded(SEEDS.leafCards)));
   const maple = cardSampler(mapleCard(seeded(SEEDS.mapleLeaves)));
-  const slots = [spray, maple, spray];
+  const slots = [curled, maple, spray];
   const width = CARD * CARDS;
   const data = new Uint8ClampedArray(width * CARD * 4);
   for (let y = 0; y < CARD; y += 1) {
