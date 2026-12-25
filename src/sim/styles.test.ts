@@ -81,6 +81,7 @@ function makeTree(
     clipsHistory: [],
     prunesHistory: [],
     pinchesHistory: [],
+    stripsHistory: [],
     repotsHistory: [],
     styleTags: [],
     targetStyle: '',

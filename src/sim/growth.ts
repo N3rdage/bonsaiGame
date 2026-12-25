@@ -51,6 +51,7 @@ import {
   appendToLog,
   branchOrder,
   growFoliage,
+  inSubtreeOf,
   isTwig,
   markDirty,
   trunkBranches,
@@ -193,6 +194,23 @@ export function sproutRule(tree: BonsaiTree, branch: Branch): TwigOrderRule | un
   return twigsOf(tree, branch.id).length < rule.maxTwigs ? rule : undefined;
 }
 
+/** Days after a strip (training.ts `stripBranch`) that the stripped branch and its twigs sprout twigs faster. */
+export const STRIP_BOOST_DAYS = 28;
+/** What a strip multiplies its branch's and twigs' daily twig chance by, inside STRIP_BOOST_DAYS. */
+export const STRIP_TWIG_BOOST = 3;
+
+/**
+ * The multiplier on `branch`'s daily twig chance on day `day`:
+ * STRIP_TWIG_BOOST when it, or a branch it grows from at any order, was
+ * stripped in the last STRIP_BOOST_DAYS (twigs sprouted since included), else 1.
+ */
+export function stripBoostFor(tree: BonsaiTree, branch: Branch, day: number): number {
+  const boosted = tree.stripsHistory.some(
+    (s) => day - s.day < STRIP_BOOST_DAYS && inSubtreeOf(tree, branch, s.branchId),
+  );
+  return boosted ? STRIP_TWIG_BOOST : 1;
+}
+
 /**
  * A root on a rock grows this many cm a day, times the growth multiplier, the
  * rate a branch lengthens. A juniper kept watered and repotted each spring
@@ -290,10 +308,14 @@ export function treeDailyTick(
   // Twig rolls come after, and only for eligible branches, so a tree with
   // none draws exactly the sequence it did before twigs existed. Trunk
   // branches roll first, then the twigs, so a tree with no twig long enough
-  // to sprout draws what it did before twigs grew twigs.
+  // to sprout draws what it did before twigs grew twigs. A recent strip
+  // multiplies the chance, never the number of draws.
   for (const branch of [...trunkBranches(tree), ...tree.branches.filter(isTwig)]) {
     const rule = sproutRule(tree, branch);
-    if (rule !== undefined && rng() < rule.spawnChance * growthMult) {
+    if (
+      rule !== undefined &&
+      rng() < rule.spawnChance * growthMult * stripBoostFor(tree, branch, state.day)
+    ) {
       spawnTwig(tree, branch.id, rng);
     }
   }

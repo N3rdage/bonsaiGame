@@ -5,7 +5,7 @@
  * Ported from archive/gamemaker/scripts/scr_training/scr_training.gml.
  */
 
-import { spawnTwig, sproutRule } from './growth';
+import { STRIP_BOOST_DAYS, spawnTwig, sproutRule } from './growth';
 import { inventoryHas, inventoryRemove } from './inventory';
 import { trunkBendRefusal } from './pots';
 import { seasonForDay, seasonGrowthMultiplier, type Season } from './seasons';
@@ -244,7 +244,8 @@ export function stripCheck(tree: BonsaiTree, branchId: number, state: GameState)
  * Strip a branch's or twig's leaves: its foliage and its twigs', at every
  * order, goes to 0 and the tree loses STRIP_VITALITY_COST vitality. The
  * wood stays alive (it is not jin), so the leaves grow back with the daily
- * foliage growth. Needs no consumable. Refuses, changing nothing and costing
+ * foliage growth, and for STRIP_BOOST_DAYS it and its twigs sprout twigs
+ * STRIP_TWIG_BOOST times as often (`stripBoostFor`). Needs no consumable. Refuses, changing nothing and costing
  * nothing, unless `stripCheck` is `ok`.
  */
 export function stripBranch(tree: BonsaiTree, state: GameState, branchId: number): StripStatus {
@@ -253,6 +254,10 @@ export function stripBranch(tree: BonsaiTree, state: GameState, branchId: number
 
   stripFoliage(tree, branchId);
   tree.vitality = Math.max(0, tree.vitality - STRIP_VITALITY_COST);
+  // Records only time the twig boost, so the ones past it go: the history
+  // stays as long as the branches stripped in the last STRIP_BOOST_DAYS.
+  tree.stripsHistory = tree.stripsHistory.filter((s) => state.day - s.day < STRIP_BOOST_DAYS);
+  tree.stripsHistory.push({ branchId, day: state.day });
 
   markDirty(tree);
   tutorialAdvanceIf(state, TUTORIAL_TRAIN);
@@ -498,6 +503,11 @@ function removeBranches(tree: BonsaiTree, state: GameState, drop: (b: Branch) =>
   tree.pinchesHistory = tree.pinchesHistory.flatMap((p) => {
     const id = newId.get(p.branchId);
     return id === undefined ? [] : [{ branchId: id, day: p.day }];
+  });
+  // Strip records only time the twig boost, so a removed branch's go with it.
+  tree.stripsHistory = tree.stripsHistory.flatMap((s) => {
+    const id = newId.get(s.branchId);
+    return id === undefined ? [] : [{ branchId: id, day: s.day }];
   });
 }
 

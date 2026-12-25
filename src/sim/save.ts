@@ -59,6 +59,9 @@
  * trunk its tip's, in place of the tree's one `foliageDensity`; an older
  * save's or a prototype save's density seeds every one of them
  * (`migratePadFoliage`), so the tree loads at the density it was saved at.
+ * Version 18 (`SaveFileV18`) adds the strips each tree remembers for its twig
+ * boost (`stripsHistory`), read as none from older saves and prototype saves
+ * (`migrateStrips`).
  * Storage is injected (MemorySaveStorage here, localStorage in src/platform)
  * so this module stays free of DOM APIs.
  */
@@ -91,12 +94,13 @@ import type {
   Root,
   SecondaryTrunk,
   SpeciesKey,
+  StripRecord,
   StyleKey,
   TrunkMovement,
   WireRecord,
 } from './types';
 
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 export const SAVE_SLOT_COUNT = 3;
 
 // Size caps on untrusted save text. A save over a count cap or the key cap is
@@ -120,7 +124,7 @@ export const MAX_SAVE_BRANCHES = 1000;
 export const MAX_SAVE_TRUNK_MOVEMENTS = 256;
 /** Roots per tree. Planting over a rock gives at most ROCK_ROOTS_MAX (5) and nothing adds more, so 64 is far past any. */
 export const MAX_SAVE_ROOTS = 64;
-/** Records in each training history. The clip, prune and repot logs keep at most TRAINING_LOG_KEEP, wires hold one record per branch and pinches only those inside the cooldown, so a played game stays far below this. */
+/** Records in each training history. The clip, prune and repot logs keep at most TRAINING_LOG_KEEP, wires hold one record per branch, pinches only those inside the cooldown and strips only those inside the twig boost, so a played game stays far below this. */
 export const MAX_SAVE_HISTORY = 2000;
 /** Placed furniture. Items cannot overlap and each covers floor tiles, so the rooms' floors bound them far below this. */
 export const MAX_SAVE_PLACED = 500;
@@ -140,7 +144,8 @@ export interface SaveFileHeader {
 }
 
 /**
- * The shape `serializeState` writes. Version 16 was this shape with the
+ * The shape `serializeState` writes. Version 17 was this shape without the
+ * trees' `stripsHistory`; version 16 was version 17 with the
  * trees' `foliageDensity` in place of the branches' and trunks' `foliage`;
  * version 15 was version 16 without `savedAtUtc` and `revision`; version 14 was version 15 without
  * `gardenRockFound`; version 13 was version 14 without the trees' `rock` and
@@ -157,8 +162,8 @@ export interface SaveFileHeader {
  * `nextPlacedId`; version 3 was version 4 with the old display keys; version 2
  * was version 3 without `seasonTipShown`.
  */
-export interface SaveFileV17 extends SaveFileHeader {
-  version: 17;
+export interface SaveFileV18 extends SaveFileHeader {
+  version: 18;
   day: number;
   /** Game seconds into the day, in [0, SECONDS_PER_DAY). */
   timeOfDayS: number;
@@ -230,7 +235,7 @@ export function formatSaveTimestamp(date: Date): string {
 }
 
 /**
- * Writes a version-17 save made at `now` as its slot's `revision`th write.
+ * Writes a version-18 save made at `now` as its slot's `revision`th write.
  * `state.paused` is transient and never written; loads start unpaused.
  */
 export function serializeState(state: GameState, now: Date, revision = 0): string {
@@ -243,7 +248,7 @@ export function serializeState(state: GameState, now: Date, revision = 0): strin
 
 /** `serializeState` with the header given whole, for a save that keeps the time it was written. */
 export function serializeStateAt(state: GameState, header: SaveFileHeader): string {
-  const file: SaveFileV17 = {
+  const file: SaveFileV18 = {
     version: SAVE_VERSION,
     savedAt: header.savedAt,
     savedAtUtc: header.savedAtUtc,
@@ -284,6 +289,11 @@ export function deserializeSave(text: string): GameState {
   const raw = parseSaveText(text);
   // GameMaker writes the prototype's version as 1.0; Number() compares it as 1.
   const version = Number(raw.version);
+  if (version === 18) return readGardenRockSave(raw, 'Save v18');
+  return migrateStrips(readBeforeV18(raw, version));
+}
+
+function readBeforeV18(raw: Record<string, unknown>, version: number): GameState {
   if (version === 17) return readGardenRockSave(raw, 'Save v17');
   return migratePadFoliage(readBeforeV17(raw, version));
 }
@@ -299,8 +309,8 @@ function readBeforeV16(raw: Record<string, unknown>, version: number): GameState
 }
 
 /**
- * A version-15 to version-17 save: version 14 plus `gardenRockFound`. Version
- * 16's and 17's `savedAtUtc` and `revision` describe the file, not the game, and are
+ * A version-15 to version-18 save: version 14 plus `gardenRockFound`. Version
+ * 16's to 18's `savedAtUtc` and `revision` describe the file, not the game, and are
  * read only by `saveHeader`.
  */
 function readGardenRockSave(raw: Record<string, unknown>, where: string): GameState {
@@ -422,6 +432,15 @@ function migrateGardenRock(state: GameState): GameState {
  */
 function migratePadFoliage(state: GameState): GameState {
   for (const tree of state.trees) setFoliage(tree, tree.trunk.foliage);
+  return state;
+}
+
+/**
+ * Every save from before version 18, and every prototype save, passes through
+ * here: no branch had been stripped, whatever stray records the save carries.
+ */
+function migrateStrips(state: GameState): GameState {
+  for (const tree of state.trees) tree.stripsHistory = [];
   return state;
 }
 
@@ -726,6 +745,16 @@ function coerceTree(data: unknown, where: string): BonsaiTree {
       day: int(r.day, 0),
     }),
   );
+  t.stripsHistory = mapArray(
+    data.stripsHistory,
+    t.stripsHistory,
+    MAX_SAVE_HISTORY,
+    `${where} stripsHistory`,
+    (r): StripRecord => ({
+      branchId: int(r.branchId, 0),
+      day: int(r.day, 0),
+    }),
+  );
   t.repotsHistory = mapArray(
     data.repotsHistory,
     t.repotsHistory,
@@ -823,7 +852,9 @@ export function importPrototypeSave(raw: unknown): GameState {
     nextPlacedId: 0,
     paused: false,
   });
-  return migratePadFoliage(migrateGardenRock(migrateRockRoots(migrateSecondaryTrunks(state))));
+  return migrateStrips(
+    migratePadFoliage(migrateGardenRock(migrateRockRoots(migrateSecondaryTrunks(state)))),
+  );
 }
 
 // ---------------------------------------------------------------------------

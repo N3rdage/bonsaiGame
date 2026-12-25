@@ -28,6 +28,7 @@ export function classicTree(tree: BonsaiTree): BonsaiTree {
   copy.clipsHistory = remapRecords(copy.clipsHistory, newId);
   copy.prunesHistory = remapRecords(copy.prunesHistory, newId);
   copy.pinchesHistory = remapRecords(copy.pinchesHistory, newId);
+  copy.stripsHistory = remapRecords(copy.stripsHistory, newId);
   const density = foliageDensity(tree);
   copy.trunk.foliage = density;
   for (const b of copy.branches) b.foliage = density;
