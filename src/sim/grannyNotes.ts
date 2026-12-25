@@ -82,7 +82,7 @@ export function scoringNotes(): ScoringNote[] {
     },
     {
       label: 'Foliage',
-      text: `How full the green is. Between ${String(FOLIAGE_BAND.lo)} and ${String(FOLIAGE_BAND.hi)} is healthy. Thinner looks sparse, thicker looks smothered, and I like a crown that is full but airy. Clipping thins it, and so does pruning; only a pine clipped in spring thickens instead. It counts the same as the other plain marks.`,
+      text: `How full the green is. Between ${String(FOLIAGE_BAND.lo)} and ${String(FOLIAGE_BAND.hi)} is healthy. Thinner looks sparse, thicker looks smothered, and I like a crown that is full but airy. Clipping thins it, and so does pruning; only a pine clipped in spring thickens instead. In spring or summer I strip the leaves off a branch; it costs the tree a little vitality, so I look after it after. The leaves come back, so I strip again, and stripping the inner twigs keeps the green at the tips. It counts the same as the other plain marks.`,
     },
     {
       label: STYLE_NOTE_LABEL,
