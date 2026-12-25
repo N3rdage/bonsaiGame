@@ -69,13 +69,18 @@ describe('fine twigs', () => {
     });
   });
 
-  it('draws none on a tree whose only branch has twigs of its own, or none at all', () => {
+  it('draws none on a tree with no branch at all or only jin, and some on a low live branch', () => {
     const tree = createTree('maple', 'seed', 1);
     tree.trunk.heightCm = 20;
     markDirty(tree);
     expect(fineTwigSegments(tree, p)).toEqual([]);
     addBranch(tree, -1, 2, 0, 6);
-    // A branch low on the trunk carries no foliage, so it bears no pad.
+    const branch = tree.branches[0];
+    if (!branch) throw new Error('no branch');
+    expect(branchBearsPad(tree, branch)).toBe(true);
+    expect(fineTwigSegments(tree, p).length).toBeGreaterThan(0);
+    // Jin carries no foliage, so it bears no pad.
+    branch.dead = true;
     expect(tree.branches.some((b) => branchBearsPad(tree, b))).toBe(false);
     expect(fineTwigSegments(tree, p)).toEqual([]);
   });

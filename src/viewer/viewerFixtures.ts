@@ -43,7 +43,7 @@ export const CASCADE_EVENTS = 9;
 /**
  * A young maple: height, girth and foliage density set the way the new-game
  * bootstrap sets the starter's (state.ts), then three branches added with the
- * sim's `addBranch`, all above the 0.3 foliage gate.
+ * sim's `addBranch`.
  */
 export const MAPLE_HEIGHT_CM = 20;
 export const MAPLE_GIRTH_MM = 12;

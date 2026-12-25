@@ -371,7 +371,7 @@ describe('broom', () => {
     expect(broomCrown(twigged)).toBeCloseTo((1 + 1.5 / 13.5) / 2, 12);
   });
 
-  it('leaves branches too low to leaf out out of pad cover', () => {
+  it('counts a low live branch in pad cover, and leaves jin out of it', () => {
     const tree = makeTree({
       heightCm: 30,
       branches: [
@@ -379,6 +379,10 @@ describe('broom', () => {
         { originY: 5, angle: 180, length: 20 },
       ],
     });
+    expect(broomCrown(tree)).toBeCloseTo(8 / 28 / 2, 12);
+    const low = tree.branches[1];
+    if (!low) throw new Error('no branch');
+    low.dead = true;
     expect(broomCrown(tree)).toBe(0.5);
   });
 });

@@ -28,10 +28,10 @@ describe('the Inked meshes are pinned', () => {
   it('foliage of the ramified juniper, per season', () => {
     const tree = scenarioTree();
     expect(SEASONS.map((s) => digest(buildFoliageMesh(tree, s)))).toEqual([
-      '3732:a1a02107',
-      '3732:b4133dbf',
-      '3732:b4133dbf',
-      '3732:623dffff',
+      '4572:c3143517',
+      '4572:a0bba93f',
+      '4572:a0bba93f',
+      '4572:61ee437f',
     ]);
   });
 

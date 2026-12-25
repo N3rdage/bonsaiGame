@@ -16,7 +16,7 @@ import { SAVE_VERSION, deserializeSave, serializeState } from './save';
 import { seasonForDay } from './seasons';
 import { START_ROOM } from './state';
 import { timeOfDay } from './timeOfDay';
-import { branchBearsPad, branchOrder } from './tree';
+import { branchBearsPad, branchCarriesFoliage, branchOrder } from './tree';
 import { TUTORIAL_DONE } from './tutorial';
 
 const KEYS = Object.keys(SCENARIOS) as ScenarioKey[];
@@ -94,7 +94,7 @@ describe('scenarios', () => {
     expect(state.tutorialStep).toBe(TUTORIAL_DONE);
   });
 
-  it('young-maple is a summer seedling 280 days old and 7 cm tall, with long bare low branches', () => {
+  it('young-maple is a summer seedling 280 days old and 7 cm tall, with long low branches, all leafy', () => {
     const state = SCENARIOS['young-maple'].build();
     const tree = state.trees[0];
     if (tree === undefined) throw new Error('no tree');
@@ -103,8 +103,10 @@ describe('scenarios', () => {
     expect(tree.ageDays).toBe(280);
     expect(tree.trunk.heightCm).toBeCloseTo(7.1);
     expect(seasonForDay(state.day)).toBe('summer');
-    const bare = tree.branches.filter((b) => !branchBearsPad(tree, b));
-    expect(bare.some((b) => b.length > tree.trunk.heightCm && b.parentId === -1)).toBe(true);
+    expect(tree.branches.every((b) => branchCarriesFoliage(tree, b))).toBe(true);
+    expect(tree.branches.some((b) => b.length > tree.trunk.heightCm && b.parentId === -1)).toBe(
+      true,
+    );
     expect(tree.branches.some((b) => branchBearsPad(tree, b))).toBe(true);
   });
 
