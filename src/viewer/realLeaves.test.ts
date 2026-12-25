@@ -6,6 +6,8 @@ import type { BonsaiTree, Vec3 } from '../sim/types';
 import { MAPLE_FINE_TWIGS, fineTwigSegments } from './fineTwigs';
 import { buildFoliageMesh } from './foliageMesh';
 import {
+  BLADE_WINDOWS,
+  LEAF_CLUSTER,
   SOIL_CLEARANCE,
   SOIL_Z,
   STALK_LENGTH_MAX,
@@ -70,9 +72,11 @@ describe('the Real maple leaves', () => {
     }
   });
 
-  it.each(MAPLES)('keep within the leaf budget on %s', (key) => {
+  it.each(MAPLES)('keep within the cluster-scaled leaf budget on %s', (key) => {
     const t = tree(key);
-    expect(realLeafPlacements(t, 'summer').length).toBeLessThanOrEqual(treeLeafBudget(t));
+    expect(realLeafPlacements(t, 'summer').length).toBeLessThanOrEqual(
+      Math.ceil(treeLeafBudget(t) * LEAF_CLUSTER),
+    );
   });
 
   it.each(MAPLES)('hold no leaf below the soil line on %s', (key) => {
@@ -88,6 +92,22 @@ describe('the Real maple leaves', () => {
     expect(realLeafPlacements(tree('young-maple'), 'summer').length).toBeLessThan(
       realLeafPlacements(tree('ramified-maple'), 'summer').length,
     );
+  });
+
+  it('leave no twig tip of the ramified maple without a leaf', () => {
+    const t = tree('ramified-maple');
+    const segments = fineTwigSegments(t, MAPLE_FINE_TWIGS);
+    const carried = new Set(realLeafPlacements(t, 'summer').map((l) => l.twig));
+    segments.forEach((s, i) => {
+      if (s.tip) expect(carried.has(i)).toBe(true);
+    });
+  });
+
+  it('end every stalk on a leaf window of the card', () => {
+    for (const leaf of realLeafPlacements(tree('ramified-maple'), 'summer')) {
+      expect(leaf.window).toBeGreaterThanOrEqual(0);
+      expect(leaf.window).toBeLessThan(BLADE_WINDOWS.length);
+    }
   });
 
   it('are bare in winter: twigs and buds only', () => {

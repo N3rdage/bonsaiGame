@@ -45,7 +45,14 @@ import {
   treeLeafBudget,
   tuftShade,
 } from './foliageMesh';
-import { FINE_TWIGS, buildFineTwigMesh, buildSeasonTwigMesh, fineTwigSegments } from './fineTwigs';
+import {
+  FINE_TWIGS,
+  TWIG_FULL_TREE_CM,
+  TWIG_MIN_SCALE,
+  buildFineTwigMesh,
+  buildSeasonTwigMesh,
+  fineTwigSegments,
+} from './fineTwigs';
 import type { TwigSegment } from './fineTwigs';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
@@ -67,22 +74,52 @@ export const STALK_LENGTH_MAX = 1.3;
 /** A stalk's radius at its base and at the blade, display units, and the points around it. */
 export const STALK_RADIUS_BASE = 0.0016;
 export const STALK_RADIUS_TIP = 0.001;
-export const STALK_RING_SEGMENTS = 3;
+export const STALK_RING_SEGMENTS = 2;
 /** The blade's axis droops by this much of its length below level, and its face turns up by a seeded roll about the axis up to this, in degrees. */
 export const BLADE_DROOP = 0.2;
 export const BLADE_ROLL_DEG = 35;
-/** A blade's length as a multiple of `TUFT_SIZE` times the leaf's half-size, between these. */
-export const BLADE_SIZE_MIN = 0.9;
-export const BLADE_SIZE_MAX = 1.15;
-/** Where the palmate card's lobes fan from, as a fraction of the card's height up from its foot. */
-export const BLADE_PIVOT = 0.375;
+/** A blade's card height as a multiple of `TUFT_SIZE` times the leaf's half-size, between these. */
+export const BLADE_SIZE_MIN = 1.45;
+export const BLADE_SIZE_MAX = 1.9;
+/**
+ * A blade shows a window of the maple card in `realLeafCards.png` (a card is
+ * five separate leaves, each on its own petiole, `art/real/juniper.mjs`): one
+ * leaf or two, cut to their box, in card pixels (the card is 128 square, y
+ * down), with `fx`, `fy` the lowest point of the lowest petiole, where the
+ * stalk meets the blade. So every stalk ends on a leaf's own petiole and no
+ * window holds a leaf cut through or one with no stalk.
+ */
+export interface BladeWindow {
+  readonly x0: number;
+  readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
+  readonly fx: number;
+  readonly fy: number;
+}
+const CARD_PX = 128;
+export const BLADE_WINDOWS: readonly BladeWindow[] = [
+  { x0: 83, x1: 116, y0: 83, y1: 128, fx: 99, fy: 127 },
+  { x0: 86, x1: 116, y0: 45, y1: 82, fx: 113, fy: 80 },
+  { x0: 96, x1: 123, y0: 3, y1: 40, fx: 103, fy: 38 },
+  { x0: 9, x1: 43, y0: 17, y1: 65, fx: 30, fy: 63 },
+  { x0: 16, x1: 42, y0: 78, y1: 113, fx: 34, fy: 111 },
+  { x0: 85, x1: 123, y0: 3, y1: 82, fx: 113, fy: 80 },
+  { x0: 9, x1: 43, y0: 17, y1: 113, fx: 34, fy: 111 },
+];
+/**
+ * Leaves per wanted leaf on a full-size tree: a maple carries a cluster of
+ * several at each shoot tip, so each of a pad's wanted leaves is this many
+ * blades on its twigs, fewer on a small tree (`clusterSize`).
+ */
+export const LEAF_CLUSTER = 3.2;
 /** Mixed into a pad's foliage seed for its leaves' stalk stream, so it never shares the twigs' or the tufts' numbers. */
 export const STALK_SEED_SALT = 0x3a8f05c9;
 
 /** The stalk colours of each season: a petiole is green in spring, reddish green in summer, red in autumn. */
 export const STALK_COLOURS: Readonly<Record<Season, Rgb>> = {
-  spring: { r: 150, g: 150, b: 84 },
-  summer: { r: 168, g: 124, b: 84 },
+  spring: { r: 128, g: 150, b: 80 },
+  summer: { r: 142, g: 134, b: 78 },
   autumn: { r: 186, g: 84, b: 62 },
   winter: { r: 150, g: 110, b: 80 },
 };
@@ -103,8 +140,10 @@ export interface LeafPlacement {
   readonly axis: Vec3;
   /** The blade's unit face normal, turned up. */
   readonly normal: Vec3;
-  /** The blade's half-length, display units. */
+  /** The blade's half card height, display units: its size. */
   readonly half: number;
+  /** The blade's window of the card: an index into `BLADE_WINDOWS`. */
+  readonly window: number;
 }
 
 const DOWN: Vec3 = { x: 0, y: 0, z: -1 };
@@ -118,32 +157,50 @@ function cross(a: Vec3, b: Vec3): Vec3 {
 }
 
 /** The part of a leaf a blade is built from. */
-type Blade = Pick<LeafPlacement, 'end' | 'axis' | 'normal' | 'half'>;
+type Blade = Pick<LeafPlacement, 'end' | 'axis' | 'normal' | 'half' | 'window'>;
 
-/** A blade's centre: its palmate card's pivot, where the lobes fan from, sits at the stalk's end. */
-function bladeCentre(p: Blade): Vec3 {
-  return add(p.end, p.axis, p.half * (1 - 2 * BLADE_PIVOT));
+function windowOf(p: Blade): BladeWindow {
+  const w = BLADE_WINDOWS[p.window] ?? BLADE_WINDOWS[0];
+  if (!w) throw new Error('no blade windows');
+  return w;
+}
+
+/** The card texture coordinates (u across, v up) of a window's point `s` across and `t` up. */
+function windowUv(w: BladeWindow, s: number, t: number): { u: number; v: number } {
+  return {
+    u: (w.x0 + s * (w.x1 - w.x0)) / CARD_PX,
+    v: 1 - (w.y0 + (1 - t) * (w.y1 - w.y0)) / CARD_PX,
+  };
 }
 
 /**
- * A point on a blade's folded card: `x` across it (-1 and 1 its edges, 0 its
- * fold) and `y` along it (-1 its foot, 1 its tip), the edges standing off the
- * fold along the face normal as the tuft cards' do.
+ * A point on a blade's folded card: `s` across its window (0 and 1 its edges,
+ * 0.5 its fold) and `t` up it (0 its foot, 1 its top), the card drawn at the
+ * scale of the whole card's `2 * half` tall with the petiole's lowest point on
+ * the stalk's end; the edges stand off the fold along the face normal as the
+ * tuft cards' do.
  */
-function bladePoint(p: Blade, aspect: number, x: number, y: number): Vec3 {
-  const across = cross(p.axis, p.normal);
-  const width = p.half * aspect;
+function bladePoint(p: Blade, aspect: number, s: number, t: number): Vec3 {
+  const w = windowOf(p);
+  const { u, v } = windowUv(w, s, t);
+  const along = (v - (1 - w.fy / CARD_PX)) * 2 * p.half;
+  const across = (u - w.fx / CARD_PX) * 2 * p.half * aspect;
   const fold = (TUFT_FOLD_DEG * Math.PI) / 180;
-  const lift = width * Math.sin(fold) * 0.5 * (x === 0 ? -1 : 1);
-  const side = add(bladeCentre(p), across, x * width * Math.cos(fold));
-  return add(add(side, p.axis, y * p.half), p.normal, lift);
+  const width = ((w.x1 - w.x0) / CARD_PX) * p.half * aspect;
+  const lift = width * Math.sin(fold) * 0.5 * (s === 0.5 ? -1 : 1);
+  return add(add(add(p.end, p.axis, along), cross(p.axis, p.normal), across), p.normal, lift);
+}
+
+/** A blade's middle. */
+function bladeCentre(p: Blade, aspect: number): Vec3 {
+  return bladePoint(p, aspect, 0.5, 0.5);
 }
 
 /** The lowest z of a blade's corners and fold. */
 function lowestBladeZ(p: Blade, aspect: number): number {
   let low = Infinity;
-  for (const x of [-1, 0, 1]) {
-    for (const y of [-1, 1]) low = Math.min(low, bladePoint(p, aspect, x, y).z);
+  for (const s of [0, 0.5, 1]) {
+    for (const t of [0, 1]) low = Math.min(low, bladePoint(p, aspect, s, t).z);
   }
   return low;
 }
@@ -157,25 +214,32 @@ function lowestBladeZ(p: Blade, aspect: number): number {
 function leafSites(
   pad: readonly { s: TwigSegment; i: number }[],
   count: number,
-): [number, number][] {
-  const groups: { i: number }[][] = [
-    pad.filter(({ s }) => s.tip),
-    pad.filter(({ s }) => !s.tip && s.order > 0),
-    pad.filter(({ s }) => !s.tip && s.order === 0),
-  ];
-  const out: [number, number][] = [];
-  for (const group of groups) {
-    const sites = group.flatMap(({ i }): [number, number][] => [
-      [i, 1],
-      [i, -1],
-    ]);
-    const take = Math.min(count - out.length, sites.length);
-    for (let k = 0; k < take; k++) {
-      const site = sites[Math.floor(((k + 0.5) * sites.length) / take)];
-      if (site) out.push(site);
+): { twig: number; side: number; round: number }[] {
+  const tips = pad.filter(({ s }) => s.tip);
+  const forks = pad.filter(({ s }) => !s.tip && s.order > 0);
+  const firsts = pad.filter(({ s }) => !s.tip && s.order === 0);
+  // Every tip's first side before any tip's second, so a tip is never bare while another has a pair.
+  const groups = [tips, tips, forks, forks, firsts, firsts].map((g, k) =>
+    g.map(({ i }) => ({ twig: i, side: k % 2 === 0 ? 1 : -1 })),
+  );
+  const out: { twig: number; side: number; round: number }[] = [];
+  if (groups.every((g) => g.length === 0)) return out;
+  for (let round = 0; out.length < count; round++) {
+    for (const sites of groups) {
+      const take = Math.min(count - out.length, sites.length);
+      for (let k = 0; k < take; k++) {
+        const site = sites[Math.floor(((k + 0.5) * sites.length) / take)];
+        if (site) out.push({ ...site, round });
+      }
     }
   }
   return out;
+}
+
+/** The share of `LEAF_CLUSTER` a tree carries: all of it from `TWIG_FULL_TREE_CM` tall, none at `TWIG_MIN_SCALE` of that. */
+function clusterSize(tree: BonsaiTree): number {
+  const k = Math.min(1, Math.max(TWIG_MIN_SCALE, tree.trunk.heightCm / TWIG_FULL_TREE_CM));
+  return 1 + (LEAF_CLUSTER - 1) * ((k - TWIG_MIN_SCALE) / (1 - TWIG_MIN_SCALE));
 }
 
 /** Every pad-bearing branch of `tree`, with its leaf count, as the scattered build counts them. */
@@ -204,7 +268,8 @@ export function realLeafPlacements(tree: BonsaiTree, season: Season): LeafPlacem
     const own = segments.flatMap((s, i) => (s.pad === pad.id ? [{ s, i }] : []));
     const seed = foliageSeed(tree, pad);
     const size = leafHalfSize(pad.foliage, species.look.leafSizeScale);
-    leafSites(own, count).forEach(([twig, side], index) => {
+    const blades = Math.round(count * clusterSize(tree));
+    leafSites(own, blades).forEach(({ twig, side, round }, index) => {
       const segment = segments[twig];
       if (!segment) return;
       const rng = seededRandom(seed * TUFT_SEED_STRIDE + index + STALK_SEED_SALT);
@@ -215,7 +280,8 @@ export function realLeafPlacements(tree: BonsaiTree, season: Season): LeafPlacem
       });
       // The pair's two leaves share the twig's roll, so they face opposite ways.
       const { u, v } = referenceBasis(dir);
-      const roll = seededRandom(twig * 40503 + seed + STALK_SEED_SALT).range(0, 2 * Math.PI);
+      const roll =
+        seededRandom(twig * 40503 + seed + STALK_SEED_SALT).range(0, 2 * Math.PI) + round * 2.1;
       const out0 = add(
         { x: u.x * Math.cos(roll), y: u.y * Math.cos(roll), z: u.z * Math.cos(roll) },
         v,
@@ -228,7 +294,7 @@ export function realLeafPlacements(tree: BonsaiTree, season: Season): LeafPlacem
           0.2 + rng.range(-0.1, 0.1),
         ),
       );
-      const back = segment.tip ? 0 : rng.range(0, 0.3);
+      const back = segment.tip && round === 0 ? 0 : rng.range(0, 0.45);
       const base = {
         x: segment.to.x + (segment.from.x - segment.to.x) * back,
         y: segment.to.y + (segment.from.y - segment.to.y) * back,
@@ -248,7 +314,8 @@ export function realLeafPlacements(tree: BonsaiTree, season: Season): LeafPlacem
         ),
       );
       const half = size * TUFT_SIZE * rng.range(BLADE_SIZE_MIN, BLADE_SIZE_MAX);
-      const leaf = { pad: pad.id, index, twig, base, end, axis, normal, half };
+      const window = Math.floor(rng.range(0, BLADE_WINDOWS.length));
+      const leaf = { pad: pad.id, index, twig, base, end, axis, normal, half, window };
       if (lowestBladeZ(leaf, species.look.leafAspect) - SOIL_Z < SOIL_CLEARANCE) return;
       out.push(leaf);
     });
@@ -306,28 +373,24 @@ export function buildRealLeafMesh(tree: BonsaiTree, season: Season): MeshArrays 
           seededRandom((foliageSeed(tree, pad) * TUFT_SEED_STRIDE + leaf.index) ^ AUTUMN_SEED_SALT),
         )
       : col;
-    const centre = bladeCentre(leaf);
+    const centre = bladeCentre(leaf, aspect);
+    const win = windowOf(leaf);
     const axisPoint = nearest(line, centre);
     const n = leafNormal({
       x: centre.x - axisPoint.x,
       y: centre.y - axisPoint.y,
       z: centre.z - axisPoint.z,
     });
-    const columns = [
-      { x: -1, u: 0 },
-      { x: 0, u: 0.5 },
-      { x: 1, u: 1 },
-    ] as const;
+    const columns = [0, 0.5, 1];
     for (let q = 0; q < 2; q++) {
       const a = columns[q];
       const b = columns[q + 1];
-      if (!a || !b) continue;
-      const quad = [
-        { p: bladePoint(leaf, aspect, a.x, -1), u: a.u, v: 0 },
-        { p: bladePoint(leaf, aspect, b.x, -1), u: b.u, v: 0 },
-        { p: bladePoint(leaf, aspect, b.x, 1), u: b.u, v: 1 },
-        { p: bladePoint(leaf, aspect, a.x, 1), u: a.u, v: 1 },
-      ];
+      if (a === undefined || b === undefined) continue;
+      const corner = (s: number, t: number) => ({
+        p: bladePoint(leaf, aspect, s, t),
+        ...windowUv(win, s, t),
+      });
+      const quad = [corner(a, 0), corner(b, 0), corner(b, 1), corner(a, 1)];
       for (const i of [0, 1, 2, 0, 2, 3]) {
         const at = quad[i];
         if (!at) continue;
@@ -400,5 +463,24 @@ export function buildRealTwigMesh(tree: BonsaiTree, season: Season): MeshArrays 
     return buildSeasonTwigMesh(tree, season);
   }
   const bark = realSpeciesBark(tree.speciesKey).branch;
-  return concat(buildFineTwigMesh(tree, params, bark), buildStalkMesh(tree, season));
+  // Only the twigs that carry a leaf, and the twigs they grow from, are drawn: no twig ends bare.
+  const segments = fineTwigSegments(tree, params);
+  const keep = new Set<number>();
+  for (const leaf of realLeafPlacements(tree, season)) {
+    for (let i = leaf.twig; i >= 0 && !keep.has(i); i = segments[i]?.parent ?? -1) keep.add(i);
+  }
+  // The current year's shoots are the colour of the stalks, the older wood greyer toward the branch.
+  const shoot = STALK_COLOURS[season];
+  const twigColour = (s: TwigSegment): Rgb => {
+    const k = [0.45, 0.8, 1][Math.min(s.order, 2)] ?? 1;
+    return {
+      r: bark.r + (shoot.r - bark.r) * k,
+      g: bark.g + (shoot.g - bark.g) * k,
+      b: bark.b + (shoot.b - bark.b) * k,
+    };
+  };
+  return concat(
+    buildFineTwigMesh(tree, params, twigColour, false, keep),
+    buildStalkMesh(tree, season),
+  );
 }
