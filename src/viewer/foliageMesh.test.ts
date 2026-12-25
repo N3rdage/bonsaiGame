@@ -4,7 +4,6 @@ import { createNewGameState } from '../sim/state';
 import { SCENARIOS } from '../sim/scenarios';
 import { SPECIES } from '../sim/species';
 import {
-  FOLIAGE_MIN_ORIGIN_FRACTION,
   addBranch,
   branchBearsPad,
   branchCarriesFoliage,
@@ -108,7 +107,6 @@ function expectVec(actual: Vec3, expected: Vec3, digits = 6): void {
 
 describe('foliage constants (add_foliage_cluster, build_branch)', () => {
   it('pins the canon numbers', () => {
-    expect(FOLIAGE_MIN_ORIGIN_FRACTION).toBe(0.3);
     expect(LEAF_COUNT_BASE).toBe(4);
     expect(LEAF_COUNT_PER_DENSITY).toBe(6);
     expect(LEAF_SIZE_BASE).toBe(0.008);
@@ -171,17 +169,14 @@ describe('hexToRgb', () => {
   });
 });
 
-describe('the foliage gate', () => {
-  it('a branch at exactly 30% of trunk height draws nothing; just above draws', () => {
-    const at = oneBranchTree(3);
-    expect(at.branches[0]?.originY).toBe(3);
-    expect(at.trunk.heightCm).toBe(10);
-    expect(branchCarriesFoliage(at, firstBranch(at))).toBe(false);
-    expect(buildFoliageMesh(at, 'summer').positions).toHaveLength(0);
-
-    const above = oneBranchTree(3.01);
-    expect(branchCarriesFoliage(above, firstBranch(above))).toBe(true);
-    expect(buildFoliageMesh(above, 'summer').positions.length / 3).toBe(20 * 12);
+describe('which branches draw foliage', () => {
+  it('a low branch draws a pad, at 30% of trunk height, just above it, and at the soil', () => {
+    for (const originY of [0, 1, 3, 3.01]) {
+      const tree = oneBranchTree(originY);
+      expect(tree.trunk.heightCm).toBe(10);
+      expect(branchCarriesFoliage(tree, firstBranch(tree))).toBe(true);
+      expect(buildFoliageMesh(tree, 'summer').positions.length / 3).toBe(20 * 12);
+    }
   });
 
   it('gives dead wood (jin) no foliage', () => {
@@ -205,11 +200,14 @@ describe('the foliage gate', () => {
     expect(buildFoliageMesh(tree, 'summer').positions.length / 3).toBe(leaves * 12);
   });
 
-  it('leaves the twigs of a branch at or under 30% of the trunk bare', () => {
-    const tree = oneBranchTree(3);
+  it('gives the twigs of a low branch, even at the soil, the pad', () => {
+    const tree = oneBranchTree(0);
     addBranch(tree, 0, 2, 90, 1.5);
-    expect(branchCarriesFoliage(tree, tree.branches[1] ?? firstBranch(tree))).toBe(false);
-    expect(buildFoliageMesh(tree, 'summer').positions).toHaveLength(0);
+    const twig = tree.branches[1] ?? firstBranch(tree);
+    expect(branchCarriesFoliage(tree, twig)).toBe(true);
+    expect(branchBearsPad(tree, firstBranch(tree))).toBe(false);
+    expect(branchBearsPad(tree, twig)).toBe(true);
+    expect(buildFoliageMesh(tree, 'summer').positions.length / 3).toBe(padLeafCount(1.5, 0.5) * 12);
   });
 
   it('clamps the origin fraction, so a branch above the trunk top still leafs out', () => {
@@ -647,13 +645,13 @@ describe('Real-finish tufts', () => {
     expect(half).toBeCloseTo(TUFT_SHADE_INNER + (1 - TUFT_SHADE_INNER) * 0.5, 12);
   });
 
-  it('keeps the ramified juniper summer Real foliage at 2488 triangles, twice its Inked 1244', () => {
+  it('keeps the ramified juniper summer Real foliage at 3048 triangles, twice its Inked 1524', () => {
     const state = SCENARIOS['ramified-juniper'].build();
     const juniper = state.trees[0];
     if (!juniper) throw new Error('no tree');
     const triangles = (mesh: MeshArrays): number => mesh.positions.length / 9;
-    expect(triangles(buildFoliageMesh(juniper, 'summer'))).toBe(1244);
-    expect(triangles(buildFoliageMesh(juniper, 'summer', { tufts: true }))).toBe(2488);
+    expect(triangles(buildFoliageMesh(juniper, 'summer'))).toBe(1524);
+    expect(triangles(buildFoliageMesh(juniper, 'summer', { tufts: true }))).toBe(3048);
   });
 });
 

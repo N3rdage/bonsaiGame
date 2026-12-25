@@ -192,8 +192,8 @@ describe('viewer fixture foliage', () => {
     // Cutting: 2 short branches (3 and 5 of 8 cm up the trunk), density 0.25, 20 leaves in all.
     expect(foliage(VIEWER_FIXTURES.cutting().tree, 'spring')).toBe(240);
     expect(foliage(VIEWER_FIXTURES.bent().tree, 'spring')).toBe(2520);
-    // Cascade: at 30 cm the 8 cm branch sits at 0.27, below the gate.
-    expect(foliage(VIEWER_FIXTURES.cascade().tree, 'spring')).toBe((55 + 50 + 45) * 12);
+    // Cascade: at 30 cm the 8 cm branch sits at 0.27 of the trunk, low, and still leafs.
+    expect(foliage(VIEWER_FIXTURES.cascade().tree, 'spring')).toBe((55 + 50 + 45 + 60) * 12);
   });
 
   it('wired and fancy keep the starter foliage (wire and pot add no leaves)', () => {

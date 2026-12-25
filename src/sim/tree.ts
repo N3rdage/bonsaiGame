@@ -216,16 +216,12 @@ export function trunkAttachFraction(tree: BonsaiTree, branch: Branch): number {
   return clamp(onTrunk.originY / trunkShapeOf(tree, onTrunk.trunkId).heightCm, 0, 1);
 }
 
-/** Branches whose origin sits at or below this fraction of trunk height carry no foliage. */
-export const FOLIAGE_MIN_ORIGIN_FRACTION = 0.3;
-
 /**
- * The prototype's `build_branch` gate: only branches starting above 30% of
- * their own trunk's height leaf out. A twig passes when its trunk branch does.
- * Dead wood (jin) carries none.
+ * Whether `branch` carries foliage: every live branch does, at any height on
+ * its trunk, and so do its twigs. Dead wood (jin) carries none.
  */
-export function branchCarriesFoliage(tree: BonsaiTree, branch: Branch): boolean {
-  return !branch.dead && trunkAttachFraction(tree, branch) > FOLIAGE_MIN_ORIGIN_FRACTION;
+export function branchCarriesFoliage(_tree: BonsaiTree, branch: Branch): boolean {
+  return !branch.dead;
 }
 
 /**
@@ -244,7 +240,7 @@ export interface FoliageHolder {
 
 /**
  * The tree's foliage pads: the branches that bear one. A tree with none (a
- * bare seedling, or one whose branches all sit too low or are jin) holds
+ * bare seedling, or one whose branches are all jin) holds
  * foliage as the prototype's tree-wide density did, so its trunk tip counts
  * as its one pad.
  */

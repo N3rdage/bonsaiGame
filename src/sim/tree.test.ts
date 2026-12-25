@@ -342,7 +342,7 @@ describe('renameTree and setTargetStyle', () => {
   });
 });
 
-describe('foliage gate on each branch own trunk', () => {
+describe('foliage on each branch of any trunk', () => {
   function twinTrunkTree(): BonsaiTree {
     const t = createTree('pine', 'seed', 0);
     t.trunk.heightCm = 100;
@@ -376,21 +376,35 @@ describe('foliage gate on each branch own trunk', () => {
     expect(branchBearsPad(t, twig)).toBe(true);
   });
 
-  it('gives a branch low on a secondary trunk no foliage', () => {
+  it('gives a branch low on a secondary trunk foliage and a pad', () => {
     const t = twinTrunkTree();
     addBranch(t, -1, 3, 0, 4);
     const low = branchAt(t, 0);
     low.trunkId = 0;
     expect(trunkAttachFraction(t, low)).toBeCloseTo(0.3);
-    expect(branchCarriesFoliage(t, low)).toBe(false);
+    expect(branchCarriesFoliage(t, low)).toBe(true);
+    expect(branchBearsPad(t, low)).toBe(true);
   });
 
-  it('keeps the main-trunk gate at 30% of its height', () => {
+  it('gives a branch at the soil foliage, and its twig the pad', () => {
+    const t = twinTrunkTree();
+    addBranch(t, -1, 0, 0, 4);
+    addBranch(t, 0, 2, 0, 2);
+    expect(trunkAttachFraction(t, branchAt(t, 0))).toBe(0);
+    expect(branchCarriesFoliage(t, branchAt(t, 0))).toBe(true);
+    expect(branchCarriesFoliage(t, branchAt(t, 1))).toBe(true);
+    expect(branchBearsPad(t, branchAt(t, 0))).toBe(false);
+    expect(branchBearsPad(t, branchAt(t, 1))).toBe(true);
+  });
+
+  it('gives branches at any height of the main trunk foliage, and jin none', () => {
     const t = twinTrunkTree();
     addBranch(t, -1, 29, 0, 4);
     addBranch(t, -1, 31, 0, 4);
-    expect(branchCarriesFoliage(t, branchAt(t, 0))).toBe(false);
-    expect(branchCarriesFoliage(t, branchAt(t, 1))).toBe(true);
+    addBranch(t, -1, 50, 0, 4);
+    branchAt(t, 2).dead = true;
+    expect(t.branches.map((b) => branchCarriesFoliage(t, b))).toEqual([true, true, false]);
+    expect(t.branches.map((b) => branchBearsPad(t, b))).toEqual([true, true, false]);
   });
 });
 
@@ -422,7 +436,7 @@ describe('twigs on twigs', () => {
 });
 
 describe('foliage pads', () => {
-  /** On a 10 cm trunk: branch 0 high with twig 3 on it, branch 1 high, branch 2 too low to leaf. */
+  /** On a 10 cm trunk: branch 0 high with twig 3 on it, branch 1 high, branch 2 low on the trunk. */
   function padded(): BonsaiTree {
     const t = createTree('juniper', 'seed', 0);
     t.trunk.heightCm = 10;
@@ -436,8 +450,8 @@ describe('foliage pads', () => {
   it('derives the density as the mean of the pad-bearing tips alone', () => {
     const t = padded();
     [0.9, 0.2, 0.8, 0.6].forEach((f, i) => (must(t.branches[i]).foliage = f));
-    expect(foliagePads(t)).toEqual([t.branches[1], t.branches[3]]);
-    expect(foliageDensity(t)).toBeCloseTo(0.4, 10);
+    expect(foliagePads(t)).toEqual([t.branches[1], t.branches[2], t.branches[3]]);
+    expect(foliageDensity(t)).toBeCloseTo(1.6 / 3, 10);
     setFoliage(t, 0.3);
     expect(foliageDensity(t)).toBe(0.3);
   });
@@ -446,6 +460,8 @@ describe('foliage pads', () => {
     const t = createTree('juniper', 'seed', 0);
     expect(foliagePads(t)).toEqual([t.trunk]);
     addBranch(t, -1, 0.5, 0, 1);
+    expect(foliagePads(t)).toEqual(t.branches);
+    must(t.branches[0]).dead = true;
     expect(foliagePads(t)).toEqual([t.trunk]);
     t.trunk.foliage = 0.3;
     expect(foliageDensity(t)).toBe(0.3);
@@ -476,6 +492,7 @@ describe('foliage pads', () => {
 
     const bare = createTree('juniper', 'seed', 0);
     addBranch(bare, -1, 0.5, 0, 1);
+    must(bare.branches[0]).dead = true;
     bare.trunk.foliage = 0.5;
     thinFoliage(bare, 0.125, 0);
     expect(foliageDensity(bare)).toBe(0.375);

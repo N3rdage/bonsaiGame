@@ -12,7 +12,7 @@
  * (`treeLeafBudget`): deeper twigs spread the same leaves over finer pads.
  *
  * The leaf shape and numbers come from `add_foliage_cluster`, `_add_quad_xz`,
- * `_add_quad_yz` and the foliage gate at the end of `build_branch` in
+ * `_add_quad_yz` and the foliage at the end of `build_branch` in
  * archive/gamemaker/scripts/scr_bonsai_mesh/scr_bonsai_mesh.gml. Each leaf is
  * two crossed quads textured with the species' leaf card and tinted by the
  * species' seasonal colour through the vertex colour; the species' `look`
