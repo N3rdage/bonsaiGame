@@ -332,14 +332,6 @@ describe('the Real finish in proportion to the tree', () => {
     expect(twigParamsFor(atHeight('mid-maple', 30), MAPLE_FINE_TWIGS)).toBe(MAPLE_FINE_TWIGS);
   });
 
-  it('keeps the Inked build as it is: the scale option is for tufts only', () => {
-    const t = tree('young-juniper');
-    const plain = buildFoliageMesh(t, 'summer');
-    const scaled = buildFoliageMesh(t, 'summer', { scale: 0.25 });
-    expect(plain.positions.length).toBeGreaterThan(0);
-    expect(Array.from(scaled.positions)).toEqual(Array.from(plain.positions));
-  });
-
   it('keeps the sim numbers: leaf size and count do not read the height', () => {
     expect(leafHalfSize(0.5)).toBeCloseTo((0.008 + 0.5 * 0.006) * DISPLAY_SCALE, 12);
     expect(padLeafCount(10, 0.5)).toBe(50);
@@ -396,7 +388,7 @@ describe('the Real finish in proportion to the tree', () => {
 
   it('gives a seedling juniper more, smaller tufts, within the budget of a grown tree', () => {
     const seedling = tree('young-juniper');
-    const grown = buildFoliageMesh(seedling, 'summer', { tufts: true });
+    const grown = buildFoliageMesh(seedling, 'summer', { tufts: true, scale: 1 });
     const small = buildRealFoliageMesh(seedling, 'summer', []);
     const perTuft = VERTICES_PER_TUFT_CARD * TUFT_CARDS * 3;
     const grownCount = grown.positions.length / perTuft;

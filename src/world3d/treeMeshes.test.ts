@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DISPLAY_SCALE, trunkFrames } from '../sim/geometry';
+import { SCENARIOS } from '../sim/scenarios';
 import { createTree } from '../sim/tree';
 import { POT_SHAPES, potOf, type PotView } from '../sim/pots';
 import { createNewGameState } from '../sim/state';
@@ -256,6 +257,22 @@ describe('treeMeshData', () => {
     const before = structuredClone(tree);
     treeMeshData(tree, potIn(tree), 'summer');
     expect(tree).toEqual(before);
+  });
+});
+
+describe('the rooms draw foliage as the viewer does', () => {
+  it('builds the same Inked foliage, scaled to the tree, for a seedling and a grown tree', () => {
+    for (const key of ['young-maple', 'ramified-juniper'] as const) {
+      const tree = SCENARIOS[key].build().trees[0];
+      if (!tree) throw new Error('no tree');
+      const potView = potIn(tree);
+      const pot = buildPotGeometry(potView.tier, potView.shape);
+      const low = Math.min(...Array.from(pot.positions).filter((_, i) => i % 3 === 2));
+      const viewer = worldMeshData(buildFoliageMesh(tree, 'summer'), -low, BONSAI_SCALE);
+      const foliage = treeMeshData(tree, potView, 'summer').find((p) => p.part === 'foliage');
+      expect(foliage).toBeDefined();
+      expect(Array.from(foliage?.data.positions ?? [])).toEqual(Array.from(viewer.positions));
+    }
   });
 });
 

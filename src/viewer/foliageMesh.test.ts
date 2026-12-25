@@ -56,9 +56,11 @@ import {
   REAL_SEASON_COLOURS,
   realSeasonalColour,
   tuftShade,
+  treeLeafBudget,
   LEAF_CARDS,
 } from './foliageMesh';
 import { TriangleList, type MeshArrays } from './meshArrays';
+import { realGrowthScale } from './realScale';
 import { seededRandom } from './seededRandom';
 
 function starterTree(): BonsaiTree {
@@ -151,7 +153,9 @@ describe('foliage constants (add_foliage_cluster, build_branch)', () => {
     const [, inner, outer] = tree.branches;
     if (!inner || !outer) throw new Error('no twigs');
     inner.foliage = 0;
-    expect(buildFoliageMesh(tree, 'summer').positions.length / 3).toBe(padLeafCount(2, 0.5) * 12);
+    expect(buildFoliageMesh(tree, 'summer', { scale: 1 }).positions.length / 3).toBe(
+      padLeafCount(2, 0.5) * 12,
+    );
   });
 
   it('leaf count is floor(4 + density * 6)', () => {
@@ -194,17 +198,17 @@ describe('which branches draw foliage', () => {
       const tree = oneBranchTree(originY);
       expect(tree.trunk.heightCm).toBe(10);
       expect(branchCarriesFoliage(tree, firstBranch(tree))).toBe(true);
-      expect(buildFoliageMesh(tree, 'summer').positions.length / 3).toBe(20 * 12);
+      expect(buildFoliageMesh(tree, 'summer', { scale: 1 }).positions.length / 3).toBe(20 * 12);
     }
   });
 
   it('gives dead wood (jin) no foliage', () => {
     const tree = oneBranchTree(5);
-    expect(buildFoliageMesh(tree, 'summer').positions.length).toBeGreaterThan(0);
+    expect(buildFoliageMesh(tree, 'summer', { scale: 1 }).positions.length).toBeGreaterThan(0);
     firstBranch(tree).dead = true;
     expect(branchCarriesFoliage(tree, firstBranch(tree))).toBe(false);
     expect(branchBearsPad(tree, firstBranch(tree))).toBe(false);
-    expect(buildFoliageMesh(tree, 'summer').positions).toHaveLength(0);
+    expect(buildFoliageMesh(tree, 'summer', { scale: 1 }).positions).toHaveLength(0);
   });
 
   it('moves a branch pad onto its twigs, each sized by its own length', () => {
@@ -216,7 +220,7 @@ describe('which branches draw foliage', () => {
     expect(branchBearsPad(tree, branch)).toBe(false);
     expect([branchBearsPad(tree, a), branchBearsPad(tree, b)]).toEqual([true, true]);
     const leaves = padLeafCount(1.5, 0.5) + padLeafCount(2, 0.5);
-    expect(buildFoliageMesh(tree, 'summer').positions.length / 3).toBe(leaves * 12);
+    expect(buildFoliageMesh(tree, 'summer', { scale: 1 }).positions.length / 3).toBe(leaves * 12);
   });
 
   it('gives the twigs of a low branch, even at the soil, the pad', () => {
@@ -226,12 +230,14 @@ describe('which branches draw foliage', () => {
     expect(branchCarriesFoliage(tree, twig)).toBe(true);
     expect(branchBearsPad(tree, firstBranch(tree))).toBe(false);
     expect(branchBearsPad(tree, twig)).toBe(true);
-    expect(buildFoliageMesh(tree, 'summer').positions.length / 3).toBe(padLeafCount(1.5, 0.5) * 12);
+    expect(buildFoliageMesh(tree, 'summer', { scale: 1 }).positions.length / 3).toBe(
+      padLeafCount(1.5, 0.5) * 12,
+    );
   });
 
   it('clamps the origin fraction, so a branch above the trunk top still leafs out', () => {
     const tree = oneBranchTree(12);
-    expect(buildFoliageMesh(tree, 'summer').positions.length / 3).toBe(20 * 12);
+    expect(buildFoliageMesh(tree, 'summer', { scale: 1 }).positions.length / 3).toBe(20 * 12);
   });
 });
 
@@ -313,7 +319,7 @@ describe('leafNormal', () => {
   });
 
   it('gives every leaf of a built cluster one normal per leaf, at unit length', () => {
-    const mesh = buildFoliageMesh(starterTree(), 'spring');
+    const mesh = buildFoliageMesh(starterTree(), 'spring', { scale: 1 });
     const count = mesh.positions.length / 3;
     for (let leaf = 0; leaf < count; leaf += VERTICES_PER_LEAF) {
       const first = normalAt(mesh, leaf);
@@ -333,7 +339,7 @@ describe('species leaf shape', () => {
 
   it('the juniper keeps the prototype leaf: square, at density 0.5', () => {
     const tree = starterTree();
-    const { w, h } = firstLeafSize(buildFoliageMesh(tree, 'summer'));
+    const { w, h } = firstLeafSize(buildFoliageMesh(tree, 'summer', { scale: 1 }));
     expect(w).toBeCloseTo(2 * leafHalfSize(0.5), 6);
     expect(h).toBeCloseTo(2 * leafHalfSize(0.5), 6);
   });
@@ -350,7 +356,7 @@ describe('species leaf shape', () => {
     markDirty(maple);
     addBranch(maple, -1, 5, 45, 4);
     setFoliage(maple, 0.5);
-    const mesh = buildFoliageMesh(maple, 'summer');
+    const mesh = buildFoliageMesh(maple, 'summer', { scale: 1 });
     expect(mesh.positions.length / 3).toBe(16 * 12);
     const { w, h } = firstLeafSize(mesh);
     expect(h).toBeCloseTo(2 * 0.044 * 1.3, 5);
@@ -363,7 +369,7 @@ describe('species leaf shape', () => {
     markDirty(pine);
     addBranch(pine, -1, 5, 45, 4);
     setFoliage(pine, 0.5);
-    const mesh = buildFoliageMesh(pine, 'summer');
+    const mesh = buildFoliageMesh(pine, 'summer', { scale: 1 });
     expect(mesh.positions.length / 3).toBe(32 * 12);
     const { w, h } = firstLeafSize(mesh);
     expect(h).toBeCloseTo(2 * 0.044 * 1.1, 5);
@@ -377,7 +383,7 @@ describe('buildFoliageMesh', () => {
     // All four starter branches (12, 11, 10 and 9 cm long) all carry foliage; density 0.5 -> 5 leaves per cm.
     expect(tree.branches.every((b) => branchCarriesFoliage(tree, b))).toBe(true);
     expect(tree.branches.map((b) => b.length)).toEqual([12, 11, 10, 9]);
-    const mesh = buildFoliageMesh(tree, 'summer');
+    const mesh = buildFoliageMesh(tree, 'summer', { scale: 1 });
     expect(mesh.positions.length / 3).toBe((60 + 55 + 50 + 45) * 12);
     expect(mesh.positions.length / 3).toBe(2520);
     expect(mesh.colors).toHaveLength(mesh.positions.length);
@@ -385,7 +391,7 @@ describe('buildFoliageMesh', () => {
   });
 
   it('tints every vertex with the seasonal colour: juniper summer #589654 -> (88, 150, 84)', () => {
-    const mesh = buildFoliageMesh(starterTree(), 'summer');
+    const mesh = buildFoliageMesh(starterTree(), 'summer', { scale: 1 });
     for (let i = 0; i < mesh.colors.length; i += 3) {
       expect(mesh.colors[i]).toBeCloseTo(88 / 255, 6);
       expect(mesh.colors[i + 1]).toBeCloseTo(150 / 255, 6);
@@ -398,36 +404,36 @@ describe('buildFoliageMesh', () => {
     maple.trunk.heightCm = 20;
     markDirty(maple);
     addBranch(maple, -1, 12, 0, 6);
-    const winter = buildFoliageMesh(maple, 'winter');
+    const winter = buildFoliageMesh(maple, 'winter', { scale: 1 });
     expect(winter.positions).toHaveLength(0);
     expect(winter.colors).toHaveLength(0);
     expect(winter.uvs).toHaveLength(0);
-    expect(buildFoliageMesh(maple, 'autumn').positions.length).toBeGreaterThan(0);
+    expect(buildFoliageMesh(maple, 'autumn', { scale: 1 }).positions.length).toBeGreaterThan(0);
   });
 
   it('is deterministic: the same tree always gives the same mesh; another tree id differs', () => {
-    const a = buildFoliageMesh(starterTree(), 'spring');
-    const b = buildFoliageMesh(starterTree(), 'spring');
+    const a = buildFoliageMesh(starterTree(), 'spring', { scale: 1 });
+    const b = buildFoliageMesh(starterTree(), 'spring', { scale: 1 });
     expect(b.positions).toEqual(a.positions);
     expect(b.uvs).toEqual(a.uvs);
 
     const other = starterTree();
     other.id = 1;
-    const c = buildFoliageMesh(other, 'spring');
+    const c = buildFoliageMesh(other, 'spring', { scale: 1 });
     expect(c.positions).toHaveLength(a.positions.length);
     expect(c.positions).not.toEqual(a.positions);
   });
 
   it('the season changes colour only, never leaf placement', () => {
     const tree = starterTree();
-    expect(buildFoliageMesh(tree, 'winter').positions).toEqual(
-      buildFoliageMesh(tree, 'summer').positions,
+    expect(buildFoliageMesh(tree, 'winter', { scale: 1 }).positions).toEqual(
+      buildFoliageMesh(tree, 'summer', { scale: 1 }).positions,
     );
   });
 
   it('keeps every leaf centre within the spread of the branch point it sits at, along the outer half', () => {
     const tree = starterTree();
-    const mesh = buildFoliageMesh(tree, 'summer');
+    const mesh = buildFoliageMesh(tree, 'summer', { scale: 1 });
     const s = leafHalfSize(foliageDensity(tree));
     const eps = 1e-6;
     let first = 0;
@@ -457,8 +463,8 @@ describe('buildFoliageMesh', () => {
     const long = oneBranchTree(5);
     const clipped = oneBranchTree(5);
     firstBranch(clipped).length = 2;
-    const longMesh = buildFoliageMesh(long, 'summer');
-    const clippedMesh = buildFoliageMesh(clipped, 'summer');
+    const longMesh = buildFoliageMesh(long, 'summer', { scale: 1 });
+    const clippedMesh = buildFoliageMesh(clipped, 'summer', { scale: 1 });
     expect(clippedMesh.positions.length).toBeLessThan(longMesh.positions.length);
     const reach = (mesh: MeshArrays, tree: BonsaiTree): number => {
       const root = branchPoint(tree, firstBranch(tree), 0);
@@ -476,7 +482,7 @@ describe('buildFoliageMesh', () => {
     const tree = oneBranchTree(5, 1);
     const branch = firstBranch(tree);
     branch.length = 20;
-    const mesh = buildFoliageMesh(tree, 'summer');
+    const mesh = buildFoliageMesh(tree, 'summer', { scale: 1 });
     const s = leafHalfSize(1);
     const slack = 1e-6;
     const count = padLeafCount(20, 1);
@@ -511,8 +517,8 @@ describe('leaf cards', () => {
 
 describe('Real-finish tufts', () => {
   const tree = oneBranchTree(5, 0.6);
-  const inked = buildFoliageMesh(tree, 'summer');
-  const real = buildFoliageMesh(tree, 'summer', { tufts: true });
+  const inked = buildFoliageMesh(tree, 'summer', { scale: 1 });
+  const real = buildFoliageMesh(tree, 'summer', { tufts: true, scale: 1 });
   const leaves = inked.positions.length / 3 / VERTICES_PER_LEAF;
 
   function meanOf(mesh: MeshArrays, first: number, n: number): Vec3 {
@@ -527,14 +533,14 @@ describe('Real-finish tufts', () => {
   }
 
   it('builds the same tree to the same tufts twice, and differently from Inked', () => {
-    const again = buildFoliageMesh(tree, 'summer', { tufts: true });
+    const again = buildFoliageMesh(tree, 'summer', { tufts: true, scale: 1 });
     expect(Array.from(again.positions)).toEqual(Array.from(real.positions));
     expect(Array.from(again.uvs)).toEqual(Array.from(real.uvs));
     expect(real.positions.length).not.toBe(inked.positions.length);
   });
 
   it('builds the Inked mesh when the option is off', () => {
-    const off = buildFoliageMesh(tree, 'summer', { tufts: false });
+    const off = buildFoliageMesh(tree, 'summer', { tufts: false, scale: 1 });
     expect(Array.from(off.positions)).toEqual(Array.from(inked.positions));
     expect(Array.from(off.uvs)).toEqual(Array.from(inked.uvs));
   });
@@ -669,15 +675,16 @@ describe('Real-finish tufts', () => {
     const juniper = state.trees[0];
     if (!juniper) throw new Error('no tree');
     const triangles = (mesh: MeshArrays): number => mesh.positions.length / 9;
-    expect(triangles(buildFoliageMesh(juniper, 'summer'))).toBe(1524);
-    expect(triangles(buildFoliageMesh(juniper, 'summer', { tufts: true }))).toBe(3048);
+    expect(triangles(buildFoliageMesh(juniper, 'summer', { scale: 1 }))).toBe(1524);
+    expect(triangles(buildFoliageMesh(juniper, 'summer', { tufts: true, scale: 1 }))).toBe(3048);
   });
 });
 
 describe('the maple in the Real finish', () => {
   const maple = SCENARIOS['ramified-maple'].build().trees[0];
   if (!maple) throw new Error('no tree');
-  const real = (season: Season): MeshArrays => buildFoliageMesh(maple, season, { tufts: true });
+  const real = (season: Season): MeshArrays =>
+    buildFoliageMesh(maple, season, { tufts: true, scale: 1 });
   const triangles = (mesh: MeshArrays): number => mesh.positions.length / 9;
   /** Each leaf's first vertex colour divided out of its tuft shade: the leaf's own colour. */
   const leafColours = (mesh: MeshArrays): string[] => {
@@ -694,7 +701,7 @@ describe('the maple in the Real finish', () => {
     const summer = real('summer');
     expect(Array.from(real('summer').positions)).toEqual(Array.from(summer.positions));
     expect(Array.from(real('summer').colors)).toEqual(Array.from(summer.colors));
-    expect(triangles(summer)).toBe(2 * triangles(buildFoliageMesh(maple, 'summer')));
+    expect(triangles(summer)).toBe(2 * triangles(buildFoliageMesh(maple, 'summer', { scale: 1 })));
     const slot = LEAF_CARDS.indexOf('palmate');
     for (let k = 0; k < summer.positions.length / 3; k += VERTICES_PER_TUFT_CARD) {
       const us = uvsOf(summer, k, VERTICES_PER_TUFT_CARD).map(
@@ -724,7 +731,7 @@ describe('the maple in the Real finish', () => {
     const shades = leafColours(autumn);
     expect(new Set(shades).size).toBeGreaterThan(shades.length * 0.9);
     expect(new Set(leafColours(real('summer'))).size).toBe(1);
-    expect(new Set(leafColours(buildFoliageMesh(maple, 'autumn'))).size).toBe(1);
+    expect(new Set(leafColours(buildFoliageMesh(maple, 'autumn', { scale: 1 }))).size).toBe(1);
   });
 
   it('turns most autumn leaves scarlet to crimson and a few orange, bright', () => {
@@ -750,7 +757,7 @@ describe('the maple in the Real finish', () => {
     expect(realSeasonalColour('juniper', 'summer')).toBe(SPECIES.juniper.seasonal.summer);
     const greens = (mesh: MeshArrays): number[] =>
       Array.from({ length: mesh.colors.length / 3 }, (_, v) => mesh.colors[v * 3 + 1] ?? 0);
-    const inked = greens(buildFoliageMesh(maple, 'summer'));
+    const inked = greens(buildFoliageMesh(maple, 'summer', { scale: 1 }));
     expect(Math.max(...inked)).toBeCloseTo(0x7e / 255, 5);
     const lifted = greens(real('summer'));
     expect(Math.max(...lifted)).toBeCloseTo(0xa2 / 255, 5);
@@ -760,7 +767,47 @@ describe('the maple in the Real finish', () => {
   it('leaves the juniper autumn Real foliage one colour', () => {
     const juniper = SCENARIOS['ramified-juniper'].build().trees[0];
     if (!juniper) throw new Error('no tree');
-    const autumn = buildFoliageMesh(juniper, 'autumn', { tufts: true });
+    const autumn = buildFoliageMesh(juniper, 'autumn', { tufts: true, scale: 1 });
     expect(new Set(leafColours(autumn)).size).toBe(1);
+  });
+});
+
+describe('Inked foliage in proportion to the tree', () => {
+  const sceneTree = (key: keyof typeof SCENARIOS): BonsaiTree => {
+    const t = SCENARIOS[key].build().trees[0];
+    if (!t) throw new Error('no tree');
+    return t;
+  };
+  const leavesIn = (mesh: MeshArrays): number => mesh.positions.length / 3 / VERTICES_PER_LEAF;
+  const firstLeafHeight = (mesh: MeshArrays): number =>
+    (mesh.positions[8] ?? NaN) - (mesh.positions[2] ?? NaN);
+
+  it('draws a 30 cm tree as the explicit scale 1 does', () => {
+    const t = sceneTree('ramified-juniper');
+    t.trunk.heightCm = 30;
+    expect(realGrowthScale(t)).toBe(1);
+    const plain = buildFoliageMesh(t, 'summer');
+    const explicit = buildFoliageMesh(t, 'summer', { scale: 1 });
+    expect(Array.from(plain.positions)).toEqual(Array.from(explicit.positions));
+    expect(Array.from(plain.uvs)).toEqual(Array.from(explicit.uvs));
+  });
+
+  it('defaults to the tree growth scale', () => {
+    const t = sceneTree('young-maple');
+    const k = realGrowthScale(t);
+    expect(k).toBeLessThan(1);
+    const plain = buildFoliageMesh(t, 'summer');
+    const explicit = buildFoliageMesh(t, 'summer', { scale: k });
+    expect(Array.from(plain.positions)).toEqual(Array.from(explicit.positions));
+  });
+
+  it('draws a small tree with k times the leaf size and more leaves, within the budget', () => {
+    const t = sceneTree('young-maple');
+    const k = realGrowthScale(t);
+    const full = buildFoliageMesh(t, 'summer', { scale: 1 });
+    const small = buildFoliageMesh(t, 'summer');
+    expect(firstLeafHeight(small)).toBeCloseTo(firstLeafHeight(full) * k, 6);
+    expect(leavesIn(small)).toBeGreaterThan(leavesIn(full));
+    expect(leavesIn(small)).toBeLessThanOrEqual(treeLeafBudget(t));
   });
 });

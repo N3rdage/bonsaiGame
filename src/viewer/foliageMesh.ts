@@ -39,7 +39,7 @@ import { getSpecies, speciesSeasonalColor } from '../sim/species';
 import { branchBearsPad, trunkBranches } from '../sim/tree';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
-import { realCountBoost } from './realScale';
+import { realCountBoost, realGrowthScale } from './realScale';
 import { seededRandom, type SeededRandom } from './seededRandom';
 
 /** Leaves per cluster: floor(base + density * per-density). */
@@ -454,8 +454,8 @@ export function leafNormal(o: Vec3): Vec3 {
  * One branch's pad of `count` leaves, sized by the branch's own foliage:
  * seeded leaves along its outer half, each scattered around the centreline
  * (wider than tall) and shaded by its offset from it. With `varied` (tufts
- * only), each leaf takes its own `autumnLeafColour`. `scale` (tufts only, the
- * Real finish's `realGrowthScale`) multiplies the leaf size and the scatter,
+ * only), each leaf takes its own `autumnLeafColour`. `scale` (the tree's
+ * `realGrowthScale`, in both finishes) multiplies the leaf size and the scatter,
  * and leaves the leaves' places along the branch and their random streams as
  * they are.
  */
@@ -500,10 +500,10 @@ export interface FoliageOptions {
   /** Build each leaf as a tuft of small uneven cards (the Real finish) rather than two crossed quads. */
   readonly tufts?: boolean;
   /**
-   * With `tufts`: the tree's `realGrowthScale`, which multiplies each leaf's
-   * size and scatter, and below 1 raises each pad's leaves by `realCountBoost`
-   * (within `PAD_LEAF_CAP` and the tree's leaf budget) so the smaller pad stays
-   * as full. Default 1.
+   * The tree's `realGrowthScale` (the default, in both finishes), which
+   * multiplies each leaf's size and scatter, and below 1 raises each pad's
+   * leaves by `realCountBoost` (within `PAD_LEAF_CAP` and the tree's leaf
+   * budget) so the smaller pad stays as full.
    */
   readonly scale?: number;
 }
@@ -543,7 +543,7 @@ export function buildFoliageMesh(
     pads.map((b) => padLeafCount(b.length, b.foliage, species.look.leafCountScale)),
     budget,
   );
-  const scale = tufts ? (options.scale ?? 1) : 1;
+  const scale = options.scale ?? realGrowthScale(tree);
   const counts =
     scale < 1
       ? fitLeafBudget(

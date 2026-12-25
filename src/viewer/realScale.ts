@@ -1,9 +1,10 @@
 /**
- * How big what grows on a tree is drawn in the Real finish, as one share of
- * its full size. Pure: no three.js import, so it is unit-tested in Node.
+ * How big what grows on a tree is drawn, as one share of its full size. Pure:
+ * no three.js import, so it is unit-tested in Node.
  *
- * Leaves, cords, stalks, twigs and buds are all drawn in proportion to the
- * tree's height, so a seedling does not carry a grown tree's leaves. The height
+ * Leaves are drawn in proportion to the tree's height in both finishes, in the
+ * viewer and the rooms alike; in the Real finish so are cords, stalks, twigs
+ * and buds too, so a seedling does not carry a grown tree's leaves. The height
  * is what the twigs already shrink with and what the camera frames, so a tree
  * and what it bears keep one scale on screen. The share is the square root of
  * height over `REAL_FULL_TREE_CM`, from a floor up to 1 at that height, where
@@ -11,7 +12,7 @@
  * to a quarter, specks on a bare frame at the default view, while real leaves
  * shrink less than the tree does. The floor keeps a seedling's leaves readable. It takes only the tree, nothing of its species, so every species draws
  * with the same rule. The sim keeps its real sizes and counts: this is drawing
- * only, and the Inked finish never reads it.
+ * only.
  */
 
 import type { BonsaiTree } from '../sim/types';
