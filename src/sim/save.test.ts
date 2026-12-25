@@ -1603,7 +1603,14 @@ describe('v17 -> v18 migration', () => {
     const text = serializeState(state, NOW);
     expect(JSON.parse(text)).toMatchObject({
       version: 18,
-      trees: [{ stripsHistory: [{ branchId: 1, day: 40 }, { branchId: 3, day: 52 }] }],
+      trees: [
+        {
+          stripsHistory: [
+            { branchId: 1, day: 40 },
+            { branchId: 3, day: 52 },
+          ],
+        },
+      ],
     });
     expect(deserializeSave(text)).toEqual(state);
   });
