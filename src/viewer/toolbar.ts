@@ -8,6 +8,7 @@
  */
 
 import { BRANCH_BEND_PER_CLICK, TRUNK_BEND_PER_EVENT } from '../sim/geometry';
+import { STRIP_BOOST_DAYS } from '../sim/growth';
 import type { WireRefusal } from '../sim/pots';
 import { getSpecies } from '../sim/species';
 import { seasonForDay } from '../sim/seasons';
@@ -349,7 +350,7 @@ export function stripHelp(day: number, last: StripStatus | undefined): string {
   }
   switch (last) {
     case 'ok':
-      return `Stripped: the leaves will grow back  |  -${cost} vitality`;
+      return `Stripped: the leaves grow back, and finer twigs sprout for ${String(STRIP_BOOST_DAYS)} days  |  -${cost} vitality`;
     case 'bare':
       return 'That branch has no leaves to strip, so nothing was spent';
     default:

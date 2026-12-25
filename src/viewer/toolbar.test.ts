@@ -240,7 +240,7 @@ describe('buildToolbarModel', () => {
       CAMERA_HELP,
     ]);
     expect(help(40, 'ok')).toEqual([
-      'Stripped: the leaves will grow back  |  -2 vitality',
+      'Stripped: the leaves grow back, and finer twigs sprout for 28 days  |  -2 vitality',
       CAMERA_HELP,
     ]);
     expect(help(40, 'bare')).toEqual([
