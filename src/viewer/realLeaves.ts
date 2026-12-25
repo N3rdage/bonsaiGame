@@ -11,9 +11,9 @@
  * seeded turn. A pad's leaf count is the scattered build's (`padLeafCount`,
  * `fitLeafBudget`) times `LEAF_CLUSTER` (a cluster at each shoot tip), and
  * every twig tip is leafed before any takes a second. Blades, stalks and
- * twigs are drawn in proportion to the tree's height (`realGrowthScale`) with
- * as many of them as at full size, so a small maple's pads are as full for
- * their size as a grown one's. No blade dips
+ * twigs are drawn in proportion to the tree's height (`realGrowthScale`), as
+ * many twigs as at full size and `realCountBoost` times the blades, so a small
+ * maple's pads are as full for their size as a grown one's. No blade dips
  * below `SOIL_CLEARANCE`. The leaves' own and the stalks' positions are a
  * function of the tree, never stored, identical on every build.
  *
@@ -53,7 +53,7 @@ import { FINE_TWIGS, buildFineTwigMesh, buildSeasonTwigMesh, fineTwigSegments } 
 import type { TwigSegment } from './fineTwigs';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
-import { realDetailScale, realGrowthScale } from './realScale';
+import { realCountBoost, realDetailScale, realGrowthScale } from './realScale';
 import { seededRandom } from './seededRandom';
 import {
   BARK_TILE_LENGTH,
@@ -261,7 +261,7 @@ export function realLeafPlacements(tree: BonsaiTree, season: Season): LeafPlacem
     const own = segments.flatMap((s, i) => (s.pad === pad.id ? [{ s, i }] : []));
     const seed = foliageSeed(tree, pad);
     const size = leafHalfSize(pad.foliage, species.look.leafSizeScale) * k;
-    const blades = Math.round(count * LEAF_CLUSTER);
+    const blades = Math.round(count * LEAF_CLUSTER * realCountBoost(k));
     leafSites(own, blades).forEach(({ twig, side, round }, index) => {
       const segment = segments[twig];
       if (!segment) return;

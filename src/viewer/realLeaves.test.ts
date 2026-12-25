@@ -18,7 +18,7 @@ import {
   treeLeafBudget,
 } from './foliageMesh';
 import { TriangleList, type MeshArrays } from './meshArrays';
-import { REAL_COUNT_BOOST_MAX } from './realScale';
+import { REAL_COUNT_BOOST_MAX, realGrowthScale } from './realScale';
 import { seededRandom } from './seededRandom';
 import {
   BLADE_WINDOWS,
@@ -190,7 +190,10 @@ describe('the Real finish in proportion to the tree', () => {
 
   it('draws each maple blade and stalk at the scale of the tree', () => {
     const full = realLeafPlacements(atHeight('mid-maple', 30), 'summer');
-    const half = realLeafPlacements(atHeight('mid-maple', 15), 'summer');
+    const small = atHeight('mid-maple', 15);
+    const k = realGrowthScale(small);
+    expect(k).toBeCloseTo(Math.SQRT1_2, 12);
+    const half = realLeafPlacements(small, 'summer');
     const byKey = new Map(full.map((l) => [`${String(l.pad)}:${String(l.index)}`, l]));
     const stalk = (l: LeafPlacement): number =>
       Math.hypot(l.end.x - l.base.x, l.end.y - l.base.y, l.end.z - l.base.z);
@@ -199,17 +202,17 @@ describe('the Real finish in proportion to the tree', () => {
       const big = byKey.get(`${String(leaf.pad)}:${String(leaf.index)}`);
       if (!big) continue;
       compared++;
-      expect(leaf.half).toBeCloseTo(big.half * 0.5, 12);
+      expect(leaf.half).toBeCloseTo(big.half * k, 12);
       expect(leaf.window).toBe(big.window);
-      expect(stalk(leaf)).toBeCloseTo(stalk(big) * 0.5, 9);
+      expect(stalk(leaf)).toBeCloseTo(stalk(big) * k, 9);
     }
     expect(compared).toBeGreaterThan(10);
   });
 
-  it('keeps a small maple as full: as many blades as at full size', () => {
+  it('keeps a small maple as full: more, smaller blades', () => {
     const full = realLeafPlacements(atHeight('mid-maple', 30), 'summer').length;
     const small = realLeafPlacements(atHeight('mid-maple', 15), 'summer').length;
-    expect(small).toBeGreaterThan(full * 0.85);
+    expect(small).toBeGreaterThan(full * 1.2);
   });
 
   it('draws each tuft at the scale of the tree about the same centre', () => {

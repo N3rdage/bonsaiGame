@@ -25,10 +25,12 @@ describe('the Real growth scale', () => {
     expect(realGrowthScale(treeOf('ramified-juniper', 55))).toBe(1);
   });
 
-  it('is proportional to height between the floor and 1: a 15 cm tree is 0.5, a 7 cm one is the floor', () => {
-    expect(realGrowthScale(treeOf('ramified-maple', 15))).toBeCloseTo(0.5, 12);
-    expect(realGrowthScale(treeOf('ramified-maple', 21))).toBeCloseTo(0.7, 12);
-    expect(realGrowthScale(treeOf('ramified-maple', 7))).toBe(REAL_MIN_SCALE);
+  it('is the square root of height over full height between the floor and 1', () => {
+    expect(REAL_MIN_SCALE).toBe(0.45);
+    expect(realGrowthScale(treeOf('ramified-maple', 15))).toBeCloseTo(Math.SQRT1_2, 12);
+    expect(realGrowthScale(treeOf('ramified-maple', 7.5))).toBeCloseTo(0.5, 12);
+    expect(realGrowthScale(treeOf('ramified-maple', 7.1))).toBeCloseTo(Math.sqrt(7.1 / 30), 12);
+    expect(realGrowthScale(treeOf('ramified-maple', 5))).toBe(REAL_MIN_SCALE);
     expect(realGrowthScale(treeOf('ramified-maple', 0))).toBe(REAL_MIN_SCALE);
   });
 
@@ -49,7 +51,8 @@ describe('the Real growth scale', () => {
       expect(k).toBeGreaterThanOrEqual(REAL_MIN_SCALE);
       expect(k).toBeLessThanOrEqual(1);
       expect(k).toBeGreaterThanOrEqual(previous);
-      expect(k - previous).toBeLessThanOrEqual(0.05 / REAL_FULL_TREE_CM + 1e-9);
+      // The steepest step, at the floor (about 6 cm), is under 0.002 for 0.05 cm.
+      expect(k - previous).toBeLessThanOrEqual(0.002);
       previous = k;
     }
   });
@@ -63,6 +66,8 @@ describe('the Real growth scale', () => {
   it('boosts the leaf count by 1 over the scale, up to its cap', () => {
     expect(realCountBoost(1)).toBe(1);
     expect(realCountBoost(0.5)).toBe(2);
-    expect(realCountBoost(REAL_MIN_SCALE)).toBe(REAL_COUNT_BOOST_MAX);
+    expect(realCountBoost(REAL_MIN_SCALE)).toBeCloseTo(1 / REAL_MIN_SCALE, 12);
+    expect(realCountBoost(REAL_MIN_SCALE)).toBeLessThanOrEqual(REAL_COUNT_BOOST_MAX);
+    expect(realCountBoost(0.25)).toBe(REAL_COUNT_BOOST_MAX);
   });
 });

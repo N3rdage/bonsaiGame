@@ -5,10 +5,11 @@
  * Leaves, cords, stalks, twigs and buds are all drawn in proportion to the
  * tree's height, so a seedling does not carry a grown tree's leaves. The height
  * is what the twigs already shrink with and what the camera frames, so a tree
- * and what it bears keep one scale on screen. The share is linear in height,
- * the owner's word being "proportional", between a floor (a seedling's leaves
- * stay readable) and 1 at `REAL_FULL_TREE_CM`, where the look is the unscaled
- * one. It takes only the tree, nothing of its species, so every species draws
+ * and what it bears keep one scale on screen. The share is the square root of
+ * height over `REAL_FULL_TREE_CM`, from a floor up to 1 at that height, where
+ * the look is the unscaled one: strictly linear shrank a 7 cm seedling's leaves
+ * to a quarter, specks on a bare frame at the default view, while real leaves
+ * shrink less than the tree does. The floor keeps a seedling's leaves readable. It takes only the tree, nothing of its species, so every species draws
  * with the same rule. The sim keeps its real sizes and counts: this is drawing
  * only, and the Inked finish never reads it.
  */
@@ -17,16 +18,17 @@ import type { BonsaiTree } from '../sim/types';
 
 /** A tree this tall (cm) or taller is drawn at full size. */
 export const REAL_FULL_TREE_CM = 30;
-/** The smallest share of full size: a 7 cm seedling is drawn at this, a 15 cm tree at 0.5. */
-export const REAL_MIN_SCALE = 0.25;
+/** The smallest share of full size, reached at about 6 cm; a 7.1 cm seedling is drawn at about 0.49, a 15 cm tree at about 0.71. */
+export const REAL_MIN_SCALE = 0.45;
 /** Fine detail (twig and stalk thickness, buds) never goes below this share of its full size, so nothing shrinks out of sight. */
 export const REAL_DETAIL_FLOOR = 0.5;
 /** A pad of smaller leaves carries at most this many times its leaves, so a seedling's frame cost stays near a grown tree's. */
-export const REAL_COUNT_BOOST_MAX = 3;
+export const REAL_COUNT_BOOST_MAX = 2.25;
 
-/** The share of full size `tree`'s growth is drawn at: height over `REAL_FULL_TREE_CM`, from `REAL_MIN_SCALE` to 1. */
+/** The share of full size `tree`'s growth is drawn at: the square root of height over `REAL_FULL_TREE_CM`, from `REAL_MIN_SCALE` to 1. */
 export function realGrowthScale(tree: BonsaiTree): number {
-  return Math.min(1, Math.max(REAL_MIN_SCALE, tree.trunk.heightCm / REAL_FULL_TREE_CM));
+  const share = Math.sqrt(Math.max(0, tree.trunk.heightCm) / REAL_FULL_TREE_CM);
+  return Math.min(1, Math.max(REAL_MIN_SCALE, share));
 }
 
 /** The share fine detail is drawn at for growth scale `k`: `k`, but at least `REAL_DETAIL_FLOOR`. */
