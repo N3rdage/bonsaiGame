@@ -89,15 +89,16 @@ describe('viewer ui constants', () => {
       mode: 'view',
       wireAction: 'bend',
       pruneAction: 'remove',
+      clipAction: 'clip',
       bendDir: 'left',
       showWired: true,
       showUnwired: true,
     });
   });
 
-  it('uses the taller strip only in the modes with a sub-row, wire and prune', () => {
+  it('uses the taller strip only in the modes with a sub-row, wire, clip and prune', () => {
     expect(uiStripHeight('view')).toBe(60);
-    expect(uiStripHeight('clip')).toBe(60);
+    expect(uiStripHeight('clip')).toBe(124);
     expect(uiStripHeight('pinch')).toBe(60);
     expect(uiStripHeight('prune')).toBe(124);
     expect(uiStripHeight('wire')).toBe(124);
@@ -218,6 +219,7 @@ describe('hotspotWorldPoints', () => {
     expect(ids({ mode: 'clip' })).toEqual([0, 1, 2, 3]);
     expect(ids({ mode: 'wire' })).toEqual([0, 1, 2, 3]);
     expect(ids({ mode: 'pinch' })).toEqual([0, 2, 3]);
+    expect(ids({ mode: 'clip', clipAction: 'strip' })).toEqual([0, 2, 3]);
     expect(ids({ mode: 'prune', pruneAction: 'jin' })).toEqual([0, 2, 3]);
     expect(hotspotWorldPoints(tree, ui({ mode: 'prune', pruneAction: 'jin' }))[0]?.color).toEqual(
       JIN_HOTSPOT_COLOR,

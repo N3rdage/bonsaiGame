@@ -48,9 +48,11 @@ import {
   pruneBranch,
   raiseAsTrunk,
   removeWire,
+  stripBranch,
   wireTrunk,
   type PinchStatus,
   type RaiseStatus,
+  type StripStatus,
 } from '../sim/training';
 import type { BonsaiTree, GameState, SpeciesKey, Vec3 } from '../sim/types';
 import {
@@ -121,6 +123,7 @@ import {
   trunkBendWorldAngle,
   uiStripHeight,
   type BendDir,
+  type ClipAction,
   type PruneAction,
   type ScreenPoint,
   type ViewerMode,
@@ -488,6 +491,7 @@ export class TreeViewer {
   private potFinish: ViewerFinish = 'inked';
   /** How the last pinch went, for the help line; cleared on a mode change and on open. */
   private lastPinch: PinchStatus | undefined;
+  private lastStrip: StripStatus | undefined;
   /** Why the last trunk bend was refused, for the help line; cleared by the next hotspot click, a mode change and open. */
   private wireRefusal: WireRefusal | undefined;
   /** How the last raise went, for the help line; cleared on a mode or wire action change and on open. */
@@ -787,6 +791,7 @@ export class TreeViewer {
     this.ui = createViewerUiState();
     this.look = 'new';
     this.lastPinch = undefined;
+    this.lastStrip = undefined;
     this.wireRefusal = undefined;
     this.lastRaise = undefined;
     this.pendingWireRemoval = -1;
@@ -826,6 +831,7 @@ export class TreeViewer {
   setMode(mode: ViewerMode): void {
     if (mode !== this.ui.mode) {
       this.lastPinch = undefined;
+      this.lastStrip = undefined;
       this.wireRefusal = undefined;
       this.lastRaise = undefined;
     }
@@ -851,6 +857,11 @@ export class TreeViewer {
   setWireAction(wireAction: WireAction): void {
     if (wireAction !== this.ui.wireAction) this.lastRaise = undefined;
     this.updateUi({ wireAction });
+  }
+
+  setClipAction(clipAction: ClipAction): void {
+    if (clipAction !== this.ui.clipAction) this.lastStrip = undefined;
+    this.updateUi({ clipAction });
   }
 
   setPruneAction(pruneAction: PruneAction): void {
@@ -951,6 +962,7 @@ export class TreeViewer {
       finish: this.drawnFinish(this.tree),
       wireAction: this.ui.wireAction,
       pruneAction: this.ui.pruneAction,
+      clipAction: this.ui.clipAction,
       bendDir: this.ui.bendDir,
       showWired: this.ui.showWired,
       showUnwired: this.ui.showUnwired,
@@ -1481,6 +1493,7 @@ export class TreeViewer {
           this.lastPinch,
           this.wireRefusal,
           this.lastRaise,
+          this.lastStrip,
         );
         this.layoutHotspots(this.tree, model);
         this.toolbar.render(model, window.innerWidth);
@@ -1658,6 +1671,9 @@ export class TreeViewer {
       case 'action':
         this.setWireAction(toggle.value);
         break;
+      case 'clipcut':
+        this.setClipAction(toggle.value);
+        break;
       case 'cut':
         this.setPruneAction(toggle.value);
         break;
@@ -1704,6 +1720,9 @@ export class TreeViewer {
       const heightCm = t * trunkShapeOf(tree, trunkId).heightCm;
       this.wireRefusal = trunkBendRefusal(tree, state, heightCm, angle, trunkId) ?? undefined;
       if (wireTrunk(tree, state, heightCm, angle, trunkId)) this.onSound?.('wire');
+    } else if (ui.mode === 'clip' && ui.clipAction === 'strip') {
+      this.lastStrip = stripBranch(tree, state, id);
+      if (this.lastStrip === 'ok') this.onSound?.('snip');
     } else if (ui.mode === 'clip') {
       if (clipBranch(tree, state, id, 1)) this.onSound?.('snip');
     } else if (ui.mode === 'pinch') {

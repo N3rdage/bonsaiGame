@@ -10,23 +10,28 @@
 import { BRANCH_BEND_PER_CLICK, TRUNK_BEND_PER_EVENT } from '../sim/geometry';
 import type { WireRefusal } from '../sim/pots';
 import { getSpecies } from '../sim/species';
+import { seasonForDay } from '../sim/seasons';
 import { deadBranchCount } from '../sim/tree';
 import {
   MAX_DEAD_BRANCHES,
   MAX_SECONDARY_TRUNKS,
   PINCH_COOLDOWN_DAYS,
   PINCH_REMOVES_CM,
+  STRIP_SEASONS,
+  STRIP_VITALITY_COST,
   RAISE_SEASONS,
   WIRE_SET_DAYS,
   activeWireForBranch,
   isPruneSeason,
   type PinchStatus,
   type RaiseStatus,
+  type StripStatus,
 } from '../sim/training';
 import type { BonsaiTree } from '../sim/types';
 import {
   uiStripHeight,
   type BendDir,
+  type ClipAction,
   type PruneAction,
   type ViewerMode,
   type ViewerUiState,
@@ -81,7 +86,7 @@ export const SUBROW_SEPARATOR = 24;
 export const SUBROW_LABEL_WIDTH = 50;
 /** Wire mode's Bend, Remove and Raise toggles: 'Remove' at 14 px monospace is about 51 px. */
 export const ACTION_TOGGLE_WIDTH = 60;
-/** Prune mode's Remove and Make jin toggles. */
+/** Clip mode's Clip and Strip toggles, and prune mode's Remove and Make jin. */
 export const CUT_TOGGLE_WIDTH = 92;
 export const DIR_TOGGLE_WIDTH = 56;
 /** 'Unwired' at 14 px monospace is about 59 px. */
@@ -191,6 +196,7 @@ interface Toggle<K extends string, V extends string> {
 /** A sub-row toggle; `kind` names its data attribute (`data-action`, `data-cut`, `data-dir`, `data-show`). */
 export type ToolbarToggle =
   | Toggle<'action', WireAction>
+  | Toggle<'clipcut', ClipAction>
   | Toggle<'cut', PruneAction>
   | Toggle<'dir', BendDir>
   | Toggle<'show', ShowFilter>;
@@ -206,7 +212,7 @@ export interface ToolbarModel {
   height: number;
   info: readonly [string, string];
   modes: ModeButton[];
-  /** Wire and prune modes only; empty otherwise. */
+  /** Wire, clip and prune modes only; empty otherwise. */
   subRow: SubRowGroup[];
   /** Bottom help lines, top to bottom. */
   help: string[];
@@ -254,6 +260,21 @@ export function cycleIndex(index: number, delta: number, count: number): number 
 }
 
 function subRow(ui: ViewerUiState): SubRowGroup[] {
+  if (ui.mode === 'clip') {
+    const cut = (value: ClipAction, label: string): ToolbarToggle => ({
+      kind: 'clipcut',
+      value,
+      label,
+      selected: ui.clipAction === value,
+    });
+    return [
+      {
+        label: 'Cut:',
+        toggleWidth: CUT_TOGGLE_WIDTH,
+        toggles: [cut('clip', 'Clip'), cut('strip', 'Strip')],
+      },
+    ];
+  }
   if (ui.mode === 'prune') {
     const cut = (value: PruneAction, label: string): ToolbarToggle => ({
       kind: 'cut',
@@ -319,6 +340,23 @@ export function pinchHelp(last: PinchStatus | undefined): string {
   }
 }
 
+/** Clip mode's help line with Strip chosen: what a click does, or how the last strip went. */
+export function stripHelp(day: number, last: StripStatus | undefined): string {
+  const seasons = STRIP_SEASONS.join(' or ');
+  const cost = String(STRIP_VITALITY_COST);
+  if (!STRIP_SEASONS.includes(seasonForDay(day))) {
+    return `Strip: requires ${seasons}`;
+  }
+  switch (last) {
+    case 'ok':
+      return `Stripped: the leaves will grow back  |  -${cost} vitality`;
+    case 'bare':
+      return 'That branch has no leaves to strip, so nothing was spent';
+    default:
+      return `Click a branch to strip its leaves (${seasons}, ${cost} vitality each)`;
+  }
+}
+
 /** Wire mode's help line after a refused bend: why, and that no wire was used. */
 const WIRE_REFUSAL_HELP: Record<WireRefusal, string> = {
   'into-pot': 'That bend would push the trunk into the pot, so no wire was used',
@@ -367,7 +405,9 @@ function helpLines(
   refusal: WireRefusal | undefined,
   jinFull: boolean,
   raise: RaiseStatus | undefined,
+  strip: StripStatus | undefined,
 ): string[] {
+  if (ui.mode === 'clip' && ui.clipAction === 'strip') return [stripHelp(day, strip), CAMERA_HELP];
   if (ui.mode === 'prune') {
     if (!isPruneSeason(day)) return [PRUNE_OUT_OF_SEASON, CAMERA_HELP];
     const first = ui.pruneAction === 'jin' && jinFull ? JIN_FULL_HELP : PRUNE_HELP[ui.pruneAction];
@@ -403,6 +443,7 @@ export function buildToolbarModel(
   pinch?: PinchStatus,
   refusal?: WireRefusal,
   raise?: RaiseStatus,
+  strip?: StripStatus,
 ): ToolbarModel {
   return {
     height: uiStripHeight(ui.mode),
@@ -417,6 +458,7 @@ export function buildToolbarModel(
       refusal,
       deadBranchCount(tree) >= MAX_DEAD_BRANCHES,
       raise,
+      strip,
     ),
     branchCaptions: branchCaptions(tree, ui, day),
   };

@@ -11,6 +11,7 @@ import {
   WIRE_SET_DAYS,
   type PinchStatus,
   type RaiseStatus,
+  type StripStatus,
 } from '../sim/training';
 import type { BonsaiTree } from '../sim/types';
 import { MIN_TAP_GAP_CSS } from './tapTarget';
@@ -30,6 +31,7 @@ import {
   CAMERA_BUTTONS,
   CAMERA_BUTTONS_RIGHT,
   CAMERA_BUTTON_GAP,
+  CUT_TOGGLE_WIDTH,
   CAMERA_BUTTON_SIZE,
   CAMERA_HELP,
   PRUNE_HELP,
@@ -213,8 +215,40 @@ describe('buildToolbarModel', () => {
   it('selects the current mode', () => {
     const model = buildToolbarModel(starter(), ui({ mode: 'clip' }), 10, 0);
     expect(model.modes.filter((m) => m.selected).map((m) => m.mode)).toEqual(['clip']);
-    expect(model.height).toBe(60);
-    expect(model.subRow).toEqual([]);
+    expect(model.height).toBe(124);
+    expect(model.subRow.map((g) => g.label)).toEqual(['Cut:']);
+    expect(model.help).toEqual([CAMERA_HELP]);
+  });
+
+  it('offers Clip and Strip in clip mode, narrower than the bend sub-row', () => {
+    const model = buildToolbarModel(starter(), ui({ mode: 'clip', clipAction: 'strip' }), 10, 0);
+    expect(model.subRow.map((g) => [g.label, g.toggleWidth])).toEqual([['Cut:', 92]]);
+    expect(model.subRow[0]?.toggles.map((t) => [t.kind, t.value, t.label, t.selected])).toEqual([
+      ['clipcut', 'clip', 'Clip', false],
+      ['clipcut', 'strip', 'Strip', true],
+    ]);
+    const width = SUBROW_LABEL_WIDTH + 2 * (SUBROW_GAP + CUT_TOGGLE_WIDTH);
+    expect(width).toBeLessThan(SUBROW_ONE_LINE_WIDTH);
+  });
+
+  it('writes the strip help line from the season and the last strip', () => {
+    const strip = ui({ mode: 'clip', clipAction: 'strip' });
+    const help = (day: number, last?: StripStatus): string[] =>
+      buildToolbarModel(starter(), strip, 10, day, undefined, undefined, undefined, last).help;
+    expect(help(10)).toEqual([
+      'Click a branch to strip its leaves (spring or summer, 2 vitality each)',
+      CAMERA_HELP,
+    ]);
+    expect(help(40, 'ok')).toEqual([
+      'Stripped: the leaves will grow back  |  -2 vitality',
+      CAMERA_HELP,
+    ]);
+    expect(help(40, 'bare')).toEqual([
+      'That branch has no leaves to strip, so nothing was spent',
+      CAMERA_HELP,
+    ]);
+    expect(help(60, 'ok')).toEqual(['Strip: requires spring or summer', CAMERA_HELP]);
+    expect(help(100)).toEqual(['Strip: requires spring or summer', CAMERA_HELP]);
   });
 
   it('offers Remove and Make jin in prune mode, on the taller strip', () => {
