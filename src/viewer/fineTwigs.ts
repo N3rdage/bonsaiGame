@@ -14,8 +14,9 @@
  * in `FINE_TWIGS`, so another species takes the same generator with its own
  * numbers; a species with no entry draws none.
  *
- * Twigs are drawn only while the species is bare (`buildSeasonTwigMesh`): in
- * leaf, the pad covers where they would be.
+ * Twigs are drawn in every season: bare in winter (`buildSeasonTwigMesh`), and
+ * in leaf with the leaves hanging from them (src/viewer/realLeaves.ts). A small
+ * tree's sprays are shorter and sparser (`twigParamsFor`).
  */
 
 import type { BonsaiTree, Branch, SpeciesKey, Vec3 } from '../sim/types';
@@ -76,17 +77,17 @@ export interface FineTwigParams {
   readonly bud?: FineTwigBud;
 }
 
-/** The maple's: six twigs a pad from 0.3 of the branch out, each forking twice into slim, upswept pairs, with small russet buds. */
+/** The maple's: six twigs a pad from 0.12 of the branch out, each forking twice into slim, upswept pairs, with small russet buds. */
 export const MAPLE_FINE_TWIGS: FineTwigParams = {
   perPad: 6,
-  from: 0.3,
+  from: 0.12,
   sink: 2,
   forks: 2,
   length: 0.06,
   lengthFalloff: 0.68,
-  radiusFraction: 0.6,
+  radiusFraction: 0.75,
   taper: 0.65,
-  minRadius: 0.0012,
+  minRadius: 0.0018,
   spreadDeg: 55,
   forkDeg: 28,
   liftDeg: 25,
@@ -107,6 +108,12 @@ export interface TwigSegment {
   readonly r0: number;
   readonly r1: number;
   readonly tip: boolean;
+  /** The id of the pad-bearing branch whose spray this twig belongs to. */
+  readonly pad: number;
+  /** How many forks lie between this twig and the branch: 0 for a first twig. */
+  readonly order: number;
+  /** The index (in `fineTwigSegments`) of the twig this one forks from, or -1 for a first twig. */
+  readonly parent: number;
 }
 
 const UP: Vec3 = { x: 0, y: 0, z: 1 };
@@ -138,15 +145,28 @@ function grow(
   out: TwigSegment[],
   rng: SeededRandom,
   p: FineTwigParams,
+  pad: number,
   from: Vec3,
   dir: Vec3,
   length: number,
   r0: number,
   forksLeft: number,
+  parent: number,
+  offset: number,
 ): void {
   const to = add(from, dir, length);
   const r1 = Math.max(p.minRadius, r0 * p.taper);
-  out.push({ from: add(from, dir, -p.sink * r0), to, r0, r1, tip: forksLeft === 0 });
+  const self = offset + out.length;
+  out.push({
+    from: add(from, dir, -p.sink * r0),
+    to,
+    r0,
+    r1,
+    tip: forksLeft === 0,
+    pad,
+    order: p.forks - forksLeft,
+    parent,
+  });
   if (forksLeft === 0) return;
   // The fork's plane: a seeded roll about the parent's heading.
   const { u, v } = referenceBasis(dir);
@@ -156,12 +176,17 @@ function grow(
     const angle = sign * rad(p.forkDeg) * rng.range(0.7, 1.2);
     const child = lift(turn(dir, side, angle), rad(p.liftDeg) * rng.range(0, 0.5));
     const childLength = length * p.lengthFalloff * rng.range(0.85, 1.15);
-    grow(out, rng, p, to, child, childLength, r1, forksLeft - 1);
+    grow(out, rng, p, pad, to, child, childLength, r1, forksLeft - 1, self, offset);
   }
 }
 
 /** One pad-bearing branch's twigs, from its own stream. */
-function branchTwigs(tree: BonsaiTree, branch: Branch, p: FineTwigParams): TwigSegment[] {
+function branchTwigs(
+  tree: BonsaiTree,
+  branch: Branch,
+  p: FineTwigParams,
+  offset: number,
+): TwigSegment[] {
   const out: TwigSegment[] = [];
   const rng = seededRandom(foliageSeed(tree, branch) ^ TWIG_SEED_SALT);
   const base = branchBaseRadius(tree, branch);
@@ -178,17 +203,57 @@ function branchTwigs(tree: BonsaiTree, branch: Branch, p: FineTwigParams): TwigS
     const heading = turn(tangent, side, rad(p.spreadDeg) * spread);
     const dir = lift(heading, rad(p.liftDeg) * rng.range(-1 / 3, 1));
     const r0 = Math.max(p.minRadius, branchRadiusAt(branch, t, base) * p.radiusFraction);
-    grow(out, rng, p, pos, dir, p.length * rng.range(0.85, 1.15), r0, p.forks);
+    grow(
+      out,
+      rng,
+      p,
+      branch.id,
+      pos,
+      dir,
+      p.length * rng.range(0.85, 1.15),
+      r0,
+      p.forks,
+      -1,
+      offset,
+    );
     sideSign = -sideSign;
   }
   return out;
 }
 
-/** Every pad-bearing live branch's twigs, in branch order; none for a branch that bears no pad. */
+/** A tree this tall (cm) or taller carries its species' full twig sprays; a shorter one's shrink with it. */
+export const TWIG_FULL_TREE_CM = 20;
+/** The smallest share of a full spray a seedling carries. */
+export const TWIG_MIN_SCALE = 0.4;
+
+/**
+ * `params` sized to `tree`: a tree under `TWIG_FULL_TREE_CM` tall has its twigs
+ * shortened and thinned out in proportion (never below `TWIG_MIN_SCALE` of
+ * them, two to a pad), and forks only once below 0.7 of full size, so a young
+ * tree reads as a seedling. A full-size tree takes `params` as they are.
+ */
+export function twigParamsFor(tree: BonsaiTree, params: FineTwigParams): FineTwigParams {
+  const k = Math.min(1, Math.max(TWIG_MIN_SCALE, tree.trunk.heightCm / TWIG_FULL_TREE_CM));
+  if (k === 1) return params;
+  return {
+    ...params,
+    length: params.length * k,
+    perPad: Math.max(2, Math.round(params.perPad * k)),
+    forks: k < 0.7 ? Math.min(params.forks, 1) : params.forks,
+  };
+}
+
+/**
+ * Every pad-bearing live branch's twigs, in branch order; none for a branch
+ * that bears no pad. Sprays are sized to the tree (`twigParamsFor`).
+ */
 export function fineTwigSegments(tree: BonsaiTree, params: FineTwigParams): TwigSegment[] {
-  return tree.branches
-    .filter((b) => !b.dead && branchBearsPad(tree, b))
-    .flatMap((b) => branchTwigs(tree, b, params));
+  const sized = twigParamsFor(tree, params);
+  const out: TwigSegment[] = [];
+  for (const b of tree.branches) {
+    if (!b.dead && branchBearsPad(tree, b)) out.push(...branchTwigs(tree, b, sized, out.length));
+  }
+  return out;
 }
 
 /** A twig's tube, two rings square to it, with bark texture coordinates along it. */
@@ -228,14 +293,16 @@ function addBud(list: TriangleList, s: TwigSegment, segments: number, bud: FineT
 export function buildFineTwigMesh(
   tree: BonsaiTree,
   params: FineTwigParams,
-  bark: Rgb,
+  bark: Rgb | ((s: TwigSegment) => Rgb),
   buds = false,
+  keep?: ReadonlySet<number>,
 ): MeshArrays {
   const list = new TriangleList();
-  for (const s of fineTwigSegments(tree, params)) {
-    addTwig(list, s, params.ringSegments, bark);
+  fineTwigSegments(tree, params).forEach((s, i) => {
+    if (keep && !keep.has(i)) return;
+    addTwig(list, s, params.ringSegments, typeof bark === 'function' ? bark(s) : bark);
     if (buds && s.tip && params.bud) addBud(list, s, params.ringSegments, params.bud);
-  }
+  });
   return list.build();
 }
 

@@ -124,6 +124,67 @@ function ramifiedState(species: SpeciesKey): GameState {
   return state;
 }
 
+/**
+ * [ageDays, heightCm, girthMm, branches] of the young and middle-sized maples:
+ * a seedling's first summer, and about half the ramified maple's height. A
+ * branch is [yCm, angleDeg, lengthCm, parent (-1 for the trunk), foliage]; its
+ * length is what the sim grows it to (a branch lengthens 0.1 cm a day against
+ * the trunk's 0.02), so a young maple's low branches are long and bare.
+ */
+export const SCENARIO_YOUNG_MAPLE = {
+  ageDays: 280,
+  heightCm: 7.1,
+  girthMm: 4,
+  branches: [
+    [0.8, 200, 9, -1],
+    [1.6, 20, 8, -1],
+    [2.6, 110, 5, -1],
+    [3.6, 290, 4, -1],
+    [4.6, 60, 3, -1],
+    [1.5, 120, 2, 2],
+  ],
+} as const;
+export const SCENARIO_MID_MAPLE = {
+  ageDays: 2 * YEAR_LENGTH,
+  heightCm: 15,
+  girthMm: 12,
+  branches: [
+    [5, 20, 8, -1],
+    [7, 110, 7, -1],
+    [9, 200, 7, -1],
+    [11, 290, 6, -1],
+    [13, 60, 4, -1],
+    [3, 40, 3.5, 0],
+    [3, 150, 3, 1],
+    [2.5, 220, 3, 2],
+  ],
+} as const;
+
+/** A new game whose starter tree is a maple of `shape` in mid-summer, its branches as given. */
+function summerMapleState(shape: {
+  readonly ageDays: number;
+  readonly heightCm: number;
+  readonly girthMm: number;
+  readonly branches: readonly (readonly [number, number, number, number])[];
+}): GameState {
+  const state = createNewGameState();
+  state.tutorialStep = TUTORIAL_DONE;
+  state.day = Math.floor(shape.ageDays / YEAR_LENGTH) * YEAR_LENGTH + 1.5 * DAYS_PER_SEASON; // mid-summer
+  const tree = state.trees[0];
+  if (tree === undefined) throw new Error('a new game has no starter tree');
+  tree.speciesKey = 'maple';
+  tree.origin = 'seed';
+  tree.ageDays = shape.ageDays;
+  tree.trunk.heightCm = shape.heightCm;
+  tree.trunk.girthMm = shape.girthMm;
+  tree.trunk.foliage = 0.5;
+  tree.branches = [];
+  for (const [y, angle, length, parent] of shape.branches)
+    addBranch(tree, parent, y, angle, length);
+  markDirty(tree);
+  return state;
+}
+
 export const SCENARIOS = {
   'ramified-juniper': {
     summary:
@@ -134,6 +195,16 @@ export const SCENARIOS = {
     summary:
       'The ramified start as a maple grown from seed: the same trunk, branches, twigs and uneven pads, for the viewer finishes.',
     build: () => ramifiedState('maple'),
+  },
+  'young-maple': {
+    summary:
+      'A maple grown from seed, 280 days old and 7 cm tall, in summer: a few short branches, its low ones long and bare, for the Real finish leaves on a seedling.',
+    build: () => summerMapleState(SCENARIO_YOUNG_MAPLE),
+  },
+  'mid-maple': {
+    summary:
+      "A summer maple about half the ramified maple's height, with a few branches and twigs, for the Real finish leaves.",
+    build: () => summerMapleState(SCENARIO_MID_MAPLE),
   },
   'ramified-maple-winter': {
     summary:
