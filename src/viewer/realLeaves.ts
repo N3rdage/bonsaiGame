@@ -8,15 +8,18 @@
  * opposite pairs, the stalk's base on the twig's centreline. The stalk runs out
  * from the twig and a little down (`LeafPlacement.end`), the blade hangs from
  * its end, drooping a little and turned up toward the light, each with its own
- * seeded turn. A pad's leaf count and size are those of the scattered build
- * (`padLeafCount`, `fitLeafBudget`, `leafHalfSize`), capped by the sites its
- * twigs offer, so the leaf budget holds; a small tree's short sprays
- * (`twigParamsFor`) carry few leaves, close to their twigs. No blade dips
+ * seeded turn. A pad's leaf count is the scattered build's (`padLeafCount`,
+ * `fitLeafBudget`) times `clusterSize` (a full-size maple carries a cluster at
+ * each shoot tip, a seedling one leaf for each), capped by the sites its twigs
+ * offer, and every twig tip is leafed before any takes a second; a small
+ * tree's short sprays (`twigParamsFor`) carry few leaves, close to their
+ * twigs. No blade dips
  * below `SOIL_CLEARANCE`. The leaves' own and the stalks' positions are a
  * function of the tree, never stored, identical on every build.
  *
- * The blade is one palmate card folded into a shallow V; the stalks are thin
- * tubes in the twigs' mesh and bark material, tinted a reddish green. A species
+ * The blade is one window of the palmate card (`BLADE_WINDOWS`) folded into a
+ * shallow V; the stalks are thin ribbons in the twigs' mesh and bark material,
+ * in the season's stalk colour (`STALK_COLOURS`). A species
  * with no fine twigs keeps `buildFoliageMesh`'s tufts.
  */
 
@@ -236,7 +239,7 @@ function leafSites(
   return out;
 }
 
-/** The share of `LEAF_CLUSTER` a tree carries: all of it from `TWIG_FULL_TREE_CM` tall, none at `TWIG_MIN_SCALE` of that. */
+/** Blades per wanted leaf on `tree`: `LEAF_CLUSTER` from `TWIG_FULL_TREE_CM` tall, falling to 1 at `TWIG_MIN_SCALE` of that and below. */
 function clusterSize(tree: BonsaiTree): number {
   const k = Math.min(1, Math.max(TWIG_MIN_SCALE, tree.trunk.heightCm / TWIG_FULL_TREE_CM));
   return 1 + (LEAF_CLUSTER - 1) * ((k - TWIG_MIN_SCALE) / (1 - TWIG_MIN_SCALE));
@@ -403,7 +406,7 @@ export function buildRealLeafMesh(tree: BonsaiTree, season: Season): MeshArrays 
   return list.build();
 }
 
-/** The stalks of `realLeafPlacements` as thin tubes, in the season's stalk colour. */
+/** The stalks of `realLeafPlacements` as thin two-sided ribbons, in the season's stalk colour. */
 function buildStalkMesh(tree: BonsaiTree, season: Season): MeshArrays {
   const list = new TriangleList();
   const colour = STALK_COLOURS[season];
