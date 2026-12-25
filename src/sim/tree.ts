@@ -70,6 +70,7 @@ export function createTree(speciesKey: SpeciesKey, origin: Origin, id: number): 
     clipsHistory: [],
     prunesHistory: [],
     pinchesHistory: [],
+    stripsHistory: [],
     repotsHistory: [],
 
     styleTags: [],

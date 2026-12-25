@@ -21,6 +21,8 @@ import {
   ROOT_GROWTH_CM_PER_DAY,
   ROOT_SOIL_REACH_CM,
   SECONDARY_TRUNK_MAX_HEIGHT_FRACTION,
+  STRIP_BOOST_DAYS,
+  STRIP_TWIG_BOOST,
   VITALITY_LOSS_DRY,
   VITALITY_LOSS_WET,
   VITALITY_RECOVERY_PER_DAY,
@@ -36,9 +38,11 @@ import {
   spawnBranchNaturally,
   spawnTwig,
   sproutRule,
+  stripBoostFor,
   treeDailyTick,
   waterTree,
 } from './growth';
+import { stripBranch } from './training';
 import { ownPot, potOf } from './pots';
 import { createNewGameState } from './state';
 import { plantOverRock, rootPathLengthCm } from './rock';
@@ -52,10 +56,11 @@ import {
   foliageDensity,
   needsWater,
   setFoliage,
+  strippableBranches,
   trunkBranches,
   twigsOf,
 } from './tree';
-import type { BonsaiTree, GameState } from './types';
+import type { BonsaiTree, GameState, Rng } from './types';
 
 const SUMMER = 29;
 const WINTER = 85;
@@ -914,5 +919,118 @@ describe('a seed tree left alone', () => {
     const ratio = branch.length / tree.trunk.heightCm;
     expect(ratio).toBeGreaterThan(0.78);
     expect(ratio).toBeLessThan(0.86);
+  });
+});
+
+describe('the twig boost after a strip', () => {
+  const SPRING = 0;
+
+  /** mulberry32, so a run draws the same numbers every time. */
+  function fixedRng(seed: number): Rng {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /** The fixture on `day` with long branches on a tall trunk and full pads. */
+  function leafy(day = SPRING): { state: GameState; tree: BonsaiTree } {
+    const { state, tree } = fixture(day);
+    tree.trunk.heightCm = 30;
+    for (const b of tree.branches) b.length = 12;
+    setFoliage(tree, 0.8);
+    return { state, tree };
+  }
+
+  /** Grow `days` days, a tick a day, watered. */
+  function grow(tree: BonsaiTree, state: GameState, days: number, rng: Rng): void {
+    for (let i = 0; i < days; i++) {
+      tree.waterLevel = 50;
+      treeDailyTick(tree, state, false, rng);
+      state.day += 1;
+    }
+  }
+
+  it('pins the numbers', () => {
+    expect(STRIP_BOOST_DAYS).toBe(28);
+    expect(STRIP_TWIG_BOOST).toBe(3);
+  });
+
+  it('boosts the stripped branch and its twigs, sprouted since too, and nothing else', () => {
+    const { state, tree } = leafy();
+    const twig = addBranch(tree, 0, 2, 0, 5);
+    expect(stripBranch(tree, state, twig)).toBe('ok');
+    const later = addBranch(tree, twig, 1, 0, 3);
+    const at = (id: number): number => stripBoostFor(tree, must(tree.branches[id]), state.day);
+    expect(at(twig)).toBe(STRIP_TWIG_BOOST);
+    expect(at(later)).toBe(STRIP_TWIG_BOOST);
+    expect(at(0)).toBe(1);
+    expect(at(1)).toBe(1);
+  });
+
+  it('lasts STRIP_BOOST_DAYS days and is back to normal after', () => {
+    const { state, tree } = leafy();
+    stripBranch(tree, state, 0);
+    const branch = must(tree.branches[0]);
+    expect(stripBoostFor(tree, branch, SPRING + STRIP_BOOST_DAYS - 1)).toBe(STRIP_TWIG_BOOST);
+    expect(stripBoostFor(tree, branch, SPRING + STRIP_BOOST_DAYS)).toBe(1);
+  });
+
+  it('ignores a strip dated after the day, as a hand-edited save could hold', () => {
+    const { state, tree } = leafy();
+    stripBranch(tree, state, 0);
+    expect(stripBoostFor(tree, must(tree.branches[0]), SPRING - 1)).toBe(1);
+  });
+
+  it('multiplies the daily chance: a roll the plain chance misses sprouts inside the window only', () => {
+    const roll = TWIG_SPAWN_CHANCE * 2;
+    const inside = leafy();
+    stripBranch(inside.tree, inside.state, 0);
+    treeDailyTick(inside.tree, inside.state, false, () => roll);
+    expect(twigsOf(inside.tree, 0)).toHaveLength(1);
+    expect(twigsOf(inside.tree, 1)).toHaveLength(0);
+
+    const after = leafy();
+    stripBranch(after.tree, after.state, 0);
+    after.state.day += STRIP_BOOST_DAYS;
+    treeDailyTick(after.tree, after.state, false, () => roll);
+    expect(twigsOf(after.tree, 0)).toHaveLength(0);
+  });
+
+  it('sprouts more twigs on a stripped branch over the window than on the same tree unstripped', () => {
+    const plain = leafy();
+    grow(plain.tree, plain.state, STRIP_BOOST_DAYS, fixedRng(7));
+    const stripped = leafy();
+    stripBranch(stripped.tree, stripped.state, 0);
+    grow(stripped.tree, stripped.state, STRIP_BOOST_DAYS, fixedRng(7));
+    const twigCount = (tree: BonsaiTree): number => strippableBranches(tree, 0).length - 1;
+    expect(twigCount(stripped.tree)).toBeGreaterThan(twigCount(plain.tree));
+  });
+
+  it("keeps every order's maxTwigs under the boost", () => {
+    const { state, tree } = leafy();
+    stripBranch(tree, state, 0);
+    grow(tree, state, STRIP_BOOST_DAYS, ALWAYS);
+    for (const b of tree.branches) {
+      const rule = TWIG_ORDER_RULES[branchOrder(tree, b)];
+      expect(twigsOf(tree, b.id).length).toBeLessThanOrEqual(rule?.maxTwigs ?? 0);
+    }
+    expect(twigsOf(tree, 0)).toHaveLength(MAX_TWIGS_PER_BRANCH);
+  });
+
+  it('sprouts nothing while the species is dormant', () => {
+    const { state } = leafy(WINTER);
+    const maple = createTree('maple', 'seed', 99);
+    addBranch(maple, -1, 1, 0, 12);
+    maple.trunk.heightCm = 30;
+    maple.vitality = 100;
+    maple.vigor = 50;
+    maple.stripsHistory.push({ branchId: 0, day: WINTER });
+    grow(maple, state, 5, ALWAYS);
+    expect(maple.branches).toHaveLength(1);
   });
 });

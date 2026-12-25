@@ -93,7 +93,7 @@ function expectIntegerIds(state: GameState): void {
 
 describe('constants', () => {
   it('match the spec', () => {
-    expect(SAVE_VERSION).toBe(17);
+    expect(SAVE_VERSION).toBe(18);
     expect(SAVE_SLOT_COUNT).toBe(3);
   });
 });
@@ -105,13 +105,13 @@ describe('formatSaveTimestamp', () => {
   });
 });
 
-describe('v17 round trip', () => {
+describe('v18 round trip', () => {
   it('is deep-equal and does not alias the original', () => {
     const state = createNewGameState();
     must(state.trees[0]).trunk.movement.push({ y: 5, angleDeg: 90 });
     const text = serializeState(state, NOW, 7);
     expect(JSON.parse(text)).toMatchObject({
-      version: 17,
+      version: 18,
       savedAt: '2026-01-02 03:04',
       savedAtUtc: NOW.toISOString(),
       revision: 7,
@@ -276,10 +276,10 @@ describe('v5 -> v6 migration', () => {
     ]);
   });
 
-  it('writes version 17 and then round-trips unchanged', () => {
+  it('writes version 18 and then round-trips unchanged', () => {
     const loaded = deserializeSave(V5);
     const text = serializeState(loaded, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 17 });
+    expect(JSON.parse(text)).toMatchObject({ version: 18 });
     expect(deserializeSave(text)).toEqual(loaded);
   });
 
@@ -496,7 +496,7 @@ describe('v7 -> v8 migration', () => {
     const state = createNewGameState();
     state.room = 'bedroom';
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 17, room: 'bedroom' });
+    expect(JSON.parse(text)).toMatchObject({ version: 18, room: 'bedroom' });
     expect(deserializeSave(text)).toEqual(state);
   });
 
@@ -639,7 +639,7 @@ describe('v10 -> v11 migration', () => {
     const state = createNewGameState();
     must(must(state.trees[0]).branches[1]).dead = true;
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 17 });
+    expect(JSON.parse(text)).toMatchObject({ version: 18 });
     const loaded = deserializeSave(text);
     expect(deadOf(loaded)).toEqual([false, true, false, false]);
     expect(loaded).toEqual(state);
@@ -700,7 +700,7 @@ describe('v11 -> v12 migration', () => {
     must(tree.branches[2]).trunkId = 1;
     addBranch(tree, 2, 3, 90, 1.5);
     const text = serializeState(state, NOW);
-    expect(JSON.parse(text)).toMatchObject({ version: 17 });
+    expect(JSON.parse(text)).toMatchObject({ version: 18 });
     const loaded = deserializeSave(text);
     expect(loaded).toEqual(state);
     expect(trunkIdsOf(loaded)).toEqual([-1, -1, 1, -1, 1]);
@@ -987,15 +987,15 @@ describe('pots', () => {
       return deserializeSave(JSON.stringify(file));
     };
     expect(load((f) => Reflect.deleteProperty(f, 'pots'))).toThrow(
-      'Save v17: pots is not an array',
+      'Save v18: pots is not an array',
     );
     expect(load((f) => f.pots.push({ ...f.pots[0] }))).toThrow('duplicate pot id 0');
     expect(load((f) => (must(f.pots[0]).id = -1))).toThrow('bad or duplicate pot id -1');
     expect(load((f) => (must(f.trees[1]).potId = 4))).toThrow(
-      'Save v17 tree 1: potId 4 names no pot',
+      'Save v18 tree 1: potId 4 names no pot',
     );
     expect(load((f) => (f.pots = Array.from({ length: MAX_SAVE_POTS + 1 }, () => ({}))))).toThrow(
-      `Save v17 pots: ${String(MAX_SAVE_POTS + 1)} entries exceed the cap`,
+      `Save v18 pots: ${String(MAX_SAVE_POTS + 1)} entries exceed the cap`,
     );
   });
 
@@ -1298,7 +1298,7 @@ describe('slot metadata', () => {
       savedAt: '2026-01-02 03:04',
       savedAtUtc: NOW.toISOString(),
       revision: 1,
-      version: 17,
+      version: 18,
     });
     expect(saveSlotMetadata(storage, 3)).toBeUndefined();
   });
@@ -1438,7 +1438,7 @@ describe('rock and roots', () => {
   it('refuses more than MAX_SAVE_ROOTS roots', () => {
     const roots = Array.from({ length: MAX_SAVE_ROOTS + 1 }, () => ({}));
     expect(() => deserializeSave(fileWith({ roots }))).toThrow(
-      `Save v17 tree 0 roots: ${String(MAX_SAVE_ROOTS + 1)} entries exceed the cap`,
+      `Save v18 tree 0 roots: ${String(MAX_SAVE_ROOTS + 1)} entries exceed the cap`,
     );
   });
 });
@@ -1584,11 +1584,50 @@ describe('v16 -> v17 migration', () => {
     );
   });
 
-  it('keeps unequal pads through a version-17 round trip, with no stored density', () => {
+  it('keeps unequal pads through a round trip, with no stored density', () => {
     const state = createNewGameState();
     must(state.trees[0]).branches.forEach((b, i) => (b.foliage = 0.2 * i));
     const text = serializeState(state, NOW);
     expect(JSON.parse(text)).not.toHaveProperty('trees.0.foliageDensity');
     expect(deserializeSave(text)).toEqual(state);
+  });
+});
+
+describe('v17 -> v18 migration', () => {
+  it('keeps the strips through a version-18 round trip', () => {
+    const state = createNewGameState();
+    must(state.trees[0]).stripsHistory = [
+      { branchId: 1, day: 40 },
+      { branchId: 3, day: 52 },
+    ];
+    const text = serializeState(state, NOW);
+    expect(JSON.parse(text)).toMatchObject({
+      version: 18,
+      trees: [
+        {
+          stripsHistory: [
+            { branchId: 1, day: 40 },
+            { branchId: 3, day: 52 },
+          ],
+        },
+      ],
+    });
+    expect(deserializeSave(text)).toEqual(state);
+  });
+
+  it('reads a version-17 save as no strips, whatever stray records it carries', () => {
+    const state = createNewGameState();
+    must(state.trees[0]).stripsHistory = [{ branchId: 1, day: 40 }];
+    const file = JSON.parse(serializeState(state, NOW)) as Record<string, unknown>;
+    const loaded = deserializeSave(JSON.stringify({ ...file, version: 17 }));
+    expect(loaded.trees.map((t) => t.stripsHistory)).toEqual([[]]);
+  });
+
+  it('reads a version-5 save and a prototype save as no strips', () => {
+    const v5 = deserializeSave(fixture('save-v5-greenhouse-22x10.json'));
+    expect(v5.trees.every((t) => t.stripsHistory.length === 0)).toBe(true);
+    const imported = deserializeSave(DAY730);
+    expect(imported.trees.length).toBeGreaterThan(0);
+    expect(imported.trees.every((t) => t.stripsHistory.length === 0)).toBe(true);
   });
 });

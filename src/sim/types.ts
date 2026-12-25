@@ -172,6 +172,12 @@ export interface PinchRecord {
   day: number;
 }
 
+/** A strip of a branch's leaves; read for the finer-twig boost on it and its twigs (`stripBoostFor`). */
+export interface StripRecord {
+  branchId: number;
+  day: number;
+}
+
 export interface RepotRecord {
   day: number;
   toTier: PotTier;
@@ -240,6 +246,7 @@ export interface BonsaiTree {
   clipsHistory: ClipRecord[];
   prunesHistory: PruneRecord[];
   pinchesHistory: PinchRecord[];
+  stripsHistory: StripRecord[];
   repotsHistory: RepotRecord[];
 
   styleTags: string[];

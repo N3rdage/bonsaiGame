@@ -57,6 +57,10 @@ describe('classicTree', () => {
     expect(applyWire(tree, state, movedTwig.id, 30)).toBe(true);
     tree.clipsHistory.push({ branchId: twigOnTwig.id, day: state.day, amount: 1 });
     tree.pinchesHistory.push({ branchId: movedTwig.id, day: state.day });
+    tree.stripsHistory.push(
+      { branchId: movedTwig.id, day: state.day },
+      { branchId: twigOnTwig.id, day: state.day },
+    );
 
     const old = classicTree(tree);
     const trunkId = kept.indexOf(trunkBranch);
@@ -72,11 +76,13 @@ describe('classicTree', () => {
     expect(keptClips.length).toBe(tree.clipsHistory.length - 1);
     expect(old.clipsHistory.length).toBe(keptClips.length);
     expect(old.pinchesHistory).toContainEqual({ branchId: twigId, day: state.day });
+    expect(old.stripsHistory).toEqual([{ branchId: twigId, day: state.day }]);
     for (const r of [
       ...old.wiresApplied,
       ...old.clipsHistory,
       ...old.prunesHistory,
       ...old.pinchesHistory,
+      ...old.stripsHistory,
     ]) {
       expect(old.branches[r.branchId]).toBeDefined();
     }
