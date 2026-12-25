@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BRANCH_GROWTH_FLOOR,
   FERTILIZER_DAYS,
   MAX_NATURAL_BRANCHES,
   MAX_TWIGS_PER_BRANCH,
@@ -26,6 +27,7 @@ import {
   WATER_DRY_BELOW,
   WATER_POUR,
   WATER_WET_ABOVE,
+  branchGrowthFactor,
   fertilizeTree,
   repotCheck,
   repotTree,
@@ -40,7 +42,7 @@ import {
 import { ownPot, potOf } from './pots';
 import { createNewGameState } from './state';
 import { plantOverRock, rootPathLengthCm } from './rock';
-import { SEASONS, YEAR_LENGTH } from './seasons';
+import { DAYS_PER_SEASON, SEASONS, YEAR_LENGTH } from './seasons';
 import { SPECIES_KEYS } from './species';
 import {
   WATER_NEEDS_BELOW,
@@ -84,6 +86,9 @@ describe('treeDailyTick', () => {
     // Vigor drifts 0.2 before the growth multiplier is computed, so start at
     // 50.2 to land on vigor/50 = 1 exactly.
     tree.vigor = 50.2;
+    // Short branches on a tall trunk, so the slowdown is a known fraction.
+    tree.trunk.heightCm = 20;
+    for (const b of tree.branches) b.length = 1;
     const before = structuredClone(tree);
     treeDailyTick(tree, state, false, NEVER);
 
@@ -91,13 +96,33 @@ describe('treeDailyTick', () => {
     expect(tree.trunk.girthMm - before.trunk.girthMm).toBeCloseTo(0.05, 10);
     tree.branches.forEach((b, i) => {
       const old = before.branches[i];
-      expect(b.length - (old?.length ?? 0)).toBeCloseTo(0.1, 10);
+      expect(b.length - (old?.length ?? 0)).toBeCloseTo(0.1 * (1 - 1 / 20.02), 10);
       expect(b.girth - (old?.girth ?? 0)).toBeCloseTo(0.01, 10);
     });
     expect(foliageDensity(tree) - foliageDensity(before)).toBeCloseTo(0.01, 10);
     expect(tree.branches).toHaveLength(2);
     expect(tree.ageDays).toBe(1);
     expect(tree.revision).toBe(before.revision + 1);
+  });
+
+  it('slows a trunk branch by 1 - length / trunk height in one tick', () => {
+    const { state, tree } = fixture(SUMMER);
+    tree.vigor = 50.2;
+    tree.trunk.heightCm = 10;
+    const branch = must(tree.branches[0]);
+    branch.length = 4;
+    treeDailyTick(tree, state, false, NEVER);
+    expect(branch.length - 4).toBeCloseTo(0.1 * (1 - 4 / 10.02), 10);
+  });
+
+  it('measures a twig against its parent branch, not the trunk', () => {
+    const { state, tree } = fixture(SUMMER);
+    tree.vigor = 50.2;
+    tree.trunk.heightCm = 30;
+    must(tree.branches[0]).length = 6;
+    const twigId = addBranch(tree, 0, 3, 40, 2);
+    treeDailyTick(tree, state, false, NEVER);
+    expect(must(tree.branches[twigId]).length - 2).toBeCloseTo(0.1 * (1 - 2 / 6), 10);
   });
 
   it('never grows or twigs dead wood (jin), and leaves it out of the natural branch cap', () => {
@@ -821,4 +846,56 @@ describe('foliage pads and daily growth', () => {
     }
     expect(tree.branches.length).toBeGreaterThan(4);
   });
+});
+
+describe('branchGrowthFactor', () => {
+  it('is 1 when short, falls in a straight line, and holds a twentieth from 95% of the reach', () => {
+    expect(branchGrowthFactor(0, 10)).toBe(1);
+    expect(branchGrowthFactor(5, 10)).toBe(0.5);
+    expect(branchGrowthFactor(0.95 * 10, 10)).toBeCloseTo(BRANCH_GROWTH_FLOOR, 12);
+    expect(branchGrowthFactor(10, 10)).toBe(BRANCH_GROWTH_FLOOR);
+    expect(branchGrowthFactor(30, 10)).toBe(BRANCH_GROWTH_FLOOR);
+    expect(BRANCH_GROWTH_FLOOR).toBe(0.05);
+  });
+
+  it('gives the floor when there is no reach to measure against', () => {
+    expect(branchGrowthFactor(0, 0)).toBe(BRANCH_GROWTH_FLOOR);
+    expect(branchGrowthFactor(3, -2)).toBe(BRANCH_GROWTH_FLOOR);
+  });
+});
+
+describe('a seed tree left alone', () => {
+  function fixedRng(seed: number): () => number {
+    let a = seed;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const CASES = SPECIES_KEYS.flatMap((species) =>
+    [1, 2, 4].map((seasons) => [species, seasons] as const),
+  );
+
+  it.each(CASES)(
+    '%s over %i season(s) keeps its longest trunk branch near the trunk height',
+    (species, seasons) => {
+      const state = createNewGameState();
+      const tree = createTree(species, 'seed', 99);
+      state.trees = [tree];
+      const days = seasons * DAYS_PER_SEASON;
+      const rng = fixedRng(days);
+      for (let d = 0; d < days; d++) {
+        state.day++;
+        treeDailyTick(tree, state, false, rng);
+        if (needsWater(tree)) waterTree(tree, state);
+      }
+      const longest = Math.max(0, ...trunkBranches(tree).map((b) => b.length));
+      const bound = Math.max(tree.trunk.heightCm, 4) + 0.1 * 0.05 * 1.5 * 1.3 * days;
+      expect(longest).toBeLessThanOrEqual(bound);
+    },
+  );
 });

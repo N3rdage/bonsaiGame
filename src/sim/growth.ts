@@ -106,6 +106,26 @@ export const REPOT_SEASONS: readonly Season[] = ['spring'];
 /** A secondary trunk grows no taller than this fraction of the main trunk's height. */
 export const SECONDARY_TRUNK_MAX_HEIGHT_FRACTION = 0.9;
 
+/** A branch's full lengthening, cm a day, before the growth multiplier and the slowdown. */
+export const BRANCH_GROWTH_CM_PER_DAY = 0.1;
+/** The slowest a branch lengthens, as a fraction of full speed: a twentieth, so clipping still shapes it. */
+export const BRANCH_GROWTH_FLOOR = 0.05;
+
+/**
+ * How much of full speed a branch of length `lengthCm` lengthens at, given
+ * `reachCm`, its trunk's height (for a twig, its parent branch's length). A
+ * short branch grows at full speed and slows in a straight line as it nears
+ * that reach, down to a twentieth of full speed from 95% of it on. It never
+ * stops, so a long branch still answers to clipping. The trunk grows a fifth
+ * as fast as a branch, so a branch left alone settles at about 0.83 of its
+ * trunk's height whatever the season or vigour. A reach of zero or less gives
+ * the floor.
+ */
+export function branchGrowthFactor(lengthCm: number, reachCm: number): number {
+  if (reachCm <= 0) return BRANCH_GROWTH_FLOOR;
+  return Math.max(BRANCH_GROWTH_FLOOR, 1 - lengthCm / reachCm);
+}
+
 /** Natural branch spawning stops once a tree has this many trunk branches across all its trunks (twigs aside). */
 export const MAX_NATURAL_BRANCHES = 15;
 
@@ -249,9 +269,16 @@ export function treeDailyTick(
 
   growRoots(tree, growthMult);
 
+  // Reaches come from the lengths at the start of the day, so a twig is
+  // measured against its parent's length whichever of the two grows first.
+  const startLengths = tree.branches.map((b) => b.length);
   for (const branch of tree.branches) {
     if (branch.dead) continue;
-    branch.length += 0.1 * growthMult;
+    const reachCm = isTwig(branch)
+      ? (startLengths[branch.parentId] ?? 0)
+      : trunkShapeOf(tree, branch.trunkId).heightCm;
+    branch.length +=
+      BRANCH_GROWTH_CM_PER_DAY * growthMult * branchGrowthFactor(branch.length, reachCm);
     branch.girth += 0.01 * growthMult;
   }
 
