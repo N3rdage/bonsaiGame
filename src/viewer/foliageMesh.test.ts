@@ -353,9 +353,9 @@ describe('species leaf shape', () => {
 });
 
 describe('buildFoliageMesh', () => {
-  it('builds count * 12 vertices per branch above the gate', () => {
+  it('builds count * 12 vertices per branch', () => {
     const tree = starterTree();
-    // All four starter branches (12, 11, 10 and 9 cm long) clear the 0.3 gate; density 0.5 -> 5 leaves per cm.
+    // All four starter branches (12, 11, 10 and 9 cm long) all carry foliage; density 0.5 -> 5 leaves per cm.
     expect(tree.branches.every((b) => branchCarriesFoliage(tree, b))).toBe(true);
     expect(tree.branches.map((b) => b.length)).toEqual([12, 11, 10, 9]);
     const mesh = buildFoliageMesh(tree, 'summer');
