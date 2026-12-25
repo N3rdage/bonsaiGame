@@ -203,10 +203,11 @@ export const STRIP_TWIG_BOOST = 3;
  * The multiplier on `branch`'s daily twig chance on day `day`:
  * STRIP_TWIG_BOOST when it, or a branch it grows from at any order, was
  * stripped in the last STRIP_BOOST_DAYS (twigs sprouted since included), else 1.
+ * A strip dated after `day`, which only a hand-edited save could hold, boosts nothing.
  */
 export function stripBoostFor(tree: BonsaiTree, branch: Branch, day: number): number {
   const boosted = tree.stripsHistory.some(
-    (s) => day - s.day < STRIP_BOOST_DAYS && inSubtreeOf(tree, branch, s.branchId),
+    (s) => s.day <= day && day - s.day < STRIP_BOOST_DAYS && inSubtreeOf(tree, branch, s.branchId),
   );
   return boosted ? STRIP_TWIG_BOOST : 1;
 }

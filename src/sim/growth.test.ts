@@ -980,6 +980,12 @@ describe('the twig boost after a strip', () => {
     expect(stripBoostFor(tree, branch, SPRING + STRIP_BOOST_DAYS)).toBe(1);
   });
 
+  it('ignores a strip dated after the day, as a hand-edited save could hold', () => {
+    const { state, tree } = leafy();
+    stripBranch(tree, state, 0);
+    expect(stripBoostFor(tree, must(tree.branches[0]), SPRING - 1)).toBe(1);
+  });
+
   it('multiplies the daily chance: a roll the plain chance misses sprouts inside the window only', () => {
     const roll = TWIG_SPAWN_CHANCE * 2;
     const inside = leafy();
