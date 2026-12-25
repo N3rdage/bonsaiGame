@@ -191,12 +191,12 @@ describe('the Real finish in proportion to the tree', () => {
   it('draws each maple blade and stalk at the scale of the tree', () => {
     const full = realLeafPlacements(atHeight('mid-maple', 30), 'summer');
     const half = realLeafPlacements(atHeight('mid-maple', 15), 'summer');
-    const byKey = new Map(full.map((l) => [`${l.pad}:${l.index}`, l]));
+    const byKey = new Map(full.map((l) => [`${String(l.pad)}:${String(l.index)}`, l]));
     const stalk = (l: LeafPlacement): number =>
       Math.hypot(l.end.x - l.base.x, l.end.y - l.base.y, l.end.z - l.base.z);
     let compared = 0;
     for (const leaf of half) {
-      const big = byKey.get(`${leaf.pad}:${leaf.index}`);
+      const big = byKey.get(`${String(leaf.pad)}:${String(leaf.index)}`);
       if (!big) continue;
       compared++;
       expect(leaf.half).toBeCloseTo(big.half * 0.5, 12);
