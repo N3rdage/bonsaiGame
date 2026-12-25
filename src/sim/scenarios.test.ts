@@ -120,6 +120,33 @@ describe('scenarios', () => {
     expect(tree.branches.filter((b) => branchBearsPad(tree, b)).length).toBeGreaterThanOrEqual(3);
   });
 
+  it('ramified-pine is the ramified start as a pine grown from seed', () => {
+    const juniper = SCENARIOS['ramified-juniper'].build().trees[0];
+    const tree = SCENARIOS['ramified-pine'].build().trees[0];
+    if (tree === undefined || juniper === undefined) throw new Error('no tree');
+    expect(tree.speciesKey).toBe('pine');
+    expect(tree.origin).toBe('seed');
+    expect(tree.trunk).toEqual(juniper.trunk);
+    expect(tree.branches).toEqual(juniper.branches);
+  });
+
+  it("young-pine and mid-pine are the young and mid maples' shapes as pines", () => {
+    for (const [pine, maple] of [
+      ['young-pine', 'young-maple'],
+      ['mid-pine', 'mid-maple'],
+    ] as const) {
+      const state = SCENARIOS[pine].build();
+      const tree = state.trees[0];
+      const other = SCENARIOS[maple].build().trees[0];
+      if (tree === undefined || other === undefined) throw new Error('no tree');
+      expect(tree.speciesKey).toBe('pine');
+      expect(tree.origin).toBe('seed');
+      expect(seasonForDay(state.day)).toBe('summer');
+      expect(tree.trunk).toEqual(other.trunk);
+      expect(tree.branches).toEqual(other.branches);
+    }
+  });
+
   it("young-juniper and mid-juniper are the young and mid maples' shapes as junipers", () => {
     for (const [juniper, maple] of [
       ['young-juniper', 'young-maple'],
