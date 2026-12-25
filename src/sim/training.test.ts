@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_TWIGS_PER_BRANCH, treeDailyTick } from './growth';
+import { MAX_TWIGS_PER_BRANCH, STRIP_BOOST_DAYS, treeDailyTick } from './growth';
 import { addTree } from './pots';
 import { MAX_SAVE_HISTORY, deserializeSave, serializeState } from './save';
 import { seasonForDay } from './seasons';
@@ -1091,6 +1091,38 @@ describe('stripBranch', () => {
     const before = structuredClone(tree);
     expect(stripBranch(tree, state, 0)).toBe('bare');
     expect(tree).toEqual(before);
+  });
+
+  it('records the strip, and only refusals record nothing', () => {
+    const { state, tree, twig } = leafy();
+    expect(stripBranch(tree, state, twig)).toBe('ok');
+    expect(stripBranch(tree, state, twig)).toBe('bare');
+    expect(tree.stripsHistory).toEqual([{ branchId: twig, day: SUMMER_DAY }]);
+  });
+
+  it('drops the records past the twig boost when it records a new one', () => {
+    const { state, tree } = leafy();
+    state.day = 10;
+    stripBranch(tree, state, 1);
+    state.day = 20;
+    stripBranch(tree, state, 2);
+    state.day = 10 + STRIP_BOOST_DAYS;
+    stripBranch(tree, state, 0);
+    expect(tree.stripsHistory).toEqual([
+      { branchId: 2, day: 20 },
+      { branchId: 0, day: 10 + STRIP_BOOST_DAYS },
+    ]);
+  });
+
+  it('follows pruneBranch renumbering, dropping the pruned branch and its twigs', () => {
+    const { state, tree, twig } = leafy();
+    for (const id of [1, 2, twig]) stripBranch(tree, state, id);
+    state.day = WINTER_DAY;
+    expect(pruneBranch(tree, state, 0)).toBe(true);
+    expect(tree.stripsHistory).toEqual([
+      { branchId: 0, day: SUMMER_DAY },
+      { branchId: 1, day: SUMMER_DAY },
+    ]);
   });
 
   it('never takes vitality below 0', () => {
