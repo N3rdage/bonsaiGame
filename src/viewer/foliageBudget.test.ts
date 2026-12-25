@@ -88,7 +88,7 @@ describe('the leaf budget', () => {
       const tree = ramifiedTree(trunk, fan);
       const pads = tree.branches.filter((b) => branchBearsPad(tree, b));
       expect(pads).toHaveLength(trunk * fan ** 3);
-      const leaves = leavesOf(buildFoliageMesh(tree, 'summer', { scale: 1 }));
+      const leaves = leavesOf(buildFoliageMesh(tree, 'summer'));
       expect(leaves).toBeGreaterThan(0);
       expect(leaves).toBeLessThanOrEqual(treeLeafBudget(tree));
     }
@@ -97,9 +97,7 @@ describe('the leaf budget', () => {
   it("shares a branch's leaves among its twigs: ramifying never adds past the budget", () => {
     const tree = oneBranchTree(1);
     for (let i = 0; i < 6; i++) addBranch(tree, 0, 1 + i * 0.5, i * 40, 4);
-    expect(leavesOf(buildFoliageMesh(tree, 'summer', { scale: 1 }))).toBeLessThanOrEqual(
-      PAD_LEAF_CAP,
-    );
+    expect(leavesOf(buildFoliageMesh(tree, 'summer'))).toBeLessThanOrEqual(PAD_LEAF_CAP);
   });
 });
 
