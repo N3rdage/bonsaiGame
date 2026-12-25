@@ -836,9 +836,7 @@ describe('Inked foliage in proportion to the tree', () => {
   it('leaves every pad at k when nothing is clipped', () => {
     const t = sceneTree('young-maple');
     const k = realGrowthScale(t);
-    const full = new Set(
-      leafHeights(buildFoliageMesh(t, 'summer', { scale: 1 })).map((h) => h * k),
-    );
+    const full = new Set(leafHeights(buildFoliageMesh(t, 'summer', { scale: 1 })).map((h) => h * k));
     for (const h of leafHeights(buildFoliageMesh(t, 'summer'))) {
       expect(Array.from(full).some((f) => Math.abs(f - h) < 1e-4 * h)).toBe(true);
     }
@@ -849,9 +847,7 @@ describe('Inked foliage in proportion to the tree', () => {
     // tree drawn at full size: the pine's capped pads must not lose cover.
     const share = (key: keyof typeof SCENARIOS): number => {
       const t = sceneTree(key);
-      return (
-        area(buildFoliageMesh(t, 'summer')) / area(buildFoliageMesh(t, 'summer', { scale: 1 }))
-      );
+      return area(buildFoliageMesh(t, 'summer')) / area(buildFoliageMesh(t, 'summer', { scale: 1 }));
     };
     expect(share('young-pine')).toBeGreaterThanOrEqual(share('young-maple') * 0.9);
   });
