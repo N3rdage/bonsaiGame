@@ -36,22 +36,22 @@ The juniper's foliage was flat pale shingles. Each pad became a tuft of four sma
 
 ## Dense, but flat
 
-Drew's note on that round was that the foliage read as "dense, but flat two dimensional planes of leaves". My instinct was to make it lusher, and I spent rounds doing that. The answer was the opposite: fewer, finer leaves. The new card is a juniper whipcord spray, twelve thin cords of tiny scales with open space between them. Each tuft is two narrow strips crossed and folded into a shallow V, so no leaf is seen as one plane, and the inside of each pad is darker. On the same machine this cost about the same as `main`.
+Drew's note on that round was that the foliage read as "dense, but flat two dimensional planes of leaves". My instinct was to make it lusher, and I spent rounds doing that. The answer was the opposite: fewer, finer leaves. The new card is a juniper whipcord spray, twelve thin cords of tiny scales with open space between them. Each tuft is two narrow strips crossed and folded into a shallow V, so no leaf is seen as one plane, and the inside of each pad is darker. It cost about the same to draw as the shingles it replaced.
 
 The cords then ran long and straight, like pine needles, so they were regrouped into tight bunches of short cords that curl back toward their bunch. The celadon rim had washed out to pale mint, so it took a deeper glaze and the pot gained an inner wall. The curled bunches still look a little leafy up close, nearer a soft fern than crisp whipcord.
 
 ## The maple
 
-Drew's option A was to give the maple the Real finish as well. It has six small palmate leaves on the atlas card, toothed and veined, with the seasons taken from the species table. In autumn most leaves go scarlet to crimson, and about one in seven goes orange. Its bark is smooth and grey, and its branches take the trunk's grey, because the first version left them reading near white.
+Next, Drew asked for the maple in Real as well. Its card has six small palmate leaves on the atlas card, toothed and veined, with the seasons taken from the species table. In autumn most leaves go scarlet to crimson, and about one in seven goes orange. Its bark is smooth and grey, and its branches take the trunk's grey, because the first version left them reading near white.
 
 The first version measured about 1.32 times Inked, over budget. Showing each card at 0.85 of its length cut the transparent overdraw, and the same tree then measured 1.23 times.
 
-In winter the maple was bare. Each branch that carries a pad now gets six fine twigs, each forking twice and thinner at each fork, with small russet buds at the tips. They are drawn only, built from the tree as it stands, and never stored in the save. Summer measured higher still on the drag loop used for that round, at 1.39 times, which is over budget on `main` too, so the maple's leaf cost is not yet settled.
+In winter the maple was bare. Each branch that carries a pad now gets six fine twigs, each forking twice and thinner at each fork, with small russet buds at the tips. They are drawn only, built from the tree as it stands, and never stored in the save. Summer measured 1.39 times on the drag loop used for that round, against 1.52 times for `main` on the same loop. The twigs add nothing in leaf, so the loop, not the change, moved the number, but it meant the maple's leaf cost was not settled yet.
 
-The last maple change fixed leaves that were scattered in a box around the branch. Every leaf now hangs from a twig by its stalk, with a blade turned up toward the light. Full-size maples carry clusters at each shoot tip, and small trees scale their sprays down. The summer ratio is 1.26 times, under the budget, and this change does add geometry in leaf.
+The last maple change fixed leaves that were scattered in a box around the branch. Every leaf now hangs from a twig by its stalk, with a blade turned up toward the light. Full-size maples carry clusters at each shoot tip, and small trees scale their sprays down. It adds geometry, the stalks, and the summer ratio still came out at 1.26 times, under the budget.
 
 One thing I have not fixed. A young maple grown through the sim has long, low branches with no leaves, because only branches that carry a pad get foliage. The sim really grows them. Hiding them would be cosmetic, so the question of whether the sim should grow them differently is still open.
 
 ## Where it stands
 
-The juniper and the maple have a Real finish, and a mixed pot stays Inked, because a pot's trees are drawn as one mesh. The pine is not built. The fine-twig and leaf-placement code was written to take a second species, so the pine needles should sit on the same twigs later. Every number here is a software-GL measurement on one machine, and none of it has been timed on a phone, which is where most players will see it.
+The juniper and the maple have a Real finish, and a mixed pot stays Inked, because a pot's trees are drawn as one mesh. The pine is not built yet; whether it comes next is Drew's call. The fine-twig and leaf-placement code was written to take another species, so pine needles could sit on the same twigs. Every number here is a software-GL measurement on one machine, and none of it has been timed on a phone, which is where most players will see it.
