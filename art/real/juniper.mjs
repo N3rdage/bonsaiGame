@@ -1,5 +1,5 @@
 /* eslint-disable no-console -- reports each texture `npm run art:real` writes. */
-// The 3D viewer's Real finish textures for junipers and maples, generated
+// The 3D viewer's Real finish textures for junipers, maples and pines, generated
 // rather than drawn, written beside the viewer that imports them:
 //   src/viewer/realBark.png       stringy, peeling juniper bark: long fibrous
 //                                 strips along the grain, dark crevices between
@@ -10,14 +10,16 @@
 //                                 streaks along the grain, short lenticel marks
 //                                 across it, lighter and darker patches
 //   src/viewer/realMapleBarkNormal.png its normal map, gentler than the juniper's
+//   src/viewer/realPineBark.png   plated, craggy pine bark: staggered plates, long
+//                                 down the grain, with dark fissures between them
+//   src/viewer/realPineBarkNormal.png its normal map
 //   src/viewer/realLeafCards.png  the leaf atlas (scale, palmate, needle slots
 //                                 side by side, as `leafCards.png`): the
 //                                 juniper's whipcord in the scale slot (tight
 //                                 bunches of short cords of tiny scales, each
-//                                 curling back toward its bunch), a whipcord
-//                                 spray in the needle slot (thin, separate
-//                                 longer cords, forking, with open air between
-//                                 them) and small maple
+//                                 curling back toward its bunch), six bundles of
+//                                 long, hair-thin needles fanning from a short
+//                                 sheath in the needle slot, and small maple
 //                                 leaves in the palmate slot (five pointed lobes
 //                                 each, on thin petioles, three to a half card,
 //                                 clear of the middle column), crisp alpha
@@ -33,7 +35,7 @@
 //                                 and glaze near white
 //   src/viewer/realPotRoughness.png the same layout as roughness (G channel): clay
 //                                 about 0.9, soil 1, glaze about 0.25
-// Bark is near neutral and bright (mean about 0.8 of white, the maple's 0.62, a faint warm cast)
+// Bark is near neutral and bright (mean about 0.8 of white, the maple's 0.62, the pine's 0.55, a faint warm cast)
 // and the leaf cards a darker 0.5, shaded along each cord or leaf: the viewer tints
 // them with each species' vertex colours.
 // The bark runs its grain down the texture's v axis, the axis along a tube
@@ -50,7 +52,6 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'vi
 /** One seed per texture, so adding a texture never moves another's. */
 const SEEDS = {
   bark: 0x4a1d,
-  leafCards: 0x91c3,
   ground: 0x2be7,
   backdrop: 0x58f0,
   soil: 0x3c75,
@@ -58,6 +59,8 @@ const SEEDS = {
   mapleBark: 0x6e0b,
   mapleLeaves: 0x1f9d,
   juniperCords: 0x2d4b,
+  pineBark: 0x5c13,
+  pineNeedles: 0x37a9,
 };
 
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -223,6 +226,79 @@ function mapleBark() {
   return { height, albedo: toCanvas(BARK_SIZE, lum) };
 }
 
+/** Plates of the pine's bark: a jittered lattice of this many across and down the tile, so a plate is longer down the grain than across. */
+const PINE_PLATES_ACROSS = 7;
+const PINE_PLATES_DOWN = 8;
+/** The pine bark's mean: dark, between the maple's and the juniper's, as its red-brown vertex colour is already deep. */
+const PINE_BARK_MEAN = 0.55;
+
+/**
+ * The pine's height field and albedo luminance: plated, craggy bark. A
+ * periodic jittered lattice of plates, each longer down the grain (v) than across; the
+ * height rises from a deep fissure along the plates' meeting lines to a
+ * rounded, rough top, each plate at its own level, and the albedo is darkest in
+ * the fissures and lighter on the plates' raised tops, with a slow mottle and
+ * fine grit.
+ */
+function pineBark() {
+  const rand = seeded(SEEDS.pineBark);
+  const centres = [];
+  for (let j = 0; j < PINE_PLATES_DOWN; j += 1) {
+    for (let i = 0; i < PINE_PLATES_ACROSS; i += 1) {
+      // Alternate rows sit half a plate over, so plates stagger like scales.
+      const stagger = j % 2 === 0 ? 0 : 0.5;
+      centres.push({
+        u: (i + stagger + 0.2 + 0.6 * rand()) / PINE_PLATES_ACROSS,
+        v: (j + 0.2 + 0.6 * rand()) / PINE_PLATES_DOWN,
+        level: rand(),
+      });
+    }
+  }
+  const mottle = noise(rand, 4, 3);
+  const grit = noise(rand, 96, 48);
+  const rough = noise(rand, 24, 12);
+  const warpU = noise(rand, 6, 6);
+  const warpV = noise(rand, 7, 5);
+  const wrap = (d) => d - Math.round(d);
+  const height = new Float32Array(BARK_SIZE * BARK_SIZE);
+  const lum = new Float32Array(BARK_SIZE * BARK_SIZE);
+  for (let y = 0; y < BARK_SIZE; y += 1) {
+    for (let x = 0; x < BARK_SIZE; x += 1) {
+      const u0 = (x + 0.5) / BARK_SIZE;
+      const v0 = (y + 0.5) / BARK_SIZE;
+      // The plates are found through a slow wobble, so their edges are ragged, not straight.
+      const u = u0 + 0.025 * (warpU(u0, v0) - 0.5);
+      const v = v0 + 0.03 * (warpV(u0, v0) - 0.5);
+      let nearest = Infinity;
+      let second = Infinity;
+      let level = 0;
+      for (const c of centres) {
+        const du = wrap(u - c.u) * PINE_PLATES_ACROSS;
+        const dv = wrap(v - c.v) * PINE_PLATES_DOWN * 0.4;
+        const d = Math.hypot(du, dv);
+        if (d < nearest) {
+          second = nearest;
+          nearest = d;
+          level = c.level;
+        } else if (d < second) {
+          second = d;
+        }
+      }
+      // 0 on the meeting line between two plates, up to 1 well inside one.
+      const top = smooth(0.02, 0.4, second - nearest);
+      const h = clamp(0.1 + 0.55 * top + 0.12 * level * top + 0.22 * (rough(u0, v0) - 0.5) * top);
+      height[y * BARK_SIZE + x] = h;
+      lum[y * BARK_SIZE + x] =
+        (0.4 + 0.6 * top) *
+        (0.8 + 0.4 * level) *
+        (0.9 + 0.3 * (mottle(u0, v0) - 0.5)) *
+        (1 + 0.3 * (grit(u0, v0) - 0.5));
+    }
+  }
+  setMean(lum, PINE_BARK_MEAN);
+  return { height, albedo: toCanvas(BARK_SIZE, lum) };
+}
+
 /** A tangent-space normal map of `height`, wrapping at the edges, +Y up in v as three.js reads it. */
 function normalMap(size, height, strength) {
   const data = new Uint8ClampedArray(size * size * 4);
@@ -252,25 +328,21 @@ const LEAF_MEAN = 0.5;
 const CARDS = 3;
 const SS = 4;
 
-/** Whipcords rising from the card's foot, each of them a separate rope with no stem joining them. */
-const CORDS = 12;
-/** The juniper's own (scale) slot: bunches of short cords, each bunch from one point, every cord curling as it goes. */
+/** The juniper's (scale) slot: bunches of short cords, each bunch from one point, every cord curling as it goes. */
 const BUNCHES = 8;
 const CORDS_PER_BUNCH = 5;
 
 /**
- * One juniper whipcord spray, a card square: `CORDS` thin, separate cords
- * rising from along the card's foot and fanning a little, each a narrow rope
- * of tiny overlapping scales that thins to its tip and forks once or twice,
- * with clear air between the cords. Scales are domed and lit from the top
- * left, dark at their rims and where one tucks under the next, drawn base to
- * tip so the tip scales lie over the ones behind; a cord is darker at its
- * foot, inside the pad, than at its lit tip. `curled` draws the juniper's own
- * card in place of the spread: `BUNCHES` tight bunches of `CORDS_PER_BUNCH`
- * short cords, each bunch fanning from one point and every cord curling back
- * toward it, its forks curling the same way, so no cord runs long and straight.
+ * The juniper's whipcord card, a card square: `BUNCHES` tight bunches of
+ * `CORDS_PER_BUNCH` short cords, each a narrow rope of tiny overlapping scales
+ * that thins to its tip and forks once or twice. A bunch fans from one point
+ * and every cord curls back toward it, its forks curling the same way, so no
+ * cord runs long and straight. Scales are domed and lit from the top left, dark
+ * at their rims and where one tucks under the next, drawn base to tip so the
+ * tip scales lie over the ones behind; a cord is darker at its foot than at its
+ * lit tip.
  */
-function sprayCard(rand, { curled = false } = {}) {
+function sprayCard(rand) {
   const side = CARD * SS;
   const lum = new Float32Array(side * side);
   const cover = new Uint8Array(side * side);
@@ -349,51 +421,34 @@ function sprayCard(rand, { curled = false } = {}) {
         p.y,
         p.a + turn,
         reach,
-        // A curled cord's forks curl the way it does, a little tighter.
-        curled ? bend * 1.15 : -turn * 0.01,
+        // A cord's forks curl the way it does, a little tighter.
+        bend * 1.15,
         width * (1 - 0.45 * p.t) * 0.85,
         shade,
         depth + 1,
       );
     }
   };
-  if (curled) {
-    for (let b = 0; b < BUNCHES; b += 1) {
-      const at = (b + 0.15 + 0.7 * rand()) / BUNCHES;
-      const bx = CARD * (0.08 + 0.84 * at);
-      const by = CARD * (0.35 + 0.6 * ((b * 0.618 + 0.5 * rand()) % 1));
-      const heading = -Math.PI / 2 + (at - 0.5) * 1.2 + (rand() - 0.5) * 0.6;
-      for (let k = 0; k < CORDS_PER_BUNCH; k += 1) {
-        const fan = (k / (CORDS_PER_BUNCH - 1) - 0.5) * 1.3 + (rand() - 0.5) * 0.3;
-        // Each cord curls back toward the bunch it fans out of, so a bunch reads as a loose fist.
-        const curl = (fan >= 0 ? -1 : 1) * (0.07 + 0.05 * rand());
-        cord(
-          bx + (rand() - 0.5) * 5,
-          by + (rand() - 0.5) * 5,
-          heading + fan,
-          CARD * (0.17 + 0.1 * rand()),
-          curl,
-          3 + 0.6 * rand(),
-          0.85 + 0.15 * rand(),
-          1,
-        );
-      }
+  for (let b = 0; b < BUNCHES; b += 1) {
+    const at = (b + 0.15 + 0.7 * rand()) / BUNCHES;
+    const bx = CARD * (0.08 + 0.84 * at);
+    const by = CARD * (0.35 + 0.6 * ((b * 0.618 + 0.5 * rand()) % 1));
+    const heading = -Math.PI / 2 + (at - 0.5) * 1.2 + (rand() - 0.5) * 0.6;
+    for (let k = 0; k < CORDS_PER_BUNCH; k += 1) {
+      const fan = (k / (CORDS_PER_BUNCH - 1) - 0.5) * 1.3 + (rand() - 0.5) * 0.3;
+      // Each cord curls back toward the bunch it fans out of, so a bunch reads as a loose fist.
+      const curl = (fan >= 0 ? -1 : 1) * (0.07 + 0.05 * rand());
+      cord(
+        bx + (rand() - 0.5) * 5,
+        by + (rand() - 0.5) * 5,
+        heading + fan,
+        CARD * (0.17 + 0.1 * rand()),
+        curl,
+        3 + 0.6 * rand(),
+        0.85 + 0.15 * rand(),
+        1,
+      );
     }
-    return downsample(lum, cover);
-  }
-  for (let i = 0; i < CORDS; i += 1) {
-    const at = (i + 0.2 + 0.6 * rand()) / CORDS;
-    const angle = -Math.PI / 2 + (at - 0.5) * 1.4 + (rand() - 0.5) * 0.5;
-    cord(
-      CARD * (0.1 + 0.8 * at),
-      CARD * (0.55 + 0.44 * rand()),
-      angle,
-      CARD * (0.32 + 0.23 * rand()),
-      (rand() - 0.5) * 0.02,
-      4.2 + 0.8 * rand(),
-      0.85 + 0.15 * rand(),
-      0,
-    );
   }
 
   return downsample(lum, cover);
@@ -555,6 +610,70 @@ function mapleCard(rand) {
   return downsample(lum, cover);
 }
 
+/** The pine card's bundles: a grid of this many columns and rows, each cell one bundle standing on its foot, the fold's column through its middle. */
+const PINE_COLUMNS = 3;
+const PINE_ROWS = 2;
+const PINE_NEEDLES = 6;
+/** A bundle's needles: how long they run, as a share of the cell's height, and how far the outer ones fan, in radians. */
+const PINE_NEEDLE_LENGTH = 0.9;
+const PINE_FAN = 0.34;
+
+/**
+ * Pine needle bundles on one card, a card square: `PINE_COLUMNS` by
+ * `PINE_ROWS` cells, each holding one bundle, `PINE_NEEDLES` long, straight,
+ * hair-thin needles fanning from a short dark sheath at the cell's foot and
+ * bending a little, each at its own length and curve, tapering to a point. A
+ * needle is lit along one edge and darker toward the sheath, so the bundle
+ * reads as separate needles with air between them, nowhere a flat sheet.
+ */
+function needleCard(rand) {
+  const side = CARD * SS;
+  const lum = new Float32Array(side * side);
+  const cover = new Uint8Array(side * side);
+  const cellW = CARD / PINE_COLUMNS;
+  const cellH = CARD / PINE_ROWS;
+  /** A disc of radius `r` (card px) at (cx, cy), shaded `tone(dx)` by its offset across. */
+  const disc = (cx, cy, r, tone) => {
+    const reach = Math.ceil(r * SS) + 1;
+    const px = Math.floor(cx * SS);
+    const py = Math.floor(cy * SS);
+    for (let y = Math.max(0, py - reach); y < Math.min(side, py + reach); y += 1) {
+      for (let x = Math.max(0, px - reach); x < Math.min(side, px + reach); x += 1) {
+        const dx = (x + 0.5) / SS - cx;
+        const dy = (y + 0.5) / SS - cy;
+        if (dx * dx + dy * dy > r * r) continue;
+        lum[y * side + x] = tone(dx / r);
+        cover[y * side + x] = 1;
+      }
+    }
+  };
+  for (let row = 0; row < PINE_ROWS; row += 1) {
+    for (let col = 0; col < PINE_COLUMNS; col += 1) {
+      const bx = (col + 0.5) * cellW;
+      const by = (row + 1) * cellH - 2;
+      const length = cellH * PINE_NEEDLE_LENGTH;
+      for (let n = 0; n < PINE_NEEDLES; n += 1) {
+        const fan = (n / (PINE_NEEDLES - 1) - 0.5) * 2 * PINE_FAN + (rand() - 0.5) * 0.06;
+        const bend = (rand() - 0.5) * 0.18;
+        const reach = length * (0.8 + 0.2 * rand());
+        const shade = 0.85 + 0.15 * rand();
+        let x = bx;
+        let y = by;
+        for (let s = 0; s * 0.5 < reach; s += 1) {
+          const t = (s * 0.5) / reach;
+          const a = fan + bend * t;
+          x += Math.sin(a) * 0.5;
+          y -= Math.cos(a) * 0.5;
+          const r = 0.6 + 0.6 * (1 - t);
+          disc(x, y, r, (dx) => shade * (0.45 + 0.55 * t) * (0.75 - 0.25 * dx));
+        }
+      }
+      for (let s = 0; s < 6; s += 1) disc(bx, by - s * 0.5, 1.5, () => 0.28);
+    }
+  }
+  return downsample(lum, cover);
+}
+
 /** `card`'s luminance scaled so its covered texels average `LEAF_MEAN`, as atlas bytes for one slot's column `x` of row `y`. */
 function cardSampler({ lum, alpha }) {
   const colour = Float32Array.from(lum, (v) => Math.max(v, 0));
@@ -575,15 +694,15 @@ function cardSampler({ lum, alpha }) {
 }
 
 /**
- * The leaf atlas, near neutral: the juniper's spray in the scale and needle
- * slots and the maple's leaves in the palmate slot, each card scaled to the
- * same mean.
+ * The leaf atlas, near neutral: the juniper's whipcord in the scale slot, the
+ * maple's leaves in the palmate slot and the pine's needle bundles in the
+ * needle slot, each card scaled to the same mean.
  */
 function leafCards() {
-  const curled = cardSampler(sprayCard(seeded(SEEDS.juniperCords), { curled: true }));
-  const spray = cardSampler(sprayCard(seeded(SEEDS.leafCards)));
+  const cords = cardSampler(sprayCard(seeded(SEEDS.juniperCords)));
   const maple = cardSampler(mapleCard(seeded(SEEDS.mapleLeaves)));
-  const slots = [curled, maple, spray];
+  const needles = cardSampler(needleCard(seeded(SEEDS.pineNeedles)));
+  const slots = [cords, maple, needles];
   const width = CARD * CARDS;
   const data = new Uint8ClampedArray(width * CARD * 4);
   for (let y = 0; y < CARD; y += 1) {
@@ -768,11 +887,14 @@ function backdrop() {
 const barkTextures = bark();
 const potTextures = pot();
 const mapleBarkTextures = mapleBark();
+const pineBarkTextures = pineBark();
 const files = [
   ['realBark.png', barkTextures.albedo],
   ['realBarkNormal.png', normalMap(BARK_SIZE, barkTextures.height, 7)],
   ['realMapleBark.png', mapleBarkTextures.albedo],
   ['realMapleBarkNormal.png', normalMap(BARK_SIZE, mapleBarkTextures.height, 5)],
+  ['realPineBark.png', pineBarkTextures.albedo],
+  ['realPineBarkNormal.png', normalMap(BARK_SIZE, pineBarkTextures.height, 6)],
   ['realLeafCards.png', leafCards()],
   ['realGround.png', ground()],
   ['realBackdrop.png', backdrop()],

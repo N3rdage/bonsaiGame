@@ -144,7 +144,7 @@ export const LOOK_TOGGLE_WIDTH = 64;
 /** Gap between the look toggle's bottom edge and the viewport's: clear of the help line. */
 export const LOOK_BOTTOM = 56;
 /**
- * The finish toggle (view mode, a pot of junipers or maples): its label and the two finishes, at
+ * The finish toggle (view mode, a pot of junipers, maples or pines): its label and the two finishes, at
  * the bottom left on the look toggle's row (same bottom), where it stays clear
  * of the pot in the middle of the page and of the look toggle at the right.
  */

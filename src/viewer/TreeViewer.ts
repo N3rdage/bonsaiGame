@@ -80,6 +80,8 @@ import realGroundUrl from './realGround.png';
 import realLeafCardsUrl from './realLeafCards.png';
 import realMapleBarkUrl from './realMapleBark.png';
 import realMapleBarkNormalUrl from './realMapleBarkNormal.png';
+import realPineBarkUrl from './realPineBark.png';
+import realPineBarkNormalUrl from './realPineBarkNormal.png';
 import realPotUrl from './realPot.png';
 import realPotRoughnessUrl from './realPotRoughness.png';
 import { classicTree, looksDiffer, type ViewerLook } from './classicLook';
@@ -379,6 +381,12 @@ export class TreeViewer {
     roughness: 0.8,
     metalness: 0,
   });
+  // The pine's plated, craggy bark, picked the same way.
+  private readonly realPineBarkMaterial = new MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.95,
+    metalness: 0,
+  });
   private readonly realBareMaterial = new MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.9,
@@ -610,6 +618,8 @@ export class TreeViewer {
       loader.loadAsync(realPotRoughnessUrl),
       loader.loadAsync(realMapleBarkUrl),
       loader.loadAsync(realMapleBarkNormalUrl),
+      loader.loadAsync(realPineBarkUrl),
+      loader.loadAsync(realPineBarkNormalUrl),
     ]).then(this.onTexturesLoaded, (err: unknown) => {
       console.warn('3D viewer: could not load its textures.', err);
     });
@@ -893,6 +903,7 @@ export class TreeViewer {
     this.realGlazeMaterial.envMap?.dispose();
     this.realBarkMaterial.dispose();
     this.realMapleBarkMaterial.dispose();
+    this.realPineBarkMaterial.dispose();
     this.realBareMaterial.dispose();
     this.realFoliageMaterial.dispose();
     this.skyLight.dispose();
@@ -1070,7 +1081,7 @@ export class TreeViewer {
         ),
       ),
       this.barkMaterial,
-      tree.speciesKey === 'maple' ? this.realMapleBarkMaterial : this.realBarkMaterial,
+      this.realBarkFor(tree.speciesKey),
       finish,
     );
     this.treeMesh.castShadow = true;
@@ -1113,6 +1124,13 @@ export class TreeViewer {
     return [tree, ...this.mates]
       .map((t) => `${String(t.id)}:${String(t.revision)}:${this.look}:${finish}`)
       .join(',');
+  }
+
+  /** The Real bark material of a pot of `species`: the maple and the pine have their own, the rest take the juniper's. */
+  private realBarkFor(species: SpeciesKey): MeshStandardMaterial {
+    if (species === 'maple') return this.realMapleBarkMaterial;
+    if (species === 'pine') return this.realPineBarkMaterial;
+    return this.realBarkMaterial;
   }
 
   /** `tree` as the meshes draw it in the current look. */
@@ -1161,7 +1179,7 @@ export class TreeViewer {
             tree,
           ),
         ),
-        tree.speciesKey === 'maple' ? this.realMapleBarkMaterial : this.realBarkMaterial,
+        this.realBarkFor(tree.speciesKey),
       );
       this.twigMesh.castShadow = true;
       this.world.add(this.twigMesh);
@@ -1185,6 +1203,8 @@ export class TreeViewer {
       realPotRoughness: Texture,
       realMapleBark: Texture,
       realMapleBarkNormal: Texture,
+      realPineBark: Texture,
+      realPineBarkNormal: Texture,
     ],
   ): void => {
     if (this.destroyed) {
@@ -1205,6 +1225,8 @@ export class TreeViewer {
       realPotRoughness,
       realMapleBark,
       realMapleBarkNormal,
+      realPineBark,
+      realPineBarkNormal,
     ] = loaded;
     // Texture bytes pass through untouched, like the palette colours, and
     // scale smoothly, as Inked art always does, through mipmaps, so the ink
@@ -1219,7 +1241,14 @@ export class TreeViewer {
     }
     bark.wrapS = MirroredRepeatWrapping;
     bark.wrapT = MirroredRepeatWrapping;
-    for (const texture of [realBark, realBarkNormal, realMapleBark, realMapleBarkNormal]) {
+    for (const texture of [
+      realBark,
+      realBarkNormal,
+      realMapleBark,
+      realMapleBarkNormal,
+      realPineBark,
+      realPineBarkNormal,
+    ]) {
       texture.wrapS = RepeatWrapping;
       texture.wrapT = RepeatWrapping;
     }
@@ -1242,6 +1271,8 @@ export class TreeViewer {
     this.realBarkMaterial.normalMap = realBarkNormal;
     this.realMapleBarkMaterial.map = realMapleBark;
     this.realMapleBarkMaterial.normalMap = realMapleBarkNormal;
+    this.realPineBarkMaterial.map = realPineBark;
+    this.realPineBarkMaterial.normalMap = realPineBarkNormal;
     // The pot's atlas holds the soil, the fired clay and the glaze, each pot
     // vertex carrying UVs into its own region (`potGeometry.ts`); the albedo is
     // near white, so the vertex colours still give the pot its hue. The roughness
@@ -1256,6 +1287,7 @@ export class TreeViewer {
       this.realFoliageMaterial,
       this.realBarkMaterial,
       this.realMapleBarkMaterial,
+      this.realPineBarkMaterial,
       this.realPotMaterial,
       this.realGlazeMaterial,
     ]) {

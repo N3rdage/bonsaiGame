@@ -125,8 +125,8 @@ describe('fine twigs', () => {
     expect(sized.minRadius).toBeGreaterThanOrEqual(p.minRadius * 0.5);
   });
 
-  it('is the maple only for now: the juniper and pine draw none', () => {
-    expect(Object.keys(FINE_TWIGS)).toEqual(['maple']);
+  it('is the maple and the pine: the juniper draws none', () => {
+    expect(Object.keys(FINE_TWIGS)).toEqual(['maple', 'pine']);
     expect(buildSeasonTwigMesh(ramified('ramified-juniper'), 'winter').positions.length).toBe(0);
   });
 });

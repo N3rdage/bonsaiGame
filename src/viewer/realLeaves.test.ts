@@ -5,7 +5,7 @@ import { SCENARIOS } from '../sim/scenarios';
 import type { Season } from '../sim/seasons';
 import { branchBearsPad } from '../sim/tree';
 import type { BonsaiTree, Vec3 } from '../sim/types';
-import { MAPLE_FINE_TWIGS, fineTwigSegments, twigParamsFor } from './fineTwigs';
+import { MAPLE_FINE_TWIGS, PINE_FINE_TWIGS, fineTwigSegments, twigParamsFor } from './fineTwigs';
 import {
   PAD_START,
   TUFT_CARDS,
@@ -23,6 +23,9 @@ import { seededRandom } from './seededRandom';
 import {
   BLADE_WINDOWS,
   LEAF_CLUSTER,
+  LEAF_STYLES,
+  NEEDLE_WINDOWS,
+  SHOOT_COLOURS,
   SOIL_CLEARANCE,
   SOIL_Z,
   STALK_LENGTH_MAX,
@@ -37,7 +40,11 @@ type MapleKey = 'young-maple' | 'mid-maple' | 'ramified-maple';
 const MAPLES: MapleKey[] = ['young-maple', 'mid-maple', 'ramified-maple'];
 const LEAF_SEASONS: Season[] = ['spring', 'summer', 'autumn'];
 
-type SceneKey = MapleKey | 'ramified-juniper' | 'young-juniper' | 'mid-juniper';
+type PineKey = 'young-pine' | 'mid-pine' | 'ramified-pine';
+const PINES: PineKey[] = ['young-pine', 'mid-pine', 'ramified-pine'];
+const ALL_SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
+
+type SceneKey = MapleKey | PineKey | 'ramified-juniper' | 'young-juniper' | 'mid-juniper';
 
 function tree(key: SceneKey): BonsaiTree {
   const t = SCENARIOS[key].build().trees[0];
@@ -156,6 +163,150 @@ describe('the Real maple leaves', () => {
     expect(realLeafPlacements(t, 'summer')).toHaveLength(0);
     expect(buildRealTwigMesh(t, 'summer', realLeafPlacements(t, 'summer')).positions).toHaveLength(
       0,
+    );
+  });
+});
+
+/** The largest value of colour channel `c` (0 red, 1 green, 2 blue) over a mesh's vertices. */
+function maxChannel(mesh: MeshArrays, c: number): number {
+  let best = 0;
+  for (let i = c; i < mesh.colors.length; i += 3) best = Math.max(best, mesh.colors[i] ?? 0);
+  return best;
+}
+
+describe('the Real pine needle bundles', () => {
+  it('place the same bundles twice', () => {
+    const t = tree('ramified-pine');
+    const a = buildRealLeafMesh(t, 'summer', realLeafPlacements(t, 'summer'));
+    const b = buildRealLeafMesh(t, 'summer', realLeafPlacements(t, 'summer'));
+    expect(a.positions.length).toBeGreaterThan(0);
+    expect(Array.from(b.positions)).toEqual(Array.from(a.positions));
+  });
+
+  it.each(PINES)('stand each bundle on a twig by its base, on a short sheath, on %s', (key) => {
+    const t = tree(key);
+    const segments = fineTwigSegments(t, PINE_FINE_TWIGS);
+    const style = LEAF_STYLES.pine;
+    if (!style) throw new Error('no pine style');
+    const size = leafHalfSize(1, getSpecies('pine').look.leafSizeScale);
+    for (const season of ALL_SEASONS) {
+      const bundles = realLeafPlacements(t, season);
+      expect(bundles.length).toBeGreaterThan(0);
+      for (const bundle of bundles) {
+        const segment = segments[bundle.twig];
+        if (!segment) throw new Error('no twig');
+        expect(segment.pad).toBe(bundle.pad);
+        expect(bundle.card).toBe('needle');
+        expect(bundle.window).toBeLessThan(NEEDLE_WINDOWS.length);
+        expect(distToSegment(bundle.base, segment.from, segment.to)).toBeLessThanOrEqual(
+          Math.max(segment.r0, segment.r1) + 1e-9,
+        );
+        const sheath = Math.hypot(
+          bundle.end.x - bundle.base.x,
+          bundle.end.y - bundle.base.y,
+          bundle.end.z - bundle.base.z,
+        );
+        expect(sheath).toBeGreaterThan(0);
+        expect(sheath).toBeLessThanOrEqual(size * style.stalk[1] + 1e-9);
+        // The needles carry straight on from the sheath.
+        expect(bundle.axis.x).toBeCloseTo((bundle.end.x - bundle.base.x) / sheath, 9);
+        expect(bundle.axis.y).toBeCloseTo((bundle.end.y - bundle.base.y) / sheath, 9);
+        expect(bundle.axis.z).toBeCloseTo((bundle.end.z - bundle.base.z) / sheath, 9);
+      }
+    }
+  });
+
+  it('hold no bundle below the soil line', () => {
+    for (const key of PINES) {
+      const t = tree(key);
+      const mesh = buildRealLeafMesh(t, 'summer', realLeafPlacements(t, 'summer'));
+      for (let i = 2; i < mesh.positions.length; i += 3) {
+        expect(mesh.positions[i] ?? 0).toBeGreaterThanOrEqual(SOIL_Z + SOIL_CLEARANCE - 1e-6);
+      }
+    }
+  });
+
+  it('keep an evergreen: bundles in every season, none bare', () => {
+    const t = tree('ramified-pine');
+    for (const season of ALL_SEASONS) {
+      const placements = realLeafPlacements(t, season);
+      expect(buildRealFoliageMesh(t, season, placements).positions.length).toBeGreaterThan(0);
+      expect(buildRealTwigMesh(t, season, placements).positions.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('stay within the leaf budget of the tree', () => {
+    for (const key of PINES) {
+      const t = tree(key);
+      expect(realLeafPlacements(t, 'summer').length).toBeLessThanOrEqual(
+        Math.ceil(treeLeafBudget(t) * (LEAF_STYLES.pine?.cluster ?? 0)),
+      );
+    }
+  });
+
+  it('tint the needles from the species table: lighter candles in spring, a darker winter', () => {
+    const t = tree('ramified-pine');
+    const green = (season: Season): number =>
+      maxChannel(buildRealLeafMesh(t, season, realLeafPlacements(t, season)), 1);
+    const table = getSpecies('pine').seasonal;
+    const channel = (hex: string | undefined, at: number): number =>
+      parseInt((hex ?? '#000000').slice(at, at + 2), 16);
+    expect(green('spring') / green('summer')).toBeCloseTo(
+      channel(table.spring, 3) / channel(table.summer, 3),
+      5,
+    );
+    expect(green('winter') / green('summer')).toBeCloseTo(
+      channel(table.winter, 3) / channel(table.summer, 3),
+      5,
+    );
+    expect(green('spring')).toBeGreaterThan(green('summer'));
+    expect(green('winter')).toBeLessThan(green('summer'));
+    expect(green('autumn')).toBeCloseTo(green('summer'), 9);
+  });
+
+  it('colour the shoots and sheaths from their own table, paler in spring', () => {
+    expect(SHOOT_COLOURS.pine?.spring.g).toBeGreaterThan(SHOOT_COLOURS.pine?.summer.g ?? 0);
+    expect(SHOOT_COLOURS.maple).toBeUndefined();
+  });
+
+  it('are bundles of needles unlike the maple leaf: long, narrow and on short sheaths', () => {
+    const pine = LEAF_STYLES.pine;
+    const maple = LEAF_STYLES.maple;
+    if (!pine || !maple) throw new Error('no style');
+    expect(pine.stalk[1]).toBeLessThan(maple.stalk[0]);
+    expect(pine.droop).toBeNull();
+    expect(getSpecies('pine').look.leafAspect).toBeLessThan(1);
+    for (const w of NEEDLE_WINDOWS) {
+      expect((w.y1 - w.y0) / (w.x1 - w.x0)).toBeGreaterThan(1.4);
+      expect(w.fx).toBeGreaterThan(w.x0);
+      expect(w.fx).toBeLessThan(w.x1);
+      expect(w.fy).toBeGreaterThan(w.y0);
+      expect(w.fy).toBeLessThanOrEqual(w.y1);
+    }
+  });
+
+  it('draws each bundle and sheath at the scale of the tree, with more bundles on a small one', () => {
+    const full = realLeafPlacements(atHeight('mid-pine', 30), 'summer');
+    const small = atHeight('mid-pine', 15);
+    const k = realGrowthScale(small);
+    const half = realLeafPlacements(small, 'summer');
+    const byKey = new Map(full.map((l) => [`${String(l.pad)}:${String(l.index)}`, l]));
+    let compared = 0;
+    for (const bundle of half) {
+      const big = byKey.get(`${String(bundle.pad)}:${String(bundle.index)}`);
+      if (!big) continue;
+      compared++;
+      expect(bundle.half).toBeCloseTo(big.half * k, 12);
+      expect(bundle.window).toBe(big.window);
+    }
+    expect(compared).toBeGreaterThan(10);
+    expect(half.length).toBeGreaterThan(full.length * 1.2);
+  });
+
+  it('draws a 30 cm pine with the twigs unscaled', () => {
+    expect(twigParamsFor(atHeight('mid-pine', 30), PINE_FINE_TWIGS)).toBe(PINE_FINE_TWIGS);
+    expect(twigParamsFor(atHeight('mid-pine', 15), PINE_FINE_TWIGS).length).toBeLessThan(
+      PINE_FINE_TWIGS.length,
     );
   });
 });

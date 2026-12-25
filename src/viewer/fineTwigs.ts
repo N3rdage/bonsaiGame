@@ -96,8 +96,28 @@ export const MAPLE_FINE_TWIGS: FineTwigParams = {
   bud: { length: 0.008, radius: 1.8, colour: { r: 100, g: 64, b: 46 } },
 };
 
+/** The pine's: five short, stout shoots a pad from 0.15 of the branch out, each forking once at a wide angle, upswept, that carry the needle bundles at their ends. */
+export const PINE_FINE_TWIGS: FineTwigParams = {
+  perPad: 5,
+  from: 0.15,
+  sink: 2,
+  forks: 1,
+  length: 0.045,
+  lengthFalloff: 0.7,
+  radiusFraction: 0.65,
+  taper: 0.75,
+  minRadius: 0.0022,
+  spreadDeg: 45,
+  forkDeg: 32,
+  liftDeg: 22,
+  ringSegments: 3,
+};
+
 /** The species that draw fine twigs in the Real finish, with their shapes. */
-export const FINE_TWIGS: Partial<Record<SpeciesKey, FineTwigParams>> = { maple: MAPLE_FINE_TWIGS };
+export const FINE_TWIGS: Partial<Record<SpeciesKey, FineTwigParams>> = {
+  maple: MAPLE_FINE_TWIGS,
+  pine: PINE_FINE_TWIGS,
+};
 
 /** Mixed into a pad's foliage seed for its twigs' stream, so they never share the leaves' numbers. */
 export const TWIG_SEED_SALT = 0x2c1b3c6d;

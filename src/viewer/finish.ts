@@ -1,7 +1,7 @@
 /**
  * The viewer's second choice besides its look: the finish the same tree model
  * is shaded in. Inked is the toon ramp with ink hulls; Real is physically
- * based shading, offered for junipers and maples. Pure: no three.js import.
+ * based shading, offered for junipers, maples and pines. Pure: no three.js import.
  */
 
 import type { ViewerFinish } from '../platform/settings';
@@ -14,9 +14,12 @@ export const FINISH_BUTTONS: readonly (readonly [ViewerFinish, string])[] = [
   ['real', 'Real'],
 ];
 
+/** The species the Real finish is drawn for. */
+const REAL_FINISH_SPECIES: readonly SpeciesKey[] = ['juniper', 'maple', 'pine'];
+
 /** Whether `species` has a Real finish to offer. */
 export function offersRealFinish(species: SpeciesKey): boolean {
-  return species === 'juniper' || species === 'maple';
+  return REAL_FINISH_SPECIES.includes(species);
 }
 
 /**

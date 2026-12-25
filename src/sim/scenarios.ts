@@ -265,6 +265,21 @@ export const SCENARIOS = {
       "A summer maple about half the ramified maple's height, with a few branches and twigs, for the Real finish leaves.",
     build: () => summerState('maple', SCENARIO_MID_MAPLE),
   },
+  'ramified-pine': {
+    summary:
+      'The ramified start as a pine grown from seed: the same trunk, branches, twigs and uneven pads, for the viewer finishes.',
+    build: () => ramifiedState('pine'),
+  },
+  'young-pine': {
+    summary:
+      "A pine grown from seed, 280 days old and 7 cm tall, in summer, in the young maple's shape, for the Real finish needles on a seedling.",
+    build: () => summerState('pine', SCENARIO_YOUNG_MAPLE),
+  },
+  'mid-pine': {
+    summary:
+      "A summer pine about half the ramified pine's height, in the mid maple's shape, for the Real finish needles.",
+    build: () => summerState('pine', SCENARIO_MID_MAPLE),
+  },
   'young-juniper': {
     summary:
       "A juniper grown from seed, 280 days old and 7 cm tall, in summer, in the young maple's shape, for the Real finish foliage on a seedling.",
