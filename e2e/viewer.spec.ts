@@ -251,7 +251,8 @@ test.describe('viewer toolbar', () => {
     const clip = await clickToolbar(page, '[data-mode="clip"]');
     expect(clip.mode).toBe('clip');
     expect(summary(clip.hotspots)).toEqual(branches);
-    await expect(page.locator('#viewer-toolbar .sub-row')).toHaveCount(0);
+    await expect(page.locator('#viewer-toolbar [data-clipcut="clip"]')).toBeVisible();
+    await expect(page.locator('#viewer-toolbar [data-clipcut="strip"]')).toBeVisible();
 
     const pinch = await clickToolbar(page, '[data-mode="pinch"]');
     expect(pinch.mode).toBe('pinch');
@@ -680,6 +681,20 @@ test.describe('viewer actions', () => {
     expect(after.lengths[0]).toBeCloseTo((before.lengths[0] ?? NaN) - 1);
     expect(after.lengths.slice(1)).toEqual(before.lengths.slice(1));
     expect(after.wireStock).toBe(10);
+    await closeViewer(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('strips a branch in spring from the Clip sub-row, leaving its length', async ({ page }) => {
+    const errors = collectErrors(page);
+    await openViewer(page, '/');
+    const before = await pressMode(page, 'clip');
+    await press(page, '#viewer-toolbar [data-clipcut="strip"]');
+    await page.waitForFunction(() => window.__bonsai?.viewer?.clipAction === 'strip');
+    const after = await clickHotspot(page, 'branch', 0);
+    expect(after.revision).toBe(before.revision + 1);
+    expect(after.lengths).toEqual(before.lengths);
+    await expect(page.locator('#viewer-help .help-line').first()).toContainText('Stripped');
     await closeViewer(page);
     expect(errors).toEqual([]);
   });

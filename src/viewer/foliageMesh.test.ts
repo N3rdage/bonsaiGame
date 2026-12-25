@@ -52,6 +52,7 @@ import {
   leafHalfSize,
   leafNormal,
   padLeafCount,
+  PAD_REGROW_FULL,
   REAL_SEASON_COLOURS,
   realSeasonalColour,
   tuftShade,
@@ -133,6 +134,24 @@ describe('foliage constants (add_foliage_cluster, build_branch)', () => {
     expect(padLeafCount(0, 1, 1.6)).toBe(leafCount(1, 1.6));
     // A very long branch is capped.
     expect(padLeafCount(500, 1, 1.6)).toBe(PAD_LEAF_CAP);
+  });
+
+  it('draws a pad below PAD_REGROW_FULL with that share of its leaves, and a stripped one with none', () => {
+    expect(PAD_REGROW_FULL).toBe(0.1);
+    expect(padLeafCount(11, PAD_REGROW_FULL)).toBe(33);
+    expect(padLeafCount(11, 0.05)).toBe(Math.floor((Math.floor(11 * 2.75) * 0.05) / 0.1));
+    expect(padLeafCount(11, 0)).toBe(0);
+    expect(padLeafCount(0.5, 0)).toBe(0);
+  });
+
+  it('draws a stripped twig bare and leaves its sibling as it was', () => {
+    const tree = oneBranchTree(5);
+    addBranch(tree, 0, 2, 90, 1.5);
+    addBranch(tree, 0, 3, 0, 2);
+    const [, inner, outer] = tree.branches;
+    if (!inner || !outer) throw new Error('no twigs');
+    inner.foliage = 0;
+    expect(buildFoliageMesh(tree, 'summer').positions.length / 3).toBe(padLeafCount(2, 0.5) * 12);
   });
 
   it('leaf count is floor(4 + density * 6)', () => {

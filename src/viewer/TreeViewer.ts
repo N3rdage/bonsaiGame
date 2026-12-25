@@ -491,6 +491,7 @@ export class TreeViewer {
   private potFinish: ViewerFinish = 'inked';
   /** How the last pinch went, for the help line; cleared on a mode change and on open. */
   private lastPinch: PinchStatus | undefined;
+  /** How the last strip went, for the help line; cleared on a mode or clip action change and on open. */
   private lastStrip: StripStatus | undefined;
   /** Why the last trunk bend was refused, for the help line; cleared by the next hotspot click, a mode change and open. */
   private wireRefusal: WireRefusal | undefined;
