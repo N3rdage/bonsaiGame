@@ -163,7 +163,6 @@ describe('viewer fixtures', () => {
   });
 });
 
-// The e2e suite pins the same counts through window.__bonsai.viewer.foliageVertices.
 describe('viewer fixture foliage', () => {
   const foliage = (tree: BonsaiTree, season: Season): number =>
     buildFoliageMesh(tree, season, { scale: 1 }).positions.length / 3;
