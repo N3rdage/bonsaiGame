@@ -14,6 +14,7 @@ import {
   CUTTING_TRUNK_GIRTH_MM,
   CUTTING_TRUNK_HEIGHT_CM,
   appendToLog,
+  branchBearsPad,
   deadBranchCount,
   inSubtreeOf,
   markDirty,
@@ -229,12 +230,14 @@ export type StripStatus = 'ok' | 'out_of_season' | 'no_branch' | 'bare';
 
 /**
  * Whether branch `branchId` can be stripped now: the season first, then that
- * the branch is live, then that it or a twig of it still has leaves.
+ * the branch is live, then that a pad it or a twig of it bears (`branchBearsPad`)
+ * still has leaves: the foliage a branch with live twigs holds for them is not drawn, so it does not count.
  */
 export function stripCheck(tree: BonsaiTree, branchId: number, state: GameState): StripStatus {
   if (!STRIP_SEASONS.includes(seasonForDay(state.day))) return 'out_of_season';
   if (tree.branches[branchId]?.dead !== false) return 'no_branch';
-  return strippableBranches(tree, branchId).every((b) => b.foliage === 0) ? 'bare' : 'ok';
+  const pads = strippableBranches(tree, branchId).filter((b) => branchBearsPad(tree, b));
+  return pads.every((b) => b.foliage === 0) ? 'bare' : 'ok';
 }
 
 /**

@@ -1084,6 +1084,15 @@ describe('stripBranch', () => {
     expect(tree.branches[twig]?.foliage).toBe(0);
   });
 
+  it('refuses a parent whose only pad, on its twig, is stripped, though its own hidden foliage is not', () => {
+    const { state, tree, twig } = leafy();
+    expect(stripBranch(tree, state, twig)).toBe('ok');
+    expect(tree.branches[0]?.foliage).toBe(0.8);
+    const before = structuredClone(tree);
+    expect(stripBranch(tree, state, 0)).toBe('bare');
+    expect(tree).toEqual(before);
+  });
+
   it('never takes vitality below 0', () => {
     const { state, tree } = leafy();
     tree.vitality = 1;
