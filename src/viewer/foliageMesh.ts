@@ -455,9 +455,8 @@ export function leafNormal(o: Vec3): Vec3 {
  * seeded leaves along its outer half, each scattered around the centreline
  * (wider than tall) and shaded by its offset from it. With `varied` (tufts
  * only), each leaf takes its own `autumnLeafColour`. `scale` (the tree's
- * `realGrowthScale`, in both finishes) multiplies the leaf scatter and, unless
- * `sizeScale` says otherwise, the leaf size; `sizeScale` (default `scale`) lets
- * a pad that could not take its full count draw larger leaves. Both leave the leaves' places along the branch and their random streams as
+ * `realGrowthScale`, in both finishes) multiplies the leaf size and the scatter,
+ * and leaves the leaves' places along the branch and their random streams as
  * they are.
  */
 export function addFoliagePad(
@@ -470,10 +469,9 @@ export function addFoliagePad(
   tufts = false,
   varied = false,
   scale = 1,
-  sizeScale = scale,
 ): void {
   const rng = seededRandom(foliageSeed(tree, branch));
-  const size = leafHalfSize(branch.foliage, look.leafSizeScale) * sizeScale;
+  const size = leafHalfSize(branch.foliage, look.leafSizeScale) * scale;
   for (let i = 0; i < count; i++) {
     // Stratified along the pad so leaves cover it evenly rather than clumping.
     const t = PAD_START + (1 - PAD_START) * ((i + rng.next()) / count);
@@ -505,10 +503,7 @@ export interface FoliageOptions {
    * The tree's `realGrowthScale` (the default, in both finishes), which
    * multiplies each leaf's size and scatter, and below 1 raises each pad's
    * leaves by `realCountBoost` (within `PAD_LEAF_CAP` and the tree's leaf
-   * budget) so the smaller pad stays as full. A pad the cap or budget leaves
-   * short of its boosted count draws its leaves larger by the square root of
-   * the shortfall, never past their unscaled size, so it still covers what
-   * the full boost would.
+   * budget) so the smaller pad stays as full.
    */
   readonly scale?: number;
 }
@@ -549,21 +544,16 @@ export function buildFoliageMesh(
     budget,
   );
   const scale = options.scale ?? realGrowthScale(tree);
-  const wanted = scale < 1 ? fitted.map((n) => Math.round(n * realCountBoost(scale))) : fitted;
   const counts =
     scale < 1
       ? fitLeafBudget(
-          wanted.map((n) => Math.min(PAD_LEAF_CAP, n)),
+          fitted.map((n) => Math.min(PAD_LEAF_CAP, Math.round(n * realCountBoost(scale)))),
           budget,
         )
       : fitted;
   const varied = tufts && season === 'autumn' && AUTUMN_VARIED_SPECIES.includes(species.key);
   pads.forEach((branch, i) => {
-    const drawn = counts[i] ?? 0;
-    const want = wanted[i] ?? 0;
-    const sizeScale =
-      scale < 1 && drawn > 0 && drawn < want ? Math.min(1, scale * Math.sqrt(want / drawn)) : scale;
-    addFoliagePad(list, tree, branch, drawn, col, species.look, tufts, varied, scale, sizeScale);
+    addFoliagePad(list, tree, branch, counts[i] ?? 0, col, species.look, tufts, varied, scale);
   });
   return list.build();
 }

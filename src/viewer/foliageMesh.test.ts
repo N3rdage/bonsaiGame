@@ -810,45 +810,4 @@ describe('Inked foliage in proportion to the tree', () => {
     expect(leavesIn(small)).toBeGreaterThan(leavesIn(full));
     expect(leavesIn(small)).toBeLessThanOrEqual(treeLeafBudget(t));
   });
-
-  /** Each leaf's height (the size of its xz quad), in mesh order. */
-  const leafHeights = (mesh: MeshArrays): number[] =>
-    Array.from({ length: leavesIn(mesh) }, (_, i) => {
-      const o = i * VERTICES_PER_LEAF * 3;
-      return (mesh.positions[o + 8] ?? NaN) - (mesh.positions[o + 2] ?? NaN);
-    });
-  const area = (mesh: MeshArrays): number => leafHeights(mesh).reduce((s, h) => s + h * h, 0);
-
-  it('a pad the cap clips draws larger leaves, within the unscaled size; the others stay at k', () => {
-    const t = sceneTree('young-pine');
-    const k = realGrowthScale(t);
-    const full = leafHeights(buildFoliageMesh(t, 'summer', { scale: 1 }));
-    const small = leafHeights(buildFoliageMesh(t, 'summer'));
-    // The first pad wants 148 leaves and the cap leaves it 120.
-    const first = (small[0] ?? NaN) / (full[0] ?? NaN);
-    expect(first).toBeGreaterThan(k);
-    expect(first).toBeLessThanOrEqual(1);
-    expect(first).toBeCloseTo(k * Math.sqrt(148 / 120), 6);
-    // The last pad took its full boost.
-    expect((small[small.length - 1] ?? NaN) / (full[full.length - 1] ?? NaN)).toBeCloseTo(k, 6);
-  });
-
-  it('leaves every pad at k when nothing is clipped', () => {
-    const t = sceneTree('young-maple');
-    const k = realGrowthScale(t);
-    const full = new Set(leafHeights(buildFoliageMesh(t, 'summer', { scale: 1 })).map((h) => h * k));
-    for (const h of leafHeights(buildFoliageMesh(t, 'summer'))) {
-      expect(Array.from(full).some((f) => Math.abs(f - h) < 1e-4 * h)).toBe(true);
-    }
-  });
-
-  it('covers as much of its unscaled leaf area on the clipped pine as on the maple', () => {
-    // Total leaf area (sum of count x size squared) as a share of the same
-    // tree drawn at full size: the pine's capped pads must not lose cover.
-    const share = (key: keyof typeof SCENARIOS): number => {
-      const t = sceneTree(key);
-      return area(buildFoliageMesh(t, 'summer')) / area(buildFoliageMesh(t, 'summer', { scale: 1 }));
-    };
-    expect(share('young-pine')).toBeGreaterThanOrEqual(share('young-maple') * 0.9);
-  });
 });
