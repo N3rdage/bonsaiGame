@@ -127,9 +127,10 @@ function ramifiedState(species: SpeciesKey): GameState {
 /**
  * [ageDays, heightCm, girthMm, branches] of the young and middle-sized maples:
  * a seedling's first summer, and about half the ramified maple's height. A
- * branch is [yCm, angleDeg, lengthCm, parent (-1 for the trunk)]; its
- * length is what the sim grows it to (a branch lengthens up to 0.1 cm a day
- * against the trunk's 0.02, slowing as it nears the trunk's height), so a young maple's low branches are long and bare.
+ * branch is [yCm, angleDeg, lengthCm, parent (-1 for the trunk)]. The young
+ * maple's low branches are long and bare, longer than its trunk: fixed data
+ * for the viewer, longer than the sim's slowing branches grow on a tree this
+ * size (the `left-alone-*` starts show what it grows).
  */
 export const SCENARIO_YOUNG_MAPLE = {
   ageDays: 280,

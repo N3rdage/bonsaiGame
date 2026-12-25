@@ -898,4 +898,21 @@ describe('a seed tree left alone', () => {
       expect(longest).toBeLessThanOrEqual(bound);
     },
   );
+
+  it('settles a short branch at about 0.83 of a tall trunk, repotted each spring for ten years', () => {
+    const state = createNewGameState();
+    const tree = createTree('juniper', 'seed', 99);
+    state.trees = [tree];
+    tree.trunk.heightCm = 10;
+    const branch = must(tree.branches[addBranch(tree, -1, 5, 0, 2)]);
+    for (let d = 0; d < 10 * YEAR_LENGTH; d++) {
+      state.day++;
+      if (d % YEAR_LENGTH === 0) tree.vigor = REPOT_VIGOR;
+      treeDailyTick(tree, state, false, NEVER);
+      if (needsWater(tree)) waterTree(tree, state);
+    }
+    const ratio = branch.length / tree.trunk.heightCm;
+    expect(ratio).toBeGreaterThan(0.78);
+    expect(ratio).toBeLessThan(0.86);
+  });
 });
