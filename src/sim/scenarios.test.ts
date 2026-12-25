@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { repotCheck } from './growth';
 import { ROOT_START_LENGTH_CM } from './rock';
 import {
+  LEFT_ALONE_DAYS,
+  LEFT_ALONE_SPECIES,
   SCENARIOS,
   SCENARIO_ROCK,
   SCENARIO_RAMIFIED_GIRTH_MM,
@@ -188,4 +190,23 @@ describe('scenarios', () => {
     expect(b.inventory.pot).not.toBe(99);
     expect(b.trees).toHaveLength(1);
   });
+
+  it.each(
+    LEFT_ALONE_SPECIES.flatMap((species) =>
+      LEFT_ALONE_DAYS.map((days) => [species, days] as const),
+    ),
+  )(
+    'left-alone-%s-%i is a seed tree of that species and age, in the starter pot',
+    (species, days) => {
+      const state = SCENARIOS[`left-alone-${species}-${String(days)}` as ScenarioKey].build();
+      const tree = state.trees[0];
+      expect(state.trees).toHaveLength(1);
+      expect(tree?.speciesKey).toBe(species);
+      expect(tree?.origin).toBe('seed');
+      expect(tree?.ageDays).toBe(days);
+      expect(state.day).toBe(days);
+      expect(state.pots.some((pot) => pot.id === tree?.potId)).toBe(true);
+      expect(state.tutorialStep).toBe(TUTORIAL_DONE);
+    },
+  );
 });

@@ -6,17 +6,17 @@
  * functions; none is a save and none is ever stored.
  */
 
-import { repotCheck } from './growth';
+import { repotCheck, treeDailyTick, waterTree } from './growth';
 import { markRepotted } from './pots';
 import { inventoryAdd } from './inventory';
 import { plantOverRock } from './rock';
 import { DAYS_PER_SEASON, YEAR_LENGTH } from './seasons';
 import { DAY_PHASE_STARTS } from './timeOfDay';
 import { createNewGameState } from './state';
-import { addBranch, branchBearsPad, markDirty } from './tree';
+import { addBranch, branchBearsPad, createTree, markDirty, needsWater } from './tree';
 import { TUTORIAL_DONE } from './tutorial';
 import { getSpecies } from './species';
-import type { GameState, Rock, SpeciesKey } from './types';
+import type { GameState, Rng, Rock, SpeciesKey } from './types';
 
 export interface Scenario {
   readonly summary: string;
@@ -127,9 +127,10 @@ function ramifiedState(species: SpeciesKey): GameState {
 /**
  * [ageDays, heightCm, girthMm, branches] of the young and middle-sized maples:
  * a seedling's first summer, and about half the ramified maple's height. A
- * branch is [yCm, angleDeg, lengthCm, parent (-1 for the trunk)]; its
- * length is what the sim grows it to (a branch lengthens 0.1 cm a day against
- * the trunk's 0.02), so a young maple's low branches are long and bare.
+ * branch is [yCm, angleDeg, lengthCm, parent (-1 for the trunk)]. The young
+ * maple's low branches are long and bare, longer than its trunk: fixed data
+ * for the viewer, longer than the sim's slowing branches grow on a tree this
+ * size (the `left-alone-*` starts show what it grows).
  */
 export const SCENARIO_YOUNG_MAPLE = {
   ageDays: 280,
@@ -188,7 +189,62 @@ function summerState(
   return state;
 }
 
+/** The days a left-alone start has grown, and the species it grows. */
+export const LEFT_ALONE_DAYS = [100, 280, 450] as const;
+export const LEFT_ALONE_SPECIES = ['juniper', 'maple', 'pine'] as const;
+type LeftAloneKey =
+  `left-alone-${(typeof LEFT_ALONE_SPECIES)[number]}-${(typeof LEFT_ALONE_DAYS)[number]}`;
+
+/** A fixed stream (mulberry32) so a left-alone start grows the same tree every time. */
+function fixedRng(seed: number): Rng {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * A new game whose starter tree is a bare `species` seed that has grown `days`
+ * days untouched: the day advances as the game's own does, a tick a day, and
+ * the tree is watered whenever it needs it, never clipped, wired or fed.
+ */
+function leftAloneState(species: SpeciesKey, days: number): GameState {
+  const state = createNewGameState();
+  state.tutorialStep = TUTORIAL_DONE;
+  const starter = state.trees[0];
+  if (starter === undefined) throw new Error('a new game has no starter tree');
+  const tree = createTree(species, 'seed', starter.id);
+  tree.potId = starter.potId;
+  tree.potPosCm = starter.potPosCm;
+  state.trees[0] = tree;
+  const rng = fixedRng(days);
+  for (let d = 0; d < days; d++) {
+    state.day++;
+    treeDailyTick(tree, state, false, rng);
+    if (needsWater(tree)) waterTree(tree, state);
+  }
+  return state;
+}
+
+function leftAloneScenarios(): Record<LeftAloneKey, Scenario> {
+  const entries = LEFT_ALONE_SPECIES.flatMap((species) =>
+    LEFT_ALONE_DAYS.map((days) => [
+      `left-alone-${species}-${String(days)}`,
+      {
+        summary: `A ${species} grown from seed and left alone for ${String(days)} days, watered but never clipped, to see how far its branches reach.`,
+        build: () => leftAloneState(species, days),
+      },
+    ]),
+  );
+  return Object.fromEntries(entries) as Record<LeftAloneKey, Scenario>;
+}
+
 export const SCENARIOS = {
+  ...leftAloneScenarios(),
   'ramified-juniper': {
     summary:
       'A mature juniper with trunk branches, twigs down to order 3 and uneven pad foliage, for comparing the viewer looks.',
