@@ -85,7 +85,12 @@ import realPotRoughnessUrl from './realPotRoughness.png';
 import { classicTree, looksDiffer, type ViewerLook } from './classicLook';
 import type { ViewerFinish } from '../platform/settings';
 import { finishDrawn, offersFinishToggle } from './finish';
-import { buildRealFoliageMesh, buildRealTwigMesh } from './realLeaves';
+import {
+  buildRealFoliageMesh,
+  buildRealTwigMesh,
+  realLeafPlacements,
+  type LeafPlacement,
+} from './realLeaves';
 import { buildFoliageMesh } from './foliageMesh';
 import { forestMesh, matesOf, offsetFrom } from './forest';
 import {
@@ -1119,6 +1124,15 @@ export class TreeViewer {
   private rebuildFoliageMesh(tree: BonsaiTree, season: Season): void {
     this.disposeMesh(this.foliageMesh);
     const real = this.drawnFinish(tree) === 'real';
+    // Each tree's leaves are placed once, for both its foliage and its twigs.
+    const placed = new Map<BonsaiTree, LeafPlacement[]>();
+    const leavesOf = (t: BonsaiTree): LeafPlacement[] => {
+      const known = placed.get(t);
+      if (known) return known;
+      const made = realLeafPlacements(this.drawnAs(t), season);
+      placed.set(t, made);
+      return made;
+    };
     this.foliageMesh = new Mesh(
       toGeometry(
         forestMesh(
@@ -1126,7 +1140,7 @@ export class TreeViewer {
           this.mates,
           (t) =>
             real
-              ? buildRealFoliageMesh(this.drawnAs(t), season)
+              ? buildRealFoliageMesh(this.drawnAs(t), season, leavesOf(t))
               : buildFoliageMesh(this.drawnAs(t), season),
           tree,
         ),
@@ -1140,7 +1154,12 @@ export class TreeViewer {
     if (real) {
       this.twigMesh = new Mesh(
         toGeometry(
-          forestMesh(tree, this.mates, (t) => buildRealTwigMesh(this.drawnAs(t), season), tree),
+          forestMesh(
+            tree,
+            this.mates,
+            (t) => buildRealTwigMesh(this.drawnAs(t), season, leavesOf(t)),
+            tree,
+          ),
         ),
         tree.speciesKey === 'maple' ? this.realMapleBarkMaterial : this.realBarkMaterial,
       );

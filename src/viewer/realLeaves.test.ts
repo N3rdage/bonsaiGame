@@ -4,7 +4,7 @@ import { SCENARIOS } from '../sim/scenarios';
 import type { Season } from '../sim/seasons';
 import type { BonsaiTree, Vec3 } from '../sim/types';
 import { MAPLE_FINE_TWIGS, fineTwigSegments } from './fineTwigs';
-import { buildFoliageMesh } from './foliageMesh';
+import { buildFoliageMesh, leafHalfSize, treeLeafBudget } from './foliageMesh';
 import {
   BLADE_WINDOWS,
   LEAF_CLUSTER,
@@ -16,7 +16,6 @@ import {
   buildRealTwigMesh,
   realLeafPlacements,
 } from './realLeaves';
-import { leafHalfSize, treeLeafBudget } from './foliageMesh';
 
 type MapleKey = 'young-maple' | 'mid-maple' | 'ramified-maple';
 const MAPLES: MapleKey[] = ['young-maple', 'mid-maple', 'ramified-maple'];
@@ -40,8 +39,9 @@ function distToSegment(p: Vec3, a: Vec3, b: Vec3): number {
 
 describe('the Real maple leaves', () => {
   it('place the same leaves twice', () => {
-    const a = buildRealLeafMesh(tree('ramified-maple'), 'summer');
-    const b = buildRealLeafMesh(tree('ramified-maple'), 'summer');
+    const t = tree('ramified-maple');
+    const a = buildRealLeafMesh(t, 'summer', realLeafPlacements(t, 'summer'));
+    const b = buildRealLeafMesh(t, 'summer', realLeafPlacements(t, 'summer'));
     expect(a.positions.length).toBeGreaterThan(0);
     expect(Array.from(b.positions)).toEqual(Array.from(a.positions));
     expect(Array.from(b.colors)).toEqual(Array.from(a.colors));
@@ -81,7 +81,8 @@ describe('the Real maple leaves', () => {
 
   it.each(MAPLES)('hold no leaf below the soil line on %s', (key) => {
     for (const season of LEAF_SEASONS) {
-      const mesh = buildRealLeafMesh(tree(key), season);
+      const t = tree(key);
+      const mesh = buildRealLeafMesh(t, season, realLeafPlacements(t, season));
       for (let i = 2; i < mesh.positions.length; i += 3) {
         expect(mesh.positions[i] ?? 0).toBeGreaterThanOrEqual(SOIL_Z + SOIL_CLEARANCE - 1e-6);
       }
@@ -113,24 +114,30 @@ describe('the Real maple leaves', () => {
   it('are bare in winter: twigs and buds only', () => {
     const t = tree('ramified-maple');
     expect(realLeafPlacements(t, 'winter')).toHaveLength(0);
-    expect(buildRealFoliageMesh(t, 'winter').positions).toHaveLength(0);
-    expect(buildRealTwigMesh(t, 'winter').positions.length).toBeGreaterThan(0);
+    expect(
+      buildRealFoliageMesh(t, 'winter', realLeafPlacements(t, 'winter')).positions,
+    ).toHaveLength(0);
+    expect(
+      buildRealTwigMesh(t, 'winter', realLeafPlacements(t, 'winter')).positions.length,
+    ).toBeGreaterThan(0);
   });
 
   it('draw the twigs and the stalks in leaf', () => {
     const t = tree('ramified-maple');
-    const bare = buildRealTwigMesh(t, 'winter');
-    const leafy = buildRealTwigMesh(t, 'summer');
+    const bare = buildRealTwigMesh(t, 'winter', realLeafPlacements(t, 'winter'));
+    const leafy = buildRealTwigMesh(t, 'summer', realLeafPlacements(t, 'summer'));
     expect(leafy.positions.length).toBeGreaterThan(0);
     expect(leafy.positions.length).not.toBe(bare.positions.length);
   });
 
   it('leave the juniper on its tufts', () => {
     const t = tree('ramified-juniper');
-    const real = buildRealFoliageMesh(t, 'summer');
+    const real = buildRealFoliageMesh(t, 'summer', realLeafPlacements(t, 'summer'));
     const tufts = buildFoliageMesh(t, 'summer', { tufts: true });
     expect(Array.from(real.positions)).toEqual(Array.from(tufts.positions));
     expect(realLeafPlacements(t, 'summer')).toHaveLength(0);
-    expect(buildRealTwigMesh(t, 'summer').positions).toHaveLength(0);
+    expect(buildRealTwigMesh(t, 'summer', realLeafPlacements(t, 'summer')).positions).toHaveLength(
+      0,
+    );
   });
 });
