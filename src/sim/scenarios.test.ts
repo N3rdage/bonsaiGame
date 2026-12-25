@@ -92,6 +92,30 @@ describe('scenarios', () => {
     expect(state.tutorialStep).toBe(TUTORIAL_DONE);
   });
 
+  it('young-maple is a summer seedling 280 days old and 7 cm tall, with long bare low branches', () => {
+    const state = SCENARIOS['young-maple'].build();
+    const tree = state.trees[0];
+    if (tree === undefined) throw new Error('no tree');
+    expect(tree.speciesKey).toBe('maple');
+    expect(tree.origin).toBe('seed');
+    expect(tree.ageDays).toBe(280);
+    expect(tree.trunk.heightCm).toBeCloseTo(7.1);
+    expect(seasonForDay(state.day)).toBe('summer');
+    const bare = tree.branches.filter((b) => !branchBearsPad(tree, b));
+    expect(bare.some((b) => b.length > tree.trunk.heightCm && b.parentId === -1)).toBe(true);
+    expect(tree.branches.some((b) => branchBearsPad(tree, b))).toBe(true);
+  });
+
+  it('mid-maple is a summer maple about half the ramified maple height', () => {
+    const state = SCENARIOS['mid-maple'].build();
+    const tree = state.trees[0];
+    if (tree === undefined) throw new Error('no tree');
+    expect(tree.speciesKey).toBe('maple');
+    expect(seasonForDay(state.day)).toBe('summer');
+    expect(tree.trunk.heightCm).toBe(SCENARIO_RAMIFIED_HEIGHT_CM / 2);
+    expect(tree.branches.filter((b) => branchBearsPad(tree, b)).length).toBeGreaterThanOrEqual(3);
+  });
+
   it('ramified-maple-winter is the ramified maple on the first day of winter', () => {
     const state = SCENARIOS['ramified-maple-winter'].build();
     expect(seasonForDay(state.day)).toBe('winter');

@@ -85,7 +85,7 @@ import realPotRoughnessUrl from './realPotRoughness.png';
 import { classicTree, looksDiffer, type ViewerLook } from './classicLook';
 import type { ViewerFinish } from '../platform/settings';
 import { finishDrawn, offersFinishToggle } from './finish';
-import { buildSeasonTwigMesh } from './fineTwigs';
+import { buildRealFoliageMesh, buildRealTwigMesh } from './realLeaves';
 import { buildFoliageMesh } from './foliageMesh';
 import { forestMesh, matesOf, offsetFrom } from './forest';
 import {
@@ -1124,7 +1124,10 @@ export class TreeViewer {
         forestMesh(
           tree,
           this.mates,
-          (t) => buildFoliageMesh(this.drawnAs(t), season, { tufts: real }),
+          (t) =>
+            real
+              ? buildRealFoliageMesh(this.drawnAs(t), season)
+              : buildFoliageMesh(this.drawnAs(t), season),
           tree,
         ),
       ),
@@ -1137,7 +1140,7 @@ export class TreeViewer {
     if (real) {
       this.twigMesh = new Mesh(
         toGeometry(
-          forestMesh(tree, this.mates, (t) => buildSeasonTwigMesh(this.drawnAs(t), season), tree),
+          forestMesh(tree, this.mates, (t) => buildRealTwigMesh(this.drawnAs(t), season), tree),
         ),
         tree.speciesKey === 'maple' ? this.realMapleBarkMaterial : this.realBarkMaterial,
       );
