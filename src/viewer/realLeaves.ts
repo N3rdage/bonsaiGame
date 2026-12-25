@@ -350,15 +350,19 @@ function nearest(points: readonly Vec3[], p: Vec3): Vec3 {
 }
 
 /**
- * The leaf blades of `realLeafPlacements`: one palmate card each, folded along
- * its axis, tinted the season's Real colour (each leaf its own in a maple's
- * autumn) and darkened toward its pad's inside (`tuftShade`).
+ * The leaf blades of `placements`, which are `realLeafPlacements(tree, season)`:
+ * one palmate card each, folded along its axis, tinted the season's Real colour
+ * (each leaf its own in a maple's autumn) and darkened toward its pad's inside
+ * (`tuftShade`).
  */
-export function buildRealLeafMesh(tree: BonsaiTree, season: Season): MeshArrays {
+export function buildRealLeafMesh(
+  tree: BonsaiTree,
+  season: Season,
+  placements: readonly LeafPlacement[],
+): MeshArrays {
   const list = new TriangleList();
   const species = getSpecies(tree.speciesKey);
   const hex = realSeasonalColour(species.key, season);
-  const placements = realLeafPlacements(tree, season);
   if (hex === undefined || placements.length === 0) return list.build();
   const col = hexToRgb(hex);
   const varied = season === 'autumn' && AUTUMN_VARIED_SPECIES.includes(species.key);
@@ -406,11 +410,11 @@ export function buildRealLeafMesh(tree: BonsaiTree, season: Season): MeshArrays 
   return list.build();
 }
 
-/** The stalks of `realLeafPlacements` as thin two-sided ribbons, in the season's stalk colour. */
-function buildStalkMesh(tree: BonsaiTree, season: Season): MeshArrays {
+/** The stalks of `placements` as thin two-sided ribbons, in the season's stalk colour. */
+function buildStalkMesh(placements: readonly LeafPlacement[], season: Season): MeshArrays {
   const list = new TriangleList();
   const colour = STALK_COLOURS[season];
-  for (const leaf of realLeafPlacements(tree, season)) {
+  for (const leaf of placements) {
     const dir = unit({
       x: leaf.end.x - leaf.base.x,
       y: leaf.end.y - leaf.base.y,
@@ -446,20 +450,29 @@ function concat(a: MeshArrays, b: MeshArrays): MeshArrays {
 
 /**
  * The Real finish's foliage for `tree` in `season`: its leaves on their twigs
- * (`buildRealLeafMesh`) for a species with fine twigs, else `buildFoliageMesh`'s tufts.
+ * (`buildRealLeafMesh` of `placements`, which are `realLeafPlacements(tree, season)`)
+ * for a species with fine twigs, else `buildFoliageMesh`'s tufts.
  */
-export function buildRealFoliageMesh(tree: BonsaiTree, season: Season): MeshArrays {
+export function buildRealFoliageMesh(
+  tree: BonsaiTree,
+  season: Season,
+  placements: readonly LeafPlacement[],
+): MeshArrays {
   return FINE_TWIGS[tree.speciesKey]
-    ? buildRealLeafMesh(tree, season)
+    ? buildRealLeafMesh(tree, season, placements)
     : buildFoliageMesh(tree, season, { tufts: true });
 }
 
 /**
  * The Real finish's twigs for `tree` in `season`, in its Real branch bark: bare
- * with buds in winter, and in leaf without buds, with the leaves' stalks;
- * empty for a species with no fine twigs.
+ * with buds in winter, and in leaf without buds, with the stalks of `placements`
+ * (`realLeafPlacements(tree, season)`); empty for a species with no fine twigs.
  */
-export function buildRealTwigMesh(tree: BonsaiTree, season: Season): MeshArrays {
+export function buildRealTwigMesh(
+  tree: BonsaiTree,
+  season: Season,
+  placements: readonly LeafPlacement[],
+): MeshArrays {
   const params = FINE_TWIGS[tree.speciesKey];
   if (!params) return new TriangleList().build();
   if (speciesSeasonalColor(getSpecies(tree.speciesKey), season) === undefined) {
@@ -469,7 +482,7 @@ export function buildRealTwigMesh(tree: BonsaiTree, season: Season): MeshArrays 
   // Only the twigs that carry a leaf, and the twigs they grow from, are drawn: no twig ends bare.
   const segments = fineTwigSegments(tree, params);
   const keep = new Set<number>();
-  for (const leaf of realLeafPlacements(tree, season)) {
+  for (const leaf of placements) {
     for (let i = leaf.twig; i >= 0 && !keep.has(i); i = segments[i]?.parent ?? -1) keep.add(i);
   }
   // The current year's shoots are the colour of the stalks, the older wood greyer toward the branch.
@@ -484,6 +497,6 @@ export function buildRealTwigMesh(tree: BonsaiTree, season: Season): MeshArrays 
   };
   return concat(
     buildFineTwigMesh(tree, params, twigColour, false, keep),
-    buildStalkMesh(tree, season),
+    buildStalkMesh(placements, season),
   );
 }
