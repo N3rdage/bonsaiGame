@@ -450,6 +450,8 @@ interface BonsaiViewerHook {
   readonly wireAction: string;
   /** What a prune-mode click does: 'remove' or 'jin'. */
   readonly pruneAction: string;
+  /** What a clip-mode click does: 'clip' or 'strip'. */
+  readonly clipAction: string;
   /** Screen-relative bend direction: 'up', 'left', 'down' or 'right'. */
   readonly bendDir: string;
   /** Wire + bend: hotspots shown on branches that already carry wire. */

@@ -57,6 +57,13 @@ export const PAD_LEAVES_PER_CM_BASE = 2.5;
 export const PAD_LEAVES_PER_CM_PER_DENSITY = 5;
 /** No branch carries more leaves than this, however long it grows. */
 export const PAD_LEAF_CAP = 120;
+/**
+ * A pad's foliage at which it is drawn with all its leaves: a seedling's
+ * starting foliage, so no pad at or above it changes. Below it the count falls
+ * in proportion, to none at 0, so a stripped pad is drawn bare and leafs out
+ * again as its foliage regrows.
+ */
+export const PAD_REGROW_FULL = 0.1;
 /** Two crossed quads of two triangles each. */
 export const VERTICES_PER_LEAF = 12;
 /** Cards in one tuft (Real finish): each leaf becomes this many narrow cards, crossed along their length. */
@@ -189,12 +196,15 @@ export function leafHalfSize(density: number, sizeScale = 1): number {
 /**
  * Leaves in one branch's pad: the per-cm rate times the branch's length, scaled
  * by the species, never fewer than the prototype's tip tuft (`leafCount`) and
- * never more than `PAD_LEAF_CAP`.
+ * never more than `PAD_LEAF_CAP`. A pad below `PAD_REGROW_FULL` carries that
+ * share of them, rounded down, so one at 0 has none.
  */
 export function padLeafCount(lengthCm: number, density: number, countScale = 1): number {
   const perCm = PAD_LEAVES_PER_CM_BASE + density * PAD_LEAVES_PER_CM_PER_DENSITY;
   const grown = Math.floor(Math.max(0, lengthCm) * perCm * countScale);
-  return Math.min(PAD_LEAF_CAP, Math.max(leafCount(density, countScale), grown));
+  const full = Math.min(PAD_LEAF_CAP, Math.max(leafCount(density, countScale), grown));
+  if (density >= PAD_REGROW_FULL) return full;
+  return Math.floor((full * Math.max(0, density)) / PAD_REGROW_FULL);
 }
 
 /**

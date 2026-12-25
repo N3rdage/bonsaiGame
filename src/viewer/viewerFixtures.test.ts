@@ -94,7 +94,7 @@ describe('viewer fixtures', () => {
     expect(vertices('cascade')).toBe(2304);
   });
 
-  it('maple is a young seed-grown maple with three branches above the foliage gate', () => {
+  it('maple is a young seed-grown maple with three branches, all carrying foliage', () => {
     const tree = VIEWER_FIXTURES.maple().tree;
     expect(tree.speciesKey).toBe('maple');
     expect(tree.origin).toBe('seed');
@@ -118,7 +118,7 @@ describe('viewer fixtures', () => {
     );
   });
 
-  it('pine is a young seed-grown pine with three branches above the foliage gate', () => {
+  it('pine is a young seed-grown pine with three branches, all carrying foliage', () => {
     const tree = VIEWER_FIXTURES.pine().tree;
     expect(tree.speciesKey).toBe('pine');
     expect(tree.origin).toBe('seed');
@@ -168,7 +168,7 @@ describe('viewer fixture foliage', () => {
   const foliage = (tree: BonsaiTree, season: Season): number =>
     buildFoliageMesh(tree, season).positions.length / 3;
 
-  it('the starter juniper (four branches above the gate, density 0.5) leafs out in every season', () => {
+  it('the starter juniper (four branches, density 0.5) leafs out in every season', () => {
     const tree = createNewGameState().trees[0];
     if (!tree) throw new Error('no starter');
     expect(foliageDensity(tree)).toBe(0.5);

@@ -20,6 +20,8 @@ export type ViewerMode = 'view' | 'wire' | 'clip' | 'pinch' | 'prune';
 export type WireAction = 'bend' | 'remove' | 'raise';
 /** What a click does in prune mode: cut the branch off, or leave it as dead wood (jin). */
 export type PruneAction = 'remove' | 'jin';
+/** What a click does in clip mode: clip the branch shorter, or strip its leaves. */
+export type ClipAction = 'clip' | 'strip';
 /** Screen-relative bend direction, shared by trunk and branch bends. */
 export type BendDir = 'up' | 'left' | 'down' | 'right';
 
@@ -27,6 +29,7 @@ export interface ViewerUiState {
   mode: ViewerMode;
   wireAction: WireAction;
   pruneAction: PruneAction;
+  clipAction: ClipAction;
   bendDir: BendDir;
   /** Wire + bend: show hotspots on branches that already carry wire. */
   showWired: boolean;
@@ -39,6 +42,7 @@ export function createViewerUiState(): ViewerUiState {
     mode: 'view',
     wireAction: 'bend',
     pruneAction: 'remove',
+    clipAction: 'clip',
     bendDir: 'left',
     showWired: true,
     showUnwired: true,
@@ -47,11 +51,13 @@ export function createViewerUiState(): ViewerUiState {
 
 /** CSS px at the top of the viewer where a pointer-down never starts a drag (the toolbar). */
 export const UI_STRIP_HEIGHT = 60;
-/** Wire and prune modes add a sub-row of toggles below the toolbar, so their strip is taller. */
+/** Wire, clip and prune modes add a sub-row of toggles below the toolbar, so their strip is taller. */
 export const UI_STRIP_HEIGHT_WIRE = 124;
 
 export function uiStripHeight(mode: ViewerMode): number {
-  return mode === 'wire' || mode === 'prune' ? UI_STRIP_HEIGHT_WIRE : UI_STRIP_HEIGHT;
+  return mode === 'wire' || mode === 'clip' || mode === 'prune'
+    ? UI_STRIP_HEIGHT_WIRE
+    : UI_STRIP_HEIGHT;
 }
 
 /** CSS px at the top of the canvas the tree is framed below: nothing in view mode, the toolbar strip in a tool mode. */
@@ -135,11 +141,11 @@ function lerp(a: number, b: number, f: number): number {
 }
 
 function branchVisible(branch: Branch, ui: ViewerUiState): boolean {
-  // Dead wood has no soft tip to pinch, and is jin already; only a trunk
+  // Dead wood has no soft tip to pinch and no leaves to strip, and is jin already; only a trunk
   // branch can be made jin (`jinBranch` refuses twigs).
   if (ui.mode === 'prune' && ui.pruneAction === 'jin')
     return !branch.dead && branch.parentId === -1;
-  if (ui.mode === 'pinch') return !branch.dead;
+  if (ui.mode === 'pinch' || (ui.mode === 'clip' && ui.clipAction === 'strip')) return !branch.dead;
   if (ui.mode !== 'wire') return true;
   if (ui.wireAction === 'remove') return branch.wired;
   // Only a live branch on the main trunk can be raised (`raiseTrunkCheck`);

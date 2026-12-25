@@ -97,6 +97,12 @@ describe('the Real maple leaves', () => {
     }
   });
 
+  it.each(MAPLES)('draw no leaves on %s once every pad is stripped', (key) => {
+    const t = tree(key);
+    for (const b of t.branches) b.foliage = 0;
+    expect(realLeafPlacements(t, 'summer')).toEqual([]);
+  });
+
   it.each(MAPLES)('keep within the cluster-scaled leaf budget on %s', (key) => {
     const t = tree(key);
     expect(realLeafPlacements(t, 'summer').length).toBeLessThanOrEqual(

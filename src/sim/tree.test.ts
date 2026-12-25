@@ -27,6 +27,8 @@ import {
   setLocation,
   setTargetStyle,
   spawnTree,
+  stripFoliage,
+  strippableBranches,
   thinFoliage,
   treeOnPedestal,
   treesInRoom,
@@ -432,6 +434,30 @@ describe('twigs on twigs', () => {
     const t = ramified();
     expect(t.branches.map((b) => trunkAttachFraction(t, b))).toEqual([0.6, 0.6, 0.6]);
     expect(t.branches.map((b) => branchBearsPad(t, b))).toEqual([false, false, true]);
+  });
+});
+
+describe('stripFoliage', () => {
+  it('zeroes the branch and its twigs at every order, live only', () => {
+    const tree = createTree('juniper', 'seed', 99);
+    addBranch(tree, -1, 1, 0, 5);
+    addBranch(tree, -1, 1.5, 180, 4);
+    addBranch(tree, 0, 2, 0, 2);
+    addBranch(tree, 2, 2, 0, 1);
+    setFoliage(tree, 0.7);
+    const dead = tree.branches[3];
+    if (dead !== undefined) dead.dead = true;
+    expect(strippableBranches(tree, 0).map((b) => b.id)).toEqual([0, 2]);
+    stripFoliage(tree, 0);
+    expect(tree.branches.map((b) => b.foliage)).toEqual([0, 0.7, 0, 0.7]);
+  });
+
+  it('strips nothing for a branch that does not exist', () => {
+    const tree = createTree('juniper', 'seed', 99);
+    addBranch(tree, -1, 1, 0, 5);
+    setFoliage(tree, 0.7);
+    stripFoliage(tree, 9);
+    expect(tree.branches[0]?.foliage).toBe(0.7);
   });
 });
 
