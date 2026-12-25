@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_TWIGS_PER_BRANCH } from './growth';
+import { MAX_TWIGS_PER_BRANCH, treeDailyTick } from './growth';
 import { addTree } from './pots';
 import { MAX_SAVE_HISTORY, deserializeSave, serializeState } from './save';
 import { seasonForDay } from './seasons';
@@ -11,6 +11,7 @@ import {
   deadBranchCount,
   foliageDensity,
   setFoliage,
+  stripFoliage,
   twigsOf,
 } from './tree';
 import {
@@ -21,6 +22,8 @@ import {
   PINCH_TWIG_CHANCE,
   RAISE_MAX_ORIGIN_FRACTION,
   RAISE_SEASONS,
+  STRIP_SEASONS,
+  STRIP_VITALITY_COST,
   type RaiseStatus,
   activeWireForBranch,
   applyWire,
@@ -35,6 +38,8 @@ import {
   raiseAsTrunk,
   raiseTrunkCheck,
   removeWire,
+  stripBranch,
+  stripCheck,
   wireTrunk,
 } from './training';
 import { TUTORIAL_TAKE_CUTTING, TUTORIAL_TRAIN } from './tutorial';
@@ -986,5 +991,135 @@ describe('training on foliage pads', () => {
     setFoliage(tree, 0.5);
     clipBranch(tree, state, 0, 1);
     expect(foliageDensity(tree)).toBe(0.45);
+  });
+});
+
+describe('stripBranch', () => {
+  const SUMMER_DAY = 40;
+  const AUTUMN_DAY = 60;
+  const WINTER_DAY = 90;
+  const NEVER = (): number => 0.99;
+
+  /** The fixture in summer with a twig on branch 0 and every pad at 0.8. */
+  function leafy(): { state: GameState; tree: BonsaiTree; twig: number } {
+    const { state, tree } = fixture();
+    state.day = SUMMER_DAY;
+    const twig = addBranch(tree, 0, 2, 0, 2);
+    setFoliage(tree, 0.8);
+    tree.vitality = 100;
+    return { state, tree, twig };
+  }
+
+  it('pins the numbers', () => {
+    expect(STRIP_SEASONS).toEqual(['spring', 'summer']);
+    expect(STRIP_VITALITY_COST).toBe(2);
+  });
+
+  it('takes the branch and its twig to 0, costs vitality and leaves the sibling branches', () => {
+    const { state, tree, twig } = leafy();
+    const rev = tree.revision;
+    const length = tree.branches[0]?.length;
+    expect(stripBranch(tree, state, 0)).toBe('ok');
+    expect(tree.branches[0]?.foliage).toBe(0);
+    expect(tree.branches[twig]?.foliage).toBe(0);
+    expect(tree.branches[1]?.foliage).toBe(0.8);
+    expect(tree.branches[2]?.foliage).toBe(0.8);
+    expect(tree.vitality).toBe(100 - STRIP_VITALITY_COST);
+    expect(tree.branches[0]?.length).toBe(length);
+    expect(tree.branches[0]?.dead).toBe(false);
+    expect(tree.revision).toBeGreaterThan(rev);
+  });
+
+  it('strips just a twig, and not its parent', () => {
+    const { state, tree, twig } = leafy();
+    expect(stripBranch(tree, state, twig)).toBe('ok');
+    expect(tree.branches[twig]?.foliage).toBe(0);
+    expect(tree.branches[0]?.foliage).toBe(0.8);
+  });
+
+  it('works in spring and refuses in autumn and winter, changing nothing', () => {
+    const { state, tree } = leafy();
+    state.day = 10;
+    expect(stripCheck(tree, 0, state)).toBe('ok');
+    for (const day of [AUTUMN_DAY, WINTER_DAY]) {
+      state.day = day;
+      const before = structuredClone(tree);
+      expect(stripBranch(tree, state, 0)).toBe('out_of_season');
+      expect(tree).toEqual(before);
+    }
+  });
+
+  it('checks the season before the branch', () => {
+    const { state, tree } = leafy();
+    state.day = WINTER_DAY;
+    expect(stripCheck(tree, 99, state)).toBe('out_of_season');
+  });
+
+  it('refuses a missing branch and dead wood, changing nothing', () => {
+    const { state, tree } = leafy();
+    const dead = tree.branches[1];
+    if (dead !== undefined) dead.dead = true;
+    for (const id of [-1, 99, 1]) {
+      const before = structuredClone(tree);
+      expect(stripBranch(tree, state, id)).toBe('no_branch');
+      expect(tree).toEqual(before);
+    }
+  });
+
+  it('refuses a branch whose subtree is already bare and spends nothing', () => {
+    const { state, tree } = leafy();
+    stripFoliage(tree, 0);
+    const before = structuredClone(tree);
+    expect(stripBranch(tree, state, 0)).toBe('bare');
+    expect(tree).toEqual(before);
+    expect(tree.vitality).toBe(100);
+  });
+
+  it('strips a bare parent whose twig still has leaves', () => {
+    const { state, tree, twig } = leafy();
+    const parent = tree.branches[0];
+    if (parent !== undefined) parent.foliage = 0;
+    expect(stripCheck(tree, 0, state)).toBe('ok');
+    expect(stripBranch(tree, state, 0)).toBe('ok');
+    expect(tree.branches[twig]?.foliage).toBe(0);
+  });
+
+  it('never takes vitality below 0', () => {
+    const { state, tree } = leafy();
+    tree.vitality = 1;
+    expect(stripBranch(tree, state, 0)).toBe('ok');
+    expect(tree.vitality).toBe(0);
+  });
+
+  it('advances the train step of the tutorial', () => {
+    const { state, tree } = leafy();
+    state.tutorialStep = TUTORIAL_TRAIN;
+    stripBranch(tree, state, 0);
+    expect(state.tutorialStep).not.toBe(TUTORIAL_TRAIN);
+  });
+
+  it('lets the leaves grow back with the daily tick', () => {
+    const { state, tree } = leafy();
+    stripBranch(tree, state, 0);
+    for (let i = 0; i < 10; i++) {
+      state.day += 1;
+      treeDailyTick(tree, state, false, NEVER);
+    }
+    expect(tree.branches[0]?.foliage).toBeGreaterThan(0);
+    expect(tree.branches[0]?.foliage).toBeLessThan(0.8);
+  });
+
+  it('does not regrow on a deciduous tree in its dormant season', () => {
+    const { state } = leafy();
+    const maple = createTree('maple', 'seed', 99);
+    addBranch(maple, -1, 1, 0, 5);
+    setFoliage(maple, 0.8);
+    maple.vitality = 100;
+    maple.waterLevel = 50;
+    state.day = SUMMER_DAY;
+    expect(stripBranch(maple, state, 0)).toBe('ok');
+    state.day = WINTER_DAY;
+    treeDailyTick(maple, state, false, NEVER);
+    expect(maple.branches[0]?.foliage).toBe(0);
   });
 });

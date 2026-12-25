@@ -17,6 +17,8 @@ import {
   deadBranchCount,
   inSubtreeOf,
   markDirty,
+  stripFoliage,
+  strippableBranches,
   thickenFoliage,
   thinFoliage,
 } from './tree';
@@ -215,6 +217,43 @@ export function pinchBranch(
   markDirty(tree);
   tutorialAdvanceIf(state, TUTORIAL_TRAIN);
   return result;
+}
+
+/** Seasons a branch can be stripped of its leaves in: the tree is growing and the leaves come back. */
+export const STRIP_SEASONS: readonly Season[] = ['spring', 'summer'];
+
+/** Vitality a strip costs the tree; about a week of good care (`VITALITY_RECOVERY_PER_DAY`, 0.3 a day) earns it back. */
+export const STRIP_VITALITY_COST = 2;
+
+export type StripStatus = 'ok' | 'out_of_season' | 'no_branch' | 'bare';
+
+/**
+ * Whether branch `branchId` can be stripped now: the season first, then that
+ * the branch is live, then that it or a twig of it still has leaves.
+ */
+export function stripCheck(tree: BonsaiTree, branchId: number, state: GameState): StripStatus {
+  if (!STRIP_SEASONS.includes(seasonForDay(state.day))) return 'out_of_season';
+  if (tree.branches[branchId]?.dead !== false) return 'no_branch';
+  return strippableBranches(tree, branchId).every((b) => b.foliage === 0) ? 'bare' : 'ok';
+}
+
+/**
+ * Strip a branch's or twig's leaves: its foliage and its twigs', at every
+ * order, goes to 0 and the tree loses STRIP_VITALITY_COST vitality. The
+ * wood stays alive (it is not jin), so the leaves grow back with the daily
+ * foliage growth. Needs no consumable. Refuses, changing nothing and costing
+ * nothing, unless `stripCheck` is `ok`.
+ */
+export function stripBranch(tree: BonsaiTree, state: GameState, branchId: number): StripStatus {
+  const status = stripCheck(tree, branchId, state);
+  if (status !== 'ok') return status;
+
+  stripFoliage(tree, branchId);
+  tree.vitality = Math.max(0, tree.vitality - STRIP_VITALITY_COST);
+
+  markDirty(tree);
+  tutorialAdvanceIf(state, TUTORIAL_TRAIN);
+  return 'ok';
 }
 
 /** Seasons a branch can be pruned (removed) in; clipping is year-round (backlog #76, option A). */

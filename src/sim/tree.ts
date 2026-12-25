@@ -294,6 +294,20 @@ export function thickenFoliage(tree: BonsaiTree, amount: number, branchId?: numb
   for (const h of padsOf(tree, branchId)) h.foliage = Math.min(1, h.foliage + amount);
 }
 
+/**
+ * The live branches of branch `branchId`'s subtree: it and its twigs at every
+ * order. A pad passes to twigs, or back to the parent, as twigs sprout and
+ * are pruned, so all of them count, not only the ones bearing a pad now.
+ */
+export function strippableBranches(tree: BonsaiTree, branchId: number): Branch[] {
+  return tree.branches.filter((b) => !b.dead && inSubtreeOf(tree, b, branchId));
+}
+
+/** Take every leaf off branch `branchId` and its twigs, at every order: their foliage goes to 0. */
+export function stripFoliage(tree: BonsaiTree, branchId: number): void {
+  for (const b of strippableBranches(tree, branchId)) b.foliage = 0;
+}
+
 function padsOf(tree: BonsaiTree, branchId?: number): FoliageHolder[] {
   if (branchId === undefined) return foliageHolders(tree);
   return foliagePads(tree)[0] === tree.trunk
