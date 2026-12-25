@@ -16,7 +16,7 @@
  *
  * Twigs are drawn in every season: bare in winter (`buildSeasonTwigMesh`), and
  * in leaf with the leaves hanging from them (src/viewer/realLeaves.ts). A small
- * tree's sprays are shorter and sparser (`twigParamsFor`).
+ * tree's sprays are shorter and finer (`twigParamsFor`).
  */
 
 import type { BonsaiTree, Branch, SpeciesKey, Vec3 } from '../sim/types';
@@ -27,6 +27,7 @@ import { branchBearsPad } from '../sim/tree';
 import { foliageSeed } from './foliageMesh';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
+import { realDetailScale, realGrowthScale } from './realScale';
 import { seededRandom, type SeededRandom } from './seededRandom';
 import {
   BARK_TILE_LENGTH,
@@ -221,25 +222,23 @@ function branchTwigs(
   return out;
 }
 
-/** A tree this tall (cm) or taller carries its species' full twig sprays; a shorter one's shrink with it. */
-export const TWIG_FULL_TREE_CM = 20;
-/** The smallest share of a full spray a seedling carries. */
-export const TWIG_MIN_SCALE = 0.4;
-
 /**
- * `params` sized to `tree`: a tree under `TWIG_FULL_TREE_CM` tall has its twigs
- * shortened and thinned out in proportion (never below `TWIG_MIN_SCALE` of
- * them, two to a pad), and forks only once below 0.7 of full size, so a young
- * tree reads as a seedling. A full-size tree takes `params` as they are.
+ * `params` sized to `tree` (`realGrowthScale`): a smaller tree's twigs are
+ * shorter in proportion, and the thinnest twig and the bud shrink with them,
+ * to at least `REAL_DETAIL_FLOOR` of theirs. The twigs per pad and their forks
+ * stay, so a small tree's sprays are as full as a grown one's, only smaller. A
+ * full-size tree takes `params` as they are.
  */
 export function twigParamsFor(tree: BonsaiTree, params: FineTwigParams): FineTwigParams {
-  const k = Math.min(1, Math.max(TWIG_MIN_SCALE, tree.trunk.heightCm / TWIG_FULL_TREE_CM));
+  const k = realGrowthScale(tree);
   if (k === 1) return params;
+  const detail = realDetailScale(k);
+  const { bud } = params;
   return {
     ...params,
     length: params.length * k,
-    perPad: Math.max(2, Math.round(params.perPad * k)),
-    forks: k < 0.7 ? Math.min(params.forks, 1) : params.forks,
+    minRadius: params.minRadius * detail,
+    ...(bud ? { bud: { ...bud, length: bud.length * detail } } : {}),
   };
 }
 

@@ -1,16 +1,32 @@
 import { describe, expect, it } from 'vitest';
+import { DISPLAY_SCALE, branchPoint } from '../sim/geometry';
 import { getSpecies } from '../sim/species';
 import { SCENARIOS } from '../sim/scenarios';
 import type { Season } from '../sim/seasons';
+import { branchBearsPad } from '../sim/tree';
 import type { BonsaiTree, Vec3 } from '../sim/types';
-import { MAPLE_FINE_TWIGS, fineTwigSegments } from './fineTwigs';
-import { buildFoliageMesh, leafHalfSize, treeLeafBudget } from './foliageMesh';
+import { MAPLE_FINE_TWIGS, fineTwigSegments, twigParamsFor } from './fineTwigs';
+import {
+  PAD_START,
+  TUFT_CARDS,
+  VERTICES_PER_TUFT_CARD,
+  addFoliagePad,
+  buildFoliageMesh,
+  foliageSeed,
+  leafHalfSize,
+  padLeafCount,
+  treeLeafBudget,
+} from './foliageMesh';
+import { TriangleList, type MeshArrays } from './meshArrays';
+import { REAL_COUNT_BOOST_MAX, realGrowthScale } from './realScale';
+import { seededRandom } from './seededRandom';
 import {
   BLADE_WINDOWS,
   LEAF_CLUSTER,
   SOIL_CLEARANCE,
   SOIL_Z,
   STALK_LENGTH_MAX,
+  type LeafPlacement,
   buildRealFoliageMesh,
   buildRealLeafMesh,
   buildRealTwigMesh,
@@ -21,7 +37,9 @@ type MapleKey = 'young-maple' | 'mid-maple' | 'ramified-maple';
 const MAPLES: MapleKey[] = ['young-maple', 'mid-maple', 'ramified-maple'];
 const LEAF_SEASONS: Season[] = ['spring', 'summer', 'autumn'];
 
-function tree(key: MapleKey | 'ramified-juniper'): BonsaiTree {
+type SceneKey = MapleKey | 'ramified-juniper' | 'young-juniper' | 'mid-juniper';
+
+function tree(key: SceneKey): BonsaiTree {
   const t = SCENARIOS[key].build().trees[0];
   if (!t) throw new Error('no tree');
   return t;
@@ -139,5 +157,95 @@ describe('the Real maple leaves', () => {
     expect(buildRealTwigMesh(t, 'summer', realLeafPlacements(t, 'summer')).positions).toHaveLength(
       0,
     );
+  });
+});
+
+function atHeight(key: SceneKey, heightCm: number): BonsaiTree {
+  const t = tree(key);
+  t.trunk.heightCm = heightCm;
+  return t;
+}
+
+describe('the Real finish in proportion to the tree', () => {
+  it('draws a 30 cm tree as the unscaled build does', () => {
+    const t = atHeight('mid-juniper', 30);
+    const plain = buildFoliageMesh(t, 'summer', { tufts: true });
+    const real = buildRealFoliageMesh(t, 'summer', []);
+    expect(Array.from(real.positions)).toEqual(Array.from(plain.positions));
+    expect(twigParamsFor(atHeight('mid-maple', 30), MAPLE_FINE_TWIGS)).toBe(MAPLE_FINE_TWIGS);
+  });
+
+  it('keeps the Inked build as it is: the scale option is for tufts only', () => {
+    const t = tree('young-juniper');
+    const plain = buildFoliageMesh(t, 'summer');
+    const scaled = buildFoliageMesh(t, 'summer', { scale: 0.25 });
+    expect(plain.positions.length).toBeGreaterThan(0);
+    expect(Array.from(scaled.positions)).toEqual(Array.from(plain.positions));
+  });
+
+  it('keeps the sim numbers: leaf size and count do not read the height', () => {
+    expect(leafHalfSize(0.5)).toBeCloseTo((0.008 + 0.5 * 0.006) * DISPLAY_SCALE, 12);
+    expect(padLeafCount(10, 0.5)).toBe(50);
+  });
+
+  it('draws each maple blade and stalk at the scale of the tree', () => {
+    const full = realLeafPlacements(atHeight('mid-maple', 30), 'summer');
+    const small = atHeight('mid-maple', 15);
+    const k = realGrowthScale(small);
+    expect(k).toBeCloseTo(Math.SQRT1_2, 12);
+    const half = realLeafPlacements(small, 'summer');
+    const byKey = new Map(full.map((l) => [`${String(l.pad)}:${String(l.index)}`, l]));
+    const stalk = (l: LeafPlacement): number =>
+      Math.hypot(l.end.x - l.base.x, l.end.y - l.base.y, l.end.z - l.base.z);
+    let compared = 0;
+    for (const leaf of half) {
+      const big = byKey.get(`${String(leaf.pad)}:${String(leaf.index)}`);
+      if (!big) continue;
+      compared++;
+      expect(leaf.half).toBeCloseTo(big.half * k, 12);
+      expect(leaf.window).toBe(big.window);
+      expect(stalk(leaf)).toBeCloseTo(stalk(big) * k, 9);
+    }
+    expect(compared).toBeGreaterThan(10);
+  });
+
+  it('keeps a small maple as full: more, smaller blades', () => {
+    const full = realLeafPlacements(atHeight('mid-maple', 30), 'summer').length;
+    const small = realLeafPlacements(atHeight('mid-maple', 15), 'summer').length;
+    expect(small).toBeGreaterThan(full * 1.2);
+  });
+
+  it('draws each tuft at the scale of the tree about the same centre', () => {
+    const t = tree('young-juniper');
+    const branch = t.branches.find((b) => branchBearsPad(t, b));
+    if (!branch) throw new Error('no pad');
+    const pad = (scale: number): MeshArrays => {
+      const list = new TriangleList();
+      const look = getSpecies('juniper').look;
+      addFoliagePad(list, t, branch, 1, { r: 90, g: 120, b: 60 }, look, true, false, scale);
+      return list.build();
+    };
+    const first = seededRandom(foliageSeed(t, branch)).next();
+    const centre = branchPoint(t, branch, PAD_START + (1 - PAD_START) * first);
+    const axes = [centre.x, centre.y, centre.z];
+    const full = pad(1);
+    const small = pad(0.4);
+    expect(small.positions).toHaveLength(full.positions.length);
+    full.positions.forEach((value, i) => {
+      const axis = axes[i % 3] ?? NaN;
+      expect((small.positions[i] ?? NaN) - axis).toBeCloseTo((value - axis) * 0.4, 5);
+    });
+  });
+
+  it('gives a seedling juniper more, smaller tufts, within the budget of a grown tree', () => {
+    const seedling = tree('young-juniper');
+    const grown = buildFoliageMesh(seedling, 'summer', { tufts: true });
+    const small = buildRealFoliageMesh(seedling, 'summer', []);
+    const perTuft = VERTICES_PER_TUFT_CARD * TUFT_CARDS * 3;
+    const grownCount = grown.positions.length / perTuft;
+    const smallCount = small.positions.length / perTuft;
+    expect(smallCount).toBeGreaterThan(grownCount);
+    expect(smallCount).toBeLessThanOrEqual(grownCount * REAL_COUNT_BOOST_MAX);
+    expect(smallCount).toBeLessThanOrEqual(treeLeafBudget(seedling));
   });
 });

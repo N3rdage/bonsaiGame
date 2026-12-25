@@ -9,11 +9,11 @@
  * from the twig and a little down (`LeafPlacement.end`), the blade hangs from
  * its end, drooping a little and turned up toward the light, each with its own
  * seeded turn. A pad's leaf count is the scattered build's (`padLeafCount`,
- * `fitLeafBudget`) times `clusterSize` (a full-size maple carries a cluster at
- * each shoot tip, a seedling one leaf for each), capped by the sites its twigs
- * offer, and every twig tip is leafed before any takes a second; a small
- * tree's short sprays (`twigParamsFor`) carry few leaves, close to their
- * twigs. No blade dips
+ * `fitLeafBudget`) times `LEAF_CLUSTER` (a cluster at each shoot tip), and
+ * every twig tip is leafed before any takes a second. Blades, stalks and
+ * twigs are drawn in proportion to the tree's height (`realGrowthScale`), as
+ * many twigs as at full size and `realCountBoost` times the blades, so a small
+ * maple's pads are as full for their size as a grown one's. No blade dips
  * below `SOIL_CLEARANCE`. The leaves' own and the stalks' positions are a
  * function of the tree, never stored, identical on every build.
  *
@@ -32,6 +32,7 @@ import {
   AUTUMN_SEED_SALT,
   AUTUMN_VARIED_SPECIES,
   LEAF_CARDS,
+  LEAF_SPREAD,
   PAD_START,
   TUFT_FOLD_DEG,
   TUFT_SEED_STRIDE,
@@ -48,17 +49,11 @@ import {
   treeLeafBudget,
   tuftShade,
 } from './foliageMesh';
-import {
-  FINE_TWIGS,
-  TWIG_FULL_TREE_CM,
-  TWIG_MIN_SCALE,
-  buildFineTwigMesh,
-  buildSeasonTwigMesh,
-  fineTwigSegments,
-} from './fineTwigs';
+import { FINE_TWIGS, buildFineTwigMesh, buildSeasonTwigMesh, fineTwigSegments } from './fineTwigs';
 import type { TwigSegment } from './fineTwigs';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
+import { realCountBoost, realDetailScale, realGrowthScale } from './realScale';
 import { seededRandom } from './seededRandom';
 import {
   BARK_TILE_LENGTH,
@@ -113,7 +108,7 @@ export const BLADE_WINDOWS: readonly BladeWindow[] = [
 /**
  * Leaves per wanted leaf on a full-size tree: a maple carries a cluster of
  * several at each shoot tip, so each of a pad's wanted leaves is this many
- * blades on its twigs, fewer on a small tree (`clusterSize`).
+ * blades on its twigs.
  */
 export const LEAF_CLUSTER = 3.2;
 /** Mixed into a pad's foliage seed for its leaves' stalk stream, so it never shares the twigs' or the tufts' numbers. */
@@ -239,12 +234,6 @@ function leafSites(
   return out;
 }
 
-/** Blades per wanted leaf on `tree`: `LEAF_CLUSTER` from `TWIG_FULL_TREE_CM` tall, falling to 1 at `TWIG_MIN_SCALE` of that and below. */
-function clusterSize(tree: BonsaiTree): number {
-  const k = Math.min(1, Math.max(TWIG_MIN_SCALE, tree.trunk.heightCm / TWIG_FULL_TREE_CM));
-  return 1 + (LEAF_CLUSTER - 1) * ((k - TWIG_MIN_SCALE) / (1 - TWIG_MIN_SCALE));
-}
-
 /** Every pad-bearing branch of `tree`, with its leaf count, as the scattered build counts them. */
 function padCounts(tree: BonsaiTree): { pad: Branch; count: number }[] {
   const scale = getSpecies(tree.speciesKey).look.leafCountScale;
@@ -266,12 +255,13 @@ export function realLeafPlacements(tree: BonsaiTree, season: Season): LeafPlacem
   const species = getSpecies(tree.speciesKey);
   if (!params || speciesSeasonalColor(species, season) === undefined) return [];
   const segments = fineTwigSegments(tree, params);
+  const k = realGrowthScale(tree);
   const out: LeafPlacement[] = [];
   for (const { pad, count } of padCounts(tree)) {
     const own = segments.flatMap((s, i) => (s.pad === pad.id ? [{ s, i }] : []));
     const seed = foliageSeed(tree, pad);
-    const size = leafHalfSize(pad.foliage, species.look.leafSizeScale);
-    const blades = Math.round(count * clusterSize(tree));
+    const size = leafHalfSize(pad.foliage, species.look.leafSizeScale) * k;
+    const blades = Math.round(count * LEAF_CLUSTER * realCountBoost(k));
     leafSites(own, blades).forEach(({ twig, side, round }, index) => {
       const segment = segments[twig];
       if (!segment) return;
@@ -368,6 +358,7 @@ export function buildRealLeafMesh(
   const varied = season === 'autumn' && AUTUMN_VARIED_SPECIES.includes(species.key);
   const slot = LEAF_CARDS.indexOf(species.look.leafCard);
   const aspect = species.look.leafAspect;
+  const k = realGrowthScale(tree);
   const samples = new Map<number, Vec3[]>();
   for (const leaf of placements) {
     const pad = tree.branches[leaf.pad];
@@ -383,10 +374,11 @@ export function buildRealLeafMesh(
     const centre = bladeCentre(leaf, aspect);
     const win = windowOf(leaf);
     const axisPoint = nearest(line, centre);
+    // The leaf's offset from its pad's centreline at full size, so the normal leans as it does there.
     const n = leafNormal({
-      x: centre.x - axisPoint.x,
-      y: centre.y - axisPoint.y,
-      z: centre.z - axisPoint.z,
+      x: (centre.x - axisPoint.x) / k,
+      y: (centre.y - axisPoint.y) / k,
+      z: (centre.z - axisPoint.z) / k,
     });
     const columns = [0, 0.5, 1];
     for (let q = 0; q < 2; q++) {
@@ -401,7 +393,7 @@ export function buildRealLeafMesh(
       for (const i of [0, 1, 2, 0, 2, 3]) {
         const at = quad[i];
         if (!at) continue;
-        const shade = tuftShade(at.p, axisPoint);
+        const shade = tuftShade(at.p, axisPoint, LEAF_SPREAD * k);
         const tinted = { r: tint.r * shade, g: tint.g * shade, b: tint.b * shade };
         list.vertex(at.p, tinted, n, (slot + at.u) / LEAF_CARDS.length, at.v);
       }
@@ -410,10 +402,15 @@ export function buildRealLeafMesh(
   return list.build();
 }
 
-/** The stalks of `placements` as thin two-sided ribbons, in the season's stalk colour. */
-function buildStalkMesh(placements: readonly LeafPlacement[], season: Season): MeshArrays {
+/** The stalks of `placements` as thin two-sided ribbons, in the season's stalk colour, as thick as `realDetailScale(k)` of `STALK_RADIUS_BASE` and `STALK_RADIUS_TIP`. */
+function buildStalkMesh(
+  placements: readonly LeafPlacement[],
+  season: Season,
+  k: number,
+): MeshArrays {
   const list = new TriangleList();
   const colour = STALK_COLOURS[season];
+  const detail = realDetailScale(k);
   for (const leaf of placements) {
     const dir = unit({
       x: leaf.end.x - leaf.base.x,
@@ -421,8 +418,8 @@ function buildStalkMesh(placements: readonly LeafPlacement[], season: Season): M
       z: leaf.end.z - leaf.base.z,
     });
     const { u, v } = referenceBasis(dir);
-    const a = buildRingWithBasis(leaf.base, STALK_RADIUS_BASE, STALK_RING_SEGMENTS, u, v);
-    const b = buildRingWithBasis(leaf.end, STALK_RADIUS_TIP, STALK_RING_SEGMENTS, u, v);
+    const a = buildRingWithBasis(leaf.base, STALK_RADIUS_BASE * detail, STALK_RING_SEGMENTS, u, v);
+    const b = buildRingWithBasis(leaf.end, STALK_RADIUS_TIP * detail, STALK_RING_SEGMENTS, u, v);
     const length = Math.hypot(
       leaf.end.x - leaf.base.x,
       leaf.end.y - leaf.base.y,
@@ -460,7 +457,7 @@ export function buildRealFoliageMesh(
 ): MeshArrays {
   return FINE_TWIGS[tree.speciesKey]
     ? buildRealLeafMesh(tree, season, placements)
-    : buildFoliageMesh(tree, season, { tufts: true });
+    : buildFoliageMesh(tree, season, { tufts: true, scale: realGrowthScale(tree) });
 }
 
 /**
@@ -497,6 +494,6 @@ export function buildRealTwigMesh(
   };
   return concat(
     buildFineTwigMesh(tree, params, twigColour, false, keep),
-    buildStalkMesh(placements, season),
+    buildStalkMesh(placements, season, realGrowthScale(tree)),
   );
 }

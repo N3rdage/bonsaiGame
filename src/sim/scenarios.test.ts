@@ -116,6 +116,29 @@ describe('scenarios', () => {
     expect(tree.branches.filter((b) => branchBearsPad(tree, b)).length).toBeGreaterThanOrEqual(3);
   });
 
+  it("young-juniper and mid-juniper are the young and mid maples' shapes as junipers", () => {
+    for (const [juniper, maple] of [
+      ['young-juniper', 'young-maple'],
+      ['mid-juniper', 'mid-maple'],
+    ] as const) {
+      const state = SCENARIOS[juniper].build();
+      const tree = state.trees[0];
+      const other = SCENARIOS[maple].build().trees[0];
+      if (tree === undefined || other === undefined) throw new Error('no tree');
+      expect(tree.speciesKey).toBe('juniper');
+      expect(tree.origin).toBe('seed');
+      expect(seasonForDay(state.day)).toBe('summer');
+      expect(tree.ageDays).toBe(other.ageDays);
+      expect(tree.trunk).toEqual(other.trunk);
+      expect(tree.branches).toEqual(other.branches);
+      expect(tree.branches.some((b) => branchBearsPad(tree, b))).toBe(true);
+    }
+    expect(SCENARIOS['young-juniper'].build().trees[0]?.trunk.heightCm).toBeCloseTo(7.1);
+    expect(SCENARIOS['mid-juniper'].build().trees[0]?.trunk.heightCm).toBe(
+      SCENARIO_RAMIFIED_HEIGHT_CM / 2,
+    );
+  });
+
   it('ramified-maple-winter is the ramified maple on the first day of winter', () => {
     const state = SCENARIOS['ramified-maple-winter'].build();
     expect(seasonForDay(state.day)).toBe('winter');

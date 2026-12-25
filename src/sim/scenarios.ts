@@ -160,19 +160,22 @@ export const SCENARIO_MID_MAPLE = {
   ],
 } as const;
 
-/** A new game whose starter tree is a maple of `shape` in mid-summer, its branches as given. */
-function summerMapleState(shape: {
-  readonly ageDays: number;
-  readonly heightCm: number;
-  readonly girthMm: number;
-  readonly branches: readonly (readonly [number, number, number, number])[];
-}): GameState {
+/** A new game whose starter tree is a `species` of `shape` in mid-summer, its branches as given. */
+function summerState(
+  species: SpeciesKey,
+  shape: {
+    readonly ageDays: number;
+    readonly heightCm: number;
+    readonly girthMm: number;
+    readonly branches: readonly (readonly [number, number, number, number])[];
+  },
+): GameState {
   const state = createNewGameState();
   state.tutorialStep = TUTORIAL_DONE;
   state.day = Math.floor(shape.ageDays / YEAR_LENGTH) * YEAR_LENGTH + 1.5 * DAYS_PER_SEASON; // mid-summer
   const tree = state.trees[0];
   if (tree === undefined) throw new Error('a new game has no starter tree');
-  tree.speciesKey = 'maple';
+  tree.speciesKey = species;
   tree.origin = 'seed';
   tree.ageDays = shape.ageDays;
   tree.trunk.heightCm = shape.heightCm;
@@ -199,12 +202,22 @@ export const SCENARIOS = {
   'young-maple': {
     summary:
       'A maple grown from seed, 280 days old and 7 cm tall, in summer: a few short branches, its low ones long and bare, for the Real finish leaves on a seedling.',
-    build: () => summerMapleState(SCENARIO_YOUNG_MAPLE),
+    build: () => summerState('maple', SCENARIO_YOUNG_MAPLE),
   },
   'mid-maple': {
     summary:
       "A summer maple about half the ramified maple's height, with a few branches and twigs, for the Real finish leaves.",
-    build: () => summerMapleState(SCENARIO_MID_MAPLE),
+    build: () => summerState('maple', SCENARIO_MID_MAPLE),
+  },
+  'young-juniper': {
+    summary:
+      "A juniper grown from seed, 280 days old and 7 cm tall, in summer, in the young maple's shape, for the Real finish foliage on a seedling.",
+    build: () => summerState('juniper', SCENARIO_YOUNG_MAPLE),
+  },
+  'mid-juniper': {
+    summary:
+      "A summer juniper about half the ramified juniper's height, in the mid maple's shape, for the Real finish foliage.",
+    build: () => summerState('juniper', SCENARIO_MID_MAPLE),
   },
   'ramified-maple-winter': {
     summary:

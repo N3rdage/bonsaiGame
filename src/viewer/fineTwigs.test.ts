@@ -10,8 +10,10 @@ import {
   buildFineTwigMesh,
   buildSeasonTwigMesh,
   fineTwigSegments,
+  twigParamsFor,
   type TwigSegment,
 } from './fineTwigs';
+import { realDetailScale, realGrowthScale } from './realScale';
 import { LEAF_SPREAD } from './foliageMesh';
 import { realSpeciesBark } from './treeMesh';
 
@@ -103,6 +105,19 @@ describe('fine twigs', () => {
     const ring = p.ringSegments;
     expect(triangles('winter')).toBe(segments.length * 2 * ring + tips * 3 * ring);
     for (const season of ['spring', 'summer', 'autumn'] as const) expect(triangles(season)).toBe(0);
+  });
+
+  it("shortens a small tree's sprays by its growth scale and keeps their twigs and forks", () => {
+    const young = SCENARIOS['young-maple'].build().trees[0];
+    if (!young) throw new Error('no tree');
+    const k = realGrowthScale(young);
+    const sized = twigParamsFor(young, p);
+    expect(sized.length).toBeCloseTo(p.length * k, 12);
+    expect(sized.perPad).toBe(p.perPad);
+    expect(sized.forks).toBe(p.forks);
+    expect(sized.minRadius).toBeCloseTo(p.minRadius * realDetailScale(k), 12);
+    expect(sized.bud?.length).toBeCloseTo((p.bud?.length ?? 0) * realDetailScale(k), 12);
+    expect(sized.minRadius).toBeGreaterThanOrEqual(p.minRadius * 0.5);
   });
 
   it('is the maple only for now: the juniper and pine draw none', () => {

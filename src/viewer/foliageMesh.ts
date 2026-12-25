@@ -39,6 +39,7 @@ import { getSpecies, speciesSeasonalColor } from '../sim/species';
 import { branchBearsPad, trunkBranches } from '../sim/tree';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
+import { realCountBoost } from './realScale';
 import { seededRandom, type SeededRandom } from './seededRandom';
 
 /** Leaves per cluster: floor(base + density * per-density). */
@@ -325,12 +326,13 @@ function rotate(v: Vec3, pitch: number, roll: number, yaw: number): Vec3 {
  * How dark a tuft vertex at `p` is drawn, as a multiple of the leaf colour,
  * with `axis` the branch's centreline point its leaf was scattered from:
  * `TUFT_SHADE_INNER` on the centreline, 1 at the scatter's edge and beyond,
- * and up to `TUFT_SHADE_UNDER` less below the centreline.
+ * and up to `TUFT_SHADE_UNDER` less below the centreline. `spread` is the
+ * scatter's reach, `LEAF_SPREAD` unless the pad's was scaled down.
  */
-export function tuftShade(p: Vec3, axis: Vec3): number {
-  const dx = (p.x - axis.x) / LEAF_SPREAD;
-  const dy = (p.y - axis.y) / LEAF_SPREAD;
-  const dz = (p.z - axis.z) / (LEAF_SPREAD * 0.5);
+export function tuftShade(p: Vec3, axis: Vec3, spread = LEAF_SPREAD): number {
+  const dx = (p.x - axis.x) / spread;
+  const dy = (p.y - axis.y) / spread;
+  const dz = (p.z - axis.z) / (spread * 0.5);
   const out = Math.min(1, Math.hypot(dx, dy, dz));
   const under = Math.min(1, Math.max(0, -dz));
   return (TUFT_SHADE_INNER + (1 - TUFT_SHADE_INNER) * out) * (1 - TUFT_SHADE_UNDER * under);
@@ -347,7 +349,7 @@ export function tuftShade(p: Vec3, axis: Vec3): number {
  * cut to the window's share of its size and
  * stretched by `aspect` across. Every vertex takes the shading normal `n` and
  * the leaf colour `col` darkened by `tuftShade` from `axis`, the centreline
- * point the leaf was scattered from.
+ * point the leaf was scattered from, within the scatter's reach `spread`.
  */
 export function addTuft(
   list: TriangleList,
@@ -359,6 +361,7 @@ export function addTuft(
   card: LeafCard,
   rng: SeededRandom,
   axis: Vec3 = c,
+  spread = LEAF_SPREAD,
 ): void {
   const slot = LEAF_CARDS.indexOf(card);
   const strip = TUFT_WINDOWS[card];
@@ -417,7 +420,7 @@ export function addTuft(
         if (!at) continue;
         const su = u0 + fu * (flipU ? 1 - at.u : at.u);
         const sv = v0 + fv * (flipV ? 1 - at.v : at.v);
-        const shade = tuftShade(at.p, axis);
+        const shade = tuftShade(at.p, axis, spread);
         const tinted = { r: col.r * shade, g: col.g * shade, b: col.b * shade };
         list.vertex(at.p, tinted, n, (slot + su) / LEAF_CARDS.length, sv);
       }
@@ -441,7 +444,10 @@ export function leafNormal(o: Vec3): Vec3 {
  * One branch's pad of `count` leaves, sized by the branch's own foliage:
  * seeded leaves along its outer half, each scattered around the centreline
  * (wider than tall) and shaded by its offset from it. With `varied` (tufts
- * only), each leaf takes its own `autumnLeafColour`.
+ * only), each leaf takes its own `autumnLeafColour`. `scale` (tufts only, the
+ * Real finish's `realGrowthScale`) multiplies the leaf size and the scatter,
+ * and leaves the leaves' places along the branch and their random streams as
+ * they are.
  */
 export function addFoliagePad(
   list: TriangleList,
@@ -452,9 +458,10 @@ export function addFoliagePad(
   look: SpeciesLook,
   tufts = false,
   varied = false,
+  scale = 1,
 ): void {
   const rng = seededRandom(foliageSeed(tree, branch));
-  const size = leafHalfSize(branch.foliage, look.leafSizeScale);
+  const size = leafHalfSize(branch.foliage, look.leafSizeScale) * scale;
   for (let i = 0; i < count; i++) {
     // Stratified along the pad so leaves cover it evenly rather than clumping.
     const t = PAD_START + (1 - PAD_START) * ((i + rng.next()) / count);
@@ -462,7 +469,7 @@ export function addFoliagePad(
     const ox = rng.range(-LEAF_SPREAD, LEAF_SPREAD);
     const oy = rng.range(-LEAF_SPREAD, LEAF_SPREAD);
     const oz = rng.range(-LEAF_SPREAD * 0.5, LEAF_SPREAD * 0.5);
-    const c = { x: centre.x + ox, y: centre.y + oy, z: centre.z + oz };
+    const c = { x: centre.x + ox * scale, y: centre.y + oy * scale, z: centre.z + oz * scale };
     const n = leafNormal({ x: ox, y: oy, z: oz });
     if (tufts) {
       const tuftSeed = foliageSeed(tree, branch) * TUFT_SEED_STRIDE + i;
@@ -470,7 +477,8 @@ export function addFoliagePad(
         ? autumnLeafColour(col, seededRandom(tuftSeed ^ AUTUMN_SEED_SALT))
         : col;
       const tuftRng = seededRandom(tuftSeed);
-      addTuft(list, c, size, look.leafAspect, leafCol, n, look.leafCard, tuftRng, centre);
+      const spread = LEAF_SPREAD * scale;
+      addTuft(list, c, size, look.leafAspect, leafCol, n, look.leafCard, tuftRng, centre, spread);
     } else {
       addLeaf(list, c, size, look.leafAspect, col, n, look.leafCard);
     }
@@ -481,6 +489,13 @@ export function addFoliagePad(
 export interface FoliageOptions {
   /** Build each leaf as a tuft of small uneven cards (the Real finish) rather than two crossed quads. */
   readonly tufts?: boolean;
+  /**
+   * With `tufts`: the tree's `realGrowthScale`, which multiplies each leaf's
+   * size and scatter, and below 1 raises each pad's leaves by `realCountBoost`
+   * (within `PAD_LEAF_CAP` and the tree's leaf budget) so the smaller pad stays
+   * as full. Default 1.
+   */
+  readonly scale?: number;
 }
 
 /**
@@ -513,13 +528,22 @@ export function buildFoliageMesh(
   if (hex === undefined) return list.build();
   const col = hexToRgb(hex);
   const pads = tree.branches.filter((b) => branchBearsPad(tree, b));
-  const counts = fitLeafBudget(
+  const budget = treeLeafBudget(tree);
+  const fitted = fitLeafBudget(
     pads.map((b) => padLeafCount(b.length, b.foliage, species.look.leafCountScale)),
-    treeLeafBudget(tree),
+    budget,
   );
+  const scale = tufts ? (options.scale ?? 1) : 1;
+  const counts =
+    scale < 1
+      ? fitLeafBudget(
+          fitted.map((n) => Math.min(PAD_LEAF_CAP, Math.round(n * realCountBoost(scale)))),
+          budget,
+        )
+      : fitted;
   const varied = tufts && season === 'autumn' && AUTUMN_VARIED_SPECIES.includes(species.key);
   pads.forEach((branch, i) => {
-    addFoliagePad(list, tree, branch, counts[i] ?? 0, col, species.look, tufts, varied);
+    addFoliagePad(list, tree, branch, counts[i] ?? 0, col, species.look, tufts, varied, scale);
   });
   return list.build();
 }
