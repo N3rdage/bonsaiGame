@@ -137,13 +137,26 @@ describe('Cache-Control routes', () => {
     expect(cacheControl(urlPath)).toBe(expected);
   });
 
-  it.each([
-    ['public/assets', '/assets/', '.png'],
-    ['public/assets/audio', '/assets/audio/', '.wav'],
-  ])('every %s file served in place resolves to no-cache', (dir, urlPrefix, extension) => {
-    const files = readdirSync(path.join(root, dir)).filter((name) => name.endsWith(extension));
+  // Files in public/ keep their names, so none may fall to the immutable route:
+  // a new fixed-name file there would otherwise be cached for a year.
+  it('every file under public/assets, of any kind and at any depth, resolves to no-cache', () => {
+    const files = readdirSync(path.join(root, 'public/assets'), {
+      recursive: true,
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isFile())
+      .map((entry) =>
+        path.relative(path.join(root, 'public'), path.join(entry.parentPath, entry.name)),
+      );
     expect(files.length).toBeGreaterThan(0);
-    for (const name of files) expect(cacheControl(`${urlPrefix}${name}`), name).toBe(NO_CACHE);
+    for (const file of files) {
+      const urlPath = `/${file.split(path.sep).join('/')}`;
+      expect(cacheControl(urlPath), urlPath).toBe(NO_CACHE);
+    }
+  });
+
+  it('would catch a fixed-name file the carve-outs miss', () => {
+    expect(cacheControl('/assets/models/pot.glb')).toBe(IMMUTABLE);
   });
 
   it('serves no player body file from public/, so each is a hashed asset the immutable route covers', () => {
