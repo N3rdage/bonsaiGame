@@ -163,10 +163,9 @@ describe('viewer fixtures', () => {
   });
 });
 
-// The e2e suite pins the same counts through window.__bonsai.viewer.foliageVertices.
 describe('viewer fixture foliage', () => {
   const foliage = (tree: BonsaiTree, season: Season): number =>
-    buildFoliageMesh(tree, season).positions.length / 3;
+    buildFoliageMesh(tree, season, { scale: 1 }).positions.length / 3;
 
   it('the starter juniper (four branches, density 0.5) leafs out in every season', () => {
     const tree = createNewGameState().trees[0];

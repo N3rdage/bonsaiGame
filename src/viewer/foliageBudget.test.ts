@@ -110,7 +110,7 @@ describe('a pad by its own foliage', () => {
     if (!full || !thin) throw new Error('no twigs');
     full.foliage = 1;
     thin.foliage = 0.2;
-    const mesh = buildFoliageMesh(tree, 'summer');
+    const mesh = buildFoliageMesh(tree, 'summer', { scale: 1 });
     const fullLeaves = padLeafCount(3, 1);
     const thinLeaves = padLeafCount(3, 0.2);
     expect(thinLeaves).toBeLessThan(fullLeaves);

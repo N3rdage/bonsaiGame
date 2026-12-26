@@ -9,6 +9,7 @@ import {
   realCountBoost,
   realDetailScale,
   realGrowthScale,
+  realLeafScale,
 } from './realScale';
 
 function treeOf(key: 'ramified-juniper' | 'ramified-maple', heightCm: number): BonsaiTree {
@@ -69,5 +70,22 @@ describe('the Real growth scale', () => {
     expect(realCountBoost(REAL_MIN_SCALE)).toBeCloseTo(1 / REAL_MIN_SCALE, 12);
     expect(realCountBoost(REAL_MIN_SCALE)).toBeLessThanOrEqual(REAL_COUNT_BOOST_MAX);
     expect(realCountBoost(0.25)).toBe(REAL_COUNT_BOOST_MAX);
+  });
+
+  it('draws broad leaves at k and needles at sqrt(k)', () => {
+    const k = realGrowthScale(treeOf('ramified-maple', 7.1));
+    expect(k).toBeCloseTo(0.49, 2);
+    expect(realLeafScale(k, 'scale')).toBe(k);
+    expect(realLeafScale(k, 'palmate')).toBe(k);
+    expect(realLeafScale(k, 'needle')).toBeCloseTo(Math.sqrt(k), 12);
+    expect(realLeafScale(k, 'needle')).toBeCloseTo(0.7, 2);
+    const k15 = realGrowthScale(treeOf('ramified-maple', 15));
+    expect(realLeafScale(k15, 'needle')).toBeCloseTo(Math.sqrt(Math.SQRT1_2), 12);
+  });
+
+  it('draws a 30 cm tree at 1 for every card', () => {
+    const k = realGrowthScale(treeOf('ramified-maple', 30));
+    expect(realLeafScale(k, 'needle')).toBe(1);
+    expect(realLeafScale(k, 'scale')).toBe(1);
   });
 });

@@ -291,7 +291,7 @@ describe('the Real pine needle bundles', () => {
     }
   });
 
-  it('draws each bundle and sheath at the scale of the tree, with more bundles on a small one', () => {
+  it('draws each bundle at the square root of the tree scale (needles), with more bundles on a small one', () => {
     const full = realLeafPlacements(atHeight('mid-pine', 30), 'summer');
     const small = atHeight('mid-pine', 15);
     const k = realGrowthScale(small);
@@ -302,7 +302,7 @@ describe('the Real pine needle bundles', () => {
       const big = byKey.get(`${String(bundle.pad)}:${String(bundle.index)}`);
       if (!big) continue;
       compared++;
-      expect(bundle.half).toBeCloseTo(big.half * k, 12);
+      expect(bundle.half).toBeCloseTo(big.half * Math.sqrt(k), 12);
       expect(bundle.window).toBe(big.window);
     }
     expect(compared).toBeGreaterThan(10);
@@ -330,14 +330,6 @@ describe('the Real finish in proportion to the tree', () => {
     const real = buildRealFoliageMesh(t, 'summer', []);
     expect(Array.from(real.positions)).toEqual(Array.from(plain.positions));
     expect(twigParamsFor(atHeight('mid-maple', 30), MAPLE_FINE_TWIGS)).toBe(MAPLE_FINE_TWIGS);
-  });
-
-  it('keeps the Inked build as it is: the scale option is for tufts only', () => {
-    const t = tree('young-juniper');
-    const plain = buildFoliageMesh(t, 'summer');
-    const scaled = buildFoliageMesh(t, 'summer', { scale: 0.25 });
-    expect(plain.positions.length).toBeGreaterThan(0);
-    expect(Array.from(scaled.positions)).toEqual(Array.from(plain.positions));
   });
 
   it('keeps the sim numbers: leaf size and count do not read the height', () => {
@@ -396,7 +388,7 @@ describe('the Real finish in proportion to the tree', () => {
 
   it('gives a seedling juniper more, smaller tufts, within the budget of a grown tree', () => {
     const seedling = tree('young-juniper');
-    const grown = buildFoliageMesh(seedling, 'summer', { tufts: true });
+    const grown = buildFoliageMesh(seedling, 'summer', { tufts: true, scale: 1 });
     const small = buildRealFoliageMesh(seedling, 'summer', []);
     const perTuft = VERTICES_PER_TUFT_CARD * TUFT_CARDS * 3;
     const grownCount = grown.positions.length / perTuft;
