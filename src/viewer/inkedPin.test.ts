@@ -40,7 +40,7 @@ describe('the Inked meshes are pinned', () => {
       (['maple', 'pine', 'twigs'] as const).map((k) =>
         digest(buildFoliageMesh(VIEWER_FIXTURES[k]().tree, 'summer')),
       ),
-    ).toEqual(['1344:b47cb334', '2484:c87c2034', '2376:3c525318']); // changed because Inked now scales foliage below 30 cm (maple and twigs fixtures 20 cm, pine 18 cm)
+    ).toEqual(['1344:b47cb334', '2484:54fa9ea6', '2376:3c525318']); // pine fixture 18 cm: its needles are sqrt(k) the full size (maple and twigs fixtures 20 cm scale by k)
   });
 
   it('the pot geometry of each tier and shape', () => {

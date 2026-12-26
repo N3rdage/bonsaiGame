@@ -39,7 +39,7 @@ import { getSpecies, speciesSeasonalColor } from '../sim/species';
 import { branchBearsPad, trunkBranches } from '../sim/tree';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
-import { realCountBoost, realGrowthScale } from './realScale';
+import { realCountBoost, realGrowthScale, realLeafScale } from './realScale';
 import { seededRandom, type SeededRandom } from './seededRandom';
 
 /** Leaves per cluster: floor(base + density * per-density). */
@@ -454,8 +454,9 @@ export function leafNormal(o: Vec3): Vec3 {
  * One branch's pad of `count` leaves, sized by the branch's own foliage:
  * seeded leaves along its outer half, each scattered around the centreline
  * (wider than tall) and shaded by its offset from it. With `varied` (tufts
- * only), each leaf takes its own `autumnLeafColour`. `scale` (the tree's
- * `realGrowthScale`, in both finishes) multiplies the leaf size and the scatter,
+ * only), each leaf takes its own `autumnLeafColour`. `growth` (the tree's
+ * `realGrowthScale`, in both finishes) gives, through `realLeafScale`, the share
+ * that multiplies the leaf size and the scatter,
  * and leaves the leaves' places along the branch and their random streams as
  * they are.
  */
@@ -468,8 +469,9 @@ export function addFoliagePad(
   look: SpeciesLook,
   tufts = false,
   varied = false,
-  scale = 1,
+  growth = 1,
 ): void {
+  const scale = realLeafScale(growth, look.leafCard);
   const rng = seededRandom(foliageSeed(tree, branch));
   const size = leafHalfSize(branch.foliage, look.leafSizeScale) * scale;
   for (let i = 0; i < count; i++) {

@@ -9,6 +9,7 @@ import {
   realCountBoost,
   realDetailScale,
   realGrowthScale,
+  realLeafScale,
 } from './realScale';
 
 function treeOf(key: 'ramified-juniper' | 'ramified-maple', heightCm: number): BonsaiTree {

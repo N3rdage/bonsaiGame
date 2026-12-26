@@ -45,3 +45,13 @@ export function realDetailScale(k: number): number {
 export function realCountBoost(k: number): number {
   return Math.min(REAL_COUNT_BOOST_MAX, 1 / k);
 }
+
+/**
+ * The share of full size a leaf of `card` is drawn at for growth scale `k`: `k`
+ * for a broad leaf, `sqrt(k)` for a needle, whose bundles are thin and would
+ * thin out to nothing at `k`, so a young pine keeps readable needles. Leaf size
+ * and scatter take this share; the count boost stays on `k`.
+ */
+export function realLeafScale(k: number, card: string): number {
+  return card === 'needle' ? Math.sqrt(k) : k;
+}

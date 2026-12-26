@@ -56,7 +56,7 @@ import { FINE_TWIGS, buildFineTwigMesh, buildSeasonTwigMesh, fineTwigSegments } 
 import type { TwigSegment } from './fineTwigs';
 import { TriangleList, unit, type MeshArrays } from './meshArrays';
 import type { Rgb } from './potPalette';
-import { realCountBoost, realDetailScale, realGrowthScale } from './realScale';
+import { realCountBoost, realDetailScale, realGrowthScale, realLeafScale } from './realScale';
 import { seededRandom } from './seededRandom';
 import {
   BARK_TILE_LENGTH,
@@ -349,7 +349,8 @@ export function realLeafPlacements(tree: BonsaiTree, season: Season): LeafPlacem
   for (const { pad, count } of padCounts(tree)) {
     const own = segments.flatMap((s, i) => (s.pad === pad.id ? [{ s, i }] : []));
     const seed = foliageSeed(tree, pad);
-    const size = leafHalfSize(pad.foliage, species.look.leafSizeScale) * k;
+    const size =
+      leafHalfSize(pad.foliage, species.look.leafSizeScale) * realLeafScale(k, style.card);
     const blades = Math.round(count * style.cluster * realCountBoost(k));
     leafSites(own, blades).forEach(({ twig, side, round }, index) => {
       const segment = segments[twig];

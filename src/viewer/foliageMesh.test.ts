@@ -810,4 +810,15 @@ describe('Inked foliage in proportion to the tree', () => {
     expect(leavesIn(small)).toBeGreaterThan(leavesIn(full));
     expect(leavesIn(small)).toBeLessThanOrEqual(treeLeafBudget(t));
   });
+
+  it('draws a young pine needles sqrt(k) the full size, with the count boost still on k', () => {
+    const t = sceneTree('young-pine');
+    const k = realGrowthScale(t);
+    expect(k).toBeLessThan(1);
+    const full = buildFoliageMesh(t, 'summer', { scale: 1 });
+    const small = buildFoliageMesh(t, 'summer');
+    expect(firstLeafHeight(small)).toBeCloseTo(firstLeafHeight(full) * Math.sqrt(k), 6);
+    expect(leavesIn(small)).toBeGreaterThan(leavesIn(full));
+    expect(leavesIn(small)).toBeLessThanOrEqual(treeLeafBudget(t));
+  });
 });

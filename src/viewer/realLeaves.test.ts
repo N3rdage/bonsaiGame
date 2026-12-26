@@ -291,7 +291,7 @@ describe('the Real pine needle bundles', () => {
     }
   });
 
-  it('draws each bundle and sheath at the scale of the tree, with more bundles on a small one', () => {
+  it('draws each bundle at the square root of the tree scale (needles), with more bundles on a small one', () => {
     const full = realLeafPlacements(atHeight('mid-pine', 30), 'summer');
     const small = atHeight('mid-pine', 15);
     const k = realGrowthScale(small);
@@ -302,7 +302,7 @@ describe('the Real pine needle bundles', () => {
       const big = byKey.get(`${String(bundle.pad)}:${String(bundle.index)}`);
       if (!big) continue;
       compared++;
-      expect(bundle.half).toBeCloseTo(big.half * k, 12);
+      expect(bundle.half).toBeCloseTo(big.half * Math.sqrt(k), 12);
       expect(bundle.window).toBe(big.window);
     }
     expect(compared).toBeGreaterThan(10);
