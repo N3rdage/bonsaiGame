@@ -7,9 +7,11 @@
 # autonomous reviewer's. This file is listed too, so the list cannot be shortened without him.
 # The agent configuration (CLAUDE.md at every level, .claude-memory/, .claude/) decides what the autonomous
 # agents do, and staticwebapp.config.json carries the site's security headers, so they are his too.
+# The save sync server under api/ decides who can read and write a player's saves, so it is his too.
 
 /.github/ @N3rdage
 CLAUDE.md @N3rdage
 /.claude-memory/ @N3rdage
 /.claude/ @N3rdage
 /public/staticwebapp.config.json @N3rdage
+/api/ @N3rdage
