@@ -18,6 +18,7 @@ import { DEAD_WOOD_RGB, buildDeadWoodMesh, buildTreeMesh } from '../viewer/treeM
 import { readFileSync } from 'node:fs';
 import { VIEWER_FIXTURES } from '../viewer/viewerFixtures';
 import { buildFoliageMesh } from '../viewer/foliageMesh';
+import type { MeshArrays } from '../viewer/meshArrays';
 import { BONSAI_SCALE, treeMeshData, worldMeshData } from './treeMeshes';
 
 const tree = createTree('juniper', 'cutting', 0);
@@ -260,19 +261,35 @@ describe('treeMeshData', () => {
   });
 });
 
-describe('the rooms draw foliage as the viewer does', () => {
-  it('builds the same Inked foliage, scaled to the tree, for a seedling and a grown tree', () => {
-    for (const key of ['young-maple', 'ramified-juniper'] as const) {
-      const tree = SCENARIOS[key].build().trees[0];
-      if (!tree) throw new Error('no tree');
-      const potView = potIn(tree);
-      const pot = buildPotGeometry(potView.tier, potView.shape);
-      const low = Math.min(...Array.from(pot.positions).filter((_, i) => i % 3 === 2));
-      const viewer = worldMeshData(buildFoliageMesh(tree, 'summer'), -low, BONSAI_SCALE);
-      const foliage = treeMeshData(tree, potView, 'summer').find((p) => p.part === 'foliage');
-      expect(foliage).toBeDefined();
-      expect(Array.from(foliage?.data.positions ?? [])).toEqual(Array.from(viewer.positions));
+describe('the rooms draw every tree’s leaves at full size', () => {
+  const roomAndViewer = (key: 'young-maple' | 'young-pine' | 'ramified-juniper') => {
+    const tree = SCENARIOS[key].build().trees[0];
+    if (!tree) throw new Error('no tree');
+    const potView = potIn(tree);
+    const pot = buildPotGeometry(potView.tier, potView.shape);
+    const low = Math.min(...Array.from(pot.positions).filter((_, i) => i % 3 === 2));
+    const place = (arrays: MeshArrays) =>
+      Array.from(worldMeshData(arrays, -low, BONSAI_SCALE).positions);
+    const room = treeMeshData(tree, potView, 'summer').find((p) => p.part === 'foliage');
+    if (!room) throw new Error('no foliage');
+    return {
+      room: Array.from(room.data.positions),
+      full: place(buildFoliageMesh(tree, 'summer', { scale: 1 })),
+      viewer: place(buildFoliageMesh(tree, 'summer')),
+    };
+  };
+
+  it('draws a seedling at scale 1 in a room, where the viewer draws it in proportion', () => {
+    for (const key of ['young-maple', 'young-pine'] as const) {
+      const { room, full, viewer } = roomAndViewer(key);
+      expect(room).toEqual(full);
+      expect(room).not.toEqual(viewer);
     }
+  });
+
+  it('draws a grown tree the same in a room as in the viewer', () => {
+    const { room, viewer } = roomAndViewer('ramified-juniper');
+    expect(room).toEqual(viewer);
   });
 });
 

@@ -3,7 +3,8 @@
  * builders (src/viewer: the pot, the trunk and branches, the foliage) bring
  * the shape, and `worldMeshData` puts their arrays in the world's frame and
  * scale for Babylon. There is no second tree model: a tree is the same
- * triangles here as in the viewer.
+ * triangles here as in the viewer, but that a room draws a young tree's leaves
+ * at full size (`ROOM_FOLIAGE`).
  */
 
 import { DISPLAY_SCALE } from '../sim/geometry';
@@ -26,6 +27,14 @@ import { buildDeadWoodMesh, buildTreeMesh } from '../viewer/treeMesh';
  * numbers (`heightCm`, the trunk, the pot) are the simulation's and stay real.
  */
 export const BONSAI_SCALE = 1.3;
+
+/**
+ * A room draws every tree's leaves at full size, whatever its height. A tree in
+ * a room is read at a distance, where a seedling's leaves drawn in proportion
+ * to it read as a dark clump; the viewer frames the tree, so it draws them in
+ * proportion. The shape still comes from the viewer's own builder.
+ */
+export const ROOM_FOLIAGE = { scale: 1 } as const;
 
 /** A mesh in Babylon's frame (y up) and metres, ready for `VertexData`. */
 export interface WorldMeshData {
@@ -102,7 +111,7 @@ export function treeMeshData(
     ['rock', forestMesh(tree, mates, buildRockMesh)],
     ['trunk', forestMesh(tree, mates, (t) => buildTreeMesh(t))],
     ['deadwood', forestMesh(tree, mates, buildDeadWoodMesh)],
-    ['foliage', forestMesh(tree, mates, (t) => buildFoliageMesh(t, season))],
+    ['foliage', forestMesh(tree, mates, (t) => buildFoliageMesh(t, season, ROOM_FOLIAGE))],
   ];
   return parts
     .filter(([, arrays]) => arrays.positions.length > 0)

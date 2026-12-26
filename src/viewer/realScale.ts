@@ -2,8 +2,9 @@
  * How big what grows on a tree is drawn, as one share of its full size. Pure:
  * no three.js import, so it is unit-tested in Node.
  *
- * Leaves are drawn in proportion to the tree's height in both finishes, in the
- * viewer and the rooms alike; in the Real finish so are cords, stalks, twigs
+ * Leaves are drawn in proportion to the tree's height in both of the viewer's
+ * finishes (the rooms draw them at full size: `ROOM_FOLIAGE` in
+ * `src/world3d/treeMeshes.ts`); in the Real finish so are cords, stalks, twigs
  * and buds too, so a seedling does not carry a grown tree's leaves. The height
  * is what the twigs already shrink with and what the camera frames, so a tree
  * and what it bears keep one scale on screen. The share is the square root of
@@ -15,7 +16,7 @@
  * only.
  */
 
-import type { BonsaiTree } from '../sim/types';
+import type { BonsaiTree, LeafCard } from '../sim/types';
 
 /** A tree this tall (cm) or taller is drawn at full size. */
 export const REAL_FULL_TREE_CM = 30;
@@ -52,6 +53,6 @@ export function realCountBoost(k: number): number {
  * thin out to nothing at `k`, so a young pine keeps readable needles. Leaf size
  * and scatter take this share; the count boost stays on `k`.
  */
-export function realLeafScale(k: number, card: string): number {
+export function realLeafScale(k: number, card: LeafCard): number {
   return card === 'needle' ? Math.sqrt(k) : k;
 }
