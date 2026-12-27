@@ -33,7 +33,7 @@ export const SPECIES: Record<SpeciesKey, Species> = {
       leafCountScale: 1,
     },
     maxTrunkCm: 45,
-    suitableStyles: ['informal_upright', 'cascade', 'windswept', 'twin_trunk', 'clump'],
+    suitableStyles: ['informal_upright', 'cascade', 'windswept', 'twin_trunk', 'clump', 'literati'],
     propagation: ['cutting', 'seed'],
     seasonsActive: ['spring', 'summer', 'autumn'],
     seasonal: {
@@ -88,7 +88,14 @@ export const SPECIES: Record<SpeciesKey, Species> = {
       leafCountScale: 1.6,
     },
     maxTrunkCm: 50,
-    suitableStyles: ['formal_upright', 'informal_upright', 'windswept', 'twin_trunk', 'clump'],
+    suitableStyles: [
+      'formal_upright',
+      'informal_upright',
+      'windswept',
+      'twin_trunk',
+      'clump',
+      'literati',
+    ],
     propagation: ['seed'],
     seasonsActive: ['spring', 'summer', 'autumn', 'winter'],
     seasonal: {

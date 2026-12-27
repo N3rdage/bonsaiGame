@@ -7,6 +7,12 @@ import {
   BROOM_UPPER_FRACTION,
   CLUMP_TRUNK_BAND,
   FORMAL_UPRIGHT_CROWN_SHARE,
+  LITERATI_BASE_SHARE,
+  LITERATI_BRANCH_BAND,
+  LITERATI_FEW_SHARE,
+  LITERATI_SLENDER_BAND,
+  LITERATI_SLENDER_SHARE,
+  LITERATI_UPPER_FRACTION,
   ROOT_OVER_ROCK_GIRTH_BAND,
   ROOT_OVER_ROCK_ROOT_BAND,
   STYLES,
@@ -17,10 +23,12 @@ import {
   WINDSWEPT_BRANCH_SHARE,
   WINDSWEPT_LEAN_BAND,
   broomCrown,
+  literatiGreenAtTop,
   getStyle,
   secondaryTopOffset,
   windsweptLeanBand,
 } from './styles';
+import { SCENARIOS, type ScenarioKey } from './scenarios';
 import { createNewGameState } from './state';
 
 const testState = createNewGameState();
@@ -103,6 +111,7 @@ describe('style table', () => {
       'twin_trunk',
       'clump',
       'root_over_rock',
+      'literati',
     ]);
     for (const key of STYLE_KEYS) {
       expect(STYLES[key].key).toBe(key);
@@ -676,5 +685,135 @@ describe('windswept with secondary trunks', () => {
         9,
       );
     }
+  });
+});
+
+describe('literati', () => {
+  /** A 30 cm trunk `girthMm` thick with `branches` up it. */
+  const literati = (girthMm: number, branches: Partial<Branch>[]): BonsaiTree => {
+    const tree = makeTree({ heightCm: 30, branches });
+    tree.trunk.girthMm = girthMm;
+    return tree;
+  };
+  /** Three green branches in the top 40% of a 30 cm trunk, on an ideal 22 mm trunk. */
+  const ideal = (): BonsaiTree => literati(22, [{ originY: 20 }, { originY: 24 }, { originY: 28 }]);
+
+  it('pins its constants', () => {
+    expect(LITERATI_UPPER_FRACTION).toBe(0.6);
+    expect(LITERATI_SLENDER_BAND).toEqual({ lo: 10, hi: 16, falloff: 5 });
+    expect(LITERATI_BRANCH_BAND).toEqual({ lo: 2, hi: 4, falloff: 3 });
+    expect([LITERATI_BASE_SHARE, LITERATI_SLENDER_SHARE, LITERATI_FEW_SHARE]).toEqual([
+      0.5, 0.3, 0.2,
+    ]);
+  });
+
+  it('scores 0 with no branches', () => {
+    expect(literatiGreenAtTop(makeTree())).toBe(0);
+    expect(score('literati', makeTree())).toBe(0);
+  });
+
+  it('scores 1 for an ideal trunk with three green branches up top', () => {
+    expect(literatiGreenAtTop(ideal())).toBe(1);
+    expect(score('literati', ideal())).toBeCloseTo(1, 9);
+  });
+
+  it('scores 0 with no green up top, however good the rest', () => {
+    const tree = literati(22, [{ originY: 5 }, { originY: 9 }, { originY: 12 }]);
+    expect(literatiGreenAtTop(tree)).toBe(0);
+    expect(score('literati', tree)).toBe(0);
+  });
+
+  it('puts the top threshold at 0.6 of the trunk', () => {
+    const tree = literati(22, [{ originY: 18 }, { originY: 17.9 }]);
+    expect(literatiGreenAtTop(tree)).toBe(0.5);
+  });
+
+  it('weights green by foliage times length', () => {
+    const tree = literati(22, [
+      { originY: 24, length: 6, foliage: 0.5 },
+      { originY: 5, length: 9, foliage: 1 },
+    ]);
+    expect(literatiGreenAtTop(tree)).toBeCloseTo(3 / 12, 9);
+  });
+
+  it('counts a stripped branch bare, a jin as none, and a twig at the height its branch leaves the trunk', () => {
+    const stripped = literati(22, [
+      { originY: 24, foliage: 0 },
+      { originY: 5, foliage: 0.5 },
+    ]);
+    expect(literatiGreenAtTop(stripped)).toBe(0);
+    const jin = literati(22, [{ originY: 24, dead: true }, { originY: 5 }]);
+    expect(literatiGreenAtTop(jin)).toBe(0);
+    const lowTwig = literati(22, [
+      { originY: 5, length: 8 },
+      { parentId: 0, originY: 3, length: 4 },
+    ]);
+    expect(literatiGreenAtTop(lowTwig)).toBe(0);
+    const highTwig = literati(22, [
+      { originY: 24, length: 8 },
+      { parentId: 0, originY: 3, length: 4 },
+    ]);
+    expect(literatiGreenAtTop(highTwig)).toBe(1);
+  });
+
+  it('scores the slender band by height over girth: full at 10..16, nothing at 5 and 21', () => {
+    const at = (ratio: number): number =>
+      score('literati', literati(300 / ratio, ideal().branches));
+    const base = 0.5 + 0.2; // the few-branches part is full with three branches
+    expect(at(10)).toBeCloseTo(base + 0.3, 9);
+    expect(at(16)).toBeCloseTo(base + 0.3, 9);
+    expect(at(7.5)).toBeCloseTo(base + 0.3 * 0.5, 9);
+    expect(at(18.5)).toBeCloseTo(base + 0.3 * 0.5, 9);
+    expect(at(5)).toBeCloseTo(base, 9);
+    expect(at(21)).toBeCloseTo(base, 9);
+    expect(score('literati', literati(0, ideal().branches))).toBeCloseTo(base, 9);
+  });
+
+  it('scores the branch count: full at 2..4, nothing at 7', () => {
+    const count = (n: number): number =>
+      score(
+        'literati',
+        literati(
+          22,
+          Array.from({ length: n }, (_, i) => ({ originY: 20 + i })),
+        ),
+      );
+    const base = 0.5 + 0.3;
+    for (const n of [2, 3, 4]) expect(count(n)).toBeCloseTo(base + 0.2, 9);
+    expect(count(1)).toBeCloseTo(base + 0.2 * (2 / 3), 9);
+    expect(count(5)).toBeCloseTo(base + 0.2 * (2 / 3), 9);
+    expect(count(6)).toBeCloseTo(base + 0.2 * (1 / 3), 9);
+    expect(count(7)).toBeCloseTo(base, 9);
+    expect(count(9)).toBeCloseTo(base, 9);
+  });
+
+  it('rises when the low branches are stripped', () => {
+    const lows = [
+      { originY: 4 },
+      { originY: 8 },
+      { originY: 12 },
+      { originY: 24 },
+      { originY: 28 },
+    ];
+    const before = literati(22, lows);
+    const after = literati(
+      22,
+      lows.map((b) => (b.originY < 18 ? { ...b, foliage: 0 } : b)),
+    );
+    expect(score('literati', after)).toBeGreaterThan(score('literati', before));
+    expect(literatiGreenAtTop(after)).toBe(1);
+  });
+
+  it('scores the left-alone trees in the neighbourhood of the proposal', () => {
+    const literatiOf = (key: ScenarioKey): number => {
+      const tree = SCENARIOS[key].build().trees[0];
+      if (tree === undefined) throw new Error(`${key} has no tree`);
+      return score('literati', tree);
+    };
+    const juniper280 = literatiOf('left-alone-juniper-280');
+    expect(juniper280).toBeGreaterThan(0.15);
+    expect(juniper280).toBeLessThan(0.35);
+    expect(literatiOf('left-alone-pine-100')).toBe(0);
+    expect(literatiOf('left-alone-pine-450')).toBeGreaterThan(0.1);
   });
 });

@@ -141,7 +141,7 @@ describe('scoreTree', () => {
 
 describe('scoreTree with twigs', () => {
   /** The styles whose score reads twigs (formal_upright now reads the crown, which twigs' pads shape: #1184). */
-  const READS_TWIGS: readonly StyleKey[] = ['broom', 'windswept', 'formal_upright'];
+  const READS_TWIGS: readonly StyleKey[] = ['broom', 'windswept', 'formal_upright', 'literati'];
 
   function twiggedPair(style: StyleKey | ''): { before: TreeScore; after: TreeScore } {
     const tree = createTree('juniper', 'cutting', 0);
