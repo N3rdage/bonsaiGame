@@ -24,7 +24,8 @@ export type StyleKey =
   | 'windswept'
   | 'twin_trunk'
   | 'clump'
-  | 'root_over_rock';
+  | 'root_over_rock'
+  | 'literati';
 
 export type Origin = 'cutting' | 'seed';
 

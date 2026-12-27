@@ -151,6 +151,8 @@ Two styles are built from raised trunks. **Twin Trunk (Sokan)** wants exactly on
 
 **Root over Rock (Sekijoju)** is built from a rock: plant a tree over one at a spring repot, let its roots grow down the rock, and uncover them at later spring repots. Uncovering can show a new root and a repot can remove one, so the number of roots is yours to shape. The style wants three to five roots, each bare all the way down the rock's face to the soil, with the roots on average between 0.3 and 0.7 of the trunk's girth; a tree whose roots are still buried scores nothing.
 
+**Literati (Bunjin)** suits junipers and pines: a tall, slender trunk with few branches and its green only near the top. Its score is the share of the tree's foliage that grows from the top 40% of the trunk (each pad counted as its foliage times its length, so a stripped branch is bare), times 0.5 plus 0.3 for a trunk 10 to 16 times as tall as it is thick and 0.2 for two to four branches. A tree with no green up there scores nothing, so strip the low branches or prune them off.
+
 **Important:** wiring a branch that's too thick for the bend angle causes damage. The thicker the branch, the gentler the bend has to be. This is realistic — in real bonsai, a thick branch bent too hard will snap or split.
 
 ### Pots and resources

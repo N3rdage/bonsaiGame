@@ -30,6 +30,7 @@ import { FOREST_MIN_GAP_CM } from './pots';
 import { createNewGameState } from './state';
 import {
   CLUMP_TRUNK_BAND,
+  LITERATI_UPPER_FRACTION,
   ROOT_OVER_ROCK_GIRTH_BAND,
   ROOT_OVER_ROCK_ROOT_BAND,
   STYLE_KEYS,
@@ -38,7 +39,7 @@ import {
   WINDSWEPT_LEAN_BAND,
 } from './styles';
 import { applyWire, wireTrunk } from './training';
-import { addBranch, createTree, setFoliage } from './tree';
+import { addBranch, createTree, setFoliage, trunkAttachFraction } from './tree';
 import { rootPathLengthCm } from './rock';
 import type { BonsaiTree, Rock, StyleKey } from './types';
 
@@ -241,6 +242,23 @@ const LOW_GREEN: readonly Row[] = [
   [24, 4],
   [28, 3],
 ];
+
+/** Ten branches up the trunk, longest at the foot. */
+const CROWD: readonly Row[] = [
+  [3, 14],
+  [6, 13],
+  [9, 12],
+  [12, 11],
+  [15, 10],
+  [18, 9],
+  [21, 8],
+  [24, 7],
+  [27, 6],
+  [29, 5],
+];
+
+/** A literati trunk's girth: 22 mm under 30 cm of height, 13.6 mm of height to each mm of girth. */
+const SLENDER_GIRTH_MM = 22;
 
 /** Two twigs on each of six branches. */
 const TWIGS: readonly number[] = [2, 2, 2, 2, 2, 2];
@@ -495,6 +513,43 @@ export function styleNote(key: StyleKey): StyleNote {
           ),
         ],
       };
+    case 'literati': {
+      const tall = build(key, {
+        branches: b([0, 120, 240, 60, 180, 300]),
+        girthMm: SLENDER_GIRTH_MM,
+      });
+      // Stripped: the branches below the top of the trunk are bare.
+      for (const branch of tall.branches) {
+        if (trunkAttachFraction(tall, branch) < LITERATI_UPPER_FRACTION) branch.foliage = 0;
+      }
+      return {
+        key,
+        note: "Literati is the scholar's tree: tall and thin, with a few branches and its leaves only up at the top, like a pine on a mountain after the storms. The score wants the green in the top part of the trunk, a slender trunk, and only a handful of branches. Strip the low branches or prune them off.",
+        examples: [
+          example(
+            'good',
+            'Tall and bare, green at the top',
+            'The low branches are stripped, so all the green sits in the top of a thin trunk. It looks like a pine on a mountain.',
+            tall,
+          ),
+          example(
+            'bad',
+            'Green all the way down',
+            'The trunk is slender, but the leaves run down it from top to bottom, and most of the green is in the lower part. Strip the low branches or prune them off.',
+            build(key, { branches: b([0, 120, 240, 60, 180, 300]), girthMm: SLENDER_GIRTH_MM }),
+          ),
+          example(
+            'bad',
+            'A crowd of branches',
+            'Ten branches is far too many for a scholar. It looks busy, not lonely, and the green is spread through the whole trunk.',
+            build(key, {
+              branches: b([0, 120, 240, 60, 180, 300, 30, 150, 270, 90], CROWD),
+              girthMm: SLENDER_GIRTH_MM,
+            }),
+          ),
+        ],
+      };
+    }
     case 'windswept':
       return {
         key,

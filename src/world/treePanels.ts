@@ -35,6 +35,7 @@ import type { BonsaiTree, GameState, PotShape } from '../sim/types';
 import {
   PANEL,
   PANEL_INSET,
+  panelClose,
   TALL_PANEL,
   needsFit,
   rowY,
@@ -415,28 +416,33 @@ export function sellPanel(tree: BonsaiTree, state: GameState): PanelModel {
 /**
  * Set Style: one row per style, the current one marked `>`, then `(none)`.
  * A tap sets it at once (the prototype selected, then saved); the
- * descriptions are left out to fit the width. The choices run down two
- * columns, the left one first, so the list stays clear of Close at either
- * row pitch.
+ * descriptions are left out to fit the width. The styles run down two
+ * columns, the left one first, and `(none)` sits on Close's line at the left,
+ * so the list stays clear of Close at either row pitch.
  */
 export function stylePanel(tree: BonsaiTree): PanelModel {
-  const choices = [
-    ...STYLE_KEYS.map((key) => ({
-      text: `${tree.targetStyle === key ? '>' : ' '} ${getStyle(key).displayName}`,
-      id: `panel-style-${key}`,
-    })),
-    { text: `${tree.targetStyle === '' ? '>' : ' '} (none)`, id: 'panel-style-none' },
-  ];
+  const choices = STYLE_KEYS.map((key) => ({
+    text: `${tree.targetStyle === key ? '>' : ' '} ${getStyle(key).displayName}`,
+    id: `panel-style-${key}`,
+  }));
   const perColumn = Math.ceil(choices.length / 2);
   return {
     key: `style:${String(tree.id)}`,
     title: 'Tree Style',
     box: TALL_PANEL,
-    rows: choices.map((choice, i) => ({
-      ...choice,
-      x: i < perColumn ? TALL_PANEL.x + PANEL_INSET : SECOND_COLUMN_X,
-      y: rowY(TALL_PANEL, i % perColumn),
-    })),
+    rows: [
+      ...choices.map((choice, i) => ({
+        ...choice,
+        x: i < perColumn ? TALL_PANEL.x + PANEL_INSET : SECOND_COLUMN_X,
+        y: rowY(TALL_PANEL, i % perColumn),
+      })),
+      {
+        text: `${tree.targetStyle === '' ? '>' : ' '} (none)`,
+        id: 'panel-style-none',
+        x: TALL_PANEL.x + PANEL_INSET,
+        y: panelClose(TALL_PANEL).y,
+      },
+    ],
   };
 }
 

@@ -55,6 +55,37 @@ export function broomCrown(tree: BonsaiTree): number {
   return (twigShare + padCover) / 2;
 }
 
+/** A literati's green grows from the top of the trunk: branches from this fraction of its height up. */
+export const LITERATI_UPPER_FRACTION = 0.6;
+/** A literati's trunk, height against girth (mm of height per mm of girth), scores full marks in this band, falling to nothing `falloff` either side. */
+export const LITERATI_SLENDER_BAND = { lo: 10, hi: 16, falloff: 5 } as const;
+/** A literati's count of trunk branches scores full marks in this band, falling to nothing `falloff` either side. */
+export const LITERATI_BRANCH_BAND = { lo: 2, hi: 4, falloff: 3 } as const;
+/** What a literati with its green at the top earns before its trunk and branches count; the green gates the whole score. */
+export const LITERATI_BASE_SHARE = 0.5;
+/** What a slender trunk earns a literati. */
+export const LITERATI_SLENDER_SHARE = 0.3;
+/** What few branches earn a literati. */
+export const LITERATI_FEW_SHARE = 0.2;
+
+/**
+ * The share, 0..1, of a tree's foliage that grows from the top of its trunk
+ * (LITERATI_UPPER_FRACTION up). Each pad counts as its foliage times its
+ * length, so stripped branches count as bare; jin and pruned branches bear no
+ * pad. 0 when nothing bears foliage.
+ */
+export function literatiGreenAtTop(tree: BonsaiTree): number {
+  let total = 0;
+  let top = 0;
+  for (const branch of tree.branches) {
+    if (!branchBearsPad(tree, branch)) continue;
+    const green = branch.foliage * branch.length;
+    total += green;
+    if (trunkAttachFraction(tree, branch) >= LITERATI_UPPER_FRACTION) top += green;
+  }
+  return total > 0 ? top / total : 0;
+}
+
 /**
  * What the crown's triangular silhouette (`crownShape(tree).triangleFit`) earns a formal
  * upright tree; the branches' alternation earns the rest.
@@ -137,6 +168,7 @@ export const STYLE_KEYS: readonly StyleKey[] = [
   'twin_trunk',
   'clump',
   'root_over_rock',
+  'literati',
 ];
 
 export const STYLES: Record<StyleKey, Style> = {
@@ -394,6 +426,26 @@ export const STYLES: Record<StyleKey, Style> = {
       const g = ROOT_OVER_ROCK_GIRTH_BAND;
       const girth = band(meanGirth / tree.trunk.girthMm, g.lo, g.hi, g.falloff);
       return count * exposure * girth;
+    },
+  },
+  literati: {
+    key: 'literati',
+    displayName: 'Literati (Bunjin)',
+    description: 'A tall, slender trunk with few branches; its green only near the top.',
+    score(tree: BonsaiTree): number {
+      // The green at the top of the trunk gates the score: with none up
+      // there it is 0. What it multiplies is a base share plus two parts: a
+      // slender trunk (height against girth in LITERATI_SLENDER_BAND) and
+      // few branches (LITERATI_BRANCH_BAND).
+      const { heightCm, girthMm } = tree.trunk;
+      const { lo: sLo, hi: sHi, falloff: sFall } = LITERATI_SLENDER_BAND;
+      const slender = girthMm > 0 ? band((heightCm * 10) / girthMm, sLo, sHi, sFall) : 0;
+      const { lo: bLo, hi: bHi, falloff: bFall } = LITERATI_BRANCH_BAND;
+      const few = band(trunkBranches(tree).length, bLo, bHi, bFall);
+      return (
+        literatiGreenAtTop(tree) *
+        (LITERATI_BASE_SHARE + LITERATI_SLENDER_SHARE * slender + LITERATI_FEW_SHARE * few)
+      );
     },
   },
 };

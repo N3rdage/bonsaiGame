@@ -479,6 +479,7 @@ describe('style panel', () => {
       ['  Twin Trunk (Sokan)', 'panel-style-twin_trunk'],
       ['  Clump (Kabudachi)', 'panel-style-clump'],
       ['  Root over Rock (Sekijoju)', 'panel-style-root_over_rock'],
+      ['  Literati (Bunjin)', 'panel-style-literati'],
       ['> (none)', 'panel-style-none'],
     ]);
     expect(none.rows).toHaveLength(STYLE_KEYS.length + 1);
@@ -487,7 +488,7 @@ describe('style panel', () => {
     expect(cascade.rows.filter((r) => r.text.startsWith('>')).map((r) => r.id)).toEqual([
       'panel-style-cascade',
     ]);
-    const [left, right] = [cascade.rows.slice(0, 5), cascade.rows.slice(5)];
+    const [left, right] = [cascade.rows.slice(0, 5), cascade.rows.slice(5, 10)];
     expect(left.every((r) => r.x === left[0]?.x)).toBe(true);
     expect(right.every((r) => r.x === right[0]?.x)).toBe(true);
     expect(left[0]?.x).toBeLessThan(right[0]?.x ?? 0);

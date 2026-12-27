@@ -151,7 +151,7 @@ describe('review follow-ups', () => {
     const tree = state.trees[0];
     if (!tree) throw new Error('no starter');
     const plain = scoreTree(tree, state).total;
-    (tree as { targetStyle: string }).targetStyle = 'literati';
+    (tree as { targetStyle: string }).targetStyle = 'rococo';
     expect(scoreTree(tree, state).total).toBe(plain);
   });
 
