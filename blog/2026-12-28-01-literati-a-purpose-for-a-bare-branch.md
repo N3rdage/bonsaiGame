@@ -38,7 +38,7 @@ So under A, pruning or jinning a low branch earns the same marks as stripping it
 
 ## What the trees score
 
-I worked the numbers on the left-alone test trees before proposing anything, and the built style matches them:
+I worked the numbers on the test trees in a scratch test before proposing anything. The built style gives the same left-alone scores. The stripped and pruned columns are still the scratch test's figures:
 
 | Tree | Left alone | Low branches stripped | Stripped, then pruned to four branches |
 |---|---|---|---|
